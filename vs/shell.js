@@ -3,8 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '46.0';
-  window.AlgorShell.openCharPicker = function () { openAI(); ai.showChars = true; renderAI(); };
+  window.AlgorShell.version = '48.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });

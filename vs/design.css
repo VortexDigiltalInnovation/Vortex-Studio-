@@ -429,3 +429,9 @@ body.vs-quiet #vs-fab{width:48px;height:48px;font-size:22px;opacity:.85}
 body.vs-quiet #vs-fab::after{display:none}
 body.vs-quiet #vs-buddy{display:none!important}
 body.vs-quiet .vs-char-hello{opacity:.75}
+
+.lesson-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
+.lesson-figure{margin:0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;overflow:hidden}
+.lesson-figure img{width:100%;height:auto;display:block}
+.lesson-figure figcaption{font-size:11px;color:var(--vs-muted);padding:6px 8px;text-align:center}
+#lesson-tutor{border-color:rgba(124,92,255,.5)!important}

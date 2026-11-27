@@ -615,5 +615,5 @@
   } catch (e) { /* VSCore assente: nessun pacchetto tardivo */ }
 
 
-  window.VSTutor = { version: '46.0', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
+  window.VSTutor = { version: '48.0', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
 })();

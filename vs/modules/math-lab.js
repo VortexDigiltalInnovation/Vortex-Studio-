@@ -1482,7 +1482,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
 /* ===== AlgorMind v12 — Shell: icone, dock, launcher, aiuto "?" ===== */
 (function(){
 'use strict';
-const VS_VERSION='46.0';
+const VS_VERSION='18.8';
 const $=id=>document.getElementById(id);
 const P={
 scan:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/>',
