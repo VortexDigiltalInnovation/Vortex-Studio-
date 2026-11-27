@@ -109,6 +109,21 @@
 
   function lessonOf(id) { try { return window.VSCore.lesson(id); } catch (e) { return null; } }
 
+  function handMaps(id) {
+    try {
+      var all = JSON.parse(localStorage.getItem('algormind_handwork_v1') || '[]');
+      return (Array.isArray(all) ? all : []).filter(function (x) {
+        return x && x.lessonId === id && x.kind === 'map' && String(x.text || '').trim();
+      }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    } catch (e) { return []; }
+  }
+  function handContext(id) {
+    var ms = handMaps(id);
+    if (!ms.length) return '';
+    return '\n\nMAPPA CONCETTUALE FATTA A MANO (usala per spiegazioni e interrogazione):\n' +
+      ms.slice(0, 3).map(function (m, i) { return (i + 1) + '. ' + String(m.text || '').slice(0, 1500); }).join('\n');
+  }
+
   function getPack(id) {
     var L = lessonOf(id);
     if (!L) return null;
@@ -128,6 +143,7 @@
   function promptFor(L) {
     var secs = (Array.isArray(L.sections) ? L.sections : []).filter(Boolean).map(function (s, i) { return (i + 1) + '. ' + str(s.title) + ': ' + str(s.content); }).join('\n');
     var text = ('Titolo: ' + str(L.topic) + '\nIntroduzione: ' + str(L.intro) + '\n' + secs + '\nRiassunto: ' + str(L.summary)).slice(0, 6000);
+    text += handContext(L.id);
     return 'Sei un tutor paziente per studenti italiani. Dalla lezione qui sotto prepara un percorso di studio. ' +
       'Rispondi SOLO con JSON in questo formato: {"v":1,"concepts":[{"id":"c1","title":"...","explain":"spiegazione chiara","simple":"stessa idea con parole più semplici e diverse","example":"un esempio concreto","questions":[{"q":"domanda","options":["A","B","C","D"],"answer":0,"why":"perché la risposta giusta è questa"}]}],"finalQuiz":[{"q":"...","options":["A","B","C","D"],"answer":0,"why":"..."}]}. ' +
       'Da 2 a 6 concetti, 1-2 domande per concetto, 5-8 domande nella verifica finale; "answer" è l\'indice (da 0) dell\'opzione giusta. Usa solo informazioni della lezione.\n\nLEZIONE:\n' + text;
@@ -260,6 +276,21 @@
       var em = el('div', 'vs-panel'); em.setAttribute('data-empty', ''); em.setAttribute('role', 'status');
       em.appendChild(el('p', '', 'Questa lezione non ha ancora contenuto da studiare.'));
       wrap.appendChild(em);
+    } else if (S.phase === 'oral') {
+      var o = S.oral, q = o.qs[o.i];
+      h = el('h2', 'vs-tt-title', 'Interrogazione'); h.tabIndex = -1; focus = h; wrap.appendChild(h);
+      wrap.appendChild(el('p', 'vs-tt-text', q.q)); S.cur = q.q;
+      wrap.appendChild(el('p', 'vs-mu', 'Domanda ' + (o.i + 1) + ' di ' + o.qs.length + ' · Risposte sufficienti: ' + o.score));
+      if (o.fb) { var ofb = el('p', 'vs-tt-fb', o.fb); ofb.setAttribute('data-feedback', ''); wrap.appendChild(ofb); }
+      wrap.appendChild(el('p', 'vs-mu', 'Scrivi la risposta qui sotto e premi “Invia”.'));
+      if (o.finished) {
+        var done = el('div', 'vs-panel'); done.appendChild(el('p', '', 'Interrogazione completata: ' + o.score + ' su ' + o.qs.length + '.'));
+        var back = el('button', 'vs-btn vs-btn--primary', 'Torna alla lezione'); back.type = 'button'; back.setAttribute('data-act', 'back');
+        done.appendChild(back); wrap.appendChild(done);
+      } else if (o.fb) {
+        var nx = el('button', 'vs-btn vs-btn--primary', o.i + 1 < o.qs.length ? 'Prossima domanda' : 'Vedi il risultato');
+        nx.type = 'button'; nx.setAttribute('data-act', 'oral-next'); wrap.appendChild(nx);
+      }
     } else if (S.phase === 'done') {
       h = el('h2', 'vs-tt-title', 'Percorso completato'); h.tabIndex = -1; focus = h; wrap.appendChild(h);
       var sum = el('p', 'vs-tt-text', fq ? 'Verifica finale: ' + S.f.score + ' su ' + fq + '.' : 'Hai finito tutti i concetti di questa lezione.'); sum.setAttribute('data-summary', '');
@@ -312,6 +343,11 @@
       }
     }
     if (n && S.phase !== 'done' && !inFinal) wrap.appendChild(helpBox());
+    var maps = handMaps(S.id);
+    if (maps.length) {
+      var mb = el('button', 'vs-btn vs-tt-mapbtn', 'La mia mappa concettuale'); mb.type = 'button'; mb.setAttribute('data-act', 'open-map');
+      wrap.appendChild(mb);
+    }
     root.appendChild(wrap);
     if (focus) { try { focus.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
     var key = S.phase + '|' + S.pos + '|' + (S.f && S.f.i) + '|' + S.tries + '|' + S.picked;
@@ -337,7 +373,7 @@
   function helpBox() {
     var box = el('div', 'vs-tt-help');
     var row = el('div', 'vs-tt-quickrow');
-    [['help', 'Non ho capito'], ['example', 'Fammi un esempio'], ['repeat', 'Ripeti']].forEach(function (a) {
+    [['oral', 'Interrogazione'], ['help', 'Non ho capito'], ['example', 'Fammi un esempio'], ['repeat', 'Ripeti']].forEach(function (a) {
       var b = el('button', 'vs-btn vs-tt-quick', a[1]); b.type = 'button'; b.setAttribute('data-act', a[0]); row.appendChild(b);
     });
     var sp = el('button', 'vs-btn vs-tt-quick', voiceOn() ? 'Voce: sì' : 'Voce: no'); sp.type = 'button'; sp.setAttribute('data-act', 'speak'); sp.setAttribute('aria-pressed', voiceOn() ? 'true' : 'false'); row.appendChild(sp);
@@ -351,7 +387,7 @@
     });
     if (S.thinking) { var th = el('p', 'vs-mu', 'Sto pensando…'); th.setAttribute('data-thinking', ''); chat.appendChild(th); }
     box.appendChild(chat);
-    if (!kidOn()) {
+    {
       var f = el('form', 'vs-tt-form'); f.setAttribute('data-ask-form', '');
       var inp = el('input', 'vs-tt-input'); inp.id = 'vs-tutor-ask'; inp.type = 'text'; inp.maxLength = 300; inp.autocomplete = 'off'; inp.placeholder = 'Chiedi qualcosa su questa lezione'; inp.setAttribute('aria-label', 'Scrivi una domanda al Tutor');
       var go = el('button', 'vs-btn vs-btn--primary', 'Chiedi'); go.type = 'submit'; if (S.thinking) go.disabled = true;
@@ -373,11 +409,61 @@
   }
 
   var asking = false;   // una sola richiesta AI di dialogo alla volta
+
+  function oralQuestions(L) {
+    var qs = [], secs = (Array.isArray(L.sections) ? L.sections : []).filter(function (s) { return s && str(s.content); });
+    secs.forEach(function (s) {
+      qs.push({ q: 'Spiegami con parole tue: ' + (str(s.title) || 'questo punto') + '.', key: words(str(s.title) + ' ' + str(s.content)).slice(0, 8), a: str(s.content) });
+    });
+    handMaps(L.id).slice(0, 3).forEach(function (m) {
+      qs.push({ q: 'Raccontami la tua mappa su «' + str(L.topic) + '»: quali sono le idee principali e come sono collegate?', key: words(String(m.text || '')).slice(0, 10), a: String(m.text || '') });
+    });
+    if (!qs.length) qs.push({ q: 'Raccontami tutto ciò che ricordi di «' + str(L.topic) + '».', key: words(str(L.summary) || str(L.intro) || ''), a: str(L.summary) || str(L.intro) || '' });
+    return qs.slice(0, 8);
+  }
+  function startOral() {
+    if (!S) return false;
+    var L = lessonOf(S.id); if (!L) return false;
+    S.oral = { qs: oralQuestions(L), i: 0, score: 0, fb: '', finished: false };
+    S.phase = 'oral'; S.q = null; S.answered = false; S.lastRight = null; S.picked = null;
+    pushMsg('tutor', 'Iniziamo l\'interrogazione. Rispondi con parole tue: ti farò ' + S.oral.qs.length + ' domande.');
+    render(); return true;
+  }
+  function oralScore(ans, key) {
+    var aw = words(ans), hit = 0;
+    key.forEach(function (k) { if (aw.indexOf(k) !== -1) hit++; });
+    return key.length ? hit / key.length : 0;
+  }
+  function oralAnswer(text) {
+    if (!S || !S.oral || S.oral.finished) return;
+    var o = S.oral, q = o.qs[o.i], ans = String(text || '').trim();
+    if (!ans) { pushMsg('tutor', 'Scrivi la risposta e premi Invia.'); render(); return; }
+    var pct = oralScore(ans, q.key), ok = pct >= 0.45;
+    if (ok) o.score++;
+    var missing = q.key.filter(function (k) { return words(ans).indexOf(k) === -1; }).slice(0, 4);
+    o.fb = (ok ? 'Buona risposta. ' : 'Puoi migliorare. ') + (missing.length ? 'Aggiungi o ripassa: ' + missing.join(', ') + '.' : 'Hai citato le idee principali.');
+    pushMsg('user', ans); pushMsg('tutor', o.fb, ok ? 'Risposta sufficiente' : 'Da ripassare');
+    render();
+  }
+  function oralNext() {
+    if (!S || !S.oral) return;
+    var o = S.oral;
+    if (o.i + 1 < o.qs.length) { o.i++; o.fb = ''; render(); return; }
+    o.finished = true;
+    var total = o.qs.length, pct = total ? Math.round(o.score / total * 100) : 0;
+    pushMsg('tutor', 'Interrogazione finita: ' + o.score + ' su ' + total + ' (' + pct + '%).');
+    try {
+      var st = readState(); st.progress[S.id] = Object.assign({}, st.progress[S.id], { oral: { at: Date.now(), score: o.score, total: total } });
+      writeState({ progress: st.progress });
+    } catch (e) { }
+    render();
+  }
   function ask(text) {
     text = String(text == null ? '' : text).trim().slice(0, 300);
     var L = S ? lessonOf(S.id) : (window.VSCore.current && window.VSCore.current());
     if (!text) return Promise.resolve({ text: 'Scrivi una domanda.', source: 'lesson' });
     var mine = S;
+    if (mine && S.phase === 'oral') { oralAnswer(text); return Promise.resolve({ text: '', source: 'oral' }); }
     if (mine) pushMsg('user', text);
     function fromLesson() {
       var r = answerFromLesson(L, text);
@@ -388,7 +474,7 @@
     asking = true;
     if (S) { S.thinking = true; render(); }
     var c = S && concept(), timer;
-    var prompt = 'Sei un tutor paziente per studenti italiani. Rispondi in italiano, in al massimo 4 frasi semplici, usando solo la lezione qui sotto. Se la lezione non contiene la risposta, dillo.\n\nLezione: ' + str(L.topic) +
+    var prompt = 'Sei un tutor paziente per studenti italiani. Rispondi in italiano, in al massimo 4 frasi semplici, usando solo la lezione e la mappa fatta a mano qui sotto. Se non contiene la risposta, dillo.\n\nLezione: ' + str(L.topic) + handContext(L.id) +
       (c ? '\nConcetto in corso: ' + c.title + '\n' + c.explain : '') + '\n\nDomanda dello studente: ' + text;
     var call;
     try { call = Promise.resolve(window.VSCore.ai({ prompt: prompt })); } catch (e) { call = Promise.reject(e); }
@@ -473,11 +559,17 @@
     if (t.hasAttribute('data-opt')) { onAnswer(parseInt(t.getAttribute('data-opt'), 10)); return; }
     var a = t.getAttribute('data-act');
     if (a === 'next') onNext();
+    else if (a === 'oral') startOral();
+    else if (a === 'oral-next') oralNext();
+    else if (a === 'open-map') {
+      var ms = handMaps(S.id);
+      if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch (e) { } }
+    }
     else if (a === 'back') close();
     else quick(a);
   }
 
-  function open(id) {
+  function open(id, opts) {
     var L = lessonOf(id);
     if (!L) return false;
     var pack = getPack(id);
@@ -487,6 +579,7 @@
     document.body.classList.add('vs-tutor-on');
     try { if (window.VSCore.select) window.VSCore.select(id); } catch (e) { /* ok */ }
     render();
+    if (opts && opts.oral) startOral();
     if (navigator.onLine !== false) requestAI(id).catch(function () { });
     return true;
   }
@@ -495,7 +588,7 @@
     document.body.classList.remove('vs-tutor-on');
     stopSpeech();
     S = null;
-    if (id && window.VSShell && window.VSShell.openLesson) window.VSShell.openLesson(id);
+    if (window.VSShell && window.VSShell.go) window.VSShell.go('home');
   }
   var lastKid = null, levelAt = 0;
   try {
@@ -515,5 +608,5 @@
   } catch (e) { /* VSCore assente: nessun pacchetto tardivo */ }
 
 
-  window.VSTutor = { version: '18.8', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask };
+  window.VSTutor = { version: '31.0', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
 })();

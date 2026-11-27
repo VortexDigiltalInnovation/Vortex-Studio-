@@ -1308,6 +1308,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       ${rec.thumb ? `<details><summary class="av-label" style="cursor:pointer">Il tuo foglio e il testo letto</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px"><img class="hw-thumb am-zoomable" src="${rec.thumb}" alt="Foto del tuo foglio"><div class="av-box" style="white-space:pre-wrap;font-size:14px">${esc(rec.text)}</div></div></details>` : `<details><summary class="av-label" style="cursor:pointer">Il testo letto</summary><div class="av-box" style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(rec.text)}</div></details>`}
       <p class="av-note">📎 Salvato nell’argomento <b>${esc(rec.topic)}</b>: lo ritrovi nella lezione, scheda “✋ A mano”.</p>
       ${extraHW(rec)}
+      <div class="av-row"><button class="av-btn good" data-oral>🎤 Interroga col Tutor</button><button class="av-btn" data-tutor>🤖 Apri nel Tutor</button></div>
       <div class="av-row">${H.view ? '' : '<button class="av-btn" data-again>✍️ Riscrivi e riprova</button>'}<button class="av-btn ghost" data-lesson>📖 Apri la lezione</button>${H.view ? '<button class="av-btn ghost" data-delrec>🗑 Elimina</button>' : ''}<button class="av-btn soft" data-close>Chiudi</button></div>`;
   }
 
@@ -1374,6 +1375,8 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     else if (d.lesson != null) { const L = lessonById(H.rec ? H.rec.lessonId : H.lessonId); closeModal(H.el); if (L) tryDo(() => window.AlgorScanner.openLesson(L)); }
     else if (d.delrec != null) { if (confirm('Eliminare questo compito dall’argomento?')) { HW.save(HW.load().filter(x => x.id !== H.rec.id)); window.dispatchEvent(new CustomEvent('am:handwork')); closeModal(H.el); } }
     else if (d.reai != null) await reEvalAI();
+    else if (d.oral != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId, { oral: true }); } }
+    else if (d.tutor != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId); } }
     else if (d.tomap != null) {
       const rec = H.rec; if (!rec || !rec.structure) return;
       VSApp.loadMap((rec.structure.centro || rec.topic) + ' (la mia mappa)', structureToNodes(rec.structure, rec.topic));
@@ -1408,6 +1411,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       if (n) { hub.saveCards(); setTimeout(() => VSApp.toast(n + (n === 1 ? ' flashcard aggiunta al ripasso' : ' flashcard aggiunte al ripasso')), 1400); }
     } catch (e) { }
     window.dispatchEvent(new CustomEvent('am:handwork', { detail: rec }));
+    toast((rec.kind === 'map' ? 'Mappa salvata: la ritrovi in “Verifica & A mano” e nel Tutor.' : 'Elaborato salvato in “Verifica & A mano”.'));
     render();
   }
 

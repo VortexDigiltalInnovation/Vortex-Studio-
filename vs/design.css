@@ -170,7 +170,17 @@ body.vs-kid .vs-tt-opt{min-height:60px;font-size:18px}
 .vs-node i .vs-ic{width:24px;height:24px}
 .vs-cap .vs-ic{width:26px;height:26px;color:var(--vs-accent-ink)}
 
-/* v29: barra inferiore con icone colorate, Home al centro e pulsante elimina */
+/* v31: dispositivi, spazi ottimizzati, barra e Home */
+body[data-device="phone"]{--vs-rail:0px}
+body[data-device="phone"] .vs-wrap{padding:14px 12px 24px}
+body[data-device="phone"] .vs-panel{padding:14px}
+body[data-device="phone"] .vs-btn{min-height:48px}
+body[data-device="phone"] #vs-nav .vs-tab{font-size:11.5px}
+body[data-device="tablet"] .vs-wrap{padding:22px 20px 30px;max-width:860px;margin:0 auto}
+body[data-device="desktop"] .vs-wrap{padding:28px 32px 36px;max-width:1100px;margin:0 auto}
+body[data-device="desktop"] .vs-panel{padding:20px}
+body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48px}
+/* barra inferiore colorata, Home al centro */
 #vs-nav .vs-tab[data-tone="scan"]{color:#0284c7!important}
 #vs-nav .vs-tab[data-tone="lessons"]{color:#7c3aed!important}
 #vs-nav .vs-tab[data-tone="home"]{color:#ea580c!important}
@@ -189,7 +199,11 @@ body.vs-kid .vs-tt-opt{min-height:60px;font-size:18px}
   #vs-nav .vs-home-btn .vs-ic{margin-top:-9px}
   #vs-nav .vs-home-btn span{font-weight:800}
 }
+/* elimina lezione dalla Home */
 .vs-item--row{display:flex;align-items:stretch;gap:8px;padding:0!important}
 .vs-item--row .vs-item--open{flex:1;min-width:0;text-align:left}
 .vs-del{flex:none;width:44px;min-width:44px;border:0;border-radius:14px;background:#fee2e2;color:#b91c1c;font-size:18px;cursor:pointer;display:grid;place-items:center}
 .vs-del:active{transform:scale(.94)}
+/* Tutor: mappa e interrogazione */
+.vs-tt-mapbtn{margin:10px 0 0;width:100%;justify-content:center}
+.vs-tt-oralchip{display:inline-block;margin:8px 0 0;padding:4px 10px;border-radius:999px;background:#ecfdf5;color:#047857;font-weight:700;font-size:12px}

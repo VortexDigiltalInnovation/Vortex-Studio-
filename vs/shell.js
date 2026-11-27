@@ -2,9 +2,8 @@
    Delega ai pulsanti e alle API v13 esistenti: non riscrive nessuna funzione. */
 (function () {
   'use strict';
-  // v29: versione unica mostrata accanto al logo nella Home
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '29.0';
+  window.AlgorShell.version = '31.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -39,7 +38,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
-  var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['home', 'Home', 'home'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso & Verifiche', 'chart'], ['all', 'Tutto', 'grid']];
+  var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['home', 'Home', 'home'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso', 'cards'], ['all', 'Tutto', 'grid']];
   var NAV_KID = [
     ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -186,6 +185,22 @@
     try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { /* ok */ }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ok */ }
   }
+
+  // v31: chiudendo una scheda si torna alla Home, non alla mappa rimasta sotto
+  var openModals = new Set();
+  function refreshOpenModals() {
+    var now = new Set();
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-backdrop.open, #tutor-widget.open, .sh-ov.open'), function (m) { now.add(m); });
+    var closedAny = false;
+    openModals.forEach(function (m) { if (!now.has(m)) closedAny = true; });
+    openModals = now;
+    if (!closedAny) return;
+    var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
+    if (!stillOpen && current !== 'home') showHome();
+  }
+  try {
+    new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
+  } catch (e) { /* osservatore non disponibile */ }
   document.addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-lesson]');
     if (!del) return;
@@ -203,6 +218,11 @@
     if (dest !== 'tutor' && document.body.classList.contains('vs-tutor-on')) { try { openCapability('close-tutor'); } catch (e) { /* ok */ } }
     if (dest !== 'tutor') { var tw = document.getElementById('tutor-widget'), tc = document.getElementById('btn-close-tutor'); if (tw && tc && tw.classList.contains('open')) { try { tc.click(); } catch (e) { /* ok */ } } }
     if (dest === 'studio') { hideAll(); hideLesson(); hideHome(); current = 'studio'; markNav(); return; }
+    if (dest === 'study') {
+      hideAll(); hideLesson(); hideHome();
+      try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { /* hub non disponibile */ }
+      current = 'study'; markNav(); return;
+    }
     if (dest === 'home') { showHome(); return; }
     if (dest === 'all') { if (document.body.classList.contains('vs-all-on')) { hideAll(); current = 'home'; markNav(); } else showAll(); return; }
     if (dest.indexOf('kid-') === 0) { hideAll(); hideLesson(); current = 'home'; try { window.AlgorKids.go(dest.slice(4)); } catch (e) { /* schermata non disponibile */ } markNav(); return; }
@@ -300,8 +320,21 @@
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
+  function applyDevice() {
+    var w = window.innerWidth || document.documentElement.clientWidth || 0;
+    var dev = w < 768 ? 'phone' : (w < 1200 ? 'tablet' : 'desktop');
+    var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+    var b = document.body;
+    b.setAttribute('data-device', dev);
+    b.classList.toggle('vs-touch', touch);
+    b.classList.toggle('vs-no-touch', !touch);
+  }
+  window.addEventListener('resize', applyDevice);
+  window.addEventListener('orientationchange', applyDevice);
+
   function build() {
     var b = document.body;
+    applyDevice();
     var nav = document.createElement('nav'); nav.id = 'vs-nav'; nav.setAttribute('data-vs-protect', ''); nav.setAttribute('aria-label', 'Navigazione principale');
     var home = document.createElement('main'); home.id = 'vs-home'; home.setAttribute('aria-label', 'Home');
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');
