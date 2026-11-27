@@ -1,0 +1,213 @@
+Vortex Study — PWA
+
+CONTENUTO
+  index.html            l'app
+  vs/                   interfaccia unica (design, navigazione, lezione, livelli, Tutor di studio) e font
+  manifest.webmanifest  nome, colori, icone, scorciatoie
+  sw.js                 funzionamento offline
+  icons/                icone 192/512, maskable, Apple, favicon
+
+COME PUBBLICARLA (serve HTTPS, altrimenti non si installa)
+  - GitHub Pages / Netlify / Vercel / Cloudflare Pages: carica TUTTA la cartella, tenendo i file nella stessa cartella.
+  - Per provarla sul PC:  python3 -m http.server 8000   poi apri http://localhost:8000
+
+PERCHÉ NON SI INSTALLA DA SOLA
+  Nessuna app web può installarsi in silenzio: il browser vuole sempre un tocco dell'utente.
+  Vortex Study fa tutto il resto: dopo pochi secondi mostra un riquadro "Installa" (Android, computer)
+  oppure le istruzioni "Condividi → Aggiungi alla schermata Home" (iPhone/iPad). Il pulsante
+  "Installa l'app" è sempre nel menu Altro e nell'aiuto "?".
+  Condizione indispensabile: la pagina deve essere servita in HTTPS (o localhost).
+  Se apri index.html dal telefono come file, l'installazione NON è possibile.
+
+COME INSTALLARLA
+  - Android (Chrome): menu ⋮ → "Installa app".
+  - iPhone/iPad (Safari): Condividi → "Aggiungi a Home".
+  - Computer (Chrome/Edge): icona di installazione nella barra dell'indirizzo.
+
+AGGIORNARE
+  Cambia VERSION in sw.js (es. vortex-study-v15.1-aurora) ogni volta che sostituisci index.html o i file in vs/.
+  Dalla 14.0 carica sul sito TUTTA la cartella, compresa vs/ (senza vs/ l'app non parte).
+
+NOTE
+  - Aprire index.html con doppio clic (file://) funziona come pagina, ma non si installa e non va offline.
+  - Offline funzionano: mappe, lezioni, laboratorio di matematica, Pomodoro, Modalità Bambini.
+    Servono internet per: AI (Gemini ecc.), Wikipedia, lettura OCR con Tesseract la prima volta.
+
+
+AGGIORNAMENTO VORTEX STUDY 12.4 — AURORA
+  - Rinnovata la veste grafica con un linguaggio Aurora: superfici glass, accenti viola/ciano,
+    nodi mappa più leggibili, dock mobile più contrastato e stati di focus accessibili.
+  - Nel Motore AI compare un controllo rete esplicito. Distingue la semplice disponibilità
+    internet dalla verifica effettiva del provider: per quest'ultima usare "Prova il motore".
+  - Aggiornata la versione della cache PWA: al prossimo caricamento viene scaricata la nuova shell.
+
+CONNESSIONI E PRIVACY
+  - "Rete disponibile" indica soltanto che il browser segnala una connessione: non certifica
+    che Gemini, Puter o altri provider siano raggiungibili.
+  - Le chiavi API inserite nell'app vengono conservate nel localStorage del browser. Non sono
+    protette come in un backend: usare una chiave dedicata e non configurarla su dispositivi
+    condivisi. Per un'app pubblica multiutente serve un backend/proxy con segreti lato server.
+  - Le funzioni AI online richiedono internet e dipendono da disponibilità, limiti e condizioni
+    del provider scelto. I motori locali richiedono hardware/browser compatibile e, per alcuni,
+    il download iniziale del modello.
+
+
+AGGIORNAMENTO VORTEX STUDY 13.0 — AURORA INTELLIGENCE
+  - Aggiunto il provider "AI protetta · server personale" compatibile con backend HTTPS.
+  - La chiave del provider resta sul server; l'app usa URL e token di accesso.
+  - Le richieste instradate dal motore condiviso includono un contesto didattico locale
+    essenziale ricavato dai dati recenti di lezioni, mappe, quiz e attività di studio.
+  - Aggiunto supporto immagini e test del backend.
+  - Inclusi worker.js e wrangler.toml per Cloudflare Workers.
+
+CONFIGURARE IL BACKEND AI PROTETTO (FACOLTATIVO)
+  1. Crea un progetto Cloudflare Workers e carica worker.js e wrangler.toml.
+  2. Imposta il segreto GEMINI_API_KEY con la chiave Google AI Studio.
+  3. Genera un token casuale lungo e impostalo come segreto VORTEX_ACCESS_TOKEN.
+  4. Modifica ALLOWED_ORIGIN in wrangler.toml con l'origine HTTPS esatta dell'app.
+  5. Pubblica il Worker (wrangler deploy) e verifica https://TUO-WORKER/health.
+  6. In Vortex Study > Motore AI scegli "AI protetta · server personale", inserisci
+     URL e token, quindi premi "Prova il motore".
+  7. Non condividere il token. Per un servizio multiutente aggiungi autenticazione
+     individuale, rate limiting e quote sul provider.
+
+NOTA
+  - Il backend è pronto come sorgente, ma non è pubblicato né attivato automaticamente:
+    servono account Cloudflare, segreti e dominio.
+  - Alcune funzioni legacy chiamano direttamente Gemini o altri provider; il nuovo proxy
+    viene usato dalle richieste instradate tramite il motore AI condiviso. La centralizzazione
+    totale di ogni chiamata legacy richiede un ulteriore refactoring.
+
+AGGIORNAMENTO VORTEX STUDY 15.0 — TUTOR DI STUDIO
+  Dal nodo "Tutor" della scheda lezione si apre lo studio guidato: spiega un concetto, fa una domanda e, se sbagli,
+  lo rispiega con parole più semplici; alla fine c'è una verifica che aggiorna "Migliore" e le flashcard da ripassare.
+  - Funziona anche senza AI e senza rete (domande tratte dalla lezione). Con l'AI prepara, una sola volta per lezione,
+    spiegazioni e domande migliori e le salva sul dispositivo.
+  - Aiuti rapidi: "Non ho capito", "Fammi un esempio", "Ripeti". Il campo di testo libero c'è solo in modalità Adulto;
+    in modalità Bambino resta solo il tocco e la lettura vocale.
+  - Il Prof. Leo della 13.0 resta dov'era (mappa e "Tutto"). Nessuna funzione eliminata.
+  - Per aggiornare dalla 14.0 sostituisci tutti i file (compreso vs/tutor.js): il service worker v15 cancella la cache v14.
+
+AGGIORNAMENTO VORTEX STUDY 14.0 — ORBITA
+  Un'unica app con una sola grafica ("Orbita", tema scuro e chiaro): la Modalità Bambini è ora un livello
+  più semplice della stessa interfaccia, non un'altra app.
+  - Nuova Home: continua dall'ultima lezione, ripasso in scadenza, scansiona un compito.
+  - Navigazione unica: barra in basso sul telefono, colonna a sinistra su tablet e computer; "Tutto" elenca ogni funzione.
+  - Scheda lezione: Leggi, Mappa, Flashcard, Matematica, Tutor e Verifica sono collegati alla stessa lezione.
+  - Livello Bambino/Adulto con codice: il passaggio a Adulto chiede il codice genitori se impostato (anche con tocco prolungato).
+  - Avvisi uno alla volta, mai sopra ai comandi della mappa o alla navigazione.
+  - Nessuna funzione della 13.0 è stata eliminata: i vecchi menu sono nascosti, non rimossi.
+  COME AGGIORNARE DALLA 13.0
+  1. Sostituisci TUTTI i file del sito (index.html, sw.js, manifest.webmanifest) e aggiungi la cartella vs/.
+  2. Apri l'app: i dati (lezioni, flashcard, progressi) restano; al primo avvio viene salvata una copia di sicurezza
+     ("vs_backup_pre14"). Se lo spazio non basta compare un avviso: scarica il backup da Esporta.
+  3. Il service worker v14 cancella da solo la cache v13. Se vedi ancora la vecchia grafica, chiudi e riapri l'app.
+
+
+AGGIORNAMENTO VORTEX STUDY 16.0 — ORBITA ESTESA
+  Le schermate interne della Modalità Bambini (casa, compagno, lezioni, ripasso, missioni, timer, movimento, calma,
+  negozio, area genitori) e le finestre della 13.0 (Esporta/Impostazioni, Progressi, Lezione, Libreria, Scanner,
+  Motore AI, Mappa da testo, modifiche) usano ora gli stessi colori, il carattere e le forme di Orbita, in tema scuro e chiaro.
+  - Nessuna funzione, pulsante o dato toccato: è solo un nuovo file di stile, vs/orbita-ext.css, caricato dopo gli altri.
+  - Le scelte dell'Area genitori (contrasto alto, carattere, grandezza testo, niente animazioni) continuano a funzionare.
+  - Per aggiornare dalla 15.0: sostituisci index.html e sw.js e aggiungi vs/orbita-ext.css (il service worker v16 cancella la cache v15).
+
+
+AGGIORNAMENTO VORTEX STUDY 17.0 — BACKEND PROTETTO E DIAGNOSTICA
+  Backend (worker.js, Cloudflare)
+  - Più provider con fallback automatico: Gemini, qualsiasi servizio compatibile OpenAI (OpenRouter, Groq, OpenAI...)
+    e Workers AI (gratuito, solo testo). Si usano solo quelli configurati, nell'ordine di PROVIDERS; se uno va in
+    timeout o risponde con errore si passa al successivo. Le foto vanno solo ai provider che le leggono.
+  - Sicurezza: token confrontato in tempo costante; più token per ruotarlo senza interruzioni ("nuovo,vecchio");
+    la chiave Gemini viaggia in un header e non più nell'URL; ALLOWED_ORIGIN accetta più origini; limite di richieste
+    al minuto per token+IP; limiti su dimensione, messaggi, immagini e lunghezza della risposta; gli errori dei provider
+    non possono mai contenere chiavi o token.
+  - /health è pubblico e minimo. /v1/diag (con token) mostra lo stato reale di ogni provider.
+  - Dopo l'aggiornamento: wrangler secret put OPENAI_API_KEY (facoltativo), poi wrangler deploy. Controlla wrangler.toml.
+  App
+  - Motore AI → "Diagnostica": controlla rete, server (raggiungibile, token, origine, provider vivi, sicurezza), chiave
+    Gemini rimasta nel browser e motori sul dispositivo; spiega la causa di ogni problema; "Copia rapporto" senza segreti.
+  - In modalità "AI protetta · server personale" le chiamate dirette a Gemini con una chiave salvata nel browser vengono
+    bloccate: tutto passa dal tuo server (la voce Gemini usa l'alternativa del dispositivo).
+  - Errori del server in italiano chiaro (token, origine, troppe richieste, tutti i provider falliti).
+NOTE ONESTE
+  - Il limite di richieste vive nella memoria di ogni istanza del Worker: ferma gli abusi banali, non è un contatore globale.
+  - ALLOWED_ORIGIN protegge dai browser, non da chi usa curl: la vera difesa è il token. Tienilo segreto e ruotalo se trapela.
+  - Il token dell'app resta nel browser (è il prezzo di un'app senza account): usa un token dedicato e revocalo se perdi un dispositivo.
+  - Non provato con provider veri: i test usano risposte simulate (vedi docs/test-report-v17.md).
+
+
+AGGIORNAMENTO VORTEX STUDY 18.0 — IMMAGINI SICURE, LEZIONI SENZA RIPETIZIONI, CONTROLLO FILE
+  Immagini per minori
+  - Ogni immagine di Wikipedia viene scartata se titolo, descrizione, categorie o nome del file indicano nudità, sesso,
+    violenza, morte, droghe. In Modalità Bambini il filtro è rigido (aggiunge stragi, genocidi, armi, orrore) e non si
+    può spegnere. In Adulto è "standard" (esplicito sempre bloccato). Le regole sono in un solo punto, in alto nel modulo
+    immagini di index.html (costante SAFE): puoi renderle più o meno severe.
+  - Anche i soggetti scelti dall'AI passano dal filtro e i prompt chiedono contenuti adatti ai minori.
+  - LIMITE: il filtro legge i testi (titolo, descrizione, categorie, nome file), non guarda i pixel. Una foto
+    scioccante con titolo innocuo può passare. Il pulsante "Cambia immagine" e quello per nasconderle restano.
+  Lezioni senza ripetizioni
+  - Per le lezioni NUOVE (e quelle arricchite): una frase già detta non torna in altri capitoli, aneddoti o curiosità;
+    termini, "da ricordare" e domande doppie vengono tolti; il titolo di un capitolo non ricopia l'inizio del suo
+    paragrafo; il riassunto non copia i capitoli (idee brevi o parole chiave). I prompt AI lo chiedono esplicitamente.
+  - Le lezioni già salvate non vengono modificate in silenzio.
+  Controllo file
+  - Se la grafica nuova (cartella vs/) non si carica, o i file sono di versioni diverse, compare un avviso con
+    "Ricarica pulita" (toglie la copia vecchia dal browser). La versione ora mostra v18.0 (prima restava ferma a v15.0).
+  Per aggiornare: sostituisci TUTTI i file, compresa la cartella vs/ (con vs/orbita-ext.css) e icons/.
+
+AGGIORNAMENTO VORTEX STUDY 18.1 — SCHEDA LEZIONE: "A MANO"
+  - Nella scheda di ogni lezione (modalità Adulto) c'è un nuovo pulsante "A mano": apre il riassunto o la mappa
+    scritti a penna già agganciati a QUELLA lezione (non alla prima della lista), valutati dal Tutor.
+  - Le azioni diventano 7 nelle lezioni di matematica: il cerchio è stato allargato/allungato per evitare sovrapposizioni.
+    Verificato da 360 a 1440 px (nessun pulsante sul centro, fuori schermo o sovrapposto).
+  - Versione mostrata: v18.1. Sostituisci TUTTI i file.
+  - Suite: 247 test, tutti passati (Chromium). Non provato: Safari, tocco su dispositivo reale, AI/Wikipedia reali.
+
+AGGIORNAMENTO VORTEX STUDY 18.2 — GLI ERRORI DEL QUIZ DIVENTANO FLASHCARD
+  - Quando sbagli una domanda della verifica (modalità Adulto), la domanda diventa una flashcard con la risposta giusta
+    e la spiegazione, collegata alla lezione, da ripassare subito. Se la carta esiste già, non si duplica: torna in
+    scatola 0 e il contatore "missed" aumenta. Le risposte giuste non creano nulla.
+  - LIMITE: nella Modalità Bambini il quiz non passa la domanda completa, quindi per ora non genera carte.
+    Verificato inviando l'evento del quiz, non cliccando le risposte a mano nell'interfaccia.
+  - Versione mostrata: v18.2. Sostituisci TUTTI i file.
+
+AGGIORNAMENTO VORTEX STUDY 18.3 — BAMBINI IN EVIDENZA, FERMA LA VOCE, DIAGNOSI FILE
+  - Home (Adulto): in alto a destra il pulsante "Bambini" passa subito alla Modalità Bambini (non serve più il menu Tutto).
+    Il ritorno ad Adulto resta protetto dal PIN, se impostato.
+  - Pulsante rosso "Ferma la voce": compare in ogni schermata (Adulto, Bambini, Tutor, finestre) finché qualcosa sta
+    leggendo ad alta voce; un tocco ferma la lettura.
+  - Nel quiz Bambini gli errori diventano flashcard come in Adulto (v18.2 solo Adulto).
+  - Avviso "grafica non aggiornata": ora prova a scaricare vs/design.css e scrive l'indirizzo e la risposta del server
+    (404 = file non caricato sul sito).
+  - Sostituisci TUTTI i file, comprese le cartelle vs/, icons/ e fonts/.
+
+AGGIORNAMENTO VORTEX STUDY 18.4 — MENO CAOS
+  - Scheda lezione: niente più cerchio con 6-7 pulsanti. Ora un elenco: "Leggi" in grande come azione principale,
+    poi Mappa, Flashcard, (Matematica), Tutor, Verifica, A mano, con una riga di stato a destra.
+  - Menu "Tutto": a sezioni (Studiare, Creare, Dati e impostazioni). Le voci già presenti nella barra in basso
+    (Scansiona, Studio, Lezioni, Tutor) sono in una voce chiusa "Scorciatoie". Nessuna funzione è stata tolta.
+  - Il messaggio per tornare ai Bambini ora indica il pulsante "Bambini" in Home.
+  - Versione mostrata: v18.4. Sostituisci TUTTI i file (vs/, icons/, fonts/).
+
+AGGIORNAMENTO VORTEX STUDY 18.5 — NIENTE PIN PER ADULTO, ICONE NUOVE
+  - Il passaggio Bambino → Adulto (lucchetto, pressione prolungata sulla mascotte, scorciatoie) ora è diretto: non
+    chiede più il codice. Il codice resta salvato e protegge ancora l'Area genitori. ATTENZIONE: un bambino può
+    quindi passare alla versione adulti da solo (Esporta, eliminazioni ecc.). Per riattivare il PIN: in vs/level.js
+    metti REQUIRE_PIN_FOR_ADULT = true.
+  - Icone dell'interfaccia ridisegnate in un'unica famiglia (tratto uniforme, riempimento tinto, dock più grande;
+    Tutor = robottino, Lezioni = libro aperto). Le emoji delle schermate Bambini e dei vecchi pannelli non sono cambiate.
+  - Nota: i font stanno in vs/fonts/ (dentro vs/), non in una cartella fonts/ a parte.
+  - Versione mostrata: v18.5. Sostituisci TUTTI i file.
+
+AGGIORNAMENTO VORTEX STUDY 18.6 — LA BARRA IN BASSO CAMBIA SEZIONE DAVVERO
+  - Correzione: toccando Home / Lezioni / Studio / Scansiona / Tutor / Tutto, le finestre della sezione precedente
+    si chiudono e la lettura vocale si ferma. Prima restavano impilate: da Studio, "Home" non mostrava la Home e
+    "Tutor" non cambiava nulla perché lo Studio restava sopra; il Tutor restava aperto sopra le altre schermate.
+  - Il messaggio "Versione completa…" compare solo quando si passa da Bambini ad Adulto (non a ogni avvio).
+  - Versione mostrata: v18.6. Sostituisci TUTTI i file.
+
+AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
+  - Correzione: nelle liste delle lezioni (Scansiona → ultime lezioni, Le mie lezioni, riepilogo) compariva
+    "Invalid Date" per le lezioni salvate senza data. Ora la data si mostra solo se esiste, altrimenti nulla.
+  - Versione mostrata: v18.7. Sostituisci TUTTI i file.

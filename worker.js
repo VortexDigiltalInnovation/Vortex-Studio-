@@ -1,0 +1,313 @@
+/**
+ * Vortex Study — backend AI protetto + sincronizzazione dei dati (Cloudflare Worker) · v18.8
+ *
+ * Endpoint
+ *   GET  /health              pubblico, minimo: { ok, service, version }
+ *   POST /v1/chat/completions autenticato: catena di provider con fallback
+ *   GET  /v1/diag             autenticato: stato di ogni provider (?ping=0 per non interrogarli)
+ *   GET  /v1/sync/<id>        autenticato: scarica lo stato cifrato { rev, updatedAt, data } (404 se vuoto)
+ *   PUT  /v1/sync/<id>        autenticato: { baseRev, data }; 409 se nel frattempo un altro dispositivo ha scritto
+ *   Il server vede solo dati CIFRATI dal browser (AES-GCM): non conosce lezioni né preferenze. Serve il binding D1 "DB".
+ *
+ * Segreti (wrangler secret put ...)
+ *   VORTEX_ACCESS_TOKEN   token dell'app; per ruotarlo metti due token separati da virgola, poi togli il vecchio
+ *   GEMINI_API_KEY        (opzionale) provider "gemini"
+ *   OPENAI_API_KEY        (opzionale) provider "openai": qualsiasi servizio compatibile OpenAI (OpenRouter, Groq, OpenAI, ...)
+ * Variabili (wrangler.toml)
+ *   ALLOWED_ORIGIN        origine HTTPS esatta dell'app; più origini separate da virgola. Con "*" o vuota il backend è APERTO a ogni sito.
+ *   PROVIDERS             ordine di preferenza, default "gemini,openai,workersai". Si usano solo quelli configurati.
+ *   GEMINI_MODEL, OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_VISION ("1" se il modello legge immagini), WORKERS_AI_MODEL
+ *   RATE_LIMIT_PER_MIN    richieste al minuto per token+IP (default 30; per isolate, quindi indicativo)
+ *   MAX_BODY_BYTES (default 8000000), UPSTREAM_TIMEOUT_MS (default 25000)
+ * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
+ * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
+ */
+export const VERSION = "18.8";
+const KNOWN = ["gemini", "openai", "workersai"];
+const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
+
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
+const originsOf = env => String(env.ALLOWED_ORIGIN || "*").split(",").map(s => s.trim()).filter(Boolean);
+const isOpen = env => originsOf(env).includes("*");
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const list = originsOf(env);
+  return {
+    "Access-Control-Allow-Origin": list.includes("*") ? "*" : (list.includes(origin) ? origin : "null"),
+    "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization",
+    "Access-Control-Expose-Headers": "X-Vortex-Provider,X-Request-Id,Retry-After",
+    "Vary": "Origin"
+  };
+}
+
+// Confronto in tempo costante: si confrontano gli hash SHA-256, quindi anche la lunghezza non trapela.
+async function sha(s) { return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))); }
+export async function matchToken(header, env) {
+  const m = /^Bearer (.+)$/.exec(header || "");
+  const tokens = String(env.VORTEX_ACCESS_TOKEN || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!m || !tokens.length) return -1;
+  const got = await sha(m[1]);
+  let found = -1;
+  for (let i = 0; i < tokens.length; i++) {
+    const exp = await sha(tokens[i]);
+    let diff = 0; for (let j = 0; j < 32; j++) diff |= got[j] ^ exp[j];
+    if (diff === 0 && found < 0) found = i;
+  }
+  return found;
+}
+
+// Limite di richieste (memoria dell'isolate: protegge da abusi banali, non è un contatore globale).
+const hits = new Map();
+export function rateLimit(key, limit, now = Date.now()) {
+  const arr = (hits.get(key) || []).filter(t => now - t < 60000);
+  if (arr.length >= limit) { hits.set(key, arr); return Math.max(1, Math.ceil((60000 - (now - arr[0])) / 1000)); }
+  arr.push(now); hits.set(key, arr);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some(t => now - t < 60000)) hits.delete(k);
+  return 0;
+}
+export const _resetRate = () => hits.clear();
+
+const secretsOf = env => [env.GEMINI_API_KEY, env.OPENAI_API_KEY, ...String(env.VORTEX_ACCESS_TOKEN || "").split(",")].map(s => String(s || "").trim()).filter(s => s.length > 5);
+const redact = (text, env) => secretsOf(env).reduce((t, s) => t.split(s).join("[segreto]"), String(text || "")).slice(0, 300);
+
+class UpstreamError extends Error { constructor(status, message) { super(message); this.status = status; } }
+
+function configured(env) {
+  const have = { gemini: !!env.GEMINI_API_KEY, openai: !!env.OPENAI_API_KEY, workersai: !!(env.AI && typeof env.AI.run === "function") };
+  const order = String(env.PROVIDERS || "gemini,openai,workersai").split(",").map(s => s.trim().toLowerCase()).filter(p => KNOWN.includes(p));
+  return { have, order: [...new Set(order)].filter(p => have[p]) };
+}
+const supportsImages = (p, env) => p === "gemini" || (p === "openai" && String(env.OPENAI_VISION || "") === "1");
+
+async function timedFetch(url, init, env) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), num(env.UPSTREAM_TIMEOUT_MS, 25000));
+  try { return await fetch(url, { ...init, signal: ctl.signal }); }
+  catch (e) { throw new UpstreamError(e && e.name === "AbortError" ? 504 : 502, e && e.name === "AbortError" ? "timeout del provider" : "provider non raggiungibile"); }
+  finally { clearTimeout(t); }
+}
+const partsOf = c => Array.isArray(c) ? c : [{ type: "text", text: String(c ?? "") }];
+const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
+
+async function callGemini(req, env) {
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const sys = req.messages.filter(m => m.role === "system").map(m => textOf(m.content)).join("\n\n");
+  const contents = req.messages.filter(m => m.role !== "system").map(m => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: partsOf(m.content).map(p => {
+      if (p.type === "image_url" && typeof p.image_url?.url === "string") {
+        const mm = p.image_url.url.match(/^data:([^;]+);base64,(.+)$/);
+        return mm ? { inlineData: { mimeType: mm[1], data: mm[2] } } : { text: "[immagine non valida]" };
+      }
+      return { text: p.text || "" };
+    })
+  }));
+  const generationConfig = { temperature: req.temperature, maxOutputTokens: req.maxTokens };
+  if (req.json) generationConfig.responseMimeType = "application/json";
+  const r = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents, generationConfig, ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}) })
+  }, env);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new UpstreamError(r.status, d?.error?.message || `Gemini (${r.status})`);
+  const text = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+  if (!text) throw new UpstreamError(502, "risposta vuota");
+  return { text, model };
+}
+
+async function callOpenAI(req, env) {
+  const base = String(env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const model = env.OPENAI_MODEL || "gpt-4o-mini";
+  const r = await timedFetch(base + "/chat/completions", {
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.OPENAI_API_KEY },
+    body: JSON.stringify({ model, messages: req.messages, temperature: req.temperature, max_tokens: req.maxTokens, ...(req.json ? { response_format: { type: "json_object" } } : {}) })
+  }, env);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new UpstreamError(r.status, d?.error?.message || `Provider OpenAI-compatibile (${r.status})`);
+  const text = d?.choices?.[0]?.message?.content || "";
+  if (!text) throw new UpstreamError(502, "risposta vuota");
+  return { text, model };
+}
+
+async function callWorkersAI(req, env) {
+  const model = env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+  const messages = req.messages.map(m => ({ role: m.role === "assistant" || m.role === "system" ? m.role : "user", content: textOf(m.content) }));
+  let d;
+  try { d = await env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens }); }
+  catch (e) { throw new UpstreamError(502, "Workers AI: " + (e && e.message || "errore")); }
+  const text = typeof d === "string" ? d : (d?.response || "");
+  if (!text) throw new UpstreamError(502, "risposta vuota");
+  return { text, model };
+}
+const CALL = { gemini: callGemini, openai: callOpenAI, workersai: callWorkersAI };
+
+// Prova i provider in ordine: passa al successivo su timeout, rete, 4xx/5xx del provider.
+export async function runChain(req, env) {
+  const { order } = configured(env);
+  const hasImages = req.images > 0;
+  const attempts = [];
+  for (const p of order) {
+    if (hasImages && !supportsImages(p, env)) { attempts.push({ provider: p, skipped: "non legge immagini" }); continue; }
+    const t0 = Date.now();
+    try { const out = await CALL[p](req, env); return { ...out, provider: p, attempts }; }
+    catch (e) { attempts.push({ provider: p, status: e.status || 500, ms: Date.now() - t0, error: redact(e.message, env) }); }
+  }
+  return { failed: true, attempts };
+}
+
+function parseRequest(body) {
+  const messages = Array.isArray(body?.messages) ? body.messages.filter(m => m && typeof m === "object") : [];
+  if (!messages.length) return { error: "Nessun messaggio" };
+  if (messages.length > MAX_MESSAGES) return { error: `Troppi messaggi (max ${MAX_MESSAGES})` };
+  let chars = 0, images = 0;
+  for (const m of messages) for (const p of partsOf(m.content)) { chars += String(p.text || "").length; if (p.type === "image_url") images++; }
+  if (chars > MAX_TEXT_CHARS) return { error: `Testo troppo lungo (max ${MAX_TEXT_CHARS} caratteri)` };
+  if (images > MAX_IMAGES) return { error: `Troppe immagini (max ${MAX_IMAGES})` };
+  const t = Number(body.temperature);
+  return { messages, images, json: body.response_format?.type === "json_object",
+    temperature: Number.isFinite(t) ? Math.min(1.5, Math.max(0, t)) : 0.35,
+    maxTokens: Math.min(MAX_OUT_TOKENS, num(body.max_tokens, MAX_OUT_TOKENS)) };
+}
+
+// ---------------------------------------------------------------------------
+// Sincronizzazione: un solo documento cifrato per "id" (hash del codice personale, calcolato dal browser).
+// D1 (SQLite) è coerente in lettura/scrittura, a differenza di KV: serve per non perdere modifiche tra dispositivi.
+// ---------------------------------------------------------------------------
+const MAX_SYNC_BYTES = 6000000, CHUNK = 800000;
+let schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS sync_doc (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, updated INTEGER NOT NULL, chunks INTEGER NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS sync_chunk (id TEXT NOT NULL, rev INTEGER NOT NULL, n INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (id, rev, n))")
+  ]);
+  schemaReady = true;
+}
+export const _resetSchema = () => { schemaReady = false; };
+const validSyncId = id => /^[a-f0-9]{32}$/.test(id);
+
+export async function syncGet(db, id) {
+  await ensureSchema(db);
+  const doc = await db.prepare("SELECT rev, updated, chunks FROM sync_doc WHERE id = ?").bind(id).first();
+  if (!doc) return null;
+  const { results } = await db.prepare("SELECT body FROM sync_chunk WHERE id = ? AND rev = ? ORDER BY n").bind(id, doc.rev).all();
+  if (results.length !== doc.chunks) return { corrupt: true };
+  return { rev: doc.rev, updatedAt: doc.updated, data: results.map(r => r.body).join("") };
+}
+
+// baseRev = revisione su cui il client ha costruito la modifica (0 = primo salvataggio). Se non coincide: conflitto.
+export async function syncPut(db, id, baseRev, data, now = Date.now()) {
+  await ensureSchema(db);
+  const pieces = []; for (let i = 0; i < data.length; i += CHUNK) pieces.push(data.slice(i, i + CHUNK));
+  if (!pieces.length) pieces.push("");
+  const rev = baseRev + 1;
+  const cur = await db.prepare("SELECT rev FROM sync_doc WHERE id = ?").bind(id).first();
+  if ((cur ? cur.rev : 0) !== baseRev) return { conflict: true, rev: cur ? cur.rev : 0 };
+  await db.batch(pieces.map((body, n) => db.prepare("INSERT OR REPLACE INTO sync_chunk (id, rev, n, body) VALUES (?, ?, ?, ?)").bind(id, rev, n, body)));
+  // Passaggio atomico: vale solo se nessun altro ha scritto nel frattempo.
+  const r = baseRev === 0
+    ? await db.prepare("INSERT INTO sync_doc (id, rev, updated, chunks) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING").bind(id, rev, now, pieces.length).run()
+    : await db.prepare("UPDATE sync_doc SET rev = ?, updated = ?, chunks = ? WHERE id = ? AND rev = ?").bind(rev, now, pieces.length, id, baseRev).run();
+  const changed = r && r.meta ? r.meta.changes : 0;
+  if (changed !== 1) {
+    await db.prepare("DELETE FROM sync_chunk WHERE id = ? AND rev = ?").bind(id, rev).run();
+    const now2 = await db.prepare("SELECT rev FROM sync_doc WHERE id = ?").bind(id).first();
+    return { conflict: true, rev: now2 ? now2.rev : 0 };
+  }
+  await db.prepare("DELETE FROM sync_chunk WHERE id = ? AND rev < ?").bind(id, rev).run();
+  return { ok: true, rev, updatedAt: now };
+}
+
+export default {
+  async fetch(request, env) {
+    const id = crypto.randomUUID().slice(0, 8);
+    const headers = { ...corsHeaders(request, env), "X-Request-Id": id };
+    const reply = (obj, status = 200, extra = {}) => Response.json(obj, { status, headers: { ...headers, ...extra } });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+    const origin = request.headers.get("Origin") || "";
+    if (origin && !isOpen(env) && !originsOf(env).includes(origin)) return reply({ error: { message: "Origine non autorizzata" } }, 403);
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health" && request.method === "GET") return reply({ ok: true, service: "Vortex Study AI", version: VERSION });
+
+    const syncM = /^\/v1\/sync\/([^/]+)$/.exec(url.pathname);
+    const isSync = !!syncM && (request.method === "GET" || request.method === "PUT");
+    const isChat = url.pathname === "/v1/chat/completions" && request.method === "POST";
+    const isDiag = url.pathname === "/v1/diag" && request.method === "GET";
+    if (!isChat && !isDiag && !isSync) return reply({ error: { message: "Endpoint non trovato" } }, 404);
+
+    const tokenIdx = await matchToken(request.headers.get("Authorization"), env);
+    if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
+    const limit = num(env.RATE_LIMIT_PER_MIN, 30);
+    const ip = request.headers.get("CF-Connecting-IP") || "?";
+    const wait = rateLimit(`${tokenIdx}|${ip}`, isDiag || isSync ? limit * 2 : limit);
+    if (wait) return reply({ error: { message: `Troppe richieste: riprova tra ${wait} secondi` } }, 429, { "Retry-After": String(wait) });
+
+
+    if (isSync) {
+      if (!env.DB || typeof env.DB.prepare !== "function") return reply({ error: { message: "Sincronizzazione non attiva sul server (manca il database D1 \"DB\")" } }, 503);
+      const sid = syncM[1];
+      if (!validSyncId(sid)) return reply({ error: { message: "Codice di sincronizzazione non valido" } }, 400);
+      try {
+        if (request.method === "GET") {
+          const doc = await syncGet(env.DB, sid);
+          if (!doc) return reply({ error: { message: "Nessun dato salvato" } }, 404);
+          if (doc.corrupt) return reply({ error: { message: "Dati sul server incompleti: riprova tra poco" } }, 503);
+          return reply(doc);
+        }
+        const declared2 = Number(request.headers.get("Content-Length") || 0);
+        if (declared2 > MAX_SYNC_BYTES + 1000) return reply({ error: { message: "Dati troppo grandi per la sincronizzazione" } }, 413);
+        const raw = await request.text();
+        if (raw.length > MAX_SYNC_BYTES + 1000) return reply({ error: { message: "Dati troppo grandi per la sincronizzazione" } }, 413);
+        let body; try { body = JSON.parse(raw); } catch { return reply({ error: { message: "Richiesta non valida (JSON)" } }, 400); }
+        if (!Number.isInteger(body.baseRev) || body.baseRev < 0 || typeof body.data !== "string") return reply({ error: { message: "Richiesta non valida" } }, 400);
+        if (body.data.length > MAX_SYNC_BYTES) return reply({ error: { message: "Dati troppo grandi per la sincronizzazione" } }, 413);
+        const out = await syncPut(env.DB, sid, body.baseRev, body.data);
+        if (out.conflict) return reply({ error: { message: "Un altro dispositivo ha salvato nel frattempo" }, rev: out.rev }, 409);
+        return reply(out);
+      } catch (e) { return reply({ error: { message: "Errore del database di sincronizzazione" } }, 500); }
+    }
+
+    const { have, order } = configured(env);
+
+    if (isDiag) {
+      const ping = url.searchParams.get("ping") !== "0";
+      const providers = [];
+      for (const p of KNOWN) {
+        const row = { provider: p, configured: have[p], inOrder: order.includes(p), images: have[p] && supportsImages(p, env) };
+        if (ping && have[p]) {
+          const t0 = Date.now();
+          try { await CALL[p]({ messages: [{ role: "user", content: "Rispondi solo: ok" }], temperature: 0, maxTokens: 8, json: false, images: 0 }, env); row.ok = true; }
+          catch (e) { row.ok = false; row.status = e.status || 500; row.error = redact(e.message, env); }
+          row.ms = Date.now() - t0;
+        }
+        providers.push(row);
+      }
+      return reply({ ok: true, version: VERSION, order, providers,
+        security: { originRestricted: !isOpen(env), tokens: String(env.VORTEX_ACCESS_TOKEN || "").split(",").filter(s => s.trim()).length, rateLimitPerMin: limit },
+        limits: { maxMessages: MAX_MESSAGES, maxTextChars: MAX_TEXT_CHARS, maxImages: MAX_IMAGES, maxBodyBytes: num(env.MAX_BODY_BYTES, 8000000) } });
+    }
+
+    if (!order.length) return reply({ error: { message: "Nessun provider AI configurato sul server" } }, 503);
+    const declared = Number(request.headers.get("Content-Length") || 0);
+    if (declared > num(env.MAX_BODY_BYTES, 8000000)) return reply({ error: { message: "Richiesta troppo grande" } }, 413);
+    let body;
+    try {
+      const raw = await request.text();
+      if (raw.length > num(env.MAX_BODY_BYTES, 8000000)) return reply({ error: { message: "Richiesta troppo grande" } }, 413);
+      body = JSON.parse(raw);
+    } catch { return reply({ error: { message: "Richiesta non valida (JSON)" } }, 400); }
+    const req = parseRequest(body);
+    if (req.error) return reply({ error: { message: req.error } }, 400);
+
+    const out = await runChain(req, env);
+    if (out.failed) {
+      const only = out.attempts.filter(a => !a.skipped);
+      const msg = only.length ? "Nessun provider ha risposto" : "Nessun provider adatto a questa richiesta (immagini?)";
+      return reply({ error: { message: msg, attempts: out.attempts } }, only.length ? 502 : 422);
+    }
+    return reply({ choices: [{ message: { role: "assistant", content: out.text } }], provider: out.provider, model: out.model, fallback: out.attempts.length > 0 ? out.attempts : undefined },
+      200, { "X-Vortex-Provider": out.provider });
+  }
+};

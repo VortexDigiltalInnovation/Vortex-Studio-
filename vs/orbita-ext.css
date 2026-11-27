@@ -1,0 +1,313 @@
+/* Vortex Study v16 — Orbita esteso: Modalità Bambini interna + finestre v13.
+   Solo sovrascritture di colori/forme: nessun elemento, funzione o id viene toccato.
+   Caricato DOPO tutti gli stili inline di index.html. Segue tema chiaro/scuro e le scelte
+   dell'area genitori (contrasto alto, carattere, scala, niente animazioni). */
+
+/* ===== 1. FINESTRE v13 (modal-*): stessi token delle variabili della v13, mappati su Orbita ===== */
+.modal-backdrop{
+  --bg-app:var(--vs-bg); --bg-surface:var(--vs-surface); --bg-subtle:var(--vs-surface-2);
+  --border:var(--vs-line); --border-strong:var(--vs-muted);
+  --text-main:var(--vs-text); --text-muted:var(--vs-muted); --text-light:var(--vs-muted);
+  --primary:var(--vs-accent-2); --primary-hover:var(--vs-accent-2);
+  --primary-soft:var(--vs-surface-2);
+  --danger:var(--vs-danger); --danger-soft:var(--vs-surface-2); --success:var(--vs-ok);
+  --radius-lg:var(--vs-radius); --radius-md:14px; --radius-sm:10px;
+  --shadow-lg:0 24px 70px rgba(0,0,0,.45);
+  font-family:var(--vs-font);
+}
+body .modal-backdrop{background:rgba(6,10,32,.62);backdrop-filter:blur(8px)}
+body .modal-backdrop .modal-card{
+  background:var(--vs-surface);color:var(--vs-text);border:0;
+  box-shadow:inset 0 0 0 1px var(--vs-line),var(--shadow-lg);font-family:var(--vs-font);
+}
+body .modal-backdrop .modal-header{background:var(--vs-surface);border-bottom:1px solid var(--vs-line);color:var(--vs-text)}
+body .modal-backdrop .modal-header h2{font-family:var(--vs-font-display);font-weight:700;font-size:15px;letter-spacing:.01em}
+body .modal-backdrop .modal-footer{background:var(--vs-surface-2);border-top:1px solid var(--vs-line)}
+body .modal-backdrop .modal-body{color:var(--vs-text)}
+body .modal-backdrop :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){
+  background:var(--vs-bg);color:var(--vs-text);border:1px solid var(--vs-line);border-radius:12px;font-family:var(--vs-font)}
+body .modal-backdrop :is(input,textarea)::placeholder{color:var(--vs-muted)}
+body .modal-backdrop :is(input,select,textarea):focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:1px}
+body .modal-backdrop :is(.btn,button).btn-primary,
+body .modal-backdrop .btn.primary{background:var(--vs-accent);color:var(--vs-on-accent);border-color:transparent}
+body .modal-backdrop :is(.btn,button):focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
+body .modal-backdrop .modal-header button[class*=close],body .modal-backdrop .modal-header .btn-icon{background:var(--vs-surface-2);color:var(--vs-text);border-color:transparent}
+/* riquadri chiari scritti inline nelle finestre (JS e HTML v13): diventano superfici Orbita, testo leggibile */
+body .modal-backdrop [style*="background:#fff"],
+body .modal-backdrop [style*="background: #fff"],
+body .modal-backdrop [style*="background:#f8fafc"],
+body .modal-backdrop [style*="background: #f8fafc"],
+body .modal-backdrop [style*="background:#f1f5f9"],
+body .modal-backdrop [style*="background: #f1f5f9"],
+body .modal-backdrop [style*="background:#e2e8f0"],
+body .modal-backdrop [style*="background: #e2e8f0"],
+body .modal-backdrop [style*="background:#ecfdf5"],
+body .modal-backdrop [style*="background: #ecfdf5"],
+body .modal-backdrop [style*="background:#fef2f2"],
+body .modal-backdrop [style*="background: #fef2f2"],
+body .modal-backdrop [style*="background:#fffbeb"],
+body .modal-backdrop [style*="background: #fffbeb"],
+body .modal-backdrop [style*="background:#f5f3ff"],
+body .modal-backdrop [style*="background: #f5f3ff"],
+body .modal-backdrop [style*="background:#f0fdfa"],
+body .modal-backdrop [style*="background: #f0fdfa"],
+body .modal-backdrop [style*="background:#fff7ed"],
+body .modal-backdrop [style*="background: #fff7ed"],
+body .modal-backdrop [style*="background:#ecfeff"],
+body .modal-backdrop [style*="background: #ecfeff"],
+body .modal-backdrop [style*="background:#fff9db"],
+body .modal-backdrop [style*="background: #fff9db"],
+body .modal-backdrop [style*="background:#fef3c7"],
+body .modal-backdrop [style*="background: #fef3c7"],
+body .modal-backdrop [style*="background:#faf8ff"],
+body .modal-backdrop [style*="background: #faf8ff"],
+body .modal-backdrop [style*="background:#faf6ef"],
+body .modal-backdrop [style*="background: #faf6ef"],
+body .modal-backdrop [style*="background:#f8f5ff"],
+body .modal-backdrop [style*="background: #f8f5ff"],
+body .modal-backdrop [style*="background:#eef2ff"],
+body .modal-backdrop [style*="background: #eef2ff"],
+body .modal-backdrop [style*="background:#ccfbf1"],
+body .modal-backdrop [style*="background: #ccfbf1"],
+body .modal-backdrop [style*="background:#fffdf8"],
+body .modal-backdrop [style*="background: #fffdf8"],
+body .modal-backdrop [style*="background:#fff4e6"],
+body .modal-backdrop [style*="background: #fff4e6"],
+body .modal-backdrop [style*="background:#ffedd5"],
+body .modal-backdrop [style*="background: #ffedd5"],
+body .modal-backdrop [style*="background:#fafaff"],
+body .modal-backdrop [style*="background: #fafaff"],
+body .modal-backdrop [style*="background:#f8faff"],
+body .modal-backdrop [style*="background: #f8faff"],
+body .modal-backdrop [style*="background:#f1edff"],
+body .modal-backdrop [style*="background: #f1edff"],
+body .modal-backdrop [style*="background:#ede9fe"],
+body .modal-backdrop [style*="background: #ede9fe"],
+body .modal-backdrop [style*="background:#e0e7ff"],
+body .modal-backdrop [style*="background: #e0e7ff"]{
+  background:var(--vs-surface-2)!important;border-color:var(--vs-line)!important;color:var(--vs-text)!important}
+body .modal-backdrop :is(label,h3,h4,b,strong)[style*="color:#"]{color:var(--vs-accent-ink)!important}
+body .modal-backdrop .hint-text,body .modal-backdrop small{color:var(--vs-muted)}
+
+/* stili scritti da JS: il browser li riscrive come rgb(...) */
+body .modal-backdrop [style*="background: rgb(255, 255, 255)"],
+body .modal-backdrop [style*="background: rgb(248, 250, 252)"],
+body .modal-backdrop [style*="background: rgb(241, 245, 249)"],
+body .modal-backdrop [style*="background: rgb(226, 232, 240)"],
+body .modal-backdrop [style*="background: rgb(236, 253, 245)"],
+body .modal-backdrop [style*="background: rgb(254, 242, 242)"],
+body .modal-backdrop [style*="background: rgb(255, 251, 235)"],
+body .modal-backdrop [style*="background: rgb(245, 243, 255)"],
+body .modal-backdrop [style*="background: rgb(240, 253, 250)"],
+body .modal-backdrop [style*="background: rgb(255, 247, 237)"],
+body .modal-backdrop [style*="background: rgb(236, 254, 255)"],
+body .modal-backdrop [style*="background: rgb(255, 249, 219)"],
+body .modal-backdrop [style*="background: rgb(254, 243, 199)"],
+body .modal-backdrop [style*="background: rgb(250, 248, 255)"],
+body .modal-backdrop [style*="background: rgb(250, 246, 239)"],
+body .modal-backdrop [style*="background: rgb(248, 245, 255)"],
+body .modal-backdrop [style*="background: rgb(238, 242, 255)"],
+body .modal-backdrop [style*="background: rgb(204, 251, 241)"],
+body .modal-backdrop [style*="background: rgb(255, 253, 248)"],
+body .modal-backdrop [style*="background: rgb(255, 244, 230)"],
+body .modal-backdrop [style*="background: rgb(255, 237, 213)"],
+body .modal-backdrop [style*="background: rgb(250, 250, 255)"],
+body .modal-backdrop [style*="background: rgb(248, 250, 255)"],
+body .modal-backdrop [style*="background: rgb(241, 237, 255)"],
+body .modal-backdrop [style*="background: rgb(237, 233, 254)"],
+body .modal-backdrop [style*="background: rgb(224, 231, 255)"],
+body .modal-backdrop [style*="background-color: rgb(255, 255, 255)"],
+body .modal-backdrop [style*="background-color: rgb(248, 250, 252)"],
+body .modal-backdrop [style*="background-color: rgb(241, 245, 249)"],
+body .modal-backdrop [style*="background-color: rgb(226, 232, 240)"],
+body .modal-backdrop [style*="background-color: rgb(236, 253, 245)"],
+body .modal-backdrop [style*="background-color: rgb(254, 242, 242)"],
+body .modal-backdrop [style*="background-color: rgb(255, 251, 235)"],
+body .modal-backdrop [style*="background-color: rgb(245, 243, 255)"],
+body .modal-backdrop [style*="background-color: rgb(240, 253, 250)"],
+body .modal-backdrop [style*="background-color: rgb(255, 247, 237)"],
+body .modal-backdrop [style*="background-color: rgb(236, 254, 255)"],
+body .modal-backdrop [style*="background-color: rgb(255, 249, 219)"],
+body .modal-backdrop [style*="background-color: rgb(254, 243, 199)"],
+body .modal-backdrop [style*="background-color: rgb(250, 248, 255)"],
+body .modal-backdrop [style*="background-color: rgb(250, 246, 239)"],
+body .modal-backdrop [style*="background-color: rgb(248, 245, 255)"],
+body .modal-backdrop [style*="background-color: rgb(238, 242, 255)"],
+body .modal-backdrop [style*="background-color: rgb(204, 251, 241)"],
+body .modal-backdrop [style*="background-color: rgb(255, 253, 248)"],
+body .modal-backdrop [style*="background-color: rgb(255, 244, 230)"],
+body .modal-backdrop [style*="background-color: rgb(255, 237, 213)"],
+body .modal-backdrop [style*="background-color: rgb(250, 250, 255)"],
+body .modal-backdrop [style*="background-color: rgb(248, 250, 255)"],
+body .modal-backdrop [style*="background-color: rgb(241, 237, 255)"],
+body .modal-backdrop [style*="background-color: rgb(237, 233, 254)"],
+body .modal-backdrop [style*="background-color: rgb(224, 231, 255)"],
+body #modal-export .modal-body>.form-group{
+  background:var(--vs-surface-2)!important;border-color:var(--vs-line)!important;color:var(--vs-text)!important}
+
+/* classi v13 con sfondi chiari scritti a mano */
+body .modal-backdrop .lesson-intro,
+body .modal-backdrop .fact-card.anec,
+body .modal-backdrop .fact-card.curio,
+body .modal-backdrop .fact-card.fromtext,
+body .modal-backdrop .scan-tips,
+body .modal-backdrop .scan-steps span.active,
+body .modal-backdrop .scan-drop.drag,
+body .modal-backdrop .scan-thumb,
+body .modal-backdrop .btn-hub,
+body .modal-backdrop .diary-item.overdue,
+body .modal-backdrop .diary-item.today,
+body .modal-backdrop .lib-unit,
+body .modal-backdrop .lib-unit-head,
+body .modal-backdrop .ledit-sec,
+body .modal-backdrop .ledit-sec-head .num,
+body .modal-backdrop .lesson-upgrade,
+body .modal-backdrop .av-card,
+body .modal-backdrop .av-btn.ghost,
+body .modal-backdrop .ml-formula,
+body .modal-backdrop .ml-step code,
+body .modal-backdrop .am-extra-note,
+body .modal-backdrop .lesson-source,
+body .modal-backdrop .lesson-tabs,
+body .modal-backdrop .hub-tabs,
+body .modal-backdrop .lesson-footer{
+  background:var(--vs-surface-2);color:var(--vs-text);border-color:var(--vs-line)}
+body .modal-backdrop :is(.lesson-tab,.hub-tab){color:var(--vs-muted)}
+body .modal-backdrop :is(.lesson-tab,.hub-tab).active{background:var(--vs-bg);color:var(--vs-accent-ink);box-shadow:inset 0 0 0 1px var(--vs-accent-ink)}
+body .modal-backdrop :is(.lesson-section h3,.lesson-section p,.lesson-section li,.lesson-intro,.fact-card,.ml-step){color:var(--vs-text)}
+body .modal-backdrop :is(.lesson-section p,.lesson-section ul){color:var(--vs-muted)}
+body .modal-backdrop .lesson-hero{font-family:var(--vs-font)}
+
+/* ===== 2. MODALITÀ BAMBINI: stessa palette Orbita, forme grandi ===== */
+body.kids-on #kids-app{
+  --k-bg:var(--vs-bg); --k-card:var(--vs-surface); --k-ink:var(--vs-text); --k-muted:var(--vs-muted); --k-line:var(--vs-line);
+  --k-accent:var(--vs-accent-2); --k-good:var(--vs-ok); --k-warm:var(--vs-gold); --k-calm:var(--vs-accent);
+  --k-accent-soft:rgba(139,124,255,.18); --k-good-soft:rgba(91,227,166,.16);
+  --k-warm-soft:rgba(255,200,61,.16); --k-calm-soft:rgba(61,214,245,.16);
+  --k-ink-on:var(--vs-on-accent);
+  background:var(--vs-bg);color:var(--vs-text);
+}
+:root[data-vs-theme="light"] body.kids-on #kids-app,
+body.kids-on #kids-app.vs-light{
+  --k-accent-soft:rgba(91,71,230,.12); --k-good-soft:rgba(10,127,88,.12);
+  --k-warm-soft:rgba(185,125,0,.14); --k-calm-soft:rgba(10,111,147,.12);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-vs-theme="dark"]) body.kids-on #kids-app{
+    --k-accent-soft:rgba(91,71,230,.12); --k-good-soft:rgba(10,127,88,.12);
+    --k-warm-soft:rgba(185,125,0,.14); --k-calm-soft:rgba(10,111,147,.12);
+  }
+}
+/* carattere: Atkinson (incluso offline) se l'area genitori non ne ha scelto un altro */
+body.kids-on #kids-app:not(.font-atkinson):not(.font-system){--k-font:var(--vs-font)}
+body #kids-app .k-title,body #kids-app .k-top-hello{font-family:var(--vs-font-display)}
+body #kids-app .k-title{font-size:1.3em;font-weight:700;letter-spacing:-.01em}
+/* contrasto alto dell'area genitori: bianco/nero puri, come prima */
+body #kids-app.contrast{--k-bg:#000;--k-card:#000;--k-ink:#fff;--k-muted:#fff;--k-line:#fff}
+body #kids-app.contrast .k-card,body #kids-app.contrast .k-tile{border:2px solid #fff!important}
+
+body #kids-app .k-top{background:var(--vs-surface);border-bottom:1px solid var(--vs-line)}
+body #kids-app .k-top-buddy{background:var(--k-accent-soft)}
+body #kids-app .k-stars{background:var(--k-warm-soft);border:1px solid var(--vs-gold);color:var(--vs-gold)}
+body #kids-app .k-icon-btn{background:var(--vs-surface-2);border:0;color:var(--vs-text)}
+body #kids-app .k-calm-btn{background:var(--k-calm-soft);color:var(--vs-accent-ink);border:1px solid var(--vs-accent-ink)}
+body #kids-app .k-card{background:var(--vs-surface);border:0;box-shadow:inset 0 0 0 1px var(--vs-line)}
+body #kids-app .k-back{color:var(--vs-accent-ink)}
+body #kids-app .k-btn{background:var(--vs-accent);color:var(--vs-on-accent);box-shadow:0 4px 0 rgba(0,0,0,.28)}
+body #kids-app .k-btn.good{background:var(--vs-ok);color:var(--vs-on-accent)}
+body #kids-app .k-btn.warm{background:var(--vs-gold);color:var(--vs-on-accent)}
+body #kids-app .k-btn.calm{background:var(--vs-accent);color:var(--vs-on-accent)}
+body #kids-app .k-btn.ghost{background:var(--vs-surface-2);color:var(--vs-text);border:0;box-shadow:0 4px 0 var(--vs-line)}
+body #kids-app .k-btn:focus-visible,body #kids-app .k-tile:focus-visible,body #kids-app .k-opt:focus-visible,body #kids-app .k-icon-btn:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
+body #kids-app .k-progress{background:var(--vs-surface-2)}
+body #kids-app .k-progress>div{background:linear-gradient(90deg,var(--vs-accent),var(--vs-accent-2))}
+body #kids-app .k-buddy-stage,body #kids-app [class*=k-buddy] .k-egg{background:radial-gradient(circle at 50% 60%,var(--vs-surface-2) 0%,var(--k-accent-soft) 70%)}
+body #kids-app .k-tile{background:var(--vs-surface);border-color:var(--vs-line);color:var(--vs-text)}
+body #kids-app .k-tile.suggest{border-color:var(--vs-accent-2);box-shadow:0 5px 0 var(--k-accent-soft);background:var(--k-accent-soft)}
+body #kids-app .k-ft-box.first{border-color:var(--vs-accent-2)}
+body #kids-app .k-ft-box.then{border-color:var(--vs-gold)}
+body #kids-app .k-dot{background:var(--vs-surface-2)}
+body #kids-app .k-dot.done{background:var(--vs-gold);box-shadow:0 0 0 2px var(--vs-gold) inset}
+body #kids-app .k-learn .l-text mark{background:linear-gradient(transparent 55%,rgba(255,200,61,.55) 55%);color:inherit}
+body #kids-app .k-learn.fun{border-color:var(--vs-gold)}
+body #kids-app .k-learn.word{border-color:var(--vs-ok)}
+body #kids-app .k-learn.word .w-term{color:var(--vs-ok)}
+body #kids-app .k-opt{background:var(--vs-surface);color:var(--vs-text);border-color:var(--vs-line)}
+body #kids-app .k-opt.right{border-color:var(--vs-ok);background:var(--k-good-soft);box-shadow:0 4px 0 var(--vs-ok)}
+body #kids-app .k-opt.try{border-color:var(--vs-gold);background:var(--k-warm-soft)}
+body #kids-app .k-feedback.good{background:var(--k-good-soft);color:var(--vs-ok)}
+body #kids-app .k-feedback.retry{background:var(--k-warm-soft);color:var(--vs-warn)}
+body #kids-app .k-combo{background:var(--k-warm-soft);color:var(--vs-gold)}
+body #kids-app .k-timer{border-color:var(--vs-surface);background:conic-gradient(var(--vs-accent) calc(var(--p,1)*360deg),var(--vs-surface-2) 0)}
+body #kids-app .k-timer::after{background:var(--vs-surface);box-shadow:0 0 0 4px var(--vs-accent)}
+body #kids-app .k-preset{background:var(--vs-surface-2);color:var(--vs-text);border-color:var(--vs-line)}
+body #kids-app .k-preset.active{background:var(--vs-accent);border-color:var(--vs-accent);color:var(--vs-on-accent)}
+body #kids-app .k-breath .b-label{color:var(--vs-accent-ink)}
+body #kids-app .k-thermo button{color:#06102e}
+body #kids-app .k-mission{background:var(--vs-surface)}
+body #kids-app .k-mission.done{background:var(--k-good-soft);border-color:var(--vs-ok)}
+body #kids-app .k-mission-head .mh-stars,body #kids-app .k-reward .r-cost{color:var(--vs-gold)}
+body #kids-app .k-step{background:var(--vs-surface-2);color:var(--vs-text)}
+body #kids-app .k-step .s-box{background:var(--vs-surface);border-color:var(--vs-muted)}
+body #kids-app .k-step.done .s-box{background:var(--vs-ok);border-color:var(--vs-ok);color:var(--vs-on-accent)}
+body #kids-app .k-step.next{box-shadow:0 0 0 3px var(--vs-accent-2) inset;background:var(--k-accent-soft)}
+body #kids-app .k-reward{background:var(--vs-surface)}
+body #kids-app .k-reward.pending{border-color:var(--vs-gold);background:var(--k-warm-soft)}
+body #kids-app .k-reward.approved{border-color:var(--vs-ok);background:var(--k-good-soft)}
+body #kids-app .k-color{border-color:var(--vs-surface)}
+body #kids-app .k-input,body #kids-app .k-set-row :is(select,input[type=number],input[type=text]){background:var(--vs-bg);color:var(--vs-text);border:2px solid var(--vs-line)}
+body #kids-app .k-tab{background:var(--vs-surface-2);color:var(--vs-text);border-color:transparent}
+body #kids-app .k-tab.active{background:var(--vs-accent);color:var(--vs-on-accent);border-color:var(--vs-accent)}
+body #kids-app .k-switch{background:var(--vs-muted)}
+body #kids-app .k-switch[aria-checked="true"],body #kids-app .k-switch.on{background:var(--vs-ok)}
+body #kids-app .k-report-grid div{background:var(--vs-surface-2)}
+body #kids-app .k-mini-bars i{background:var(--vs-accent)}
+body #kids-app .k-tip{background:var(--k-accent-soft)}
+body #kids-app .k-speak.on{color:var(--vs-on-accent)}
+/* "Aurora" della 12.4 (am-fx) rendeva bianche le carte lezione: stesse carte, ora Orbita */
+body.am-fx #kids-app .k-card{box-shadow:inset 0 0 0 1px var(--vs-line);border-color:transparent}
+body.am-fx #kids-app .k-card.k-learn{background:var(--vs-surface)}
+body.am-fx #kids-app .k-card.k-learn.fun{background:var(--k-warm-soft)}
+body.am-fx #kids-app .k-card.k-learn.word{background:var(--k-good-soft)}
+body #kids-app .am-fig img{background:#fff}
+
+/* Percorso Bambini nello Studio */
+body .modal-backdrop .am-kidcard{background:var(--vs-surface-2);border:1px solid var(--vs-line)}
+body .modal-backdrop .am-kidcard b{color:var(--vs-text)}
+body .modal-backdrop .am-kidcard small{color:var(--vs-muted)}
+body .modal-backdrop .am-kidcard .bar{background:var(--vs-bg)}
+
+/* v18.8: su telefono stretto le 4 schede dello Studio (Progressi, Ripasso, Pomodoro, Diario) stanno tutte in vista:
+   prima "Diario" era tagliato fuori e senza barra di scorrimento non si capiva che esistesse. */
+@media (max-width: 420px) {
+  body .modal-backdrop .hub-tabs { gap: 2px; padding-left: 8px; padding-right: 8px; }
+  body .modal-backdrop .hub-tabs .hub-tab { flex: 1 1 auto !important; padding: 0 6px !important; gap: 0; justify-content: center; font-size: 12.5px; }
+  body .modal-backdrop .hub-tabs .hub-tab .sh-ic { display: none; }
+}
+
+/* v18.8: barra in basso dei Bambini su telefono stretto: "Missioni" e "Ripasso" si toccavano (14px in celle da ~55px). */
+@media (max-width: 420px) {
+  body.vs-kid #vs-nav .vs-tab { font-size: 12.5px; padding: 4px 1px; letter-spacing: -.1px; }
+  body.vs-kid #vs-nav .vs-lock { width: 44px; min-width: 44px; }
+}
+
+/* v18.8: le finestre (Scansione, Lezioni, Studio…) finivano SOTTO la barra di navigazione: il pulsante "Prepara la lezione"
+   era coperto e non si poteva toccare. Ora la finestra occupa solo lo spazio sopra la barra (o a destra del menu laterale). */
+body.vs-shell .modal-backdrop { inset: 0 0 var(--vs-navbox) 0; }
+body.vs-shell .modal-backdrop .modal-card { max-height: 100%; }
+@media (min-width: 768px) {
+  body.vs-shell .modal-backdrop { inset: 0 0 0 var(--vs-rail); }
+}
+
+/* v18.8 Bambini: il saluto non viene più tagliato ("Buongio…") e "Torna alla casa" è alto almeno 44px, comodo per un dito piccolo. */
+body #kids-app .k-top-hello { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+@media (max-width: 420px) {   /* poco spazio: il saluto va su una riga tutta sua sotto i pulsanti, invece di restare a pezzi */
+  body #kids-app .k-top { flex-wrap: wrap; row-gap: 4px; }
+  body #kids-app .k-top-hello { order: 9; flex: 1 1 100%; }
+}
+body #kids-app .k-back { min-height: 44px; padding: 8px 12px 8px 0; }
+
+/* v18.8: numero di versione accanto al logo nella Home */
+.vs-vtag{flex:none;align-self:center;margin-left:-2px;min-height:28px;padding:0 9px;border:0;border-radius:999px;cursor:pointer;font:800 11px/1 var(--vs-font,inherit);letter-spacing:.02em;color:var(--vs-accent-ink,#4338ca);background:var(--vs-accent-soft,#eef2ff)}
+.vs-vtag:active{transform:scale(.95)}
+body.vs-kid .vs-vtag{display:none}

@@ -1,0 +1,638 @@
+/* Vortex Study v23 — modulo: Motore AI libero */
+// =====================================================================
+    // MODULO 15 — MOTORE AI LIBERO (senza chiavi)
+    // Instrada tutte le richieste "Gemini" dell'app verso un motore gratuito:
+    //  - AI integrata di Chrome (Gemini Nano, Prompt API, sul dispositivo)
+    //  - WebLLM (modelli aperti Qwen / Llama / Gemma eseguiti nel browser con WebGPU)
+    //  - Ollama (modelli aperti sul proprio computer)
+    //  - Pollinations Classic (AI nel cloud, gratis, senza account né chiave)
+    //  - Puter (grandi modelli, legge anche le foto, account Puter gratuito)
+    // Se il motore non risponde, l'app ricade sui motori locali già presenti.
+    // =====================================================================
+    (function () {
+      const CFG_KEY = 'algormind_ai_engine_v1';
+      const FREE = 'algormind-free-ai';
+      const $ = id => document.getElementById(id);
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const WEBLLM_MODELS = [
+        { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', n: 'Qwen 2.5 · 1.5B', size: 'circa 1 GB', note: 'Veloce, va bene su quasi tutti i PC' },
+        { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', n: 'Qwen 2.5 · 3B', size: 'circa 2 GB', note: 'Più preciso in italiano' },
+        { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', n: 'Llama 3.2 · 3B', size: 'circa 2 GB', note: 'Buon equilibrio' },
+        { id: 'gemma-2-2b-it-q4f16_1-MLC', n: 'Gemma 2 · 2B', size: 'circa 1,5 GB', note: 'Modello aperto di Google' }
+      ];
+      const cfg = Object.assign({ provider: 'auto', proxyUrl: '', proxyToken: '', webllmModel: WEBLLM_MODELS[0].id, webllmReady: false, ollamaUrl: 'http://localhost:11434', ollamaModel: 'llama3.2', ollamaOk: false, cloudOk: true, puterOn: false }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; } })());
+      const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch { } };
+      const realKey = () => { try { return (localStorage.getItem('algormind_gemini_key') || '').trim(); } catch { return ''; } };
+      let chromeState = 'unknown';   // available | downloadable | downloading | unavailable | no
+      let lastUsed = '';
+
+      // ---------------------------------------------------------------
+      // Scelta del motore
+      // ---------------------------------------------------------------
+      let forced = '';
+      // Esegue fn usando per forza un motore (es. 'cloud' per riscrivere le lezioni)
+      async function withProvider(p, fn) { const old = forced; forced = p; try { return await fn(); } finally { forced = old; } }
+      function freeProvider() {
+        if (forced) return forced;
+        const p = cfg.provider;
+        if (['chrome', 'webllm', 'ollama', 'cloud', 'puter', 'proxy'].includes(p)) return p;
+        if (p !== 'auto') return '';
+        if (cfg.puterOn) return 'puter';
+        if (cfg.ollamaOk) return 'ollama';
+        if (cfg.cloudOk !== false && navigator.onLine !== false) return 'cloud';
+        if (chromeState === 'available') return 'chrome';
+        if (cfg.webllmReady) return 'webllm';
+        return '';
+      }
+      // Quale motore userebbe adesso l'app ('gemini', 'puter', 'cloud', ... oppure '')
+      function provider() { const k = effectiveKey(); return !k ? '' : k === FREE ? freeProvider() : 'gemini'; }
+      // Può leggere direttamente una foto con qualità alta?
+      const canReadPhotos = () => ['gemini', 'puter', 'proxy'].includes(provider());
+      function effectiveKey() {
+        if (forced) return FREE;
+        const p = cfg.provider;
+        if (p === 'local') return '';
+        if (p === 'gemini') return realKey();
+        if (p === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? FREE : '';
+        if (p === 'auto' && realKey()) return realKey();
+        return freeProvider() ? FREE : '';
+      }
+      const NAMES = { chrome: 'AI di Chrome', webllm: 'WebLLM', ollama: 'Ollama', gemini: 'Gemini AI', cloud: 'AI gratuita online', puter: 'Puter AI' , proxy: 'AI protetta · server personale'};
+      function label(vision) {
+        const fp = effectiveKey() === FREE ? freeProvider() : 'gemini';
+        if (fp === 'gemini') return vision ? 'Gemini Vision' : 'Gemini AI';
+        if (fp === 'webllm') { const m = WEBLLM_MODELS.find(x => x.id === cfg.webllmModel); return 'WebLLM · ' + (m ? m.n : cfg.webllmModel); }
+        if (fp === 'ollama') return 'Ollama · ' + cfg.ollamaModel;
+        if (fp === 'puter') return vision ? 'Puter AI Vision' : 'Puter AI';
+        return NAMES[fp] || 'AI';
+      }
+
+      // ---------------------------------------------------------------
+      // AI integrata di Chrome (Prompt API / Gemini Nano)
+      // ---------------------------------------------------------------
+      const hasLM = () => typeof self.LanguageModel !== 'undefined';
+      function lmOpts(withImage, lang) {
+        const o = { expectedInputs: [{ type: 'text', languages: [lang] }], expectedOutputs: [{ type: 'text', languages: [lang] }] };
+        if (withImage) o.expectedInputs.push({ type: 'image' });
+        return o;
+      }
+      let chromeLang = 'it';
+      async function chromeCheck() {
+        if (!hasLM()) { chromeState = 'no'; return chromeState; }
+        try {
+          let a = await LanguageModel.availability(lmOpts(false, 'it'));
+          if (a === 'unavailable') { const b = await LanguageModel.availability(lmOpts(false, 'en')); if (b !== 'unavailable') { chromeLang = 'en'; a = b; } }
+          else chromeLang = 'it';
+          chromeState = a;
+        } catch { chromeState = 'unavailable'; }
+        return chromeState;
+      }
+      async function chromeSession(withImage, onProgress) {
+        const opts = Object.assign(lmOpts(withImage, chromeLang), {
+          initialPrompts: [{ role: 'system', content: 'Sei un insegnante italiano. Rispondi sempre e solo in italiano, in modo chiaro e corretto.' }],
+          monitor(m) { m.addEventListener('downloadprogress', e => onProgress && onProgress(e.loaded)); }
+        });
+        return LanguageModel.create(opts);
+      }
+      async function runChrome(req) {
+        const s = await chromeSession(req.images.length > 0, req.onProgress);
+        try {
+          let input = req.prompt + (req.json ? '\n\nRispondi SOLO con JSON valido, senza testo prima o dopo.' : '');
+          if (req.images.length) {
+            const content = [{ type: 'text', value: input }];
+            for (const im of req.images) content.push({ type: 'image', value: await b64ToBlob(im.data, im.mime) });
+            return await s.prompt([{ role: 'user', content }]);
+          }
+          return await s.prompt(input);
+        } finally { try { s.destroy(); } catch { } }
+      }
+      async function b64ToBlob(b64, mime) { const r = await fetch(`data:${mime};base64,${b64}`); return r.blob(); }
+
+      // ---------------------------------------------------------------
+      // WebLLM (modelli aperti nel browser)
+      // ---------------------------------------------------------------
+      let webllm = null, engine = null, engineModel = '', loading = null;
+      async function loadWebLLM(onProgress) {
+        if (!navigator.gpu) throw new Error('Questo browser non supporta WebGPU (serve Chrome o Edge aggiornati su computer)');
+        if (engine && engineModel === cfg.webllmModel) return engine;
+        if (loading) return loading;
+        loading = (async () => {
+          webllm = webllm || await import('https://esm.run/@mlc-ai/web-llm');
+          const list = (webllm.prebuiltAppConfig && webllm.prebuiltAppConfig.model_list || []).map(m => m.model_id);
+          let id = cfg.webllmModel;
+          if (list.length && !list.includes(id)) {
+            id = list.find(x => /Qwen2\.5-1\.5B-Instruct-q4f16/i.test(x)) || list.find(x => /Instruct.*q4f16/i.test(x)) || list[0];
+            cfg.webllmModel = id; save();
+          }
+          if (engine) { await engine.reload(id); }
+          else engine = await webllm.CreateMLCEngine(id, { initProgressCallback: p => onProgress && onProgress(p.progress, p.text) });
+          engineModel = id; cfg.webllmReady = true; save();
+          return engine;
+        })();
+        try { return await loading; } finally { loading = null; }
+      }
+      async function runWebLLM(req) {
+        if (req.images.length) throw new Error('WebLLM non legge le immagini: uso l\'OCR integrato');
+        const e = await loadWebLLM(req.onProgress);
+        const messages = [
+          { role: 'system', content: 'Sei un insegnante italiano. Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido.' : '') },
+          { role: 'user', content: req.prompt }
+        ];
+        const base = { messages, temperature: req.temperature ?? 0.4, max_tokens: req.json ? 3000 : 700 };
+        let r;
+        try { r = await e.chat.completions.create(req.json ? { ...base, response_format: { type: 'json_object' } } : base); }
+        catch (err) { if (!req.json) throw err; r = await e.chat.completions.create(base); }
+        return r.choices?.[0]?.message?.content || '';
+      }
+
+      // ---------------------------------------------------------------
+      // Ollama (sul computer di casa)
+      // ---------------------------------------------------------------
+      async function runOllama(req) {
+        const url = cfg.ollamaUrl.replace(/\/+$/, '') + '/api/chat';
+        const msg = { role: 'user', content: req.prompt };
+        if (req.images.length) msg.images = req.images.map(i => i.data);
+        const res = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: cfg.ollamaModel, stream: false, format: req.json ? 'json' : undefined, options: { temperature: req.temperature ?? 0.4 }, messages: [{ role: 'system', content: 'Rispondi sempre in italiano.' }, msg] })
+        });
+        if (!res.ok) throw new Error('Ollama ha risposto con errore ' + res.status);
+        const d = await res.json();
+        return d?.message?.content || '';
+      }
+
+
+      // ---------------------------------------------------------------
+      // Backend AI protetto (endpoint compatibile OpenAI)
+      // Le chiavi del provider restano sul server, mai nel browser.
+      // ---------------------------------------------------------------
+      function studyMemoryContext() {
+        const lines = [];
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i) || '';
+            if (!/(lesson|lezion|quiz|flash|study|map|diary|compit)/i.test(key)) continue;
+            let value;
+            try { value = JSON.parse(localStorage.getItem(key) || 'null'); } catch { continue; }
+            const seen = new Set();
+            const walk = (v, depth = 0) => {
+              if (!v || depth > 4 || lines.join('').length > 2600) return;
+              if (typeof v === 'string') {
+                const s = v.replace(/\s+/g, ' ').trim();
+                if (s.length > 3 && s.length < 180 && !seen.has(s)) { seen.add(s); lines.push(s); }
+              } else if (Array.isArray(v)) v.slice(-12).forEach(x => walk(x, depth + 1));
+              else if (typeof v === 'object') {
+                Object.entries(v).slice(0, 18).forEach(([k, x]) => {
+                  if (/password|token|secret|key|email|phone|address/i.test(k)) return;
+                  if (typeof x === 'string' && /(title|topic|subject|argoment|materia|question|error|weak|difficult|name)/i.test(k)) walk(x, depth + 1);
+                  else if (typeof x === 'object') walk(x, depth + 1);
+                });
+              }
+            };
+            walk(value);
+            if (lines.length > 28) break;
+          }
+        } catch {}
+        return lines.slice(0, 28).join(' · ').slice(0, 2600);
+      }
+      let lastProxy = null, blockedDirect = 0;
+      async function proxyFetch(url, init) {
+        try { return await nativeFetch(url, init); }
+        catch (e) { throw new Error('Server non raggiungibile: controlla indirizzo e connessione, e che l’origine dell’app (' + location.origin + ') sia autorizzata sul server (CORS).'); }
+      }
+      function proxyErr(status, data) {
+        const m = data && data.error && data.error.message;
+        if (status === 401) return 'Token di accesso non valido: controllalo nel Motore AI.';
+        if (status === 403) return 'Il server rifiuta questa origine (' + location.origin + '): aggiungila in ALLOWED_ORIGIN.';
+        if (status === 429) return m || 'Troppe richieste al server: riprova tra poco.';
+        if (status === 413) return 'La richiesta è troppo grande per il server.';
+        if (status === 422) return 'Nessun provider del server può leggere le immagini: uso l’OCR integrato.';
+        if (status === 502 && data && data.error && data.error.attempts) return 'Tutti i provider del server hanno fallito (' + data.error.attempts.map(a => a.provider + ' ' + (a.status || a.skipped)).join(', ') + ').';
+        return m || `Backend AI non disponibile (${status})`;
+      }
+      async function runProxy(req) {
+        const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
+        if (!/^https:\/\//i.test(base)) throw new Error('Configura l’URL HTTPS del backend AI nel Motore AI.');
+        if (!cfg.proxyToken) throw new Error('Inserisci il token di accesso del backend AI.');
+        const memory = studyMemoryContext();
+        const system = 'Sei il tutor didattico di Vortex Study. Rispondi in italiano, con spiegazioni chiare e adatte al livello dello studente. Non inventare dati. Se il contesto non basta, fai una domanda. ' +
+          (memory ? 'Memoria didattica locale recente (può essere incompleta; usala solo se pertinente): ' + memory : 'Non è disponibile memoria didattica precedente.') +
+          (req.json ? ' Restituisci esclusivamente JSON valido.' : '');
+        const userContent = req.images && req.images.length
+          ? [{ type: 'text', text: req.prompt || 'Analizza questa immagine per aiutare nello studio.' },
+             ...req.images.map(im => ({ type: 'image_url', image_url: { url: `data:${im.mime || 'image/jpeg'};base64,${im.data}` } }))]
+          : (req.prompt || '');
+        const response = await proxyFetch(base + '/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.proxyToken },
+          body: JSON.stringify({
+            model: 'vortex-study',
+            messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+            temperature: req.temperature ?? 0.35,
+            ...(req.json ? { response_format: { type: 'json_object' } } : {})
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) { lastProxy = { ok: false, status: response.status, at: Date.now() }; throw new Error(proxyErr(response.status, data)); }
+        lastProxy = { ok: true, provider: data.provider || response.headers.get('X-Vortex-Provider') || '?', fallback: Array.isArray(data.fallback) ? data.fallback.length : 0, at: Date.now() };
+        return data?.choices?.[0]?.message?.content || '';
+      }
+
+      // ---------------------------------------------------------------
+      // Pollinations Classic: gratis, senza account; 1 richiesta ogni ~45 s per rete
+      // ---------------------------------------------------------------
+      let cloudLast = 0, cloudQueue = Promise.resolve();
+      const CLOUD_GAP = 46000;
+      function runCloud(req) {
+        if (req.images.length) return Promise.reject(new Error('L\'AI gratuita online non legge le foto: uso l\'OCR integrato'));
+        const job = cloudQueue.then(async () => {
+          const wait = cloudLast + CLOUD_GAP - Date.now();
+          if (wait > 0) { try { VSApp.toast(`L'AI gratuita è in coda: pronta tra ${Math.ceil(wait / 1000)} secondi…`); } catch { } await new Promise(r => setTimeout(r, wait)); }
+          const body = {
+            model: 'openai-fast',
+            messages: [
+              { role: 'system', content: 'Sei un insegnante italiano esperto e preciso. Rispondi sempre in italiano corretto. Non inventare fatti: usa solo informazioni vere e verificabili.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo.' : '') },
+              { role: 'user', content: req.prompt }
+            ],
+            temperature: req.temperature ?? 0.4,
+            referrer: 'algormind-studio'
+          };
+          if (req.json) body.response_format = { type: 'json_object' };
+          let res;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            cloudLast = Date.now();
+            res = await nativeFetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (res.ok) break;
+            if (res.status === 400 && body.response_format) { delete body.response_format; continue; }
+            if (res.status === 429 || res.status === 402) { await new Promise(r => setTimeout(r, CLOUD_GAP)); continue; }
+            break;
+          }
+          if (!res.ok) throw new Error('AI gratuita online non disponibile (' + res.status + ')');
+          const d = await res.json();
+          return d?.choices?.[0]?.message?.content || '';
+        });
+        cloudQueue = job.catch(() => { });
+        return job;
+      }
+
+      // ---------------------------------------------------------------
+      // Puter: grandi modelli (anche con foto), account Puter gratuito
+      // ---------------------------------------------------------------
+      let puterLoading = null;
+      function loadPuter() {
+        if (window.puter && window.puter.ai) return Promise.resolve(window.puter);
+        if (puterLoading) return puterLoading;
+        puterLoading = new Promise((res, rej) => {
+          const sc = document.createElement('script'); sc.src = 'https://js.puter.com/v2/';
+          sc.onload = () => res(window.puter); sc.onerror = () => { puterLoading = null; rej(new Error('Impossibile caricare Puter (serve connessione)')); };
+          document.head.appendChild(sc);
+        });
+        return puterLoading;
+      }
+      function puterText(r) {
+        if (typeof r === 'string') return r;
+        const c = r?.message?.content;
+        if (typeof c === 'string') return c;
+        if (Array.isArray(c)) return c.map(x => x.text || '').join('');
+        return r?.text || String(r || '');
+      }
+      async function runPuter(req) {
+        const P = await loadPuter();
+        if (P.auth && P.auth.isSignedIn && !P.auth.isSignedIn()) throw new Error('Collega Puter dal pannello Motore AI');
+        const sys = 'Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo.' : '');
+        const opts = { temperature: req.temperature ?? 0.4 };
+        if (!req.images.length) return puterText(await P.ai.chat(sys + '\n\n' + req.prompt, false, opts));
+        // Una foto alla volta (più affidabile), poi unisco i testi
+        const parts = [];
+        for (let i = 0; i < req.images.length; i++) {
+          const im = req.images[i];
+          const blob = await b64ToBlob(im.data, im.mime);
+          const file = new File([blob], `pagina-${i + 1}.jpg`, { type: im.mime });
+          parts.push(puterText(await P.ai.chat(sys + '\n\n' + req.prompt, file, false, opts)));
+        }
+        return parts.join('\n\n');
+      }
+      // Il popup di accesso si apre solo se signIn() parte DIRETTAMENTE dal tocco: niente "await" prima.
+      function puterSignIn() {
+        const P = window.puter;
+        if (!P || !P.auth) return Promise.reject({ error: 'not_loaded' });
+        const done = () => { cfg.puterOn = true; if (cfg.provider !== 'auto') cfg.provider = 'puter'; save(); };
+        try { if (P.auth.isSignedIn && P.auth.isSignedIn()) { done(); return Promise.resolve(); } } catch { }
+        return Promise.resolve(P.auth.signIn({ attempt_temp_user_creation: true })).then(done);
+      }
+      function puterErrorText(e) {
+        const c = e && (e.error || e.code);
+        if (location.protocol === 'file:') return 'Puter non funziona se la pagina è aperta come file: pubblicala su un indirizzo https (per esempio GitHub Pages) e riprova';
+        if (c === 'popup_blocked') return 'Il browser ha bloccato la finestra di accesso: consenti i popup per questo sito e riprova. Da app installata a volte non si apre: prova dal browser';
+        if (c === 'auth_window_closed') return 'Hai chiuso la finestra prima di finire: riprova e completa l’accesso (a volte c’è una verifica "non sono un robot")';
+        if (c === 'not_available_in_app') return 'Puter non è disponibile in questa modalità';
+        return 'Accesso a Puter non completato' + (e && (e.message || e.msg) ? ': ' + (e.message || e.msg) : (c ? ' (' + c + ')' : ''));
+      }
+      // ---------------------------------------------------------------
+      // Pulizia della risposta JSON dei modelli piccoli
+      // ---------------------------------------------------------------
+      let jsonrepairFn = null;
+      async function cleanJson(t) {
+        let s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+        const a = s.indexOf('{'), b = s.lastIndexOf('}');
+        if (a >= 0 && b > a) s = s.slice(a, b + 1); else if (a >= 0) s = s.slice(a);
+        try { JSON.parse(s); return s; } catch { }
+        const fixed = s.replace(/,\s*([}\]])/g, '$1');
+        try { JSON.parse(fixed); return fixed; } catch { }
+        // Riparazione robusta (virgolette non chiuse, virgole mancanti, testo troncato)
+        try {
+          if (!jsonrepairFn) jsonrepairFn = (await import('https://esm.sh/jsonrepair@3')).jsonrepair;
+          const r = jsonrepairFn(s); JSON.parse(r); return r;
+        } catch (e) { console.warn('JSON non riparabile', e); }
+        throw new Error('Risposta AI non in formato JSON');
+      }
+
+      // ---------------------------------------------------------------
+      // Richiesta generica (usata dall'intercettore e dal pannello)
+      // ---------------------------------------------------------------
+      let busyToast = 0;
+      async function generate(req, provider = freeProvider()) {
+        req.images = req.images || [];
+        if (!provider) throw new Error('Nessun motore AI libero pronto');
+        if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch { } }
+        let out;
+        if (provider === 'chrome') out = await runChrome(req);
+        else if (provider === 'webllm') out = await runWebLLM(req);
+        else if (provider === 'ollama') out = await runOllama(req);
+        else if (provider === 'cloud') out = await runCloud(req);
+        else if (provider === 'puter') out = await runPuter(req);
+        else if (provider === 'proxy') out = await runProxy(req);
+        else throw new Error('Motore sconosciuto');
+        lastUsed = provider; window.__aiRaw = out;
+        return req.json ? await cleanJson(out) : String(out || '').trim();
+      }
+
+      // Intercetta le chiamate a Gemini fatte con il "gettone" del motore libero
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (cfg.provider === 'proxy' && url.includes('generativelanguage.googleapis.com') && !url.includes('key=' + FREE)) {
+          blockedDirect++; console.warn('Modalità server protetto: chiamata diretta a Gemini bloccata');
+          return new Response(JSON.stringify({ error: { message: 'Bloccata: in modalità server protetto le chiamate AI passano solo dal tuo server' } }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (!url.includes('generativelanguage.googleapis.com') || !url.includes('key=' + FREE)) return nativeFetch(input, init);
+        try {
+          const body = JSON.parse((init && init.body) || '{}');
+          const texts = [], images = [];
+          (body.contents || []).forEach(c => (c.parts || []).forEach(p => {
+            if (p.text) texts.push(p.text);
+            const d = p.inline_data || p.inlineData;
+            if (d) images.push({ mime: d.mime_type || d.mimeType || 'image/jpeg', data: d.data });
+          }));
+          const gc = body.generationConfig || {};
+          const text = await generate({ prompt: texts.join('\n\n'), images, json: gc.responseMimeType === 'application/json', temperature: gc.temperature });
+          if (!text) throw new Error('Risposta vuota');
+          return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        } catch (e) {
+          console.warn('Motore AI libero:', e);
+          return new Response(JSON.stringify({ error: { message: 'AI libera non disponibile (' + (e.message || e) + ')' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+        }
+      };
+
+      // ---------------------------------------------------------------
+      // Pannello "Motore AI"
+      // ---------------------------------------------------------------
+      const OPTIONS = [
+        { k: 'auto', t: 'Automatico', d: 'Usa il motore migliore disponibile: chiave Gemini, Puter, AI gratuita online, poi i motori sul dispositivo, infine quello offline.', tag: 'Consigliato' },
+        { k: 'cloud', t: 'AI gratuita online (Pollinations)', d: 'Funziona subito su telefono, tablet e PC: nessun account, nessuna chiave. Scrive lezioni vere dal testo del libro. Al massimo una richiesta ogni 45 secondi.', tag: 'Gratis · subito' },
+        { k: 'puter', t: 'Puter AI', d: 'Grandi modelli che leggono anche la foto del libro, molto meglio dell\'OCR. Basta un account Puter gratuito (anche temporaneo, creato in un clic).', tag: 'Gratis · migliore' },
+        { k: 'chrome', t: 'AI integrata di Chrome', d: 'Gemini Nano gira sul dispositivo, gratis e senza chiave. Legge anche le foto. Serve Chrome 148 o successivo su computer.', tag: 'Gratis · privato' },
+        { k: 'webllm', t: 'AI nel browser (WebLLM)', d: 'Modelli aperti (Qwen, Llama, Gemma) scaricati una volta e poi usati anche offline. Serve WebGPU.', tag: 'Gratis · privato' },
+        { k: 'ollama', t: 'Ollama sul computer', d: 'Usa un modello installato sul tuo PC con Ollama. Ideale per una rete di casa o di classe.', tag: 'Gratis · locale' },
+        { k: 'proxy', t: 'AI protetta · server personale', d: 'Consigliata per uso continuativo: le chiavi del provider restano sul server, con memoria didattica condivisa tra gli strumenti.', tag: 'Sicura · avanzata' },
+        { k: 'gemini', t: 'Gemini con chiave', d: 'Il più potente: usa la tua chiave API di Google AI Studio.', tag: 'Chiave' },
+        { k: 'local', t: 'Nessuna AI', d: 'Solo motori locali dell\'app: OCR Tesseract, lezioni e mappe offline.', tag: 'Offline' }
+      ];
+      function statusOf(k) {
+        if (k === 'auto') { const fp = realKey() ? 'gemini' : freeProvider(); return fp ? ['ok', 'Ora usa: ' + (NAMES[fp] || fp)] : ['off', 'Ora usa: motore offline']; }
+        if (k === 'chrome') return ({ available: ['ok', 'Pronta'], downloadable: ['warn', 'Da scaricare (una volta sola)'], downloading: ['warn', 'Download in corso'], unavailable: ['off', 'Non disponibile su questo dispositivo'], no: ['off', 'Non supportata da questo browser'], unknown: ['warn', 'Verifica in corso'] })[chromeState] || ['off', '—'];
+        if (k === 'webllm') return !navigator.gpu ? ['off', 'WebGPU non disponibile'] : cfg.webllmReady ? ['ok', 'Modello scaricato'] : ['warn', 'Da scaricare'];
+        if (k === 'ollama') return cfg.ollamaOk ? ['ok', 'Collegato'] : ['warn', 'Da collegare'];
+        if (k === 'gemini') return realKey() ? ['ok', 'Chiave salvata'] : ['off', 'Nessuna chiave'];
+        if (k === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? ['ok', 'Backend configurato'] : ['warn', 'Richiede configurazione server'];
+        if (k === 'cloud') return navigator.onLine === false ? ['off', 'Serve internet'] : cfg.cloudOk === false ? ['off', 'Disattivata in automatico'] : ['ok', 'Pronta, senza configurazione'];
+        if (k === 'puter') return cfg.puterOn ? ['ok', 'Account collegato'] : ['warn', 'Da collegare (un clic)'];
+        return ['ok', 'Sempre disponibile'];
+      }
+      function render() {
+        const body = $('aieng-body');
+        let h = `<p class="hint-text" style="margin:0 0 12px;">Scegli quale intelligenza artificiale usa Vortex Study per lezioni, mappe, Tutor e interrogazioni. Chrome, WebLLM e Ollama lavorano sul dispositivo; Pollinations e Puter ricevono solo il testo o la foto della pagina del libro, mai nomi o dati del bambino.</p><div class="aieng-list">`;
+        OPTIONS.forEach(o => {
+          const [st, txt] = statusOf(o.k);
+          h += `<label class="aieng-opt ${cfg.provider === o.k ? 'sel' : ''}"><input type="radio" name="aieng" value="${o.k}" ${cfg.provider === o.k ? 'checked' : ''}/>
+            <div class="ao-main"><div class="ao-head"><b>${o.t}</b><span class="ao-tag">${o.tag}</span></div><span class="ao-desc">${o.d}</span><span class="ao-st ${st}">● ${esc(txt)}</span></div></label>`;
+        });
+        h += `</div>`;
+        const p = cfg.provider;
+        if (p === 'chrome' || (p === 'auto' && chromeState === 'downloadable')) {
+          h += `<div class="aieng-box"><b>AI integrata di Chrome</b>
+            <p class="hint-text">${chromeState === 'no' ? 'Questo browser non ha l\'AI integrata. Usa Chrome 148 o successivo su Windows, macOS, Linux o Chromebook Plus, oppure scegli WebLLM.' : chromeState === 'unavailable' ? 'Il dispositivo non soddisfa i requisiti (memoria o spazio). Prova WebLLM o Ollama.' : chromeState === 'available' ? 'Pronta all\'uso.' : 'Il modello viene scaricato da Chrome una volta sola.'}</p>
+            ${chromeState === 'downloadable' || chromeState === 'downloading' ? `<button class="btn btn-primary" id="aieng-chrome-dl">Scarica l'AI di Chrome</button>` : ''}</div>`;
+        }
+        if (p === 'webllm' || (p === 'auto' && !cfg.webllmReady && chromeState !== 'available' && navigator.gpu)) {
+          h += `<div class="aieng-box"><b>Modello WebLLM</b>
+            <select id="aieng-model" class="form-control" style="margin:8px 0;">${WEBLLM_MODELS.map(m => `<option value="${m.id}" ${cfg.webllmModel === m.id ? 'selected' : ''}>${m.n} · ${m.size} · ${m.note}</option>`).join('')}</select>
+            <button class="btn btn-primary" id="aieng-webllm-dl" ${navigator.gpu ? '' : 'disabled'}>${cfg.webllmReady ? 'Carica il modello' : 'Scarica il modello'}</button>
+            <p class="hint-text" style="margin-top:6px;">${navigator.gpu ? 'Il download avviene una volta sola e resta nella cache del browser. Meglio con il Wi-Fi.' : 'WebGPU non è disponibile: serve Chrome o Edge aggiornati su computer.'}</p></div>`;
+        }
+        if (p === 'ollama') {
+          h += `<div class="aieng-box"><b>Collegamento a Ollama</b>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;"><input class="form-control" id="aieng-ourl" value="${esc(cfg.ollamaUrl)}" placeholder="http://localhost:11434"/><input class="form-control" id="aieng-omodel" value="${esc(cfg.ollamaModel)}" placeholder="llama3.2"/></div>
+            <p class="hint-text">Installa Ollama, scarica un modello (es. <code>ollama pull llama3.2</code>, o <code>gemma3</code> per leggere anche le foto) e avvialo permettendo l'accesso dal browser: <code>OLLAMA_ORIGINS=* ollama serve</code>.</p></div>`;
+        }
+        if (p === 'puter' || p === 'auto') {
+          h += `<div class="aieng-box"><b>Puter AI ${cfg.puterOn ? '· collegato' : ''}</b>
+            <p class="hint-text">${cfg.puterOn ? 'Le foto vengono lette da un grande modello AI e le lezioni sono scritte da lui. Puoi scollegarlo quando vuoi.' : 'Per la lettura migliore delle foto: si apre una finestra Puter, scegli "continua" e viene creato un account gratuito temporaneo. Nessuna chiave da copiare.'}</p>
+            ${cfg.puterOn ? `<button class="btn" id="aieng-puter-off">Scollega Puter</button>` : `<button class="btn btn-primary" id="aieng-puter-on">Collega Puter (gratis)</button>`}</div>`;
+        }
+        if (p === 'cloud' || p === 'auto') {
+          h += `<div class="aieng-box"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;"><input type="checkbox" id="aieng-cloud" ${cfg.cloudOk !== false ? 'checked' : ''} style="margin-top:3px;"/><span><b>Usa l'AI gratuita online</b><br><span class="hint-text">Pollinations, senza account. Riceve solo il testo della pagina. Se la disattivi, in automatico userò i motori sul dispositivo.</span></span></label></div>`;
+        }
+        if (p === 'gemini' || p === 'auto') h += `<div class="aieng-box" id="aieng-keybox"><b>Chiave Google Gemini</b>
+          <p class="hint-text">Incolla qui la tua chiave (inizia con <code>AIza</code>). Si salva subito, solo in questo browser. Poi tocca "Prova il motore".</p>
+          <div style="display:flex;gap:8px;margin-top:8px;"><input class="form-control" id="aieng-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" value="${esc(realKey())}" style="flex:1;min-width:0;"/><button class="btn" type="button" id="aieng-key-eye" aria-label="Mostra o nascondi la chiave" style="min-width:44px;">👁</button></div>
+          <p class="hint-text" id="aieng-key-msg" style="margin-top:6px;">${realKey() ? 'Chiave salvata.' : 'Nessuna chiave salvata: finché manca, l’app usa l’AI gratuita.'}</p></div>`;
+        h += `<div class="aieng-progress" id="aieng-progress" style="display:none;"><div class="ap-bar"><div id="aieng-bar"></div></div><span id="aieng-ptext"></span></div>
+          <div class="aieng-test"><button class="btn" id="aieng-test">Prova il motore</button><span id="aieng-test-out" class="hint-text"></span></div>
+          <div class="aieng-test"><button class="btn" id="aieng-diag">Diagnostica</button><button class="btn" id="aieng-diag-copy" style="display:none;">Copia rapporto</button></div>
+          <div id="aieng-diag-out" role="status" aria-live="polite"></div>`;
+        body.innerHTML = h;
+        body.querySelectorAll('input[name=aieng]').forEach(r => r.onchange = () => { cfg.provider = r.value; save(); render(); });
+        if ($('aieng-key')) {
+          const ki = $('aieng-key'), msg = $('aieng-key-msg');
+          $('aieng-key-eye').onclick = () => { ki.type = ki.type === 'password' ? 'text' : 'password'; };
+          ki.oninput = () => {
+            const v = ki.value.trim();
+            try { if (v) localStorage.setItem('algormind_gemini_key', v); else localStorage.removeItem('algormind_gemini_key'); } catch { }
+            const mirror = document.getElementById('gemini-api-key'); if (mirror) mirror.value = v;
+            msg.textContent = !v ? 'Nessuna chiave salvata: finché manca, l’app usa l’AI gratuita.' : /^AIza[\w-]{20,}$/.test(v) ? 'Chiave salvata.' : 'Salvata, ma non sembra una chiave Gemini (di solito inizia con AIza).';
+          };
+        }
+        if ($('aieng-proxy-url')) {
+          const pu = $('aieng-proxy-url'), pt = $('aieng-proxy-token');
+          const persistProxy = () => { cfg.proxyUrl = pu.value.trim().replace(/\/+$/, ''); cfg.proxyToken = pt.value.trim(); save(); };
+          pu.onchange = persistProxy; pt.onchange = persistProxy;
+        }
+        if ($('aieng-model')) $('aieng-model').onchange = e => { cfg.webllmModel = e.target.value; cfg.webllmReady = false; save(); render(); };
+        if ($('aieng-ourl')) { $('aieng-ourl').onchange = e => { cfg.ollamaUrl = e.target.value.trim(); cfg.ollamaOk = false; save(); }; $('aieng-omodel').onchange = e => { cfg.ollamaModel = e.target.value.trim(); cfg.ollamaOk = false; save(); }; }
+        if ($('aieng-chrome-dl')) $('aieng-chrome-dl').onclick = async () => {
+          showProg(0, 'Chrome sta scaricando il modello…'); chromeState = 'downloading';
+          try { const s = await chromeSession(false, v => showProg(v, `Download ${Math.round(v * 100)}%`)); s.destroy(); await chromeCheck(); showProg(1, 'AI di Chrome pronta'); }
+          catch (e) { showProg(0, 'Errore: ' + e.message); }
+          render();
+        };
+        if ($('aieng-webllm-dl')) $('aieng-webllm-dl').onclick = async () => {
+          $('aieng-webllm-dl').disabled = true;
+          showProg(0, 'Preparo WebLLM…');
+          try { await loadWebLLM((v, t) => showProg(v, t)); showProg(1, 'Modello pronto: funziona anche offline'); setTimeout(render, 900); }
+          catch (e) { showProg(0, 'Errore: ' + e.message); $('aieng-webllm-dl').disabled = false; }
+        };
+        if ($('aieng-puter-on')) {
+          loadPuter().catch(() => { });   // lo scarico subito, così al tocco è già pronto
+          $('aieng-puter-on').onclick = () => {
+            if (!(window.puter && window.puter.auth)) {
+              showProg(0.3, 'Carico Puter… tocca di nuovo tra un attimo');
+              loadPuter().then(() => { showProg(0, 'Puter è pronto: tocca di nuovo “Collega Puter”'); }).catch(e => showProg(0, 'Errore: ' + e.message));
+              return;
+            }
+            showProg(0.3, 'Apro Puter…');
+            puterSignIn().then(() => { showProg(1, 'Puter collegato'); render(); })
+              .catch(e => { const m = puterErrorText(e); showProg(0, m); try { VSApp.toast(m); } catch { } });
+          };
+        }
+        if ($('aieng-puter-off')) $('aieng-puter-off').onclick = async () => { cfg.puterOn = false; if (cfg.provider === 'puter') cfg.provider = 'auto'; save(); try { window.puter && puter.auth.signOut(); } catch { } render(); };
+        if ($('aieng-cloud')) $('aieng-cloud').onchange = e => { cfg.cloudOk = e.target.checked; save(); render(); };
+        $('aieng-test').onclick = testEngine; $('aieng-diag').onclick = runDiag; $('aieng-diag-copy').onclick = copyDiag; paintDiag();
+      }
+      function showProg(v, t) {
+        const box = $('aieng-progress'); if (!box) return;
+        box.style.display = ''; $('aieng-bar').style.width = Math.round((v || 0) * 100) + '%';
+        $('aieng-ptext').textContent = String(t || '').slice(0, 140);
+      }
+      async function testEngine() {
+        const out = $('aieng-test-out'), btn = $('aieng-test');
+        let prov = cfg.provider === 'auto' ? (realKey() ? 'gemini' : freeProvider()) : cfg.provider;
+        if (prov === 'local' || !prov) { out.textContent = 'Nessun motore AI attivo: uso i motori offline.'; return; }
+        btn.disabled = true; out.textContent = 'Sto provando…';
+        const t0 = performance.now();
+        try {
+          let txt;
+          if (prov === 'proxy') {
+            txt = await runProxy({ prompt: 'Rispondi in una frase breve: chi era Leonardo da Vinci?', temperature: 0.2, images: [] });
+          } else if (prov === 'gemini') {
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(realKey())}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: 'Rispondi in una frase: chi era Leonardo da Vinci?' }] }] }) });
+            const d = await r.json(); txt = d?.candidates?.[0]?.content?.parts?.[0]?.text || d?.error?.message;
+          } else {
+            txt = await generate({ prompt: 'Rispondi in una sola frase breve: chi era Leonardo da Vinci?', temperature: 0.3, onProgress: (v, t) => showProg(v, t || `Download ${Math.round(v * 100)}%`) }, prov);
+            if (prov === 'ollama') { cfg.ollamaOk = true; save(); }
+          }
+          out.innerHTML = `<b>${((performance.now() - t0) / 1000).toFixed(1)} s</b> · ${esc(String(txt).slice(0, 220))}`;
+        } catch (e) { out.textContent = 'Non funziona: ' + e.message; if (prov === 'ollama') { cfg.ollamaOk = false; save(); } }
+        btn.disabled = false; render2();
+      }
+
+      // ---------------------------------------------------------------
+      // Diagnostica: dice cosa funziona, cosa no e perché (senza mai mostrare token o chiavi)
+      // ---------------------------------------------------------------
+      let diagText = '', diagHtml = '', diagBusy = false;
+      // il pannello si ridisegna da solo (es. dopo il controllo di Chrome): il risultato resta
+      function paintDiag() {
+        const out = $('aieng-diag-out'); if (!out) return;
+        if (diagBusy) out.textContent = 'Controllo in corso…'; else if (diagHtml) out.innerHTML = diagHtml;
+        const cp = $('aieng-diag-copy'); if (cp) cp.style.display = diagText && !diagBusy ? '' : 'none';
+        const b = $('aieng-diag'); if (b) b.disabled = diagBusy;
+      }
+      async function runDiag() {
+        if (diagBusy) return; diagBusy = true; diagText = ''; diagHtml = ''; paintDiag();
+        const rows = []; const add = (s, t, d) => rows.push({ s, t, d: d || '' });
+        const online = navigator.onLine !== false;
+        add(online ? 'ok' : 'fail', 'Rete', online ? 'Il browser segnala una connessione (non garantisce che i provider rispondano).' : 'Dispositivo offline: restano disponibili mappe, lezioni, Tutor locale e motori sul dispositivo.');
+        const eff = provider();
+        add(eff ? 'ok' : 'warn', 'Motore in uso adesso', eff ? (NAMES[eff] || eff) : 'Nessun motore AI: l’app usa solo funzioni locali (nessun errore, ma niente testi generati).');
+        const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
+        if (cfg.provider === 'proxy' || base || cfg.proxyToken) {
+          if (!/^https:\/\//i.test(base)) add('fail', 'Server protetto · indirizzo', 'Serve un indirizzo HTTPS (es. https://vortex-study-ai.tuo-nome.workers.dev).');
+          else if (!cfg.proxyToken) add('fail', 'Server protetto · token', 'Manca il token di accesso.');
+          else {
+            let host = base; try { host = new URL(base).host; } catch { }
+            const t0 = performance.now();
+            try {
+              const h = await proxyFetch(base + '/health', {}); const hj = await h.json().catch(() => ({}));
+              add(h.ok && hj.ok ? 'ok' : 'fail', 'Server protetto · raggiungibile', h.ok && hj.ok ? `${host} risponde in ${Math.round(performance.now() - t0)} ms (versione ${hj.version || 'vecchia'}).` : `Risposta ${h.status} da ${host}: l’indirizzo non sembra il tuo Worker.`);
+              if (h.ok && hj.ok) {
+                const d = await proxyFetch(base + '/v1/diag', { headers: { Authorization: 'Bearer ' + cfg.proxyToken } });
+                const dj = await d.json().catch(() => ({}));
+                if (d.status === 401) add('fail', 'Server protetto · token', 'Il token non è accettato dal server.');
+                else if (d.status === 403) add('fail', 'Server protetto · origine', `Il server non autorizza ${location.origin}: aggiungila in ALLOWED_ORIGIN.`);
+                else if (d.status === 404) add('warn', 'Server protetto · versione', 'Il server è una versione precedente alla 17.0: funziona, ma senza fallback né diagnostica. Aggiorna worker.js.');
+                else if (d.status === 429) add('warn', 'Server protetto · limite', 'Troppe richieste in poco tempo: riprova tra un minuto.');
+                else if (!d.ok) add('fail', 'Server protetto · diagnostica', 'Errore ' + d.status + (dj.error && dj.error.message ? ': ' + dj.error.message : ''));
+                else {
+                  const live = dj.providers.filter(p => p.configured);
+                  if (!live.length) add('fail', 'Server protetto · provider', 'Nessun provider configurato sul server (manca GEMINI_API_KEY, OPENAI_API_KEY o il binding AI).');
+                  const anyOk = live.some(p => p.ok);
+                  live.forEach(p => add(p.ok ? 'ok' : anyOk ? 'warn' : 'fail', 'Provider · ' + p.provider, p.ok ? `Risponde in ${p.ms} ms${p.images ? ', legge le immagini' : ', solo testo'}.` : `Errore ${p.status}: ${p.error || 'nessun dettaglio'}${anyOk ? ' — il server passa in automatico agli altri provider.' : ''}`));
+                  dj.providers.filter(p => !p.configured).forEach(p => add('off', 'Provider · ' + p.provider, 'Non configurato.'));
+                  if (live.length && !live.some(p => p.ok)) add('fail', 'Server protetto · risposta', 'Nessun provider risponde adesso: l’app tornerà ai motori locali.');
+                  else if (live.length === 1) add('warn', 'Server protetto · ridondanza', 'C’è un solo provider: se ha un problema non c’è alternativa sul server.');
+                  if (dj.security && !dj.security.originRestricted) add('warn', 'Server protetto · sicurezza', 'ALLOWED_ORIGIN è "*": qualunque sito può provare a usare il tuo server (serve comunque il token). Indica l’indirizzo esatto dell’app.');
+                  else if (dj.security) add('ok', 'Server protetto · sicurezza', `Origine limitata, ${dj.security.tokens} token, massimo ${dj.security.rateLimitPerMin} richieste al minuto.`);
+                }
+              }
+            } catch (e) { add('fail', 'Server protetto · raggiungibile', e.message); }
+          }
+          if (cfg.provider !== 'proxy') add('warn', 'Server protetto · non selezionato', 'Il server è configurato ma il motore scelto è un altro: scegli "AI protetta · server personale" per usarlo.');
+        }
+        if (realKey()) add('warn', 'Chiave Gemini nel browser', cfg.provider === 'proxy' ? 'Salvata ma non usata in modalità server protetto. Resta leggibile da chi usa questo dispositivo: cancellala.' : 'È salvata in questo browser: chi usa il dispositivo può leggerla. Per un uso condiviso scegli il server protetto.');
+        if (blockedDirect) add('warn', 'Chiamate dirette bloccate', `${blockedDirect} chiamata/e a Gemini con chiave del browser bloccate in modalità protetta (per esempio la voce Gemini): l’app ha usato l’alternativa locale.`);
+        if (lastProxy) add(lastProxy.ok ? 'ok' : 'warn', 'Ultima richiesta al server', lastProxy.ok ? `Risposta da ${lastProxy.provider}${lastProxy.fallback ? ` dopo ${lastProxy.fallback} tentativo/i falliti` : ''}.` : `Fallita (${lastProxy.status}).`);
+        add(chromeState === 'available' ? 'ok' : 'off', 'AI di Chrome (sul dispositivo)', chromeState === 'available' ? 'Pronta.' : 'Non disponibile o da scaricare.');
+        add(cfg.webllmReady ? 'ok' : 'off', 'WebLLM (sul dispositivo)', cfg.webllmReady ? 'Modello scaricato.' : 'Non scaricato.');
+        add(cfg.ollamaOk ? 'ok' : 'off', 'Ollama (sul computer)', cfg.ollamaOk ? 'Collegato.' : 'Non collegato.');
+        const bad = rows.filter(r => r.s === 'fail').length, warn = rows.filter(r => r.s === 'warn').length;
+        const WORD = { ok: 'OK', warn: 'Attenzione', fail: 'Problema', off: '—' }, COL = { ok: 'var(--vs-ok,#0a7f58)', warn: 'var(--vs-warn,#b97d00)', fail: 'var(--vs-danger,#c0392b)', off: 'var(--text-muted,#667)' };
+        const head = bad ? (bad === 1 ? '1 problema da sistemare' : `${bad} problemi da sistemare`) : warn ? (warn === 1 ? 'Funziona, con 1 avviso' : `Funziona, con ${warn} avvisi`) : 'Tutto a posto';
+        diagHtml = `<p style="font-weight:700;margin:12px 0 4px;">${esc(head)}</p>` + rows.map(r => `<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--border,#ccd);"><span style="min-width:84px;font-weight:700;color:${COL[r.s]};">${WORD[r.s]}</span><div><b>${esc(r.t)}</b><div class="hint-text" style="margin:2px 0 0;">${esc(r.d)}</div></div></div>`).join('');
+        diagText = `Vortex Study · diagnostica AI · ${new Date().toISOString()}\n` + head + '\n' + rows.map(r => `[${WORD[r.s]}] ${r.t}${r.d ? ' — ' + r.d : ''}`).join('\n');
+        diagBusy = false; paintDiag();
+      }
+      async function copyDiag() {
+        const b = $('aieng-diag-copy');
+        try { await navigator.clipboard.writeText(diagText); b.textContent = 'Copiato'; }
+        catch { const t = document.createElement('textarea'); t.value = diagText; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); b.textContent = 'Copiato'; } catch { b.textContent = 'Seleziona e copia a mano'; } t.remove(); }
+        setTimeout(() => { b.textContent = 'Copia rapporto'; }, 2000);
+      }
+      const render2 = () => { const o = $('aieng-test-out').innerHTML; render(); $('aieng-test-out').innerHTML = o; };
+      async function open() { $('modal-aiengine').classList.add('open'); render(); await chromeCheck(); render(); }
+      window.openAiEngine = open;
+
+      // Pulsanti di accesso
+      const keyInput = $('gemini-api-key');
+      if (keyInput) {
+        const hint = document.createElement('div');
+        hint.className = 'aieng-inline';
+        hint.innerHTML = `<span>Niente chiave? L'app usa già un'AI gratuita, senza account. Qui puoi sceglierne un'altra.</span><button class="btn" type="button" id="aieng-open-1">Motore AI gratuito</button>`;
+        keyInput.parentElement.appendChild(hint);
+        $('aieng-open-1').onclick = open;
+      }
+      const exBody = document.querySelector('#modal-export .modal-body');
+      if (exBody) {
+        const box = document.createElement('div');
+        box.className = 'form-group';
+        box.style.cssText = 'background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
+        box.innerHTML = `<label style="color:#047857;">Motore AI</label><p class="hint-text" style="margin:0 0 8px 0;" id="aieng-ex-status"></p><button class="btn btn-primary" id="aieng-open-2">Scegli il motore AI</button>`;
+        exBody.insertBefore(box, exBody.children[1] || null);
+        $('aieng-open-2').onclick = () => { $('modal-export').classList.remove('open'); open(); };
+        document.getElementById('btn-open-export').addEventListener('click', () => { $('aieng-ex-status').textContent = 'In uso: ' + (effectiveKey() ? label() : 'motore offline') + '. Puoi usare un\'AI gratuita senza chiave.'; });
+      }
+
+      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, get config() { return cfg; }, chromeCheck };
+      // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
+      if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch { } }).catch(() => { });
+      chromeCheck();
+    })();

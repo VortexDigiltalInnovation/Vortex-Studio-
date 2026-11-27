@@ -1,0 +1,28 @@
+/* Vortex Study v23 */
+.brand-logo{background:transparent!important;padding:0!important;overflow:hidden;border-radius:10px}
+.brand-logo img{display:block;width:34px;height:34px;border-radius:10px}
+img.vs-logo{width:40px;height:40px;border-radius:11px}
+.macro-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.macro-item{position:relative}
+.macro-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:#fff;color:#334155;font-weight:700;font-size:13px;cursor:pointer}
+.macro-btn:hover,.macro-item.open .macro-btn{background:#eef2ff;border-color:#c7d2fe;color:#4f46e5}
+.macro-menu{display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:70;min-width:250px;background:#fff;border:1px solid var(--border,#e2e8f0);border-radius:14px;box-shadow:0 18px 40px rgba(15,23,42,.16);padding:8px;flex-direction:column;gap:6px}
+.macro-item.open .macro-menu{display:flex}.macro-menu .btn{justify-content:flex-start;width:100%;text-align:left}
+.quick-actions{display:flex;align-items:center;gap:6px}.show-mobile{display:none}
+@media (max-width:900px){.macro-btn{padding:7px 9px;font-size:12px}.macro-menu{min-width:220px}}
+@media (max-width:640px){.show-mobile{display:inline}.macro-nav{gap:4px}.quick-actions .btn span{display:none}}
+.verify-subtabs{display:none;gap:6px;padding:10px 14px 0;flex-wrap:wrap}.lesson-body.verify-mode .verify-subtabs{display:flex}
+.verify-subtab{padding:7px 12px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:#fff;color:#334155;font-weight:700;font-size:12.5px;cursor:pointer}
+.verify-subtab.active{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.ml-mq .mq-q{margin:10px 0}.ml-mq .mq-q>div:first-child{font-weight:700;font-size:14px}
+.ml-mq .av-chips{margin-top:6px}.ml-mq .av-chip[disabled]{opacity:.4;text-decoration:line-through}
+.ml-mq .av-chip.right{background:#dcfce7;border-color:#16a34a;color:#166534}
+/* Voce unica (Fase 1): un solo comando per ascolto, pausa, stop e velocità */
+#lesson-speak{display:none!important}
+#tutor-speed-btn{display:none!important}
+#vs-stopvoice{display:none!important}
+#vs-voice{position:fixed;z-index:100000;right:12px;bottom:calc(var(--dock-h,76px) + 84px);display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:#1f2a6e;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif}
+#vs-voice[hidden]{display:none}
+#vs-voice button{min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:999px;cursor:pointer;font:inherit;color:#fff;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#vs-voice button:focus-visible{outline:3px solid #3dd6f5;outline-offset:2px}
+#vs-voice button[data-v="listen"]{background:#0f766e}
+#vs-voice button[data-v="stop"]{background:#d6304a}

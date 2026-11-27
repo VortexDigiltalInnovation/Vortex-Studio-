@@ -1,0 +1,1563 @@
+/* Vortex Study v23 — modulo: Scanner OCR, riconoscimento materia, creazione lezione */
+/**
+     * ============================================================================
+     * 12. SCANNER OCR → RICONOSCIMENTO MATERIA → LEZIONE CON ANEDDOTI E QUIZ
+     * ============================================================================
+     * - OCR: Gemini Vision (se c'è la API key) oppure Tesseract.js nel browser (ita+eng)
+     * - Materia: classificatore a parole chiave pesate + indizi strutturali (date, formule, inglese)
+     * - Lezione: Gemini (JSON strutturato) oppure motore locale offline
+     */
+    (function setupScanner() {
+      const LESSONS_KEY = 'algormind_lessons_v1';
+      const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+      // ------------------------------------------------------------------
+      // Dizionario materie
+      // ------------------------------------------------------------------
+      const SUBJECTS = {
+        storia: { name: 'Storia', icon: '🏛️', kw: ['impero','imperator','guerra','guerre','battaglia','secolo','secoli','dinastia','rivoluzion','romani','roma','greci','egizi','egitto','faraon','medioevo','medievale','feudal','vassall','papa','crociat','trattato','regno','re ','sovrano','colonie','coloniz','repubblica','senato','esercito','conquist','a.c.','d.c.','civiltà','barbari','rinasciment','risorgimento','fascis','nazis','mondiale','napoleone','monarchia','assolutismo','sumeri','babilones','fenici','etruschi','longobardi','carlo magno','unità d\'italia','garibaldi','industriale','borghesia','nobili','clero'] },
+        geografia: { name: 'Geografia', icon: '🌍', kw: ['clima','climatic','territorio','regione','regioni','fiume','fiumi','montagn','pianura','pianure','collin','popolazione','confin','capitale','continent','oceano','mare ','mari ','latitudine','longitudine','abitanti','agricoltura','industria','turismo','catena montuosa','lago','laghi','coste','costa','provinc','penisola','isola','isole','europa','africa','asia','america','oceania','emisfero','equatore','meridian','paralleli','carta geografica','densità','città','metropol','alpi','appennin'] },
+        scienze: { name: 'Scienze', icon: '🧬', kw: ['cellul','organism','pianta','piante','animal','specie','dna','ecosistem','fotosintesi','apparato','organo','organi','tessut','batteri','virus','evoluzion','sangue','cuore','respira','digest','minerali','rocce','roccia','vulcan','terremot','nutriment','vertebrat','invertebrat','mammifer','rettil','anfibi','uccelli','pesci','clorofilla','radici','foglie','semi','fiore','vegetal','muscol','scheletro','ossa','sistema nervoso','cervello','genetic','cromosom','nucleo','membrana','biologia','habitat','catena alimentare','atmosfera','idrosfera'] },
+        matematica: { name: 'Matematica', icon: '📐', kw: ['numero','numeri','equazion','frazion','somma','prodotto','divisione','moltiplic','sottrazion','addizion','calcol','triangol','angol','area','perimetro','teorema','geometri','poligon','cerchio','circonferenza','raggio','diametr','potenz','radice','espression','insiem','multipl','divisor','percentual','proporzion','funzion','grafico','risolvi','calcola','quadrato','rettangolo','rombo','trapezio','lato','lati','cateto','ipotenusa','pitagora','m.c.m','m.c.d','numeratore','denominatore','decimal','intero','interi','pari','dispari','primo','primi','problema','dati','soluzione','volume','solido','cubo','piramide','cilindro'] },
+        fisica: { name: 'Fisica', icon: '⚛️', kw: ['forza','forze','velocità','accelerazion','massa','peso','newton','gravità','gravitazion','moto','pressione','temperatura','calore','joule','watt','elettric','magnet','onda','onde','luce','suono','attrito','leva','energia cinetica','energia potenziale','lavoro','potenza','vettore','grandezza','misura','unità di misura','corrente','circuito','resistenza','ottica','dinamica','cinematica','galileo','einstein'] },
+        chimica: { name: 'Chimica', icon: '🧪', kw: ['elemento','elementi','composto','composti','reazion','molecol','atomo','atomi','atomic','elettron','proton','neutron','legame','legami','acido','acidi','basi','ph','ossigeno','idrogeno','carbonio','azoto','tavola periodica','mole','soluzion','miscugl','sostanza','sostanze','stato fisico','solido','liquido','gassoso','ossidazion','sali','ione','ioni','valenza','mendeleev','formula chimica'] },
+        italiano: { name: 'Italiano · Grammatica', icon: '✏️', kw: ['verbo','verbi','nome','nomi','aggettiv','pronome','pronomi','articolo','articoli','soggetto','predicato','complemento','congiunzion','preposizion','avverbi','sillab','frase','frasi','proposizion','analisi logica','analisi grammaticale','analisi del periodo','coniugazion','indicativo','congiuntivo','condizionale','imperativo','infinito','participio','gerundio','singolare','plurale','maschile','femminile','sinonim','contrari','ortografia','accento','apostrofo','punteggiatura','lessico','sottolinea','completa','coniuga','trasitiv','intransitiv'] },
+        letteratura: { name: 'Italiano · Letteratura ed Epica', icon: '📚', kw: ['poeta','poesia','poesie','romanzo','autore','scrittore','scrittrice','versi','verso','strofa','strofe','rima','rime','narratore','personaggi','personaggio','protagonista','racconto','fiaba','favola','mito','miti','epica','eroe','eroi','odissea','iliade','eneide','ulisse','achille','enea','omero','virgilio','dante','commedia','inferno','canto','metafora','similitudine','novella','sonetto','leopardi','manzoni','petrarca','boccaccio','pascoli','ungaretti','antologia','testo narrativo','testo poetico','figure retoriche','parafrasi','sequenze','fabula','intreccio'] },
+        inglese: { name: 'Inglese', icon: '🇬🇧', kw: [' the ',' and ',' is ',' are ',' you ',' what ',' this ',' with ',' have ',' has ',' they ',' she ',' he ',' was ',' were ',' do ',' does ','present simple','present continuous','past simple','grammar','vocabulary','listening','reading','exercise','complete the','read and','unit ','english'] },
+        arte: { name: 'Arte e Immagine', icon: '🎨', kw: ['pittore','pittura','dipinto','dipinti','quadro','affresco','affreschi','scultura','scultore','architettura','architetto','colore','colori','prospettiva','tela','stile','opera d\'arte','gotico','barocco','romanico','rinascimentale','museo','tempio','colonne','colonna','capitello','mosaico','impressionis','leonardo','michelangelo','raffaello','giotto','caravaggio','chiaroscuro','composizione','ritratto','paesaggio','natura morta'] },
+        musica: { name: 'Musica', icon: '🎵', kw: ['nota','note musicali','pentagramma','ritmo','melodia','strumento','strumenti','compositore','sinfonia','chiave di violino','chiave di sol','accordo','orchestra','battuta','armonia','opera lirica','mozart','beethoven','bach','verdi','pianoforte','violino','flauto','semiminima','minima','croma','semibreve','pausa','timbro','intensità','altezza del suono'] },
+        tecnologia: { name: 'Tecnologia', icon: '⚙️', kw: ['materiali','materiale','legno','metalli','plastica','carta','vetro','fibre tessili','energia rinnovabil','fonti energetiche','centrale','macchina','macchine','motore','disegno tecnico','proiezioni ortogonali','produzione','riciclo','raccolta differenziata','computer','informatica','hardware','software','internet','rete','algoritmo','robot','ciclo produttivo','alimenti','conservazione'] },
+        filosofia: { name: 'Filosofia', icon: '🦉', kw: ['filosofo','filosofi','filosofia','pensiero','essere','anima','ragione','verità','conoscenza','etica','socrate','platone','aristotele','kant','logica','metafisica','presocratici','talete','eraclito','parmenide','sofisti','idee','virtù','dialettica','cartesio','hegel'] },
+        civica: { name: 'Educazione Civica', icon: '⚖️', kw: ['costituzione','diritti','doveri','cittadin','legge','leggi','parlamento','governo','democrazia','voto','comune','stato italiano','presidente della repubblica','unione europea','onu','legalità','cittadinanza','sostenibilità','agenda 2030','rispetto','regole'] },
+        religione: { name: 'Religione', icon: '🕊️', kw: ['dio','bibbia','gesù','chiesa','profeta','profeti','vangelo','vangeli','fede','apostol','religion','preghiera','sacramenti','antico testamento','nuovo testamento','mosè','abramo','islam','ebraismo','cristianesimo','buddismo','santo','santi','parabola'] },
+        latino: { name: 'Latino', icon: '🏺', kw: ['declinazion','nominativo','genitivo','dativo','accusativo','ablativo','vocativo','latino','latina','rosa rosae','traduci','paradigma','desinenz','tema','prima declinazione','seconda declinazione','perfetto','supino','est ','sunt ','puella','agricola'] }
+      };
+
+      // ------------------------------------------------------------------
+      // Banca aneddoti per materia (verificati) + curiosità legate a parole chiave
+      // ------------------------------------------------------------------
+      const ANECDOTES = {
+        storia: [
+          { k: ['napoleon','francia','rivoluzion','ottocento'], t: 'Napoleone non era basso', x: 'Era alto circa 1,69 m, nella media dell\'epoca. Il mito nacque dalla confusione tra pollici francesi e inglesi e dalle vignette della propaganda britannica.' },
+          { k: ['coloni','britannic','africa','ottocento','imperialis'], t: 'La guerra più breve della storia', x: 'Nel 1896 la guerra tra Regno Unito e Zanzibar durò meno di un\'ora: circa 38-45 minuti prima della resa.' },
+          { k: ['greci','grecia','persian','atene','maratona'], t: 'La corsa di Maratona', x: 'Secondo la leggenda, nel 490 a.C. il messaggero Fidippide corse da Maratona ad Atene, circa 40 km, per annunciare la vittoria sui Persiani: da qui nasce la gara della maratona.' },
+          { k: ['carlo magno','franchi','medioevo','sacro romano'], t: 'L\'imperatore che si esercitava a scrivere', x: 'Il biografo Eginardo racconta che Carlo Magno teneva tavolette sotto il cuscino per esercitarsi a scrivere, ma iniziò troppo tardi e con scarsi risultati.' },
+          { k: ['egizi','egitto','scrib','geroglific'], t: 'Il segreto dei geroglifici', x: 'Per secoli nessuno seppe leggere i geroglifici. Nel 1822 Jean-François Champollion li decifrò grazie alla Stele di Rosetta, che riportava lo stesso testo in geroglifico, demotico e greco.' },
+          { k: ['egizi','egitto','piramid','faraon','cleopatra','nilo'], t: 'Cleopatra e la Luna', x: 'Cleopatra visse più vicina nel tempo allo sbarco sulla Luna (1969) che alla costruzione della Grande Piramide di Giza (circa 2560 a.C.).' },
+          { k: ['romani','roma','impero','imperator'], t: '"Pecunia non olet"', x: 'L\'imperatore Vespasiano tassò l\'urina raccolta nei bagni pubblici (serviva ai tintori). Al figlio che protestava rispose: "il denaro non puzza".' }
+        ],
+        geografia: [
+          { t: 'Il paese dei laghi', x: 'Il Canada ospita più laghi di quasi tutti gli altri paesi del mondo messi insieme: circa il 60% dei laghi del pianeta.' },
+          { t: 'Undici fusi orari', x: 'La Russia è così estesa da attraversare 11 fusi orari: quando a Mosca è sera, sulla costa del Pacifico è già il mattino dopo.' },
+          { t: 'Due Stati dentro l\'Italia', x: 'Nel territorio italiano si trovano due Stati indipendenti: la Repubblica di San Marino e la Città del Vaticano.' },
+          { t: 'Più profondo dell\'Everest', x: 'La Fossa delle Marianne scende a circa 11 km di profondità: se ci mettessimo dentro l\'Everest (8.849 m), la sua vetta resterebbe sott\'acqua.' }
+        ],
+        scienze: [
+          { k: ['batteri','antibiotic','malatti','muffe'], t: 'Una scoperta nata dal disordine', x: 'Nel 1928 Alexander Fleming tornò dalle vacanze e trovò una piastra contaminata da una muffa che uccideva i batteri: era la penicillina, il primo antibiotico.' },
+          { k: ['dna','cellul','genetic'], t: 'Due metri in ogni cellula', x: 'Se srotolassimo il DNA contenuto in una sola cellula umana, sarebbe lungo circa 2 metri.' },
+          { k: ['invertebrat','molluschi','cuore','sangue'], t: 'Tre cuori e sangue blu', x: 'Il polpo ha tre cuori e sangue blu, perché trasporta l\'ossigeno con l\'emocianina, una proteina a base di rame.' },
+          { t: 'Non siamo mai soli', x: 'Nel nostro corpo vivono più o meno tante cellule batteriche quante sono le nostre cellule umane, soprattutto nell\'intestino.' }
+        ],
+        matematica: [
+          { k: ['somma','addizion','numeri'], t: 'Il piccolo Gauss', x: 'Si racconta che il maestro chiese di sommare i numeri da 1 a 100. Gauss, bambino, notò che 1+100, 2+99, ... fanno sempre 101: 50 coppie × 101 = 5050, in pochi secondi.' },
+          { t: 'Chi ha inventato il segno "="', x: 'Il gallese Robert Recorde nel 1557, perché "nessuna cosa può essere più uguale di due linee parallele".' },
+          { t: 'Lo zero arriva in Europa', x: 'Fu Leonardo Fibonacci, con il Liber Abaci del 1202, a diffondere in Europa le cifre indo-arabe e lo zero.' },
+          { t: 'Pi greco infinito', x: 'Pi greco ha infinite cifre decimali senza ripetizioni: i computer ne hanno calcolate oltre 100.000 miliardi.' }
+        ],
+        fisica: [
+          { t: 'La mela di Newton', x: 'Fu lo stesso Newton, ormai anziano, a raccontare che l\'idea della gravitazione gli venne osservando una mela cadere nel giardino di casa.' },
+          { t: 'Luce di 8 minuti fa', x: 'La luce del Sole impiega circa 8 minuti e 20 secondi per raggiungere la Terra: vediamo il Sole com\'era qualche minuto prima.' },
+          { t: 'Il Nobel di Einstein', x: 'Einstein vinse il Nobel nel 1921 non per la relatività, ma per la spiegazione dell\'effetto fotoelettrico.' },
+          { t: 'Leggeri sulla Luna', x: 'Sulla Luna la gravità è circa un sesto di quella terrestre: chi pesa 60 kg sulla bilancia ne segnerebbe circa 10.' }
+        ],
+        chimica: [
+          { t: 'Le caselle vuote di Mendeleev', x: 'Mendeleev lasciò spazi vuoti nella sua tavola periodica, prevedendo elementi non ancora scoperti come il gallio e il germanio. Aveva ragione.' },
+          { t: 'Scoperto prima nel Sole', x: 'L\'elio fu individuato nel 1868 osservando la luce del Sole, molti anni prima di essere trovato sulla Terra. Il nome viene dal greco hélios, sole.' },
+          { t: 'L\'oro è incredibilmente malleabile', x: 'Un solo grammo d\'oro può essere battuto in una lamina sottilissima di circa un metro quadrato.' }
+        ],
+        italiano: [
+          { t: 'Ciao, il saluto dello schiavo', x: 'La parola "ciao" deriva dal veneziano "s-ciào", cioè "(sono vostro) schiavo", una formula di cortesia.' },
+          { t: 'Una parola lunghissima', x: '"Precipitevolissimevolmente" ha 26 lettere ed è spesso citata come una delle parole più lunghe della lingua italiana.' },
+          { t: 'Perché si chiama Accademia della Crusca', x: 'Fondata a Firenze nel 1583, prende il nome dalla crusca, lo scarto della farina: voleva separare la lingua "buona" da quella scorretta.' }
+        ],
+        letteratura: [
+          { k: ['dante','commedia','inferno'], t: 'Divina, ma non per Dante', x: 'Dante intitolò il suo poema semplicemente "Commedia". L\'aggettivo "Divina" lo usò Boccaccio e comparve nel titolo solo in un\'edizione del 1555.' },
+          { k: ['manzoni','promessi'], t: 'Panni sciacquati in Arno', x: 'Manzoni andò a Firenze per "risciacquare i panni in Arno": riscrisse I promessi sposi nel fiorentino colto per renderli comprensibili a tutti gli italiani.' },
+          { k: ['leopardi'], t: 'Studio matto e disperatissimo', x: 'Leopardi passò circa sette anni chiuso nella biblioteca paterna di Recanati, imparando da solo greco, latino ed ebraico.' },
+          { k: ['omero','iliade','odissea','epica'], t: 'Omero è esistito?', x: 'Non sappiamo con certezza se Omero sia davvero esistito: è la famosa "questione omerica", dibattuta da secoli.' }
+        ],
+        inglese: [
+          { t: 'Una frase con tutto l\'alfabeto', x: '"The quick brown fox jumps over the lazy dog" contiene tutte le 26 lettere dell\'alfabeto inglese.' },
+          { t: 'La parola con più significati', x: '"Set" è considerata una delle parole inglesi con più significati: l\'Oxford English Dictionary ne elenca centinaia.' },
+          { t: 'Le parole di Shakespeare', x: 'Shakespeare è indicato come primo autore conosciuto di molte parole ed espressioni inglesi, come "eyeball" e "break the ice".' }
+        ],
+        arte: [
+          { t: 'Il furto della Gioconda', x: 'Nel 1911 la Gioconda fu rubata dal Louvre dall\'italiano Vincenzo Peruggia. Fu ritrovata a Firenze nel 1913: il furto la rese ancora più famosa.' },
+          { t: 'Michelangelo non era sdraiato', x: 'Per affrescare la volta della Cappella Sistina (1508-1512) Michelangelo lavorava in piedi su un ponteggio, piegato all\'indietro, non sdraiato.' },
+          { t: 'Il pittore che non vendeva', x: 'Van Gogh, oggi tra i pittori più amati, in vita vendette pochissimi quadri: si cita spesso "Il vigneto rosso".' }
+        ],
+        musica: [
+          { t: 'Le note vengono da un inno', x: 'Guido d\'Arezzo diede i nomi alle note (ut-re-mi-fa-sol-la) usando le prime sillabe dei versi di un inno a San Giovanni. L\'"ut" divenne poi "do".' },
+          { t: 'La Nona di un compositore sordo', x: 'Beethoven compose la Nona Sinfonia quando era ormai quasi completamente sordo.' },
+          { t: 'Un bambino prodigio', x: 'Mozart componeva brevi pezzi già a 5 anni e a 6 si esibiva nelle corti d\'Europa.' }
+        ],
+        tecnologia: [
+          { t: 'Il primo "bug"', x: 'Nel 1947 il gruppo di Grace Hopper trovò una vera falena dentro il computer Harvard Mark II: la incollarono sul registro come "primo caso di bug trovato".' },
+          { t: 'Vetro all\'infinito', x: 'Il vetro si può riciclare infinite volte senza perdere qualità.' },
+          { t: 'Lattine velocissime', x: 'Una lattina di alluminio riciclata può tornare sugli scaffali come lattina nuova in circa 60 giorni.' }
+        ],
+        filosofia: [
+          { t: 'Il filosofo che non scrisse nulla', x: 'Socrate non lasciò scritti: conosciamo il suo pensiero soprattutto grazie ai dialoghi di Platone e alle opere di Senofonte.' },
+          { t: 'Spostati, mi copri il sole', x: 'Si racconta che Alessandro Magno chiese a Diogene cosa potesse fare per lui. Il filosofo rispose: "Spostati, mi stai coprendo il sole".' },
+          { t: 'Talete e l\'eclissi', x: 'Secondo Erodoto, Talete predisse l\'eclissi di Sole del 585 a.C.' }
+        ],
+        civica: [
+          { t: 'Il primo voto delle donne', x: 'Nel 1946 le donne italiane votarono per la prima volta a livello nazionale, al referendum del 2 giugno tra monarchia e repubblica.' },
+          { t: 'Una Costituzione del 1948', x: 'La Costituzione italiana è entrata in vigore il 1° gennaio 1948: ha 139 articoli e 18 disposizioni transitorie e finali.' }
+        ],
+        religione: [
+          { t: 'Il libro più tradotto', x: 'La Bibbia è il libro più tradotto al mondo: esiste completa in oltre 700 lingue.' },
+          { t: 'Un calendario sfasato', x: 'Il monaco Dionigi il Piccolo calcolò l\'anno 1, ma probabilmente sbagliò di qualche anno: oggi molti studiosi collocano la nascita di Gesù tra il 7 e il 4 a.C.' }
+        ],
+        latino: [
+          { t: 'Pagati con il sale?', x: 'La parola "salario" viene dal latino "salarium", legato al sale (sal): secondo la tradizione, una parte della paga dei soldati serviva a comprarlo.' },
+          { t: 'Una lingua ancora ufficiale', x: 'Il latino è ancora una lingua ufficiale della Città del Vaticano: c\'è perfino un bancomat con le istruzioni in latino.' },
+          { t: 'SPQR', x: 'La sigla SPQR significa "Senatus Populusque Romanus", il Senato e il popolo romano: si legge ancora oggi sui tombini di Roma.' }
+        ]
+      };
+
+      const TOPIC_CURIOSITIES = [
+        { k: ['fotosintesi','clorofill','ossigeno'], x: 'Circa la metà dell\'ossigeno che respiriamo è prodotta non dagli alberi, ma dal fitoplancton, microscopiche alghe che vivono negli oceani.' },
+        { k: ['cellul'], x: 'Il corpo umano è formato da circa 37.000 miliardi di cellule, e ogni secondo milioni di esse vengono sostituite.' },
+        { k: ['dna','genetic','cromosom'], x: 'Il DNA di due persone qualsiasi è identico per circa il 99,9%: le differenze che ci rendono unici stanno nello 0,1%.' },
+        { k: ['pianet','sistema solare','venere','giove','saturno'], x: 'Su Venere un giorno (243 giorni terrestri) dura più di un suo anno (225 giorni terrestri).' },
+        { k: ['luna'], x: 'La Luna si allontana dalla Terra di circa 3,8 cm ogni anno.' },
+        { k: ['romani','roma','impero romano'], x: 'I Romani costruirono una rete di oltre 80.000 km di strade lastricate: alcune, come la via Appia, si percorrono ancora oggi.' },
+        { k: ['egizi','egitto','piramid','faraon'], x: 'La Grande Piramide di Giza è rimasta l\'edificio più alto costruito dall\'uomo per circa 3.800 anni.' },
+        { k: ['greci','grecia','olimpi'], x: 'Le prime Olimpiadi documentate si svolsero nel 776 a.C.: durante i giochi si proclamava una tregua sacra tra le città greche.' },
+        { k: ['medioevo','medievale','feudal','castell'], x: 'Nel Medioevo le persone istruite sapevano benissimo che la Terra è sferica: il mito della "Terra piatta medievale" nacque nell\'Ottocento.' },
+        { k: ['rivoluzione francese','bastiglia','1789'], x: 'Il 14 luglio 1789, quando fu assaltata, la Bastiglia conteneva soltanto sette prigionieri.' },
+        { k: ['prima guerra mondiale','1914','trincea'], x: 'Nel Natale del 1914 soldati inglesi e tedeschi in alcune zone del fronte smisero di combattere, si scambiarono doni e cantarono insieme: è la "tregua di Natale".' },
+        { k: ['seconda guerra mondiale','1939','1945'], x: 'Durante la Seconda guerra mondiale i matematici di Bletchley Park, tra cui Alan Turing, decifrarono i messaggi della macchina Enigma.' },
+        { k: ['dante','commedia','inferno'], x: 'Dante fu condannato all\'esilio da Firenze nel 1302 e non vi fece mai più ritorno: morì a Ravenna nel 1321.' },
+        { k: ['vulcan','etna','vesuvio'], x: 'L\'Etna è il vulcano attivo più alto d\'Europa ed è uno dei più attivi del mondo.' },
+        { k: ['terremot','sismic'], x: 'Ogni anno nel mondo si registrano circa mezzo milione di terremoti, ma solo circa 100.000 sono abbastanza forti da essere avvertiti.' },
+        { k: ['cuore','sangue','circolazion'], x: 'Il cuore di un adulto batte circa 100.000 volte al giorno, e i suoi vasi sanguigni messi in fila misurerebbero circa 100.000 km.' },
+        { k: ['acqua','ghiaccio'], x: 'L\'acqua è una delle poche sostanze il cui stato solido galleggia sul liquido: per questo i laghi ghiacciano in superficie e i pesci sopravvivono sotto.' },
+        { k: ['pitagora','triangol','ipotenusa','cateto'], x: 'Il "teorema di Pitagora" era già usato dai Babilonesi più di mille anni prima di Pitagora, come mostra la tavoletta Plimpton 322.' },
+        { k: ['leopardi'], x: 'Leopardi era molto goloso: a Napoli amava i gelati e i sorbetti delle botteghe vicino a casa.' },
+        { k: ['ulisse','odissea'], x: 'Il viaggio di ritorno di Ulisse a Itaca dura dieci anni, tanti quanti era durata la guerra di Troia.' },
+        { k: ['leonardo'], x: 'Leonardo da Vinci scriveva spesso al contrario, da destra a sinistra: i suoi appunti si leggono facilmente con uno specchio.' },
+        { k: ['frazion'], x: 'Gli antichi Egizi usavano quasi solo frazioni con numeratore 1 (come 1/2, 1/3, 1/4): le chiamiamo ancora oggi "frazioni egizie".' },
+        { k: ['atomo','atomi'], x: 'Un atomo è quasi tutto vuoto: se il nucleo fosse grande come una pallina al centro di uno stadio, gli elettroni girerebbero intorno alle tribune.' }
+      ];
+
+      const STOPWORDS = new Set(('a ad al allo alla ai agli alle anche avere ha hanno abbiamo aveva avevano c che chi ci con contro cui da dal dallo dalla dai dagli dalle degli dei del dell della delle dello di dove e è ed era erano essere essi fra gli ha i il in io la le lei li lo loro lui ma mi mio ne negli nei nel nell nella nelle nello noi non nostro o per perché più poi quale quali quando quanto quella quelle quelli quello questa queste questi questo se sei si sia siamo sono su sua sue sui sul sull sulla sulle sullo suo suoi tra tu tutti tutto un una uno vi voi già molto molti molte ogni come così cosa fu furono stato stata stati state viene vengono essa esse egli ella può possono anche inoltre infatti quindi però mentre dopo prima sempre ancora tanto tanta tante tanti altro altri altra altre stesso stessa grande grandi nuovo nuova parte modo intorno circa verso sopra sotto dentro fuori presso lungo oltre insieme invece ecco tutte tutta quel spesso infine allora durante secondo erano aveva avevano essere questo the and of to is are in on for with').split(' '));
+
+      // ------------------------------------------------------------------
+      // Stato scanner
+      // ------------------------------------------------------------------
+      const scan = { images: [], text: '', subjectKey: null, ranking: [], lesson: null, speaking: false };
+
+      const $ = id => document.getElementById(id);
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const getApiKey = () => window.AlgorAI.effectiveKey();
+      // v18.8: ordine di visualizzazione delle risposte, mescolato a ogni schermata (prima la giusta era quasi sempre la prima).
+      // ord[posizione mostrata] = indice originale in q.options: i dati salvati e q.answer restano invariati. Vero/Falso resta fisso.
+      const OPT_ORD = new WeakMap();
+      window.AlgorMix = { order(q, fresh) {
+        const n = q.options.length; let o = OPT_ORD.get(q);
+        if (!o || o.length !== n || fresh) {
+          o = Array.from({ length: n }, (_, i) => i);
+          const vf = n === 2 && /^vero$/i.test(String(q.options[0]).trim()) && /^falso$/i.test(String(q.options[1]).trim());
+          if (!vf) for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+          OPT_ORD.set(q, o);
+        }
+        return o;
+      } };
+      const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+      // Popola selettore materia
+      const sel = $('subject-override');
+      sel.innerHTML = Object.entries(SUBJECTS).map(([k, s]) => `<option value="${k}">${s.icon} ${s.name}</option>`).join('');
+
+      // ------------------------------------------------------------------
+      // Navigazione step
+      // ------------------------------------------------------------------
+      function goStep(n) {
+        [1, 2, 3].forEach(i => $('scan-step-' + i).classList.toggle('active', i === n));
+        $('scan-pane-1').style.display = n === 1 ? 'flex' : 'none';
+        $('scan-pane-2').style.display = n === 2 ? 'flex' : 'none';
+        $('scan-run-ocr').style.display = n === 1 ? '' : 'none';
+        $('scan-make-lesson').style.display = n === 2 ? '' : 'none';
+        $('scan-back').style.display = n === 2 ? '' : 'none';
+        if (n === 2) { $('scan-topic').dataset.touched = ''; fillUnitPickers(sel.value); }
+      }
+
+      function openScanner() {
+        goStep(1);
+        renderRecent();
+        $('modal-scan').classList.add('open');
+      }
+
+      // ------------------------------------------------------------------
+      // Gestione immagini
+      // ------------------------------------------------------------------
+      function addFiles(files) {
+        [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
+          scan.images.push({ file: f, url: URL.createObjectURL(f) });
+        });
+        renderThumbs();
+      }
+
+      function renderThumbs() {
+        const box = $('scan-thumbs');
+        box.innerHTML = scan.images.map((im, i) => `
+          <div class="scan-thumb"><img src="${im.preview || im.url}" alt="Pagina ${i + 1}" /><span class="pg">Pag. ${i + 1}${im.crop ? ' · ritagliata' : ''}</span>
+          <button data-rm="${i}" title="Rimuovi" aria-label="Rimuovi pagina ${i + 1}">✕</button>
+          <button class="th-edit" data-ed="${i}" title="Ritaglia e ruota" aria-label="Ritaglia e ruota pagina ${i + 1}">✂ Ritaglia</button></div>`).join('');
+        box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+          const i = +b.dataset.rm;
+          URL.revokeObjectURL(scan.images[i].url);
+          scan.images.splice(i, 1);
+          renderThumbs();
+        }));
+        box.querySelectorAll('[data-ed]').forEach(b => b.addEventListener('click', () => openCropper(+b.dataset.ed)));
+        $('scan-run-ocr').disabled = scan.images.length === 0;
+        $('scan-run-ocr').textContent = scan.images.length > 1 ? `Riconosci testo (${scan.images.length} pagine)` : 'Riconosci testo';
+        $('scan-tips').style.display = scan.images.length ? '' : 'none';
+      }
+
+      // ------------------------------------------------------------------
+      // Ritaglio e rotazione della foto (per inquadrare solo il compito)
+      // ------------------------------------------------------------------
+      const crop = { i: -1, rot: 0, rect: null, img: null };
+      async function openCropper(i) {
+        const im = scan.images[i]; crop.i = i; crop.rot = im.rot || 0;
+        crop.img = await loadImage(im.url);
+        crop.rect = im.crop ? { ...im.crop } : { x: 0.04, y: 0.04, w: 0.92, h: 0.92 };
+        $('scan-crop').classList.add('show'); drawCrop();
+      }
+      function cropCanvasSize() {
+        const r = crop.rot % 180 ? [crop.img.height, crop.img.width] : [crop.img.width, crop.img.height];
+        const box = $('crop-stage').getBoundingClientRect();
+        const k = Math.min((box.width || 320) / r[0], (Math.max(240, box.height) || 400) / r[1]);
+        return [Math.round(r[0] * k), Math.round(r[1] * k)];
+      }
+      function drawCrop() {
+        const c = $('crop-canvas'), [W, H] = cropCanvasSize(); c.width = W; c.height = H;
+        const ctx = c.getContext('2d'); ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(crop.rot * Math.PI / 180);
+        const dw = crop.rot % 180 ? H : W, dh = crop.rot % 180 ? W : H; ctx.drawImage(crop.img, -dw / 2, -dh / 2, dw, dh); ctx.restore();
+        const r = crop.rect, f = $('crop-frame');
+        f.style.left = (c.offsetLeft + r.x * W) + 'px'; f.style.top = (c.offsetTop + r.y * H) + 'px';
+        f.style.width = (r.w * W) + 'px'; f.style.height = (r.h * H) + 'px';
+      }
+      (function wireCropper() {
+        let drag = null;
+        const frame = $('crop-frame');
+        frame.addEventListener('pointerdown', e => {
+          e.preventDefault(); frame.setPointerCapture(e.pointerId);
+          drag = { mode: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, r: { ...crop.rect } };
+        });
+        frame.addEventListener('pointermove', e => {
+          if (!drag) return;
+          const c = $('crop-canvas'), dx = (e.clientX - drag.x) / c.width, dy = (e.clientY - drag.y) / c.height, r = { ...drag.r }, m = drag.mode, min = 0.08;
+          if (m === 'move') { r.x = Math.min(1 - r.w, Math.max(0, r.x + dx)); r.y = Math.min(1 - r.h, Math.max(0, r.y + dy)); }
+          else {
+            if (m.includes('w')) { const nx = Math.min(r.x + r.w - min, Math.max(0, r.x + dx)); r.w += r.x - nx; r.x = nx; }
+            if (m.includes('e')) r.w = Math.min(1 - r.x, Math.max(min, r.w + dx));
+            if (m.includes('n')) { const ny = Math.min(r.y + r.h - min, Math.max(0, r.y + dy)); r.h += r.y - ny; r.y = ny; }
+            if (m.includes('s')) r.h = Math.min(1 - r.y, Math.max(min, r.h + dy));
+          }
+          crop.rect = r; drawCrop();
+        });
+        const end = () => { drag = null; };
+        frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
+        $('crop-rot-l').onclick = () => { crop.rot = (crop.rot + 270) % 360; crop.rect = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 }; drawCrop(); };
+        $('crop-rot-r').onclick = () => { crop.rot = (crop.rot + 90) % 360; crop.rect = { x: 0.04, y: 0.04, w: 0.92, h: 0.92 }; drawCrop(); };
+        $('crop-reset').onclick = () => { crop.rect = { x: 0, y: 0, w: 1, h: 1 }; drawCrop(); };
+        $('crop-cancel').onclick = () => $('scan-crop').classList.remove('show');
+        $('crop-apply').onclick = () => {
+          const im = scan.images[crop.i]; im.rot = crop.rot;
+          const r = crop.rect; im.crop = (r.w > 0.985 && r.h > 0.985) ? null : r;
+          $('scan-crop').classList.remove('show');
+          sourceImage(im).then(src => {
+            const k = Math.min(1, 240 / Math.max(src.width, src.height)), c = document.createElement('canvas');
+            c.width = Math.round(src.width * k); c.height = Math.round(src.height * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+            im.preview = c.toDataURL('image/jpeg', 0.8); renderThumbs();
+          });
+        };
+        window.addEventListener('resize', () => { if ($('scan-crop').classList.contains('show')) drawCrop(); });
+      })();
+      // Foto con rotazione e ritaglio applicati
+      async function sourceImage(im) {
+        const img = await loadImage(im.url);
+        const rot = im.rot || 0;
+        if (!rot && !im.crop) return img;
+        const W0 = rot % 180 ? img.height : img.width, H0 = rot % 180 ? img.width : img.height;
+        const r = im.crop || { x: 0, y: 0, w: 1, h: 1 };
+        const c = document.createElement('canvas'); c.width = Math.round(W0 * r.w); c.height = Math.round(H0 * r.h);
+        const ctx = c.getContext('2d'); ctx.translate(-r.x * W0, -r.y * H0); ctx.translate(W0 / 2, H0 / 2); ctx.rotate(rot * Math.PI / 180);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+        return c;
+      }
+
+      function loadImage(url) {
+        return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = url; });
+      }
+
+      // ------------------------------------------------------------------
+      // Pre-elaborazione OCR avanzata (tutto nel browser, senza librerie):
+      // 1) rimozione ombre e luce non uniforme (stima dello sfondo)
+      // 2) raddrizzamento automatico (ricerca dell'angolo delle righe)
+      // 3) scala ottimale del testo per Tesseract (altezza riga ~ 40 px)
+      // 4) variante binarizzata Sauvola per foto difficili
+      // ------------------------------------------------------------------
+      let OCRP_TARGET = 32;
+      const OCRP = (() => {
+        function toGray(ctx, w, h) {
+          const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+          for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          return g;
+        }
+        function boxBlur(src, w, h, r) {
+          const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) { let s = 0, o = y * w; for (let x = -r; x <= r; x++) s += src[o + Math.min(w - 1, Math.max(0, x))];
+            for (let x = 0; x < w; x++) { tmp[o + x] = s / (2 * r + 1); s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)]; } }
+          for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+            for (let y = 0; y < h; y++) { out[y * w + x] = s / (2 * r + 1); s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; } }
+          return out;
+        }
+        function maxFilter(src, w, h, r) {
+          const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.max(m, src[y * w + k]); tmp[y * w + x] = m; }
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.max(m, tmp[k * w + x]); out[y * w + x] = m; }
+          return out;
+        }
+        // Normalizza lo sfondo: divide per la luminosità locale della carta
+        function flatten(g, w, h) {
+          const f = 8, sw = Math.max(1, Math.ceil(w / f)), sh = Math.max(1, Math.ceil(h / f)), sm = new Float32Array(sw * sh);
+          for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+            let s = 0, n = 0;
+            for (let yy = y * f; yy < Math.min(h, y * f + f); yy++) for (let xx = x * f; xx < Math.min(w, x * f + f); xx++) { s += g[yy * w + xx]; n++; }
+            sm[y * sw + x] = s / n;
+          }
+          const bg = boxBlur(maxFilter(sm, sw, sh, 4), sw, sh, 5);
+          const out = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) {
+            const fy = Math.min(sh - 1.001, Math.max(0, y / f - 0.5)), y0 = fy | 0, ty = fy - y0;
+            for (let x = 0; x < w; x++) {
+              const fx = Math.min(sw - 1.001, Math.max(0, x / f - 0.5)), x0 = fx | 0, tx = fx - x0, i = y0 * sw + x0;
+              const b = (bg[i] * (1 - tx) + bg[i + 1 < sm.length ? i + 1 : i] * tx) * (1 - ty) + (bg[i + sw < sm.length ? i + sw : i] * (1 - tx) + bg[i + sw + 1 < sm.length ? i + sw + 1 : i] * tx) * ty;
+              let v = (g[y * w + x] / Math.max(30, b)) * 255;
+              v = v >= 232 ? 255 : v * 1.06; // carta bianca, inchiostro più scuro
+              out[y * w + x] = Math.min(255, v);
+            }
+          }
+          return out;
+        }
+        function otsu(g) {
+          const hist = new Float64Array(256); for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
+          let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+          let sB = 0, wB = 0, best = 0, th = 128;
+          for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break; sB += t * hist[t];
+            const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; th = t; } }
+          return th;
+        }
+        // Angolo delle righe di testo: massimizza la "nitidezza" del profilo orizzontale
+        function findSkew(g, w, h) {
+          const th = 128, pts = [];
+          let total = 0; for (let i = 0; i < g.length; i++) if (g[i] < th) total++;
+          const keepP = Math.min(1, 60000 / Math.max(1, total)); let seed = 7;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g[y * w + x] < th) { seed = (seed * 16807) % 2147483647; if (seed / 2147483647 < keepP) pts.push(x, y); }
+          if (pts.length < 200) return { angle: 0, lineH: 0 };
+          const score = deg => {
+            const a = deg * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), bins = new Float64Array(Math.ceil(h + w) + 2), off = w;
+            for (let i = 0; i < pts.length; i += 2) bins[Math.round(pts[i + 1] * c - pts[i] * s) + off]++;
+            let sc = 0; for (let i = 1; i < bins.length; i++) { const d = bins[i] - bins[i - 1]; sc += d * d; } return sc;
+          };
+          let best = 0, bs = -1;
+          for (let a = -20; a <= 20; a += 1) { const s = score(a); if (s > bs) { bs = s; best = a; } }
+          let fine = best;
+          for (let a = best - 1; a <= best + 1.001; a += 0.1) { const s = score(a); if (s > bs) { bs = s; fine = a; } }
+          return { angle: fine };
+        }
+        // Altezza tipica delle righe (per scegliere lo zoom giusto)
+        function lineHeight(g, w, h, th = 160) {
+          const rows = new Float32Array(h);
+          for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x += 2) if (g[y * w + x] < th) c++; rows[y] = c; }
+          const mx = Math.max(...rows); if (!mx) return 0;
+          const runs = []; let start = -1;
+          for (let y = 0; y < h; y++) { const on = rows[y] > mx * 0.08; if (on && start < 0) start = y; if (!on && start >= 0) { if (y - start > 3) runs.push(y - start); start = -1; } }
+          if (runs.length < 2) return 0;
+          runs.sort((a, b) => a - b); return runs[runs.length >> 1];
+        }
+        function sauvola(g, w, h, r, k = 0.25) {
+          const W = w + 1, S = new Float64Array(W * (h + 1)), S2 = new Float64Array(W * (h + 1)), out = new Uint8ClampedArray(w * h);
+          for (let y = 0; y < h; y++) { let a = 0, b = 0; for (let x = 0; x < w; x++) { const v = g[y * w + x]; a += v; b += v * v; S[(y + 1) * W + x + 1] = S[y * W + x + 1] + a; S2[(y + 1) * W + x + 1] = S2[y * W + x + 1] + b; } }
+          for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+            for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), n = (y1 - y0) * (x1 - x0);
+              const s = S[y1 * W + x1] - S[y0 * W + x1] - S[y1 * W + x0] + S[y0 * W + x0], s2 = S2[y1 * W + x1] - S2[y0 * W + x1] - S2[y1 * W + x0] + S2[y0 * W + x0];
+              const m = s / n, sd = Math.sqrt(Math.max(0, s2 / n - m * m)), t = m * (1 + k * (sd / 128 - 1));
+              out[y * w + x] = g[y * w + x] > t || g[y * w + x] > 225 ? 255 : 0; } }
+          return out;
+        }
+        // Componenti connesse: tiene solo i segni grandi come lettere (via bordi pagina, macchie, figure)
+        function letterFilter(ink, w, h) {
+          const lab = new Int32Array(w * h), stack = new Int32Array(w * h), heights = [];
+          const maxW = w * 0.25, maxH = h * 0.08; let id = 0;
+          for (let s0 = 0; s0 < ink.length; s0++) {
+            if (ink[s0] || lab[s0]) continue;
+            id++; let sp = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0, touch = false; stack[sp++] = s0; lab[s0] = id;
+            const members = [];
+            while (sp) {
+              const p = stack[--sp], x = p % w, y = (p / w) | 0; members.push(p); n++;
+              if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+              if (x === 0 || y === 0 || x === w - 1 || y === h - 1) touch = true;
+              if (x > 0 && !ink[p - 1] && !lab[p - 1]) { lab[p - 1] = id; stack[sp++] = p - 1; }
+              if (x < w - 1 && !ink[p + 1] && !lab[p + 1]) { lab[p + 1] = id; stack[sp++] = p + 1; }
+              if (y > 0 && !ink[p - w] && !lab[p - w]) { lab[p - w] = id; stack[sp++] = p - w; }
+              if (y < h - 1 && !ink[p + w] && !lab[p + w]) { lab[p + w] = id; stack[sp++] = p + w; }
+            }
+            const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (bw * bh);
+            const bad = touch || bw > maxW || bh > maxH || (bw > 24 && bh > 24 && fill > 0.85) || (Math.max(bw, bh) > 30 && fill < 0.06);
+            if (bad) for (const p of members) ink[p] = 255;
+            else if (bh >= 4 && n >= 6) heights.push(bh);
+          }
+          heights.sort((a, b) => a - b);
+          return heights.length > 20 ? heights[Math.floor(heights.length * 0.6)] : 0;
+        }
+        function grayToCanvas(g, w, h) {
+          const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'), id = ctx.createImageData(w, h), d = id.data;
+          for (let i = 0, j = 0; j < g.length; i += 4, j++) { d[i] = d[i + 1] = d[i + 2] = g[j]; d[i + 3] = 255; }
+          ctx.putImageData(id, 0, 0); return c;
+        }
+        async function prepare(img, opts = {}) {
+          const rot = ((opts.rotate || 0) % 360 + 360) % 360;
+          // 1. disegno con rotazione manuale (90°) e lato lungo max 2200 px
+          const sw0 = rot % 180 ? img.height : img.width, sh0 = rot % 180 ? img.width : img.height;
+          let r = Math.min(1, 2200 / Math.max(sw0, sh0));
+          let w = Math.round(sw0 * r), h = Math.round(sh0 * r);
+          let c = document.createElement('canvas'); c.width = w; c.height = h; let ctx = c.getContext('2d');
+          ctx.translate(w / 2, h / 2); ctx.rotate(rot * Math.PI / 180);
+          const dw = rot % 180 ? h : w, dh = rot % 180 ? w : h; ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+          // 2. ombre via + mappa dell'inchiostro (Sauvola): le zone grigie uniformi diventano carta bianca
+          const g = flatten(toGray(ctx, w, h), w, h);
+          const ink = sauvola(g, w, h, Math.max(10, Math.round(Math.min(w, h) / 70)), 0.15);
+          const charH = letterFilter(ink, w, h);
+          const near = new Uint8Array(w * h), R = 3;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!ink[y * w + x]) {
+            for (let yy = Math.max(0, y - R); yy <= Math.min(h - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(w - 1, x + R); xx++) near[yy * w + xx] = 1;
+          }
+          for (let i = 0; i < g.length; i++) if (!near[i]) g[i] = 255;
+          // 3. raddrizza (angolo calcolato sui soli segni d'inchiostro)
+          const { angle } = findSkew(ink, w, h);
+          const gc = grayToCanvas(g, w, h);
+          const a = Math.abs(angle) > 0.3 ? -angle * Math.PI / 180 : 0;
+          const cw = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+          const RW = Math.round(w * cw + h * sn), RH = Math.round(w * sn + h * cw);
+          const rc = document.createElement('canvas'); rc.width = RW; rc.height = RH; const rctx = rc.getContext('2d');
+          rctx.fillStyle = '#fff'; rctx.fillRect(0, 0, RW, RH); rctx.translate(RW / 2, RH / 2); rctx.rotate(a); rctx.drawImage(gc, -w / 2, -h / 2);
+          // 4. zoom: lettere alte circa TARGET px, la misura preferita da Tesseract
+          const lh = charH;
+          let scale = lh ? Math.min(3, Math.max(0.5, (OCRP_TARGET) / lh)) : 1;
+          if (Math.max(RW, RH) * scale > 4400) scale = 4400 / Math.max(RW, RH);
+          const W = Math.round(RW * scale), H = Math.round(RH * scale);
+          c = document.createElement('canvas'); c.width = W; c.height = H; ctx = c.getContext('2d');
+          ctx.imageSmoothingQuality = 'high'; ctx.drawImage(rc, 0, 0, W, H);
+          const info = { angle: +angle.toFixed(1), lineH: lh, scale: +scale.toFixed(2) };
+          if (opts.variant !== 'bin') return { canvas: c, info };
+          const g2 = toGray(ctx, W, H), b = sauvola(g2, W, H, 24, 0.3);
+          const g3 = new Float32Array(b.length); for (let i = 0; i < b.length; i++) g3[i] = b[i];
+          return { canvas: grayToCanvas(g3, W, H), info };
+        }
+        return { prepare, set target(v) { OCRP_TARGET = v; } };
+      })();
+
+      window.__OCRP = OCRP;
+      // Ridimensiona (usato per l'OCR con AI, che preferisce la foto originale)
+      async function preprocess(src, maxSide = 2000, enhance = true) {
+        const img = typeof src === 'string' ? await loadImage(src) : src;
+        const ratio = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.round(img.width * ratio), h = Math.round(img.height * ratio);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        if (enhance) {
+          const d = ctx.getImageData(0, 0, w, h); const p = d.data;
+          let min = 255, max = 0;
+          for (let i = 0; i < p.length; i += 4) {
+            const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+            p[i] = g; if (g < min) min = g; if (g > max) max = g;
+          }
+          const range = Math.max(1, max - min);
+          for (let i = 0; i < p.length; i += 4) {
+            let v = ((p[i] - min) / range) * 255;
+            v = v < 128 ? v * 0.85 : Math.min(255, v * 1.08);
+            p[i] = p[i + 1] = p[i + 2] = v;
+          }
+          ctx.putImageData(d, 0, 0);
+        }
+        return c;
+      }
+
+      function setProgress(pct, label) {
+        $('scan-progress').classList.add('show');
+        $('scan-progress-fill').style.width = Math.round(pct) + '%';
+        if (label) $('scan-progress-label').textContent = label;
+      }
+
+      function loadTesseract() {
+        if (window.Tesseract) return Promise.resolve();
+        return new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = TESSERACT_CDN; s.onload = res;
+          s.onerror = () => rej(new Error('Impossibile caricare il motore OCR (serve connessione la prima volta)'));
+          document.head.appendChild(s);
+        });
+      }
+
+      const SHORT_OK = new Set(['a','e','è','i','o','il','lo','la','le','gli','un','di','da','in','con','su','per','tra','fra','al','ai','del','nel','sul','dal','col','ma','se','si','ci','vi','ne','mi','ti','è','ed','ad','od','no','sì','né','ho','ha','va','fa','sa','re','tu','io','noi','voi','uno','una','the','an','of','to','is','it','be','we','he','do','my','me','on','at','or','and','are','you','was','its','can','new','one','two']);
+      const COMMON_IT = 'il lo la le gli un una uno di da in con su per tra fra del della dello delle degli dei nel nella nelle negli nei al alla alle agli ai dal dalla sul sulla che chi non come anche più molto sono era erano essere avere ha hanno questo questa quello quella quando dove perché pianta piante animali animale acqua aria terra luce sole città impero guerra popolo storia numero numeri frazione frazioni parte parti tempo anni anno secolo secoli primo prima poi dopo ogni tutti tutte tutto grande piccolo verbo nome frase frasi esercizi esercizio rispondi domande scrivi completa calcola leggi osserva spiega indica sottolinea'.split(' ');
+      // Errori tipici dell'OCR: lettere che si somigliano
+      const CONFUSE = [['l','i'],['i','l'],['rn','m'],['m','rn'],['cl','d'],['d','cl'],['0','o'],['1','l'],['1','i'],['ii','u'],['u','ii'],['li','h'],['h','li'],['c','e'],['e','c'],['n','u'],['u','n'],['f','t'],['t','f'],['vv','w'],['é','è'],['è','é']];
+      function vocabFix(text) {
+        const words = text.toLowerCase().match(/[a-zà-ú0-9]+/g) || [], freq = new Map();
+        for (const w of words) freq.set(w, (freq.get(w) || 0) + 1);
+        for (const w of COMMON_IT) freq.set(w, (freq.get(w) || 0) + 2);
+        const fix = new Map();
+        for (const [w, f] of freq) {
+          if (w.length < 4 || f > 2) continue;
+          let best = null, bf = f;
+          for (const [a, b] of CONFUSE) {
+            let i = w.indexOf(a);
+            while (i !== -1) { const v = w.slice(0, i) + b + w.slice(i + a.length), vf = freq.get(v) || 0; if (vf > bf) { best = v; bf = vf; } i = w.indexOf(a, i + 1); }
+          }
+          if (best && bf >= 2) fix.set(w, best);
+        }
+        if (!fix.size) return text;
+        return text.replace(/[A-Za-zÀ-Úà-ú0-9]+/g, m => {
+          const r = fix.get(m.toLowerCase()); if (!r) return m;
+          return m[0] === m[0].toUpperCase() && m[0] !== m[0].toLowerCase() ? r[0].toUpperCase() + r.slice(1) : r;
+        });
+      }
+      // Toglie i "rimasugli" ai bordi della riga (trattini, virgolette, lettere isolate)
+      function trimLine(t) {
+        const tk = t.split(/\s+/);
+        const hasNum = /\d/.test(t);
+        const junkTok = (w, edge) => (/^[-–—=~_•·.,;:'"“”«»|\\/<>*^`]+$/.test(w) && !(hasNum && /^[=?]$/.test(w))) || (edge && /^[a-zà-ú]$/i.test(w) && !/^[aeèio]$/i.test(w)) || /^[^a-zà-ú0-9]*[a-zà-ú]{1,2}[^a-zà-ú0-9.,;:!?)]+$/i.test(w);
+        while (tk.length > 1 && junkTok(tk[0], true) && !/^\d/.test(tk[1] || '') || (tk.length > 1 && /^[a-zà-úè]$/i.test(tk[0]) && /^[A-ZÀ-Ú]/.test(tk[1]) && !/^[aeèoi]$/i.test(tk[0]))) tk.shift();
+        while (tk.length > 1 && junkTok(tk[tk.length - 1], false)) tk.pop();
+        return tk.join(' ');
+      }
+      // Tiene solo le righe credibili: via macchie, bordi del libro e ombre lette come lettere
+      function goodLines(data) {
+        const lines = (data.lines || []);
+        if (!lines.length) return { text: data.text || '', conf: data.confidence || 0 };
+        const keep = []; let cs = 0, cn = 0;
+        for (const ln of lines) {
+          let ws = (ln.words || []).slice();
+          while (ws.length > 1 && (ws[0].confidence || 0) < 55 && !/^\d+[.)]?$/.test(ws[0].text)) ws.shift();
+          while (ws.length > 1 && (ws[ws.length - 1].confidence || 0) < 55 && !/^[=?]$/.test(ws[ws.length - 1].text)) ws.pop();
+          const raw = ws.length ? ws.map(w => w.text).join(' ') : (ln.text || '');
+          const t = trimLine(raw.trim()); if (!t) continue;
+          const letters = (t.match(/[a-zà-úA-ZÀ-Ú]/g) || []).length, digits = (t.match(/\d/g) || []).length;
+          const words = (ln.words || []).filter(w => /[a-zà-ú]{2,}/i.test(w.text));
+          const realWords = t.split(/\s+/).filter(w => /^[«"(“'‘]?[a-zà-úA-ZÀ-Ú][a-zà-ú'’]{2,}[.,;:!?»”)]*$/.test(w) && /[aeiouàèéìòù]/i.test(w) || SHORT_OK.has(w.toLowerCase().replace(/[^a-zà-ú']/g, ''))).length;
+          const toks = t.split(/\s+/).length;
+          const conf = ln.confidence || 0;
+          const junk = (letters + digits) / Math.max(1, t.replace(/\s/g, '').length) < 0.6;
+          const isNumbered = /^\d+[.)]\s+\S/.test(t) || /^\d+\s*[/+\-x×:=]/.test(t);
+          if (conf < 35 && !isNumbered) continue;
+          if (junk && !isNumbered && digits < 3) continue;
+          if (letters < 3 && !(digits && conf > 70) ) continue;
+          if (realWords === 0 && !isNumbered && conf < 80) continue;
+          const heading = /^[A-ZÀ-Úa-zà-ú][a-zà-ú']{3,}( [a-zà-ú']{2,}){0,3}[.,;:!?]?$/.test(t) || /^[A-ZÀ-Ú\s']{5,}$/.test(t);
+          if (letters < 12 && conf < (heading ? 40 : 60) && !isNumbered) continue;
+          if (!isNumbered && toks >= 3 && realWords / toks < 0.4 && conf < 85) continue;
+          keep.push(t); cs += conf * t.length; cn += t.length;
+        }
+        return { text: keep.join('\n'), conf: cn ? cs / cn : 0, kept: keep.length, total: lines.length };
+      }
+
+      async function ocrWithTesseract() {
+        setProgress(3, 'Carico il motore OCR...');
+        await loadTesseract();
+        const n = scan.images.length;
+        let current = 0, phase = '';
+        const worker = await Tesseract.createWorker('ita+eng', 1, {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              setProgress(10 + ((current + m.progress) / n) * 88, `Leggo la pagina ${current + 1} di ${n}${phase}... ${Math.round(m.progress * 100)}%`);
+            } else if (m.status && m.status.includes('load')) {
+              setProgress(6, 'Scarico il dizionario italiano (solo la prima volta)...');
+            }
+          }
+        });
+        await worker.setParameters({ preserve_interword_spaces: '1', user_defined_dpi: '300' });
+        const out = []; scan.ocrInfo = [];
+        try {
+          for (current = 0; current < n; current++) {
+            const img = await sourceImage(scan.images[current]);
+            const rotate = 0;
+            setProgress(8 + (current / n) * 88, `Raddrizzo e pulisco la pagina ${current + 1}...`);
+            phase = '';
+            const A = await OCRP.prepare(img, { rotate });
+            let best = goodLines((await worker.recognize(A.canvas)).data); best.v = 'gray';
+            // Foto difficile? Riprovo con la versione in bianco e nero ad alto contrasto
+            if (best.conf < 80 || best.kept < 3) {
+              phase = ' (secondo tentativo)';
+              const B = await OCRP.prepare(img, { rotate, variant: 'bin' });
+              const r2 = goodLines((await worker.recognize(B.canvas)).data); r2.v = 'bin';
+              if (r2.conf * Math.sqrt(r2.text.length + 1) > best.conf * Math.sqrt(best.text.length + 1)) best = r2;
+            }
+            scan.ocrInfo.push({ ...A.info, conf: Math.round(best.conf), variant: best.v });
+            out.push(best.text);
+          }
+        } finally {
+          await worker.terminate();
+        }
+        return vocabFix(out.join('\n\n'));
+      }
+
+      async function ocrWithGemini(apiKey) {
+        const parts = [{ text: 'Trascrivi fedelmente tutto il testo presente in queste pagine di un libro scolastico, nell\'ordine di lettura. Mantieni titoli, elenchi e numerazione degli esercizi. Le formule matematiche scrivile in testo semplice. Restituisci SOLO il testo trascritto, senza commenti.' }];
+        for (let i = 0; i < scan.images.length; i++) {
+          setProgress(10 + (i / scan.images.length) * 30, `Preparo la pagina ${i + 1}...`);
+          const c = await preprocess(await sourceImage(scan.images[i]), 1600, false);
+          const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
+        }
+        setProgress(55, window.AlgorAI.label(true) + ' sta leggendo le pagine...');
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } })
+        });
+        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
+        const data = await res.json();
+        const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+        if (!txt.trim()) throw new Error('Nessun testo riconosciuto');
+        return txt;
+      }
+
+      function cleanOcr(t) {
+        return t
+          .replace(/\r/g, '')
+          .replace(/(\w)-\n(\w)/g, '$1$2')          // parole spezzate a fine riga
+          .replace(/[ \t]+/g, ' ')
+          .replace(/(^|\n)1[\]|l!]\s/g, '$1Il ')
+          .replace(/(^|\n|[.!?]\s)ll\b/g, '$1Il').replace(/\bll\b/g, 'il')
+          .replace(/(^|\n)1 (?=[a-zà-ú]{3,})/g, '$1I ')
+          .replace(/[|¦]{1,}/g, ' ')
+          .replace(/\n{3,}/g, '\n\n')
+          .split('\n').map(l => l.trim()).join('\n')
+          .trim();
+      }
+
+      // Correzione del testo con l'AI (solo errori di lettura, niente riassunti)
+      async function aiCorrect(text, apiKey) {
+        const prompt = `Questo testo è stato letto da una foto di un libro scolastico con un OCR e contiene errori di riconoscimento (lettere scambiate, parole spezzate, simboli spuri). Correggi SOLO gli errori di lettura: non riassumere, non aggiungere frasi, non cambiare l'ordine, mantieni a capo, elenchi, numeri degli esercizi e formule. Restituisci solo il testo corretto.\n\nTESTO OCR:\n${text.slice(0, 6000)}`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } })
+        });
+        if (!res.ok) throw new Error('AI non disponibile');
+        const data = await res.json();
+        let out = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^```\w*\s*/, '').replace(/```\s*$/, '').replace(/^(ecco|testo corretto)[^\n]*:\s*\n/i, '');
+        // Sicurezza: se l'AI ha "inventato" o tagliato troppo, teniamo il testo originale
+        const wa = new Set(text.toLowerCase().match(/[a-zà-ú]{4,}/g) || []), wb = out.toLowerCase().match(/[a-zà-ú]{4,}/g) || [];
+        const overlap = wb.filter(w => wa.has(w)).length / Math.max(1, wb.length);
+        const ratio = out.length / Math.max(1, Math.min(text.length, 6000));
+        if (!out || ratio < 0.75 || ratio > 1.3 || overlap < 0.6) throw new Error('Correzione non affidabile');
+        return text.length > 6000 ? out + text.slice(6000) : out;
+      }
+
+      async function runOcr() {
+        if (!scan.images.length) return;
+        const btn = $('scan-run-ocr');
+        btn.disabled = true;
+        const apiKey = getApiKey();
+        const free = apiKey && window.AlgorAI && window.AlgorAI.isFree(apiKey);
+        const prov = window.AlgorAI ? window.AlgorAI.provider() : '';
+        let text = '';
+        scan.aiFixed = false;
+        try {
+          // Con la chiave Gemini: Gemini Vision legge direttamente la foto (il più preciso)
+          if (apiKey && (!free || prov === 'puter')) {
+            try { text = await ocrWithGemini(apiKey); scan.ocrEngine = window.AlgorAI.label(true); }
+            catch (e) { console.warn(e); VSApp.toast('AI non disponibile, uso OCR locale...'); }
+          }
+          if (!text) { text = await ocrWithTesseract(); scan.ocrEngine = 'Tesseract OCR potenziato'; }
+          text = cleanOcr(text);
+          // Con un motore AI gratuito: Tesseract legge, l'AI corregge gli errori di lettura
+          if (free && text.length > 40 && ['chrome', 'webllm', 'ollama'].includes(prov) && scan.ocrEngine.startsWith('Tesseract')) {
+            try { setProgress(97, 'L\'AI sta correggendo gli errori di lettura...'); text = cleanOcr(await aiCorrect(text, apiKey)); scan.aiFixed = true; scan.ocrEngine += ' + ' + window.AlgorAI.label(); }
+            catch (e) { console.warn(e); }
+          }
+          if (text.replace(/\s/g, '').length < 20) {
+            VSApp.toast('Ho letto poco testo: ritaglia la foto sul compito o scattala più vicino e con più luce');
+          }
+          setProgress(100, 'Testo riconosciuto');
+          showReview(text);
+        } catch (err) {
+          console.error(err);
+          VSApp.toast('Errore OCR: ' + err.message);
+          setProgress(0, 'Errore: ' + err.message);
+        } finally {
+          btn.disabled = scan.images.length === 0;
+        }
+      }
+
+      async function manualAiFix() {
+        const key = window.AlgorAI && window.AlgorAI.effectiveKey();
+        if (!key) { VSApp.toast('Attiva un motore AI gratuito o la chiave Gemini per correggere il testo'); window.AlgorAI && window.AlgorAI.open(); return; }
+        const b = $('scan-ai-fix'); b.disabled = true; const old = b.textContent; b.textContent = 'Correggo...';
+        try { const t = cleanOcr(await aiCorrect($('scan-ocr-text').value, key)); $('scan-ocr-text').value = t; scan.text = t; updateQuality(t); VSApp.toast('Testo corretto con ' + window.AlgorAI.label()); }
+        catch (e) { VSApp.toast('Non sono riuscito a correggere il testo: lo lascio com\'è'); }
+        finally { b.disabled = false; b.textContent = old; }
+      }
+
+      // Indicatore di qualità della lettura
+      function updateQuality(text) {
+        const el = $('scan-quality'); if (!el) return;
+        const info = scan.ocrInfo || [];
+        const conf = info.length ? info.reduce((a, b) => a + b.conf, 0) / info.length : null;
+        const words = (text.match(/[a-zà-ú]{3,}/gi) || []).length;
+        let lvl, msg;
+        if (/Gemini/.test(scan.ocrEngine || '') || scan.aiFixed) { lvl = 'ok'; msg = 'Lettura ottima'; }
+        else if (conf == null) { lvl = 'ok'; msg = 'Testo inserito'; }
+        else if (conf >= 82 && words > 15) { lvl = 'ok'; msg = `Lettura buona (${Math.round(conf)}%)`; }
+        else if (conf >= 65) { lvl = 'mid'; msg = `Lettura discreta (${Math.round(conf)}%): controlla le parole evidenziate dal libro`; }
+        else { lvl = 'low'; msg = `Lettura difficile (${Math.round(conf)}%): prova a ritagliare la foto sul compito, con più luce e senza ombre`; }
+        const ang = info.find(i => Math.abs(i.angle) >= 1);
+        el.className = 'scan-quality ' + lvl;
+        el.innerHTML = `<b>${msg}</b><span>${scan.ocrEngine || ''}${ang ? ` · foto raddrizzata di ${Math.abs(ang.angle)}°` : ''}</span>`;
+      }
+
+      // ------------------------------------------------------------------
+      // Riconoscimento materia
+      // ------------------------------------------------------------------
+      function detectSubject(text) {
+        const t = ' ' + text.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ') + ' ';
+        const words = Math.max(1, t.split(' ').length);
+        const scores = {};
+        for (const [key, s] of Object.entries(SUBJECTS)) {
+          let sc = 0;
+          for (const k of s.kw) {
+            const needle = k.startsWith(' ') || k.endsWith(' ') ? k : k;
+            let idx = 0, c = 0;
+            while ((idx = t.indexOf(needle, idx)) !== -1 && c < 6) {
+              // per parole chiave brevi verifica l'inizio di parola
+              const prev = t[idx - 1];
+              if (needle.startsWith(' ') || !prev || /[\s'(«"]/.test(prev)) c++;
+              idx += needle.length;
+            }
+            sc += Math.min(c, 4) * (k.length > 7 ? 1.4 : 1);
+          }
+          scores[key] = sc;
+        }
+        // Indizi strutturali
+        const years = (t.match(/\b(1[0-9]{3}|[2-9][0-9]{2})\b/g) || []).length + (t.match(/\b(a\.\s?c\.|d\.\s?c\.|sec\.|secolo)\b/g) || []).length * 2;
+        scores.storia += Math.min(years, 10) * 0.8;
+        const mathSym = (text.match(/[=+×÷√²³∠π%]|\d\s*[x·:\/]\s*\d|\b\d+\s*\/\s*\d+\b/g) || []).length;
+        scores.matematica += Math.min(mathSym, 20) * 0.7;
+        const units = (t.match(/\b\d+\s?(m\/s|km\/h|n|j|kg|°c|w|v|pa)\b/g) || []).length;
+        scores.fisica += units * 1.5;
+        const chemF = (text.match(/\b(H2O|CO2|O2|NaCl|H₂O|CO₂|O₂|[A-Z][a-z]?\d)\b/g) || []).length;
+        scores.chimica += chemF * 0.8;
+        const enWords = (t.match(/ (the|and|is|are|you|of|to|it|this|that|what|my|your) /g) || []).length;
+        if (enWords / words > 0.06) scores.inglese += 12;
+        const latin = (t.match(/ (est|sunt|et|non|ad|in|cum|puella|puellae|rosa|rosae|agricola|dominus|domini) /g) || []).length;
+        if (/declinazion|nominativo|ablativo/.test(t)) scores.latino += 3;
+        scores.latino += latin > 6 && enWords < 3 ? 2 : 0;
+        // Se versi brevi e a capo frequenti → poesia
+        const lines = text.split('\n').filter(l => l.trim());
+        const shortLines = lines.filter(l => l.length > 8 && l.length < 55 && !/[.:;]$/.test(l.trim())).length;
+        if (lines.length > 6 && shortLines / lines.length > 0.6) scores.letteratura += 4;
+
+        const ranking = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+        const total = ranking.reduce((s, r) => s + r[1], 0) || 1;
+        const [bestKey, bestScore] = ranking[0];
+        const second = ranking[1]?.[1] || 0;
+        let conf = bestScore === 0 ? 0 : Math.min(0.98, (bestScore / total) * 0.6 + ((bestScore - second) / (bestScore + 1)) * 0.5);
+        return {
+          key: bestScore === 0 ? 'scienze' : bestKey,
+          confidence: conf,
+          ranking: ranking.filter(r => r[1] > 0).slice(0, 3).map(([k, v]) => ({ key: k, pct: Math.round((v / total) * 100) }))
+        };
+      }
+
+      function guessTopic(text) {
+        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+        // Un titolo: riga breve, senza punto finale, spesso maiuscola, nelle prime righe
+        const candidates = lines.slice(0, 8).filter(l => l.length >= 4 && l.length <= 70 && !/[.;,]$/.test(l) && /[a-zA-Zà-ú]{3}/.test(l) && !/^(esercizi|pagina|pag\.|unità|capitolo \d+$)/i.test(l));
+        const upper = candidates.find(l => l === l.toUpperCase() && /[A-Z]/.test(l));
+        let topic = upper || candidates[0] || '';
+        if (topic) {
+          topic = topic.replace(/^[\d.\s)·-]+/, '').replace(/^(capitolo|unità|lezione)\s*\d*\s*[:.-]?\s*/i, '');
+          if (topic === topic.toUpperCase()) topic = cap(topic.toLowerCase());
+        }
+        if (!topic || topic.length < 4) {
+          const kws = extractKeywords(text, 3).map(k => k.word);
+          topic = kws.length ? cap(kws.join(', ')) : 'Lezione dal libro';
+        }
+        return topic.slice(0, 80);
+      }
+
+      function showReview(text) {
+        scan.text = text;
+        const det = detectSubject(text);
+        scan.subjectKey = det.key;
+        scan.ranking = det.ranking;
+        $('scan-ocr-text').value = text;
+        $('scan-topic').value = guessTopic(text);
+        sel.value = det.key;
+        renderSubjectBadge(det.key, det.confidence, det.ranking);
+        updateQuality(text);
+        goStep(2);
+      }
+
+      function renderSubjectBadge(key, conf, ranking) {
+        const s = SUBJECTS[key];
+        $('subject-icon').textContent = s.icon;
+        $('subject-name').textContent = s.name;
+        $('subject-conf').textContent = conf == null ? 'Materia scelta da te' :
+          `Materia riconosciuta · affidabilità ${conf > 0.55 ? 'alta' : conf > 0.3 ? 'media' : 'bassa'} (${Math.round(conf * 100)}%)`;
+        const alts = (ranking || []).filter(r => r.key !== key).slice(0, 2).map(r => SUBJECTS[r.key].name);
+        $('subject-alt').textContent = alts.length ? 'Altre possibili: ' + alts.join(', ') + ' — puoi correggerla dal menu' : '';
+      }
+
+      // ------------------------------------------------------------------
+      // Motore lezione LOCALE (offline)
+      // ------------------------------------------------------------------
+      function splitSentences(text) {
+        return text.replace(/\n(?=[a-zà-ú])/g, ' ').replace(/\n/g, '. ')
+          .split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9«"])/)
+          .map(s => s.replace(/^[.\s•*·\-–]+/, '').replace(/\.\.+/g, '.').trim())
+          .filter(s => s.length > 25 && s.split(' ').length >= 5 && /[a-zà-ú]{3}/.test(s));
+      }
+
+      function extractKeywords(text, n = 12) {
+        const freq = new Map();
+        const proper = new Map();
+        const tokens = text.split(/[^A-Za-zÀ-ÿ']+/).filter(Boolean);
+        tokens.forEach((raw, i) => {
+          const w = raw.replace(/^[a-z]+'/i, '').toLowerCase();
+          if (w.length < 4 || STOPWORDS.has(w)) return;
+          freq.set(w, (freq.get(w) || 0) + 1);
+          if (/^[A-ZÀ-Ú][a-zà-ú]+$/.test(raw) && i > 0 && !/[.!?]$/.test(tokens[i - 1])) proper.set(w, raw);
+        });
+        return [...freq.entries()]
+          .map(([w, f]) => ({ word: proper.get(w) || w, score: f * (proper.has(w) ? 1.6 : 1) * Math.min(1.5, 0.6 + w.length / 10) }))
+          .sort((a, b) => b.score - a.score).slice(0, n);
+      }
+
+      function scoreSentences(sentences, keywords) {
+        const kwSet = new Map(keywords.map(k => [k.word.toLowerCase(), k.score]));
+        return sentences.map((s, idx) => {
+          const lw = s.toLowerCase();
+          let sc = 0;
+          kwSet.forEach((v, k) => { if (lw.includes(k)) sc += v; });
+          if (/\b(è|sono|si chiama|viene detto|vengono dett|consiste|significa|indica|definisce)\b/.test(lw)) sc *= 1.25;
+          if (/\b\d{3,4}\b/.test(s)) sc *= 1.15;
+          sc = sc / Math.sqrt(s.split(' ').length);
+          return { s, idx, sc };
+        });
+      }
+
+      function extractDefinitions(sentences) {
+        const defs = [];
+        const re = /^(?:(?:il|lo|la|i|gli|le|l'|un|una|uno)\s+)?([A-Za-zÀ-ÿ' ]{3,40}?)\s+(?:è|sono|si chiama|si chiamano|viene detto|viene detta|consiste|indica|significa)\s+(.{12,180})$/i;
+        sentences.forEach(s => {
+          const m = s.match(re);
+          if (m && m[1].split(' ').length <= 4) defs.push({ term: cap(m[1].trim()), def: cap(m[2].replace(/[.;]+$/, '')) + '.' });
+        });
+        const seen = new Set();
+        return defs.filter(d => { const k = d.term.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+      }
+
+      const INTRO_TEMPLATES = {
+        storia: t => `Oggi viaggiamo nel tempo per scoprire ${t}. Cercheremo di capire chi erano i protagonisti, quando e dove si sono svolti i fatti, quali sono state le cause e cosa è cambiato dopo.`,
+        geografia: t => `Oggi esploriamo ${t}. Osserveremo territorio, ambiente e persone, e capiremo come il luogo influenza il modo di vivere di chi lo abita.`,
+        scienze: t => `Oggi indossiamo il camice da scienziati per studiare ${t}. Capiremo come funziona, da quali parti è formato e perché è importante per la vita.`,
+        matematica: t => `Oggi lavoriamo su ${t}. Prima capiamo il concetto con parole semplici, poi vediamo le regole da ricordare e infine come applicarle negli esercizi.`,
+        fisica: t => `Oggi studiamo ${t}: un fenomeno che incontriamo ogni giorno, anche se spesso non ce ne accorgiamo. Vedremo le grandezze in gioco e le leggi che lo descrivono.`,
+        chimica: t => `Oggi entriamo nel mondo della materia con ${t}. Scopriremo di cosa sono fatte le sostanze e come si trasformano.`,
+        italiano: t => `Oggi ci occupiamo di ${t}. Capiremo la regola, vedremo esempi chiari e impareremo a riconoscerla nelle frasi.`,
+        letteratura: t => `Oggi leggiamo insieme ${t}. Conosceremo il contesto, i personaggi o l'autore, e i temi principali del testo.`,
+        inglese: t => `Today we study ${t}! Vediamo insieme le regole principali, le parole nuove e gli esempi per usarle correttamente.`,
+        arte: t => `Oggi impariamo a guardare con occhi nuovi ${t}: lo stile, le tecniche, il periodo storico e gli artisti protagonisti.`,
+        musica: t => `Oggi ascoltiamo e studiamo ${t}, scoprendo gli elementi principali e come si collegano tra loro.`,
+        tecnologia: t => `Oggi scopriamo ${t}: come funziona, da quali materiali o processi dipende e quale impatto ha sulla vita quotidiana e sull'ambiente.`,
+        filosofia: t => `Oggi ragioniamo su ${t}. Seguiremo le domande che si ponevano i filosofi e le risposte che hanno proposto.`,
+        civica: t => `Oggi parliamo di ${t}: regole, diritti e doveri che riguardano tutti noi come cittadini.`,
+        religione: t => `Oggi approfondiamo ${t}, conoscendo testi, personaggi e significati principali.`,
+        latino: t => `Oggi studiamo ${t}. Vediamo la regola, le desinenze da memorizzare e qualche esempio di traduzione.`
+      };
+
+      // Parole "compatibili": nome proprio con nome proprio, stessa terminazione (genere/numero)
+      const isProper = w => /^[A-ZÀ-Ú]/.test(w);
+      const compatible = (a, b) => isProper(a) === isProper(b) && (isProper(a) || a.slice(-1).toLowerCase() === b.slice(-1).toLowerCase());
+      function makeQuizLocal(sentences, keywords, text) {
+        const quiz = [];
+        const kwWords = keywords.map(k => k.word).filter(w => w.length >= 4);
+        const used = new Set();
+
+        // 1) Domande su date/anni
+        sentences.forEach(s => {
+          if (quiz.length >= 3) return;
+          const m = s.match(/\b(\d{3,4})(?=\s*(?:a\.\s?C|d\.\s?C))/) || s.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
+          if (!m || used.has(s)) return;
+          const year = +m[1];
+          const q = s.replace(m[1], '_____');
+          const offsets = shuffle([-50, -20, -10, 10, 25, 100, -100]).slice(0, 3);
+          const opts = shuffle([String(year), ...offsets.map(o => String(year + o))]);
+          quiz.push({ type: 'Data', question: `Completa: "${q}"`, options: opts, answer: opts.indexOf(String(year)), explanation: s });
+          used.add(s);
+        });
+
+        // 2) Completamento con parola chiave
+        sentences.forEach(s => {
+          if (quiz.length >= 7) return;
+          if (used.has(s)) return;
+          const present = kwWords.filter(w => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s));
+          if (!present.length) return;
+          const target = present[0];
+          const stem = target.toLowerCase().slice(0, 4);
+          const distract = shuffle(kwWords.filter(w => compatible(target, w) && w.toLowerCase().slice(0, 4) !== stem && !new RegExp('\\b' + w + '\\b', 'i').test(s)))
+            .filter((w, i, arr) => arr.findIndex(z => z.toLowerCase().slice(0, 4) === w.toLowerCase().slice(0, 4)) === i).slice(0, 3);
+          if (distract.length < 3) return;
+          const q = s.replace(new RegExp('\\b' + target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), '_____');
+          const opts = shuffle([target, ...distract]).map(w => isProper(target) ? w : w.toLowerCase());
+          quiz.push({ type: 'Completa la frase', question: q.length > 220 ? q.slice(0, 217) + '...' : q, options: opts, answer: opts.indexOf(isProper(target) ? target : target.toLowerCase()), explanation: s });
+          used.add(s);
+        });
+
+        // 3) Vero / Falso (con frase alterata)
+        let tf = sentences.filter(s => !used.has(s)).slice(0, 6);
+        if (tf.length < 3) tf = tf.concat(shuffle(sentences.filter(s => !tf.includes(s))).slice(0, 4 - tf.length));
+        tf.forEach((s, i) => {
+          if (quiz.length >= 10) return;
+          let stmt = s, isTrue = true;
+          if (i % 2 === 1) {
+            const present = kwWords.find(w => new RegExp('\\b' + w + '\\b', 'i').test(s));
+            const other = present && kwWords.find(w => w !== present && compatible(present, w) && !new RegExp('\\b' + w + '\\b', 'i').test(s));
+            if (present && other) { stmt = s.replace(new RegExp('\\b' + present + '\\b', 'i'), m => isProper(other) ? other : (/^[A-ZÀ-Ú]/.test(m) ? cap(other.toLowerCase()) : other.toLowerCase())); isTrue = false; }
+            else if (/\bnon\b/.test(s)) { stmt = s.replace(/\bnon\s+/, ''); isTrue = false; }
+          }
+          quiz.push({ type: 'Vero o falso', question: stmt.length > 220 ? stmt.slice(0, 217) + '...' : stmt, options: ['Vero', 'Falso'], answer: isTrue ? 0 : 1, explanation: isTrue ? 'È vero: ' + s : 'È falso. Il testo dice: ' + s });
+        });
+
+        return quiz.slice(0, 10);
+      }
+
+      const EXERCISE_VERBS = 'spiega|descrivi|rispondi|completa|indica|sottolinea|scrivi|elenca|individua|calcola|risolvi|leggi|osserva|collega|trova|cerca|confronta|esegui|disegna|inserisci|riassumi|racconta|motiva|analizza|traduci|coniuga|rileggi|costruisci|rappresenta|verifica|esprimi|spiegate|descrivete|rispondete|completate|scegli|cerchia|abbina|ricopia|volgi|trasforma|metti';
+      const EXERCISE_RE = new RegExp('^\\s*(?:\\(?\\d+[.)]|[a-h][.)]|[•▪■□*-])?\\s*(?:' + EXERCISE_VERBS + ')\\b', 'i');
+      const EXERCISE_HEAD = /^\s*(esercizi|esercitazione|attività|verifica|mettiti alla prova|compito|compiti|laboratorio|ripasso|verifico|lavoro)\b[\s\w]*:?\s*$/i;
+
+      function splitExercises(text) {
+        const lines = text.split('\n');
+        const content = [], tasks = [];
+        let inEx = false;
+        lines.forEach(l => {
+          const t = l.trim();
+          if (!t) { content.push(''); return; }
+          if (EXERCISE_HEAD.test(t) && t.length < 40) { inEx = true; return; }
+          if (EXERCISE_RE.test(t) || (inEx && /^\(?\d+[.)]/.test(t))) { tasks.push(t.replace(/^\(?\d+[.)]\s*/, '')); inEx = true; return; }
+          if (inEx && tasks.length && !/^[A-ZÀ-Ú]{4,}/.test(t) && t.length < 140) { tasks[tasks.length - 1] += ' ' + t; return; }
+          inEx = false;
+          content.push(l);
+        });
+        return { content: content.join('\n').trim() || text, tasks };
+      }
+
+      const TASK_TIPS = [
+        [/^(spiega|motiva|esprimi)/i, 'Rispondi con frasi complete: di\' cosa, perché e con quali conseguenze. Usa le parole chiave della lezione.'],
+        [/^(descrivi|racconta)/i, 'Procedi con ordine, dal generale al particolare, e cita le caratteristiche principali con un esempio.'],
+        [/^(calcola|risolvi|esegui|verifica)/i, 'Scrivi i dati, individua la regola o la formula da usare, svolgi un passaggio alla volta e controlla il risultato alla fine.'],
+        [/^(completa|inserisci|scegli|metti)/i, 'Leggi tutta la frase prima di completarla: la parola deve avere senso e concordare in genere e numero.'],
+        [/^(elenca|individua|indica|trova|cerca|sottolinea|cerchia)/i, 'Rileggi il testo cercando solo ciò che chiede la consegna, poi riportalo in un elenco puntato ordinato.'],
+        [/^(riassumi|rileggi)/i, 'Trova l\'idea principale di ogni paragrafo e collegale con connettivi come "prima", "poi", "quindi", "infine".'],
+        [/^(confronta|analizza)/i, 'Prepara una piccola tabella con somiglianze e differenze: ti aiuta a scrivere una risposta chiara.'],
+        [/^(traduci|coniuga|volgi|trasforma)/i, 'Individua prima il verbo e il soggetto, poi gli altri elementi della frase; controlla tempi e desinenze.'],
+        [/^(disegna|rappresenta|costruisci|collega|abbina)/i, 'Fai prima uno schizzo o una mappa veloce con i collegamenti principali, poi completa i dettagli.']
+      ];
+
+      function buildHomework(tasks, sections) {
+        return tasks.slice(0, 8).map(task => {
+          const verb = task.replace(/^[^A-Za-zÀ-ÿ]+/, '');
+          const tip = (TASK_TIPS.find(([re]) => re.test(verb)) || [null, 'Rileggi con attenzione la consegna e rispondi usando i concetti chiave della lezione.'])[1];
+          const kws = extractKeywords(task, 4).map(k => k.word.toLowerCase());
+          const sec = sections.find(s => kws.some(k => s.content.toLowerCase().includes(k)));
+          return { task, tip: tip + (sec ? ` Ripassa la parte "${sec.title}".` : '') };
+        });
+      }
+
+      // Tiene la lezione unita: al massimo 3 capitoli, niente paragrafi minuscoli
+      function unifySections(list, max = 3, minLen = 260) {
+        const out = list.filter(x => x && String(x.content || '').trim()).map(x => ({ title: String(x.title || '').trim() || 'Capitolo', content: String(x.content).trim() }));
+        const join = i => { const a = out[i], b = out[i + 1]; a.content = a.content + ' ' + b.content; if (a.title.length + b.title.length < 46 && a.title !== b.title && !/\s(e|ed)\s/i.test(a.title + ' ' + b.title)) a.title = a.title.replace(/^\d+[.)]\s*/, '') + (/^[aeiouAEIOU]/.test(b.title.replace(/^\d+[.)]\s*/, '')) ? ' ed ' : ' e ') + b.title.replace(/^\d+[.)]\s*/, '').replace(/^./, c => c.toLowerCase()); out.splice(i + 1, 1); };
+        while (out.length > 1) {
+          let k = -1, best = Infinity;
+          out.forEach((x, i) => { if (x.content.length < best) { best = x.content.length; k = i; } });
+          if (out.length <= max && best >= minLen) break;
+          if (k === out.length - 1) k--; else if (k > 0 && out[k - 1].content.length < out[k + 1].content.length) k--;
+          join(k);
+        }
+        out.forEach(x => x.title = x.title.replace(/^\d+[.)]\s*/, ''));
+        return out;
+      }
+
+      function buildLocalLesson(fullText, subjectKey, topic) {
+        const { content: text, tasks } = splitExercises(fullText);
+        const sentences = splitSentences(text);
+        const keywords = extractKeywords(text, 14);
+        const scored = scoreSentences(sentences, keywords);
+        const best = sentences.length <= 14 ? scored.slice() : scored.slice().sort((a, b) => b.sc - a.sc).slice(0, Math.min(14, Math.max(6, Math.ceil(sentences.length * 0.5))));
+        const ordered = best.sort((a, b) => a.idx - b.idx).map(o => o.s);
+
+        // Raggruppa in 3-4 sezioni
+        const nSec = ordered.length >= 10 ? 3 : ordered.length >= 5 ? 2 : 1;
+        const per = Math.ceil(ordered.length / nSec) || 1;
+        const sections = [];
+        const usedTitles = new Set();
+        for (let i = 0; i < nSec; i++) {
+          const chunk = ordered.slice(i * per, (i + 1) * per);
+          if (!chunk.length) continue;
+          // Titolo: l'inizio della prima frase (es. "Roma fu fondata"), più naturale delle parole chiave
+          let tw = chunk[0].split(/[,;:(]/)[0].replace(/[.!?]+$/, '').split(/\s+/).slice(0, 7);
+          const STOPT = /^(il|lo|la|i|gli|le|un|uno|una|di|del|della|dei|delle|degli|a|al|alla|ai|agli|da|dal|dalla|in|nel|nella|nei|con|su|sul|sulla|per|tra|fra|e|o|che|chi|cui|non|si|ma|come|quando|dove|intorno|lungo|era|erano|è|sono|fu|ha|hanno)$/i;
+          while (tw.length > 2 && STOPT.test(tw[tw.length - 1])) tw.pop();
+          let title = tw.join(' ');
+          { const kw2 = extractKeywords(chunk.join(' '), 2).map(k => cap(k.word)); if (kw2.length) title = kw2.join(' · '); }   // il titolo non ricopia l'inizio del paragrafo
+          if (title.split(/\s+/).length < 1 || usedTitles.has(title)) {
+            const kws = extractKeywords(chunk.join(' '), 2).map(k => k.word);
+            title = kws[0] ? cap(kws[0]) : `Parte ${i + 1}`;
+          }
+          usedTitles.add(title);
+          sections.push({ title, content: chunk.join(' ') });
+        }
+        if (!sections.length) sections.push({ title: 'Il testo', content: text.slice(0, 900) });
+        const unified = unifySections(sections); sections.length = 0; sections.push(...unified);
+
+        const keyTerms = extractDefinitions(sentences).map(d => ({ term: d.term, definition: d.def }));
+        const remember = keywords.slice(0, 8).map(k => cap(k.word));
+
+        // Aneddoti e curiosità
+        const lowText = (text + ' ' + topic).toLowerCase();
+        const topicCur = TOPIC_CURIOSITIES.filter(c => c.k.some(k => lowText.includes(k))).map(c => ({ title: 'Lo sapevi?', text: c.x }));
+        const pool = shuffle(ANECDOTES[subjectKey] || ANECDOTES.scienze);
+        const isRel = a => a.k && a.k.some(k => lowText.includes(k));
+        const preferred = [...pool.filter(isRel), ...pool.filter(a => !a.k)];
+        // Solo aneddoti legati davvero all'argomento (niente storie a caso)
+        const relevant = pool.filter(isRel), generic = pool.filter(a => !a.k);
+        const bank = relevant.length ? relevant : generic.slice(0, 1);
+        const anecdotes = bank.slice(0, 3).map(a => ({ title: a.t, text: a.x }));
+        const numFacts = sentences.filter(s => !ordered.includes(s)).filter(s => /\b\d+([.,]\d+)?\s?(%|km|metri|anni|milioni|miliardi|°|kg|abitanti|secoli|a\.\s?C)|\b1[0-9]{3}\b/.test(s)).slice(0, 2)
+          .map(s => ({ title: 'Dal tuo libro', text: s, fromText: true }));
+
+        const curiosities = [...topicCur.slice(0, 3), ...numFacts];
+        if (curiosities.length < 2) curiosities.push(...relevant.slice(3, 4).map(a => ({ title: a.t, text: a.x })));
+
+        const quiz = makeQuizLocal(sentences, keywords, text);
+        const intro = (INTRO_TEMPLATES[subjectKey] || INTRO_TEMPLATES.scienze)(`"${topic}"`);
+
+        return dedupeLesson({
+          subject: subjectKey, topic, intro, sections, keyTerms, remember, anecdotes, curiosities, quiz,
+          homeworkTips: buildHomework(tasks, sections),
+          summary: ordered.slice(0, 3).join(' '), engine: 'Motore locale'
+        });
+      }
+
+      // ------------------------------------------------------------------
+      // Motore lezione GEMINI
+      // ------------------------------------------------------------------
+      async function buildGeminiLesson(text, subjectKey, topic, apiKey) {
+        const subjectName = SUBJECTS[subjectKey].name;
+        const prompt = `Sei un insegnante italiano attento e preciso. Ti do il testo fotografato da un libro scolastico (può contenere piccoli errori di lettura: correggili mentalmente).
+Materia probabile: ${subjectName}. Argomento probabile: ${topic}.
+REGOLA PRINCIPALE: la lezione deve dire le STESSE cose del libro, nello stesso ordine, con le stesse parole chiave del libro. Puoi solo spiegarle con frasi più semplici e più brevi. È VIETATO aggiungere informazioni che nel testo non ci sono: niente date, numeri, nomi di persone, luoghi o eventi nuovi. Se una cosa non è scritta nel testo, non scriverla.
+1) Conferma o correggi la materia scegliendo UNA chiave tra: ${Object.keys(SUBJECTS).join(', ')}. Come titolo usa il titolo o l'argomento del libro.
+2) Scrivi UNA lezione unitaria che segue il filo del libro, in italiano semplice per un bambino. L'introduzione (2 frasi) dice di cosa parla la pagina. Poi 2 o 3 capitoli al massimo: ognuno è un paragrafo unico di 4-8 frasi collegate con connettivi (perché, quindi, infatti, poi) che riprende una parte del libro in ordine. Copri TUTTI i concetti importanti del testo, senza saltarne e senza inventarne.
+3) "keyTerms": le parole importanti che compaiono nel testo, con il significato preso dal testo.
+4) "anecdotes" e "curiosities": prima di tutto scegli fatti interessanti che sono DENTRO il testo e raccontali in modo curioso (scrivi "fromText": true). Puoi aggiungere al massimo 1 fatto esterno solo se è famosissimo e sicuro al 100%, senza date o numeri. Se non sei sicuro, non aggiungerlo.
+5) QUIZ di 8 domande a scelta multipla (4 opzioni, una sola corretta): la risposta corretta deve essere scritta nel testo del libro; nella spiegazione riporta la frase del libro che contiene la risposta.
+5b) NIENTE RIPETIZIONI: ogni informazione compare UNA SOLA volta in tutta la lezione. Capitoli, aneddoti, curiosità e termini non devono dire due volte la stessa cosa; il riassunto è fatto di poche idee chiave scritte con parole diverse, non di frasi copiate dai capitoli. Contenuti sempre adatti ai minori.
+6) Se il testo contiene esercizi o un compito, aggiungi in "homeworkTips" consigli su come svolgerli (senza dare semplicemente le soluzioni).
+Restituisci SOLO JSON valido con questa struttura:
+{"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"..."}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi"}
+
+TESTO DEL LIBRO:
+${text.slice(0, 12000)}`;
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
+        });
+        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
+        const data = await res.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const L = JSON.parse(raw);
+        if (!L || !Array.isArray(L.sections)) throw new Error('Lezione non valida');
+        L.subject = SUBJECTS[L.subject] ? L.subject : subjectKey;
+        L.topic = L.topic || topic;
+        L.quiz = (L.quiz || []).map(q => ({ ...q, answer: typeof q.answer === 'string' && Array.isArray(q.options) ? (/^\d+$/.test(q.answer) ? +q.answer : q.options.indexOf(q.answer)) : q.answer }))
+          .filter(q => q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length).map(q => ({ ...q, type: 'Scelta multipla' }));
+        L.sections = L.sections.filter(x => x && x.content).map(x => ({ title: x.title || 'Approfondimento', content: String(x.content) }));
+        if (!L.sections.length || L.quiz.length < 3) throw new Error('Lezione AI incompleta');
+        L.sections = unifySections(L.sections);
+        groundLesson(L, text);
+        dedupeLesson(L);
+        if (!L.summary) L.summary = (L.remember || []).slice(0, 3).join('. ') || L.intro || '';
+        L.anecdotes = L.anecdotes || []; L.curiosities = L.curiosities || []; L.keyTerms = L.keyTerms || []; L.remember = L.remember || [];
+        L.engine = window.AlgorAI.label();
+        return L;
+      }
+
+      // Fedeltà al libro: toglie ciò che l'AI ha inventato (numeri/date assenti dal testo, risposte non presenti nel libro)
+      const normW = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+      function groundLesson(L, text) {
+        const src = normW(text), srcWords = new Set(src.split(/\s+/).filter(Boolean));
+        const nums = t => (String(t).match(/\d+(?:[.,]\d+)?/g) || []).map(n => n.replace(/[.,]/g, ''));
+        const srcNums = new Set(nums(text));
+        const numsOk = t => nums(t).every(n => srcNums.has(n));
+        const stem = w => w.length > 5 ? w.slice(0, w.length - 2) : w;
+        const srcStems = new Set([...srcWords].map(stem));
+        const overlap = t => { const ws = normW(t).split(/\s+/).filter(w => w.length > 3); if (!ws.length) return 1; return ws.filter(w => srcWords.has(w) || srcStems.has(stem(w))).length / ws.length; };
+        const split = t => String(t).split(/(?<=[.!?])\s+/);
+        let dropped = 0;
+        // Frasi senza numeri inventati e con parole che stanno davvero nel libro (via le aggiunte di fantasia)
+        L.sections.forEach(sec => {
+          const all = split(sec.content);
+          let keep = all.filter(x => numsOk(x) && (x.split(/\s+/).length < 7 || overlap(x) >= 0.4));
+          if (keep.length < Math.ceil(all.length / 2)) keep = all.filter(numsOk);
+          dropped += all.length - keep.length;
+          sec.content = keep.join(' ').trim();
+        });
+        L.sections = L.sections.filter(x => x.content);
+        ['intro', 'summary'].forEach(k => { if (L[k]) L[k] = split(L[k]).filter(numsOk).join(' '); });
+        // aneddoti/curiosità: niente numeri inventati; massimo 1 fatto esterno
+        let ext = 0;
+        const facts = arr => (arr || []).filter(f => numsOk(f.text + ' ' + f.title)).filter(f => {
+          const inText = overlap(f.text) >= 0.6;
+          f.fromText = inText;
+          if (inText) return true;
+          return ext++ < 1;
+        });
+        L.anecdotes = facts(L.anecdotes); L.curiosities = facts(L.curiosities);
+        L.keyTerms = (L.keyTerms || []).filter(k => k && k.term && overlap(k.term) >= 0.5);
+        (L.quiz || []).forEach(q => { q.options = q.options.map(o => String(o).replace(/^\s*[a-dA-D1-4][).:]\s+/, '').trim()); });
+        const goodQ = (L.quiz || []).filter(q => { const a = q.options[q.answer]; return numsOk(q.question + ' ' + a) && overlap(a) >= 0.5; });
+        if (goodQ.length >= 3) L.quiz = goodQ;
+        L.faithful = Math.round(overlap(L.sections.map(x => x.content).join(' ')) * 100);
+        return L;
+      }
+
+      // ---------------------------------------------------------------
+      // Niente ripetizioni: ogni informazione compare una volta sola nella lezione.
+      // Si confrontano le frasi (radici delle parole, "contenimento" ≥ soglia) tra capitoli, aneddoti, curiosità, termini, quiz.
+      // Il riassunto, che per sua natura riprende il testo, viene accorciato in "idee chiave" invece di copiare frasi intere.
+      // ---------------------------------------------------------------
+      const dSplit = t => String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(x => x.trim());
+      const dToks = t => new Set(normW(t).split(/\s+/).filter(w => w.length > 3).map(w => w.length > 5 ? w.slice(0, w.length - 2) : w));
+      const dSim = (a, b, min = 4) => { if (a.size < min || b.size < min) return 0; let i = 0; a.forEach(x => { if (b.has(x)) i++; }); return i / Math.min(a.size, b.size); };
+      const dJac = (a, b) => { let i = 0; a.forEach(x => { if (b.has(x)) i++; }); return i / (a.size + b.size - i || 1); };
+      const dSame = (t, pool, th) => { const k = dToks(t); return pool.some(p => dSim(k, p) >= th); };
+      function condense(sentence) {
+        let t = String(sentence).replace(/\s*\([^)]*\)/g, '').trim();
+        const cut = t.search(/[,;:]| (?:perché|dove|mentre|affinché|poiché|ma|quindi|infatti) /);
+        if (cut > 25) t = t.slice(0, cut);
+        const w = t.replace(/[.!?]+$/, '').split(/\s+/); if (w.length > 14) t = w.slice(0, 14).join(' ');
+        return t.replace(/[.!?,;:]+$/, '') + '.';
+      }
+      function dedupeLesson(L) {
+        const seen = [], removed = [];
+        const note = (where, what) => removed.push({ where, what: String(what).slice(0, 80) });
+        // 1) capitoli: una frase già detta (anche in un altro capitolo) non si ripete
+        (L.sections || []).forEach((sec, si) => {
+          const keep = [];
+          dSplit(sec.content).forEach(x => { if (dSame(x, seen, 0.85)) note('capitolo ' + (si + 1), x); else { keep.push(x); seen.push(dToks(x)); } });
+          sec.content = keep.join(' ');
+        });
+        L.sections = (L.sections || []).filter(x => x.content);
+        // 2) titolo di capitolo che è l'inizio del suo stesso paragrafo → titolo ricavato dalle parole chiave
+        L.sections.forEach((sec, i) => {
+          const tt = normW(sec.title).trim().split(/\s+/).filter(Boolean), cc = normW(sec.content).trim().split(/\s+/);
+          if (tt.length >= 3 && tt.every((w, k) => cc[k] === w)) {
+            const kw = extractKeywords(sec.content, 2).map(k => cap(k.word));
+            if (kw.length) { note('titolo ' + (i + 1), sec.title); sec.title = kw.join(' · '); }
+          }
+        });
+        // 3) termini, "da ricordare", aneddoti, curiosità
+        const termSeen = new Set();
+        L.keyTerms = (L.keyTerms || []).filter(k => { const key = normW(k.term).trim(); if (!key || termSeen.has(key)) { note('termine', k.term); return false; } termSeen.add(key); return true; });
+        const termStems = new Set([...termSeen].map(x => x.split(/\s+/)[0].slice(0, 6)));
+        const remSeen = new Set();
+        L.remember = (L.remember || []).filter(r => { const key = normW(r).trim().slice(0, 6); if (!key || remSeen.has(key) || termStems.has(key)) { note('da ricordare', r); return false; } remSeen.add(key); return true; });
+        const factPool = [];
+        const keepFact = (kind) => f => {
+          const t = f.text || '';
+          if (dSame(t, seen, 0.7) || dSame(t, factPool, 0.7)) { note(kind, f.title + ': ' + t); return false; }
+          const k = dToks(t); factPool.push(k); seen.push(k); return true;
+        };
+        L.anecdotes = (L.anecdotes || []).filter(keepFact('aneddoto'));
+        L.curiosities = (L.curiosities || []).filter(keepFact('curiosità'));
+        // 4) quiz: la stessa domanda non compare due volte (restano almeno 3)
+        const qSeen = [], qOk = (L.quiz || []).filter(q => { const k = dToks(q.question); if (qSeen.some(p => dSim(k, p, 3) >= 0.9)) { note('quiz', q.question); return false; } qSeen.push(k); return true; });
+        if (qOk.length >= 3) L.quiz = qOk;
+        // 5) riassunto: se ricopia frasi dei capitoli, diventa un elenco di idee chiave brevi (una per capitolo)
+        const sums = dSplit(L.summary || '');
+        const secPool = L.sections.flatMap(x => dSplit(x.content).map(dToks));
+        if (sums.length && sums.every(x => dSame(x, secPool, 0.85))) {
+          const secSets = L.sections.flatMap(x => dSplit(x.content).map(dToks));
+          let idea = L.sections.map(x => condense(dSplit(x.content)[0] || '')).filter((x, i, a) => x.length > 12 && a.indexOf(x) === i).slice(0, 3);
+          idea = idea.filter(x => { const k = dToks(x); return !secSets.some(p => dJac(k, p) >= 0.85); });   // accorciata ma ancora uguale a una frase del capitolo: non vale
+          if (!idea.length) {                                                                               // frasi già brevi: si riassume con le parole chiave, senza ricopiare
+            const kw = extractKeywords(L.sections.map(x => x.content).join(' '), 5).map(k => cap(k.word));
+            if (kw.length >= 2) idea = ['Idee chiave: ' + kw.join(', ') + '.'];
+          }
+          if (idea.length) { note('riassunto', L.summary); L.summary = idea.join(' '); L.summaryCondensed = true; }
+        }
+        // 6) l'introduzione non ripete il titolo del tema parola per parola
+        L.dedupe = removed.length;
+        return L;
+      }
+      // Coppie di frasi che dicono la stessa cosa in punti diversi della lezione (per controlli e test)
+      function repeatsIn(L) {
+        const items = [];
+        const add = (where, t) => dSplit(t).forEach(x => { const k = dToks(x); if (k.size >= 4) items.push({ where, x, k }); });
+        add('intro', L.intro); (L.sections || []).forEach((s, i) => add('capitolo ' + (i + 1), s.content));
+        (L.anecdotes || []).forEach((a, i) => add('aneddoto ' + (i + 1), a.text)); (L.curiosities || []).forEach((a, i) => add('curiosità ' + (i + 1), a.text));
+        add('riassunto', L.summary);
+        const out = [];
+        for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) if (items[i].where !== items[j].where && ((items[i].where === 'riassunto' || items[j].where === 'riassunto') ? dJac(items[i].k, items[j].k) >= 0.85 : dSim(items[i].k, items[j].k) >= 0.85)) out.push([items[i].where, items[j].where, items[i].x.slice(0, 70)]);
+        return out;
+      }
+      // strict = true: niente ripiego sul motore locale (serve per riscrivere le lezioni)
+      async function buildLesson(text, subjectKey, topic, strict = false) {
+        const apiKey = getApiKey();
+        if (apiKey) {
+          try { return await buildGeminiLesson(text, subjectKey, topic, apiKey); }
+          catch (e) { console.warn(e); if (strict) throw e; VSApp.toast('AI non disponibile, uso il motore locale (lezione più semplice)'); }
+        } else if (strict) throw new Error('Nessuna AI disponibile');
+        return buildLocalLesson(text, subjectKey, topic);
+      }
+      function fillUnitPickers(subjectKey) {
+        const all = getLessons();
+        const units = [...new Set(all.filter(x => !subjectKey || x.subject === subjectKey).map(x => x.unit).filter(Boolean))];
+        $('scan-unit-list').innerHTML = units.map(u => `<option value="${esc(u)}"></option>`).join('');
+        const cur = $('scan-attach').value;
+        $('scan-attach').innerHTML = `<option value="">Una lezione nuova</option>` + all.slice(0, 30).map(x => `<option value="${x.id}">Il seguito di: ${esc(x.topic)}${x.unit ? ' (' + esc(x.unit) + ')' : ''}</option>`).join('');
+        if (cur && all.some(x => x.id === cur)) $('scan-attach').value = cur;
+      }
+
+      async function makeLesson() {
+        const text = $('scan-ocr-text').value.trim();
+        if (text.length < 15) { VSApp.toast('Il testo è troppo corto per preparare una lezione'); return; }
+        const subjectKey = sel.value;
+        const topic = $('scan-topic').value.trim() || guessTopic(text);
+        const btn = $('scan-make-lesson'), label = $('scan-make-label');
+        btn.disabled = true;
+        label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> Preparo la lezione...`;
+        let lesson = null;
+        const unit = ($('scan-unit').value || '').trim();
+        const prev = $('scan-attach').value ? getLessons().find(x => x.id === $('scan-attach').value) : null;
+        const fullText = prev ? (prev.sourceText || '') + '\n\n' + text : text;
+        const topicFinal = prev && !$('scan-topic').dataset.touched ? prev.topic : topic;
+        try {
+          lesson = await buildLesson(fullText, prev ? prev.subject : subjectKey, topicFinal);
+          lesson.sourceText = fullText;
+          lesson.ocrEngine = scan.ocrEngine || 'Testo inserito';
+          lesson.createdAt = prev ? prev.createdAt : Date.now();
+          lesson.updatedAt = Date.now();
+          lesson.id = prev ? prev.id : 'L' + lesson.createdAt;
+          lesson.unit = unit || (prev && prev.unit) || '';
+          if (prev) lesson.pages = (prev.pages || 1) + 1;
+          saveLesson(lesson, !prev);
+          if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');
+          window.dispatchEvent(new CustomEvent('am:lesson', { detail: lesson }));
+          $('modal-scan').classList.remove('open');
+          openLesson(lesson);
+        } catch (err) {
+          console.error(err);
+          VSApp.toast('Errore: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          label.textContent = 'Prepara la lezione'; $('scan-attach').value = '';
+        }
+      }
+
+      // ------------------------------------------------------------------
+      // Rendering lezione
+      // ------------------------------------------------------------------
+      function openLesson(L) {
+        scan.lesson = L;
+        stopReading();
+        const s = SUBJECTS[L.subject] || SUBJECTS.scienze;
+        $('lesson-icon').textContent = s.icon;
+        $('lesson-subject').textContent = s.name;
+        $('lesson-engine').textContent = L.engine;
+        $('lesson-title').textContent = L.topic;
+        $('lesson-unit').textContent = L.unit ? '📁 ' + L.unit : '';
+        $('lesson-unit').style.display = L.unit ? '' : 'none';
+
+        // Lezione
+        let h = `<div class="lesson-intro">${esc(L.intro)}</div>`;
+        L.sections.forEach((sec, i) => {
+          h += `<div class="lesson-section"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><p>${esc(sec.content)}</p></div>`;
+        });
+        if (L.keyTerms?.length) {
+          h += `<div class="pane-title">Parole chiave</div><div class="glossary">` +
+            L.keyTerms.map(k => `<div class="glossary-item"><strong>${esc(k.term)}</strong><span>${esc(k.definition)}</span></div>`).join('') + `</div>`;
+        }
+        if (L.remember?.length) {
+          h += `<div class="lesson-section"><h3>📌 Da ricordare</h3><ul>${L.remember.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+        }
+        if (L.homeworkTips?.length) {
+          h += `<div class="lesson-section"><h3>📝 Il tuo compito: come svolgerlo</h3><ul>${L.homeworkTips.map(r => typeof r === 'string' ? `<li>${esc(r)}</li>` : `<li style="margin-bottom:6px;"><strong style="color:var(--text-main);">${esc(r.task)}</strong><br>${esc(r.tip)}</li>`).join('')}</ul></div>`;
+        }
+        $('pane-lesson').innerHTML = h;
+
+        // Aneddoti e curiosità
+        let f = '';
+        if (L.anecdotes?.length) {
+          f += `<div class="pane-title">Aneddoti</div>` + L.anecdotes.map(a => `<div class="fact-card ${a.fromText ? 'fromtext' : 'anec'}"><div class="fc-ico">${a.fromText ? '🔎' : '📜'}</div><div><h4>${esc(a.title)}</h4><p>${esc(a.text)}</p></div></div>`).join('');
+        }
+        if (L.curiosities?.length) {
+          f += `<div class="pane-title">Curiosità</div>` + L.curiosities.map(c => `<div class="fact-card ${c.fromText ? 'fromtext' : 'curio'}"><div class="fc-ico">${c.fromText ? '🔎' : '✨'}</div><div><h4>${esc(c.title)}</h4><p>${esc(c.text)}</p></div></div>`).join('');
+        }
+        $('pane-facts').innerHTML = f || '<p class="hint-text">Nessun aneddoto disponibile per questo testo.</p>';
+
+        renderQuiz(L);
+        $('lesson-source').textContent = L.sourceText || '';
+        switchPane('lesson');
+        $('modal-lesson').classList.add('open');
+        window.dispatchEvent(new CustomEvent('am:lesson-open', { detail: L }));
+      }
+
+      function renderQuiz(L) {
+        const box = $('pane-quiz');
+        $('quiz-count-badge').textContent = L.quiz.length ? `(${L.quiz.length})` : '';
+        if (!L.quiz.length) { box.innerHTML = '<p class="hint-text">Il testo è troppo breve per generare un quiz. Prova con una pagina più completa.</p>'; return; }
+        let correct = 0, answered = 0;
+        box.innerHTML = `<div class="quiz-score" id="quiz-score"><span>Rispondi alle domande</span><span id="quiz-score-val">0 / ${L.quiz.length}</span></div>` +
+          L.quiz.map((q, i) => `
+            <div class="quiz-q" data-q="${i}">
+              <div class="qq-head">Domanda ${i + 1} · ${esc(q.type || 'Scelta multipla')}</div>
+              <div class="qq-text">${esc(q.question)}</div>
+              <div class="quiz-opts">${window.AlgorMix.order(q, true).map((j, pos) => `<button class="quiz-opt" data-o="${j}">${String.fromCharCode(65 + pos)}. ${esc(q.options[j])}</button>`).join('')}</div>
+              <div class="quiz-expl">${esc(q.explanation || '')}</div>
+            </div>`).join('') +
+          `<button class="btn" id="quiz-retry" style="align-self:flex-start;">Ricomincia il quiz</button>`;
+        box.querySelectorAll('.quiz-q').forEach(qEl => {
+          const q = L.quiz[+qEl.dataset.q];
+          qEl.querySelectorAll('.quiz-opt').forEach(b => b.addEventListener('click', () => {
+            const j = +b.dataset.o;
+            qEl.querySelectorAll('.quiz-opt').forEach(x => { x.disabled = true; if (+x.dataset.o === q.answer) x.classList.add('correct'); });
+            if (j !== q.answer) b.classList.add('wrong'); else correct++;
+            answered++;
+            window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: j === q.answer, subject: L.subject, done: answered === L.quiz.length, score: correct, total: L.quiz.length, lessonId: L.id, question: q } }));
+            qEl.querySelector('.quiz-expl').classList.add('show');
+            $('quiz-score-val').textContent = `${correct} / ${L.quiz.length}`;
+            if (answered === L.quiz.length) {
+              const pct = correct / L.quiz.length;
+              const msg = pct === 1 ? 'Perfetto, sei pronto per l\'interrogazione' : pct >= 0.7 ? 'Ottimo lavoro, ripassa solo gli errori' : pct >= 0.5 ? 'Buona base, rileggi la lezione e riprova' : 'Rileggi la lezione con calma e riprova';
+              $('quiz-score').firstElementChild.textContent = msg;
+            }
+          }));
+        });
+        $('quiz-retry').addEventListener('click', () => { L.quiz = shuffle(L.quiz); renderQuiz(L); });
+      }
+
+      function switchPane(name) {
+        document.querySelectorAll('.lesson-tab').forEach(t => t.classList.toggle('active', t.dataset.pane === name));
+        document.querySelectorAll('.lesson-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+        document.querySelector('.lesson-body').scrollTop = 0;
+        window.dispatchEvent(new CustomEvent('am:lesson-pane', { detail: { pane: name, lesson: scan.lesson } }));
+      }
+
+      function lessonAsText(L) {
+        let t = `${L.topic} (${SUBJECTS[L.subject]?.name || ''})\n\n${L.intro}\n\n`;
+        L.sections.forEach((s, i) => { t += `${i + 1}. ${s.title}\n${s.content}\n\n`; });
+        if (L.keyTerms?.length) t += 'PAROLE CHIAVE\n' + L.keyTerms.map(k => `- ${k.term}: ${k.definition}`).join('\n') + '\n\n';
+        if (L.anecdotes?.length) t += 'ANEDDOTI\n' + L.anecdotes.map(a => `- ${a.title}: ${a.text}`).join('\n') + '\n\n';
+        if (L.curiosities?.length) t += 'CURIOSITÀ\n' + L.curiosities.map(a => `- ${a.title}: ${a.text}`).join('\n') + '\n\n';
+        if (L.homeworkTips?.length) t += 'IL TUO COMPITO\n' + L.homeworkTips.map(h => typeof h === 'string' ? `- ${h}` : `- ${h.task}\n  ${h.tip}`).join('\n') + '\n\n';
+        if (L.quiz?.length) t += 'QUIZ\n' + L.quiz.map((q, i) => `${i + 1}) ${q.question}\n` + q.options.map((o, j) => `   ${String.fromCharCode(65 + j)}. ${o}`).join('\n') + `\n   Risposta: ${String.fromCharCode(65 + q.answer)}`).join('\n') + '\n';
+        return t;
+      }
+
+      // ------------------------------------------------------------------
+      // Lettura vocale della lezione
+      // ------------------------------------------------------------------
+      function stopReading() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        scan.speaking = false;
+        $('lesson-speak-label').textContent = 'Ascolta';
+      }
+
+      function readLesson() {
+        if (!('speechSynthesis' in window)) { VSApp.toast('Sintesi vocale non supportata dal browser'); return; }
+        if (scan.speaking) { stopReading(); return; }
+        const L = scan.lesson; if (!L) return;
+        const chunks = [L.intro, ...L.sections.map(s => `${s.title}. ${s.content}`)];
+        if (L.anecdotes?.length) chunks.push('Ora un aneddoto. ' + L.anecdotes[0].title + '. ' + L.anecdotes[0].text);
+        if (L.curiosities?.length) chunks.push('E una curiosità. ' + L.curiosities[0].text);
+        chunks.push('Fine della lezione. Adesso mettiti alla prova con il quiz.');
+        const voices = window.speechSynthesis.getVoices();
+        const it = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+        scan.speaking = true;
+        $('lesson-speak-label').textContent = 'Ferma';
+        chunks.forEach((c, i) => {
+          const u = new SpeechSynthesisUtterance(c);
+          u.lang = 'it-IT'; if (it) u.voice = it; u.rate = 1;
+          if (i === chunks.length - 1) u.onend = () => stopReading();
+          window.speechSynthesis.speak(u);
+        });
+      }
+
+      // ------------------------------------------------------------------
+      // Da lezione a mappa concettuale + Tutor
+      // ------------------------------------------------------------------
+      async function lessonToMap() {
+        const L = scan.lesson; if (!L) return;
+        const nodes = [];
+        const rootId = 'root_' + Date.now().toString(36);
+        nodes.push({ id: rootId, parentId: null, text: L.topic, relation: '', colorIdx: 0, x: 0, y: 0 });
+        L.sections.slice(0, 5).forEach((s, i) => {
+          const cIdx = (i % (VSApp.palette.length - 1)) + 1;
+          const bId = rootId + '_b' + i;
+          nodes.push({ id: bId, parentId: rootId, text: s.title, relation: i === 0 ? 'introduce' : 'comprende', colorIdx: cIdx, x: 0, y: 0 });
+          const sub = s.content.split(/(?<=[.!?])\s+/).filter(x => x.length > 10).slice(0, 2);
+          sub.forEach((x, j) => {
+            // Frase completa (senza puntino finale); si accorcia solo oltre 110 caratteri e sempre a fine parola
+            let short = x.replace(/[.]+$/, '').trim();
+            if (short.length > 110) { const cut = short.slice(0, 110), sp = cut.lastIndexOf(' '); short = cut.slice(0, sp > 60 ? sp : 110).replace(/[,;:\s]+$/, '') + '…'; }
+            nodes.push({ id: bId + '_' + j, parentId: bId, text: short, relation: 'dettaglio', colorIdx: cIdx, x: 0, y: 0 });
+          });
+        });
+        if (L.keyTerms?.length) {
+          const kId = rootId + '_k';
+          const cIdx = 5;
+          nodes.push({ id: kId, parentId: rootId, text: 'Parole chiave', relation: 'lessico', colorIdx: cIdx, x: 0, y: 0 });
+          L.keyTerms.slice(0, 4).forEach((k, j) => nodes.push({ id: kId + '_' + j, parentId: kId, text: k.term, relation: 'termine', colorIdx: cIdx, x: 0, y: 0 }));
+        }
+        VSApp.loadMap(L.topic, nodes);
+        stopReading();
+        $('modal-lesson').classList.remove('open');
+        VSApp.toast('Mappa creata dalla lezione');
+        const tutorBtn = document.getElementById('btn-toggle-tutor');
+        const widget = document.getElementById('tutor-widget');
+        if (tutorBtn && widget && !widget.classList.contains('open')) setTimeout(() => tutorBtn.click(), 350);
+      }
+
+      // ------------------------------------------------------------------
+      // Archivio lezioni
+      // ------------------------------------------------------------------
+      function getLessons() { try { return JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]'); } catch { return []; } }
+      function storeLessons(all) {
+        try { localStorage.setItem(LESSONS_KEY, JSON.stringify(all)); return true; }
+        catch (e) { console.warn(e); VSApp.toast('Memoria piena: elimina qualche lezione vecchia'); return false; }
+      }
+      // Salva: se la lezione esiste la aggiorna al suo posto, altrimenti la mette in cima
+      function saveLesson(L, toTop = true) {
+        const all = getLessons();
+        const i = all.findIndex(x => x.id === L.id);
+        if (i >= 0 && !toTop) all[i] = L; else { if (i >= 0) all.splice(i, 1); all.unshift(L); }
+        storeLessons(all);
+        window.dispatchEvent(new CustomEvent('am:lessons-changed'));
+      }
+      function deleteLesson(id) {
+        const all = getLessons();
+        const L = all.find(x => x.id === id);
+        storeLessons(all.filter(x => x.id !== id));
+        window.dispatchEvent(new CustomEvent('am:lessons-changed'));
+        return L;
+      }
+      function renderRecent() {
+        const all = getLessons();
+        $('recent-lessons-box').style.display = all.length ? 'flex' : 'none';
+        $('recent-lessons').innerHTML = all.slice(0, 5).map(L => `
+          <div class="recent-item" data-id="${L.id}" role="button" tabindex="0">
+            <span>${SUBJECTS[L.subject]?.icon || '📘'}</span>
+            <span class="ri-title">${esc(L.topic)}</span>
+            <span class="ri-meta">${window.vsDate(L.createdAt || L.updatedAt || L.at) || '—'}</span>
+            <button class="ri-del" data-del="${L.id}" title="Elimina">✕</button>
+          </div>`).join('');
+        $('recent-lessons').querySelectorAll('.recent-item').forEach(el => el.addEventListener('click', e => {
+          if (e.target.closest('[data-del]')) {
+            if (window.AlgorLib) window.AlgorLib.remove(e.target.dataset.del); else deleteLesson(e.target.dataset.del);
+            renderRecent(); return;
+          }
+          const L = getLessons().find(x => x.id === el.dataset.id);
+          if (L) { $('modal-scan').classList.remove('open'); openLesson(L); }
+        }));
+      }
+
+      // ------------------------------------------------------------------
+      // Eventi
+      // ------------------------------------------------------------------
+      $('btn-open-scan').addEventListener('click', openScanner);
+      $('scan-input-camera').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+      $('scan-input-files').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+      $('scan-run-ocr').addEventListener('click', runOcr);
+      $('scan-ai-fix').addEventListener('click', manualAiFix);
+      $('scan-make-lesson').addEventListener('click', makeLesson);
+      $('scan-back').addEventListener('click', () => goStep(1));
+      $('scan-skip-ocr').addEventListener('click', () => {
+        scan.ocrEngine = 'Testo inserito';
+        $('scan-ocr-text').value = ''; $('scan-topic').value = '';
+        renderSubjectBadge(sel.value || 'storia', null, []);
+        goStep(2);
+        $('scan-ocr-text').focus();
+      });
+      // Riconoscimento materia live quando l'utente modifica/incolla il testo
+      let detTimer = null;
+      $('scan-ocr-text').addEventListener('input', () => {
+        clearTimeout(detTimer);
+        detTimer = setTimeout(() => {
+          const t = $('scan-ocr-text').value;
+          if (t.trim().length < 40) return;
+          const det = detectSubject(t);
+          sel.value = det.key;
+          renderSubjectBadge(det.key, det.confidence, det.ranking);
+          if (!$('scan-topic').value.trim()) $('scan-topic').value = guessTopic(t);
+        }, 600);
+      });
+      sel.addEventListener('change', () => { renderSubjectBadge(sel.value, null, scan.ranking); fillUnitPickers(sel.value); });
+      $('scan-topic').addEventListener('input', () => { $('scan-topic').dataset.touched = '1'; });
+      $('scan-attach').addEventListener('change', () => {
+        const L = getLessons().find(x => x.id === $('scan-attach').value);
+        if (L) { if (L.unit) $('scan-unit').value = L.unit; if (!$('scan-topic').dataset.touched) $('scan-topic').value = L.topic; sel.value = L.subject; renderSubjectBadge(L.subject, null, scan.ranking); }
+        $('scan-make-label').textContent = L ? 'Aggiungi alla lezione' : 'Prepara la lezione';
+      });
+      $('scan-all-lessons').addEventListener('click', () => { $('modal-scan').classList.remove('open'); window.AlgorLib && window.AlgorLib.open(); });
+
+      const drop = $('scan-drop');
+      ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+      drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+      // Incolla immagine dagli appunti
+      document.addEventListener('paste', e => {
+        if (!$('modal-scan').classList.contains('open')) return;
+        const imgs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+        if (imgs.length) addFiles(imgs);
+      });
+
+      document.querySelectorAll('.lesson-tab').forEach(t => t.addEventListener('click', () => switchPane(t.dataset.pane)));
+      $('lesson-speak').addEventListener('click', readLesson);
+      $('lesson-copy').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(lessonAsText(scan.lesson)); VSApp.toast('Lezione copiata negli appunti'); }
+        catch { VSApp.toast('Copia non riuscita'); }
+      });
+      $('lesson-to-map').addEventListener('click', lessonToMap);
+      document.querySelectorAll('[data-close="modal-lesson"], [data-close="modal-scan"]').forEach(b => b.addEventListener('click', () => {
+        document.getElementById(b.dataset.close).classList.remove('open');
+        stopReading();
+      }));
+
+      // Esposto per test
+      window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
+      window.AlgorScanner = { dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
+    })();
