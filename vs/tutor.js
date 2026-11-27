@@ -123,6 +123,7 @@
     return '\n\nMAPPA CONCETTUALE FATTA A MANO (usala per spiegazioni e interrogazione):\n' +
       ms.slice(0, 3).map(function (m, i) { return (i + 1) + '. ' + String(m.text || '').slice(0, 1500); }).join('\n');
   }
+  function charLine(kind) { try { return window.VSTutorChar.line(kind); } catch (e) { return ''; } }
 
   function getPack(id) {
     var L = lessonOf(id);
@@ -348,6 +349,10 @@
       var mb = el('button', 'vs-btn vs-tt-mapbtn', 'La mia mappa concettuale'); mb.type = 'button'; mb.setAttribute('data-act', 'open-map');
       wrap.appendChild(mb);
     }
+    var ch = window.VSTutorChar || {};
+    var charLine = el('p', 'vs-tt-char');
+    charLine.innerHTML = '<span>' + (ch.emoji || '🤖') + '</span><b>' + (ch.name || 'Tutor') + '</b>';
+    wrap.insertBefore(charLine, wrap.firstChild);
     root.appendChild(wrap);
     if (focus) { try { focus.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
     var key = S.phase + '|' + S.pos + '|' + (S.f && S.f.i) + '|' + S.tries + '|' + S.picked;
@@ -426,7 +431,7 @@
     var L = lessonOf(S.id); if (!L) return false;
     S.oral = { qs: oralQuestions(L), i: 0, score: 0, fb: '', finished: false };
     S.phase = 'oral'; S.q = null; S.answered = false; S.lastRight = null; S.picked = null;
-    pushMsg('tutor', 'Iniziamo l\'interrogazione. Rispondi con parole tue: ti farò ' + S.oral.qs.length + ' domande.');
+    pushMsg('tutor', charLine('hi') + ' Iniziamo l\'interrogazione: rispondi con parole tue.');
     render(); return true;
   }
   function oralScore(ans, key) {
@@ -441,7 +446,7 @@
     var pct = oralScore(ans, q.key), ok = pct >= 0.45;
     if (ok) o.score++;
     var missing = q.key.filter(function (k) { return words(ans).indexOf(k) === -1; }).slice(0, 4);
-    o.fb = (ok ? 'Buona risposta. ' : 'Puoi migliorare. ') + (missing.length ? 'Aggiungi o ripassa: ' + missing.join(', ') + '.' : 'Hai citato le idee principali.');
+    o.fb = charLine(ok ? 'ok' : 'ko') + ' ' + (missing.length ? 'Aggiungi o ripassa: ' + missing.join(', ') + '.' : 'Hai citato le idee principali.');
     pushMsg('user', ans); pushMsg('tutor', o.fb, ok ? 'Risposta sufficiente' : 'Da ripassare');
     render();
   }
@@ -451,7 +456,7 @@
     if (o.i + 1 < o.qs.length) { o.i++; o.fb = ''; render(); return; }
     o.finished = true;
     var total = o.qs.length, pct = total ? Math.round(o.score / total * 100) : 0;
-    pushMsg('tutor', 'Interrogazione finita: ' + o.score + ' su ' + total + ' (' + pct + '%).');
+    pushMsg('tutor', charLine(pct >= 70 ? 'ok' : 'ko') + ' Interrogazione finita: ' + o.score + ' su ' + total + ' (' + pct + '%).');
     try {
       var st = readState(); st.progress[S.id] = Object.assign({}, st.progress[S.id], { oral: { at: Date.now(), score: o.score, total: total } });
       writeState({ progress: st.progress });
@@ -474,7 +479,9 @@
     asking = true;
     if (S) { S.thinking = true; render(); }
     var c = S && concept(), timer;
-    var prompt = 'Sei un tutor paziente per studenti italiani. Rispondi in italiano, in al massimo 4 frasi semplici, usando solo la lezione e la mappa fatta a mano qui sotto. Se non contiene la risposta, dillo.\n\nLezione: ' + str(L.topic) + handContext(L.id) +
+    var persona = (window.VSTutorChar && window.VSTutorChar.name) ? window.VSTutorChar.name : 'tutor';
+    var tono = (window.VSTutorChar && window.VSTutorChar.tone) ? window.VSTutorChar.tone : 'paziente e chiaro';
+    var prompt = 'Sei ' + persona + ', un tutor per studenti italiani con tono ' + tono + '. Rispondi in italiano, in al massimo 4 frasi semplici, usando solo la lezione e la mappa fatta a mano qui sotto. Se non contiene la risposta, dillo.\n\nLezione: ' + str(L.topic) + handContext(L.id) +
       (c ? '\nConcetto in corso: ' + c.title + '\n' + c.explain : '') + '\n\nDomanda dello studente: ' + text;
     var call;
     try { call = Promise.resolve(window.VSCore.ai({ prompt: prompt })); } catch (e) { call = Promise.reject(e); }
@@ -608,5 +615,5 @@
   } catch (e) { /* VSCore assente: nessun pacchetto tardivo */ }
 
 
-  window.VSTutor = { version: '33.0', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
+  window.VSTutor = { version: '40.0', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
 })();

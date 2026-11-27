@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '33.0';
+  window.AlgorShell.version = '46.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -82,6 +82,7 @@
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
     var html = '<div class="vs-wrap"><div class="vs-top"><img class=\"vs-logo\" src=\"icons/logo-symbol.png\" alt=\"\" width=\"40\" height=\"40\"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    html += '<div class="vs-char-hello"><span class="vs-char-avatar">' + charEmoji() + '</span><div><b>' + esc(charName()) + '</b><p>' + esc(charLine('hi')) + '</p></div></div>';
     if (cur) {
       html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
         '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + homeNext(cur.id) + '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(cur.id) + '">Continua</button></section>';
@@ -114,7 +115,7 @@
     ['Nuova / Scanner', ['open-ai']],
     ['Studio & Laboratori', ['open-mathlab', 'view-outline', 'toggle-tutor']],
     ['Ripasso & Verifiche', ['open-hand', 'flashcard']],
-    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help']]
+    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help', 'char', 'version', 'quiet']]
   ];
   function renderAll() {
     var el = $('#vs-all'); if (!el) return;
@@ -195,6 +196,7 @@
     openModals = now;
     if (!closedAny) return;
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
+    var b = document.getElementById('vs-buddy'); if (b && stillOpen) b.classList.remove('open');
     if (!stillOpen && current !== 'home') showHome();
   }
   try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
@@ -214,11 +216,21 @@
     if (dest !== 'all' || !document.body.classList.contains('vs-all-on')) closeModals();
     if (dest !== 'tutor' && document.body.classList.contains('vs-tutor-on')) { try { openCapability('close-tutor'); } catch (e) { /* ok */ } }
     if (dest !== 'tutor') { var tw = document.getElementById('tutor-widget'), tc = document.getElementById('btn-close-tutor'); if (tw && tc && tw.classList.contains('open')) { try { tc.click(); } catch (e) { /* ok */ } } }
-    if (dest === 'studio') { hideAll(); hideLesson(); hideHome(); current = 'studio'; markNav(); return; }
+    if (dest === 'studio') {
+      hideAll(); hideLesson(); hideHome(); current = 'studio'; markNav();
+      try { buddy('Ecco la mappa. Vuoi che te la spieghi o ti faccia qualche domanda?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); } catch (e) { }
+      return;
+    }
     if (dest === 'study') {
       hideAll(); hideLesson(); hideHome();
       try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { }
-      current = 'study'; markNav(); return;
+      current = 'study'; markNav();
+      try {
+        var due = (window.AlgorHub && window.AlgorHub.dueCards) ? window.AlgorHub.dueCards().length : 0;
+        if (due) buddy('Hai ' + due + ' carte da ripassare. Vuoi iniziare?', [{ label: 'Ripassa ora', act: 'review' }, { label: 'Scegli lezione', act: 'lessons' }]);
+        else buddy('Non ci sono carte in scadenza. Vuoi scegliere una lezione da studiare?', [{ label: 'Scegli lezione', act: 'lessons' }, { label: 'Cosa studio oggi?', act: 'today' }]);
+      } catch (e) { }
+      return;
     }
     if (dest === 'home') { showHome(); return; }
     if (dest === 'all') { if (document.body.classList.contains('vs-all-on')) { hideAll(); current = 'home'; markNav(); } else showAll(); return; }
@@ -313,8 +325,10 @@
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
-    else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }   // stesso controllo aggiornamenti del pulsante versione originale
-    else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
+    else if (act === 'ver' || act === 'version') { if (window.VSCheckUpdate) window.VSCheckUpdate(true); }
+    else if (act === 'quiet') { if (window.VSQuiet) window.VSQuiet.toggle(); }
+    else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { }
+    else if (act === 'char') { openAI(); ai.showChars = true; renderAI(); } }
   }
 
   function applyDevice() {
@@ -330,103 +344,369 @@
   window.addEventListener('orientationchange', applyDevice);
 
   var ONBOARD_KEY = 'vs_onboard_v1';
+  var CHAR_KEY = 'vs_tutor_character_v1';
+  var CHAR_NAME_KEY = 'vs_tutor_char_name_v1';
+  var CHARS = [
+    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.' },
+    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.' },
+    { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.' },
+    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.' },
+    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.' },
+    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.' }
+  ];
+  function charId() { try { return localStorage.getItem(CHAR_KEY) || 'gufo'; } catch (e) { return 'gufo'; } }
+  function char() { var id = charId(); return CHARS.filter(function (c) { return c.id === id; })[0] || CHARS[0]; }
+  function charEmoji() { return char().emoji; }
+  function charName() { var custom = ''; try { custom = (localStorage.getItem(CHAR_NAME_KEY) || '').trim(); } catch (e) { } return custom || char().name; }
+  function charLine(kind) { var c = char(); return kind === 'ok' ? c.ok : kind === 'ko' ? c.ko : c.hi; }
+  function setChar(id) { try { localStorage.setItem(CHAR_KEY, id); } catch (e) { } updateFab(); renderAI(); renderHome(); }
+  function renameChar() {
+    var n = window.prompt('Come vuoi chiamare il tuo prof?', charName());
+    if (n === null) return;
+    n = String(n).trim().slice(0, 24);
+    try { if (n) localStorage.setItem(CHAR_NAME_KEY, n); else localStorage.removeItem(CHAR_NAME_KEY); } catch (e) { }
+    updateFab(); renderAI(); renderHome();
+  }
+  window.VSTutorChar = { get emoji() { return charEmoji(); }, get name() { return charName(); }, get tone() { return char().tone; }, line: charLine, set: setChar, rename: renameChar, list: CHARS };
+
   var STEPS = [
+    { t: 'Scegli il tuo prof', d: 'Sarà il tuo Tutor: ti seguirà nelle lezioni, nelle mappe, nei quiz e nel ripasso.', chars: true },
     { t: 'Benvenuto in Vortex Study', d: 'Scatta una foto del compito: la trasformo in lezione, mappa e flashcard.', a: 'Scansiona il primo compito', act: 'scan' },
     { t: 'Studia la lezione', d: 'Dalla lezione apri la mappa, le flashcard, la verifica e il Tutor.', a: 'Avanti', act: 'next' },
     { t: 'Ripassa quando serve', d: 'Le carte da ripassare vengono proposte al momento giusto.', a: 'Avanti', act: 'next' },
-    { t: 'Il Tutor ti segue', d: 'Tocca il pulsante del Tutor in basso a destra per spiegazioni, consigli e interrogazione.', a: 'Inizia', act: 'finish' }
+    { t: 'Il prof virtuale ti segue', d: 'Tocca il pulsante del tuo prof: sceglie la lezione, spiega, interroga e suggerisce il prossimo passo.', a: 'Inizia', act: 'finish' }
   ];
   var obStep = 0;
   function onboardDone() { try { return localStorage.getItem(ONBOARD_KEY) === '1'; } catch (e) { return true; } }
   function renderOnboard() {
     var el = document.getElementById('vs-onboard'); if (!el) return;
     var s = STEPS[obStep];
+    var body = '';
+    if (s.chars) {
+      body = '<div class="vs-ob-chars">' + CHARS.map(function (c) {
+        return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
+      }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>';
+    } else {
+      body = '<p>' + s.d + '</p><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="skip">Salta</button><span class="vs-grow"></span>' +
+        '<button type="button" class="vs-btn vs-btn--primary" data-ob="' + s.act + '">' + s.a + '</button></div>';
+    }
     el.innerHTML = '<div class="vs-ob-card" role="dialog" aria-modal="true" aria-label="Guida iniziale">' +
       '<div class="vs-ob-dots">' + STEPS.map(function (_, i) { return '<span class="' + (i === obStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
-      '<h2>' + s.t + '</h2><p>' + s.d + '</p>' +
-      '<div class="vs-ob-row"><button type="button" class="vs-link" data-ob="skip">Salta</button><span class="vs-grow"></span>' +
-      '<button type="button" class="vs-btn vs-btn--primary" data-ob="' + s.act + '">' + s.a + '</button></div></div>';
+      '<h2>' + s.t + '</h2>' + body + '</div>';
     el.classList.add('open');
   }
   function showOnboard() { obStep = 0; renderOnboard(); }
   function closeOnboard() { var el = document.getElementById('vs-onboard'); if (el) el.classList.remove('open'); try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (e) { } }
 
-  // v33: il pulsante mostra il Tutor scelto nelle impostazioni AI
-  function tutorIcon() {
-    try {
-      var p = window.AlgorAI && window.AlgorAI.provider ? window.AlgorAI.provider() : '';
-      if (p === 'gemini') return '✦';
-      if (p === 'chrome') return '🌐';
-      if (p === 'webllm') return '🧠';
-      if (p === 'ollama') return '🦙';
-      if (p === 'cloud') return '☁️';
-      if (p === 'puter') return '🤖';
-      if (p === 'proxy') return '🛡️';
-      return '📴';
-    } catch (e) { return '🤖'; }
-  }
-  function tutorName() {
+  /* ---------- prof virtuale ---------- */
+  var AI_KEY = 'vs_ai_chat_v1';
+  var ai = { open: false, lessonId: null, messages: [], filter: '', showLessons: false, showChars: false };
+  try { var saved = JSON.parse(localStorage.getItem(AI_KEY) || '{}'); if (saved && typeof saved === 'object') { ai.lessonId = saved.lessonId || null; ai.messages = Array.isArray(saved.messages) ? saved.messages.slice(-30) : []; } } catch (e) { }
+  function saveAI() { try { localStorage.setItem(AI_KEY, JSON.stringify({ lessonId: ai.lessonId, messages: ai.messages.slice(-30) })); } catch (e) { } }
+  function engineName() {
     try { return (window.AlgorAI && window.AlgorAI.label) ? window.AlgorAI.label() : 'Tutor locale'; } catch (e) { return 'Tutor locale'; }
   }
   function updateFab() {
     var fab = document.getElementById('vs-fab'); if (!fab) return;
-    fab.textContent = tutorIcon();
-    fab.title = 'Tutor: ' + tutorName();
-    fab.setAttribute('aria-label', 'Apri il Tutor: ' + tutorName());
+    fab.textContent = charEmoji();
+    fab.title = charName() + ' · ' + engineName();
+    fab.setAttribute('aria-label', 'Apri il prof ' + charName());
   }
-  function tutorMenu() {
-    var el = document.getElementById('vs-fab-menu'); if (!el) return;
-    var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
-    var canTutor = !!(L && window.VSTutor);
-    el.innerHTML = '<div class="vs-fab-card" role="menu">' +
-      '<b>Tutor: ' + esc(tutorName()) + '</b>' +
-      (canTutor ? '<button type="button" data-fab="tutor">Spiegami la lezione</button>' : '') +
-      (canTutor ? '<button type="button" data-fab="oral">Interrogami</button>' : '') +
-      '<button type="button" data-fab="scan">Scansiona un compito</button>' +
-      '<button type="button" data-fab="review">Ripassa ora</button>' +
-      '<button type="button" data-fab="engine">Cambia Tutor AI</button>' +
-      '<button type="button" data-fab="guide">Rivedi la guida</button></div>';
-    el.classList.toggle('open');
+  function aiLesson() { try { return ai.lessonId ? window.VSCore.lesson(ai.lessonId) : null; } catch (e) { return null; } }
+  function dueCards() { try { return window.AlgorHub.dueCards().length; } catch (e) { return 0; } }
+  function aiPush(who, text, actions) {
+    ai.messages.push({ who: who, text: String(text || ''), actions: actions || [] });
+    if (ai.messages.length > 30) ai.messages.shift();
+    saveAI(); renderAI();
   }
-  function fabAction(a) {
-    var menu = document.getElementById('vs-fab-menu'); if (menu) menu.classList.remove('open');
-    if (a === 'tutor') { var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { } if (L && window.VSTutor) window.VSTutor.open(L.id); return; }
-    if (a === 'oral') { var L2 = null; try { L2 = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { } if (L2 && window.VSTutor) window.VSTutor.open(L2.id, { oral: true }); return; }
-    if (a === 'scan') { go('scan'); return; }
-    if (a === 'review') { go('study'); return; }
-    if (a === 'engine') { try { if (window.AlgorAI && window.AlgorAI.open) window.AlgorAI.open(); } catch (e) { } return; }
-    if (a === 'guide') { showOnboard(); return; }
+  function aiSuggestions() {
+    var L = aiLesson(), out = [];
+    if (!L) {
+      out.push({ label: 'Scegli lezione', act: 'lessons' });
+      out.push({ label: 'Scansiona un compito', act: 'scan' });
+      if (dueCards()) out.push({ label: 'Ripassa ' + dueCards() + ' carte', act: 'review' });
+      out.push({ label: 'Cosa studio oggi?', act: 'today' });
+      return out;
+    }
+    out.push({ label: 'Spiegami', act: 'explain' });
+    out.push({ label: 'Interrogami', act: 'oral' });
+    out.push({ label: 'Apri la mappa', act: 'map' });
+    out.push({ label: 'Crea flashcard', act: 'cards' });
+    out.push({ label: 'Ripassa', act: 'review' });
+    out.push({ label: 'Cosa studio oggi?', act: 'today' });
+    out.push({ label: 'Cambia lezione', act: 'lessons' });
+    out.push({ label: 'Cambia prof', act: 'chars' });
+    out.push({ label: 'Rinomina prof', act: 'rename' });
+    return out;
   }
+  function renderAI() {
+    var el = document.getElementById('vs-ai'); if (!el) return;
+    var L = aiLesson();
+    var msgs = ai.messages.map(function (m) {
+      var acts = (m.actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
+      return '<div class="vs-ai-msg vs-ai-msg--' + m.who + '"><p>' + esc(m.text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div>';
+    }).join('');
+    var chips = aiSuggestions().map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
+    var lessons = [];
+    try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var f = ai.filter.toLowerCase();
+    var list = lessons.filter(function (x) { return !f || (x.topic || '').toLowerCase().indexOf(f) !== -1 || (x.subject || '').toLowerCase().indexOf(f) !== -1; }).slice(0, 8);
+    var picker = '<div class="vs-ai-picker"><input id="vs-ai-search" type="search" placeholder="Cerca una lezione…" value="' + esc(ai.filter) + '">' +
+      (list.length ? list.map(function (x) { return '<button type="button" data-ai-lesson="' + esc(x.id) + '"><b>' + esc(x.topic) + '</b><small>' + esc(x.subject || '') + '</small></button>'; }).join('') : '<p class="vs-mu">Nessuna lezione trovata. Scansiona un compito per crearne una.</p>') + '</div>';
+    var chars = '<div class="vs-ai-picker vs-ob-chars">' + CHARS.map(function (c) {
+      return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
+    }).join('') + '</div>';
+    var mic = ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) ? '<button type="button" class="vs-ai-mic" data-ai-act="mic" aria-label="Detta il messaggio">🎤</button>' : '';
+    el.innerHTML = '<div class="vs-ai-card" role="dialog" aria-label="Prof virtuale">' +
+      '<div class="vs-ai-head"><span class="vs-ai-avatar">' + charEmoji() + '</span><div class="vs-grow"><b>' + esc(charName()) + '</b><small>' + esc(engineName()) + (L ? ' · ' + esc(L.topic) : '') + '</small></div>' +
+      '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">✕</button></div>' +
+      '<div class="vs-ai-body">' + (msgs || '') + (ai.showLessons ? picker : '') + (ai.showChars ? chars : '') + '<div class="vs-ai-chips">' + chips + '</div></div>' +
+      '<form class="vs-ai-form" data-ai-form><input id="vs-ai-input" type="text" placeholder="Chiedi al prof o scegli una lezione…" autocomplete="off">' + mic + '<button type="submit" class="vs-btn vs-btn--primary">Invia</button></form></div>';
+    var body = el.querySelector('.vs-ai-body'); if (body) body.scrollTop = body.scrollHeight;
+  }
+  function openAI() {
+    ai.open = true; ai.showLessons = false; ai.showChars = false;
+    var panel = document.getElementById('vs-ai'); if (panel) panel.classList.add('open');
+    if (!ai.messages.length) {
+      var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
+      if (L) { ai.lessonId = L.id; aiPush('ai', charLine('hi') + ' Sei su «' + L.topic + '»: vuoi che ti spieghi, ti interroghi o prepari le flashcard?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); }
+      else aiPush('ai', charLine('hi') + ' Non hai ancora lezioni: scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [{ label: 'Scansiona un compito', act: 'scan' }]);
+    } else renderAI();
+  }
+  function closeAI() { ai.open = false; var el = document.getElementById('vs-ai'); if (el) el.classList.remove('open'); }
+  function pickLesson(id) {
+    var L = null; try { L = window.VSCore.lesson(id); } catch (e) { }
+    if (!L) return;
+    ai.lessonId = id; ai.showLessons = false; saveAI();
+    aiPush('ai', 'Perfetto: lavoriamo su «' + L.topic + '». Cosa vuoi fare?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }, { label: 'Apri la mappa', act: 'map' }]);
+  }
+  function aiToday() {
+    var due = dueCards();
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var noQuiz = lessons.filter(function (x) { return !Array.isArray(x.quiz) || !x.quiz.length; })[0];
+    if (due) { aiPush('ai', 'Oggi ti consiglio di ripassare ' + due + ' carte in scadenza.', [{ label: 'Ripassa ora', act: 'review' }]); return; }
+    if (noQuiz) { ai.lessonId = noQuiz.id; saveAI(); aiPush('ai', 'Ti consiglio «' + noQuiz.topic + '»: non hai ancora fatto la verifica. Vuoi che ti interroghi?', [{ label: 'Interrogami', act: 'oral' }, { label: 'Spiegami', act: 'explain' }]); return; }
+    if (lessons.length) { ai.lessonId = lessons[0].id; saveAI(); aiPush('ai', 'Riprendiamo «' + lessons[0].topic + '». Vuoi una spiegazione o un\'interrogazione?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); return; }
+    aiPush('ai', 'Non ci sono ancora lezioni: scansiona un compito per iniziare.', [{ label: 'Scansiona un compito', act: 'scan' }]);
+  }
+  function aiAct(act) {
+    var L = aiLesson();
+    if (act === 'close') { closeAI(); return; }
+    if (act === 'lessons') { ai.showLessons = true; ai.showChars = false; renderAI(); return; }
+    if (act === 'chars') { ai.showChars = true; ai.showLessons = false; renderAI(); return; }
+    if (act === 'rename') { renameChar(); return; }
+    if (act === 'scan') { closeAI(); go('scan'); return; }
+    if (act === 'review') { closeAI(); go('study'); return; }
+    if (act === 'today') { aiToday(); return; }
+    if (act === 'mic') {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { aiPush('ai', 'Il microfono non è disponibile su questo dispositivo.'); return; }
+      try {
+        var r = new SR(); r.lang = 'it-IT'; r.interimResults = false;
+        r.onresult = function (e) { var t = e.results[0][0].transcript; if (t) aiText(t); };
+        r.onerror = function () { aiPush('ai', 'Non sono riuscito ad ascoltare. Puoi scrivere il messaggio.'); };
+        r.start(); aiPush('ai', 'Sto ascoltando…');
+      } catch (e) { aiPush('ai', 'Microfono non disponibile.'); }
+      return;
+    }
+    if (!L) { aiPush('ai', 'Prima scegli una lezione.'); ai.showLessons = true; renderAI(); return; }
+    if (act === 'explain') {
+      aiPush('ai', 'Apro la lezione e ti spiego i punti principali.');
+      closeAI(); try { window.VSCore.open(L.id, 'read'); } catch (e) { }
+      if (window.VSTutor) setTimeout(function () { window.VSTutor.open(L.id); }, 250);
+      return;
+    }
+    if (act === 'oral') { closeAI(); if (window.VSTutor) window.VSTutor.open(L.id, { oral: true }); return; }
+    if (act === 'map') { closeAI(); try { window.VSCore.open(L.id, 'map'); } catch (e) { } return; }
+    if (act === 'cards') { closeAI(); try { window.VSCore.open(L.id, 'cards'); } catch (e) { } return; }
+  }
+  function aiText(text) {
+    var q = String(text || '').trim(); if (!q) return;
+    aiPush('user', q);
+    var low = q.toLowerCase();
+    if (/(scegli|cambia|apri) (la )?(lezione|lezioni)|elenca|mostra le lezioni/.test(low)) { ai.showLessons = true; aiPush('ai', 'Certo: scegli una lezione.'); renderAI(); return; }
+    if (/(cambia|scegli) (il )?(prof|personaggio|tutor)/.test(low)) { ai.showChars = true; aiPush('ai', 'Certo: scegli il tuo prof.'); renderAI(); return; }
+    if (/rinomina|cambia nome/.test(low)) { renameChar(); return; }
+    if (/oggi|cosa studio|cosa devo studiare/.test(low)) { aiToday(); return; }
+    if (/ripassa|ripasso|carte|flashcard/.test(low) && !aiLesson()) { aiAct('review'); return; }
+    if (/scansion|foto|compito/.test(low)) { aiAct('scan'); return; }
+    if (/interrog|interroga|verifica|domande/.test(low)) { if (aiLesson()) { aiAct('oral'); return; } aiPush('ai', 'Quale lezione vuoi interrogare?'); ai.showLessons = true; renderAI(); return; }
+    if (/spiega|spiegami|non ho capito|aiutami/.test(low)) { if (aiLesson()) { aiAct('explain'); return; } aiPush('ai', 'Quale lezione vuoi spiegare?'); ai.showLessons = true; renderAI(); return; }
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var match = lessons.filter(function (x) { return (x.topic || '').toLowerCase().indexOf(low) !== -1 || (x.subject || '').toLowerCase().indexOf(low) !== -1; })[0];
+    if (match) { pickLesson(match.id); return; }
+    var L = aiLesson();
+    if (L && window.VSTutor) {
+      aiPush('ai', 'Controllo nella lezione «' + L.topic + '»…');
+      closeAI();
+      try { window.VSTutor.open(L.id); setTimeout(function () { window.VSTutor.ask(q); }, 350); } catch (e) { }
+      return;
+    }
+    aiPush('ai', 'Non ho capito. Posso scegliere una lezione, spiegarti un argomento, interrogarti o suggerirti cosa studiare oggi.');
+    renderAI();
+  }
+  // compagno: fumetto del personaggio in ogni fase
+  var buddyTimer = null;
+  function quietOn() { try { return localStorage.getItem('vs_quiet_v1') === '1'; } catch (e) { return false; } }
+  function buddy(text, actions) {
+    var el = document.getElementById('vs-buddy'); if (!el) return;
+    if (quietOn()) return;
+    var acts = (actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
+    el.innerHTML = '<div class="vs-buddy-card"><div class="vs-buddy-avatar">' + charEmoji() + '</div><div class="vs-grow"><b>' + esc(charName()) + '</b><p>' + esc(text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div><button type="button" class="vs-buddy-close" data-buddy-close aria-label="Chiudi">✕</button></div>';
+    el.classList.add('open');
+    clearTimeout(buddyTimer);
+    buddyTimer = setTimeout(function () { el.classList.remove('open'); }, 12000);
+  }
+  function dailyPlan() {
+    var due = dueCards();
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    if (due) { buddy('Oggi hai ' + due + ' carte da ripassare. Vuoi iniziare?', [{ label: 'Ripassa ora', act: 'review' }, { label: 'Scegli lezione', act: 'lessons' }]); return; }
+    if (lessons.length) { ai.lessonId = lessons[0].id; saveAI(); buddy('Riprendiamo «' + lessons[0].topic + '». Vuoi una spiegazione o un\'interrogazione?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); return; }
+    buddy('Non hai ancora lezioni. Scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [{ label: 'Scansiona un compito', act: 'scan' }]);
+  }
+  window.addEventListener('am:lesson-open', function (e) {
+    var L = e.detail || {};
+    if (!L.id || ai.lessonId === L.id) return;
+    ai.lessonId = L.id; saveAI();
+    var msg = 'Stiamo studiando «' + (L.topic || 'questa lezione') + '». Vuoi che ti spieghi o ti interroghi?';
+    var acts = [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }];
+    buddy(msg, acts);
+    if (ai.open) aiPush('ai', msg, acts);
+  });
+  window.addEventListener('am:lessons-changed', function () {
+    try {
+      var lessons = window.VSCore.lessons() || [];
+      var last = lessons[0];
+      if (last && ai.lessonId !== last.id) {
+        ai.lessonId = last.id; saveAI();
+        var msg = 'Ho preparato «' + last.topic + '». Vuoi che ti spieghi o creiamo le flashcard?';
+        var acts = [{ label: 'Spiegami', act: 'explain' }, { label: 'Crea flashcard', act: 'cards' }];
+        buddy(msg, acts);
+        if (ai.open) aiPush('ai', msg, acts);
+      }
+    } catch (e) { }
+  });
+  window.addEventListener('am:quiz', function (e) {
+    var d = e.detail || {};
+    if (!d.done || !d.lessonId || !(d.total > 0)) return;
+    var pct = Math.round((d.score || 0) / d.total * 100);
+    ai.lessonId = d.lessonId; saveAI();
+    var msg = pct < 70 ? charLine('ko') + ' Hai fatto ' + pct + '% nella verifica. Vuoi che ti spieghi i punti da ripassare?' : charLine('ok') + ' Hai fatto ' + pct + '% nella verifica. Vuoi continuare?';
+    var acts = [{ label: 'Spiegami', act: 'explain' }, { label: 'Ripassa', act: 'review' }];
+    buddy(msg, acts);
+    if (ai.open) aiPush('ai', msg, acts);
+  });
+  window.addEventListener('am:handwork', function (e) {
+    var rec = e.detail || {};
+    if (rec.kind !== 'map' || !rec.lessonId) return;
+    ai.lessonId = rec.lessonId; saveAI();
+    var msg = 'Ho salvato la tua mappa su «' + (rec.topic || 'la lezione') + '». Vuoi che la usi per interrogarti?';
+    var acts = [{ label: 'Interrogami', act: 'oral' }, { label: 'Apri la mappa', act: 'map' }];
+    buddy(msg, acts);
+    if (ai.open) aiPush('ai', msg, acts);
+  });
+
+  /* ---------- installazione automatica ---------- */
+  var INSTALL_KEY = 'vs_install_dismissed_v1';
+  var deferredPrompt = null;
+  function isStandalone() {
+    return window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+  function installDismissed() { try { return localStorage.getItem(INSTALL_KEY) === '1'; } catch (e) { return false; } }
+  function showInstall() {
+    if (isStandalone() || installDismissed() || !deferredPrompt) return;
+    var el = document.getElementById('vs-install'); if (!el) return;
+    el.classList.add('open');
+  }
+  function hideInstall(permanent) {
+    var el = document.getElementById('vs-install'); if (el) el.classList.remove('open');
+    if (permanent) { try { localStorage.setItem(INSTALL_KEY, '1'); } catch (e) { } }
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferredPrompt = e;
+    setTimeout(showInstall, 2500);
+  });
+  window.addEventListener('appinstalled', function () { deferredPrompt = null; hideInstall(true); });
+  window.addEventListener('vs:installable', function () { setTimeout(showInstall, 2500); });
+
+  /* ---------- modalità studio silenzioso ---------- */
+  var QUIET_KEY = 'vs_quiet_v1';
+  function quietOn() { try { return localStorage.getItem(QUIET_KEY) === '1'; } catch (e) { return false; } }
+  function applyQuiet() {
+    var b = document.body;
+    b.classList.toggle('vs-quiet', quietOn());
+    var fab = document.getElementById('vs-fab');
+    if (fab) fab.classList.toggle('vs-fab--quiet', quietOn());
+    var bud = document.getElementById('vs-buddy');
+    if (bud && quietOn()) bud.classList.remove('open');
+  }
+  window.VSQuiet = {
+    get on() { return quietOn(); },
+    toggle: function () {
+      try { localStorage.setItem(QUIET_KEY, quietOn() ? '0' : '1'); } catch (e) { }
+      applyQuiet();
+      try { window.VSApp && window.VSApp.toast && window.VSApp.toast(quietOn() ? 'Studio silenzioso attivo: niente suggerimenti automatici.' : 'Studio silenzioso disattivato.'); } catch (e) { }
+    }
+  };
 
   function build() {
     var b = document.body;
     applyDevice();
+    applyQuiet();
     var nav = document.createElement('nav'); nav.id = 'vs-nav'; nav.setAttribute('data-vs-protect', ''); nav.setAttribute('aria-label', 'Navigazione principale');
     var home = document.createElement('main'); home.id = 'vs-home'; home.setAttribute('aria-label', 'Home');
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');
     var les = document.createElement('section'); les.id = 'vs-lesson'; les.setAttribute('aria-label', 'Lezione');
-    var fab = document.createElement('button'); fab.id = 'vs-fab'; fab.type = 'button'; fab.innerHTML = tutorIcon();
-    var fabMenu = document.createElement('div'); fabMenu.id = 'vs-fab-menu';
+    var fab = document.createElement('button'); fab.id = 'vs-fab'; fab.type = 'button'; fab.innerHTML = charEmoji();
+    var aiPanel = document.createElement('div'); aiPanel.id = 'vs-ai';
+    var buddyEl = document.createElement('div'); buddyEl.id = 'vs-buddy';
     var ob = document.createElement('div'); ob.id = 'vs-onboard';
+    var inst = document.createElement('div'); inst.id = 'vs-install';
+    inst.innerHTML = '<div class="vs-install-card"><span class="vs-install-ic">📲</span><div class="vs-grow"><b>Installa Vortex Study</b><p>Aggiungila alla schermata Home per usarla come app.</p></div><button type="button" class="vs-btn vs-btn--primary" data-install>Installa</button><button type="button" class="vs-install-close" data-install-close aria-label="Non installare ora">✕</button></div>';
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
-    b.appendChild(fab); b.appendChild(fabMenu); b.appendChild(ob);
+    b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob); b.appendChild(inst);
+    inst.addEventListener('click', function (e) {
+      if (e.target.closest('[data-install-close]')) { hideInstall(true); return; }
+      if (!e.target.closest('[data-install]')) return;
+      if (!deferredPrompt) { hideInstall(false); return; }
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function (res) {
+        if (res && res.outcome === 'dismissed') hideInstall(true);
+        else hideInstall(false);
+        deferredPrompt = null;
+      });
+    });
+    setTimeout(showInstall, 2500);
     updateFab();
-    fab.addEventListener('click', function (e) { e.stopPropagation(); tutorMenu(); });
-    fabMenu.addEventListener('click', function (e) { var t = e.target.closest('[data-fab]'); if (t) fabAction(t.dataset.fab); });
+    fab.addEventListener('click', function (e) { e.stopPropagation(); if (ai.open) closeAI(); else openAI(); });
+    buddyEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-buddy-close]')) { buddyEl.classList.remove('open'); return; }
+      var act = e.target.closest('[data-ai-act]'); if (act) { buddyEl.classList.remove('open'); aiAct(act.dataset.aiAct); }
+    });
+    aiPanel.addEventListener('click', function (e) {
+      var act = e.target.closest('[data-ai-act]'); if (act) { aiAct(act.dataset.aiAct); return; }
+      var les = e.target.closest('[data-ai-lesson]'); if (les) pickLesson(les.dataset.aiLesson);
+      var ch = e.target.closest('[data-char]'); if (ch) { setChar(ch.dataset.char); ai.showChars = false; aiPush('ai', 'Perfetto, ora sono ' + charName() + ' ' + charEmoji() + '. ' + charLine('hi')); }
+    });
+    aiPanel.addEventListener('input', function (e) { if (e.target.id === 'vs-ai-search') { ai.filter = e.target.value; var scroll = document.querySelector('.vs-ai-body'); var pos = scroll ? scroll.scrollTop : 0; renderAI(); var s2 = document.querySelector('.vs-ai-body'); if (s2) s2.scrollTop = pos; } });
+    aiPanel.addEventListener('submit', function (e) {
+      var f = e.target.closest('[data-ai-form]'); if (!f) return;
+      e.preventDefault();
+      var inp = f.querySelector('#vs-ai-input'); if (inp && inp.value.trim()) { var v = inp.value; inp.value = ''; aiText(v); }
+    });
     ob.addEventListener('click', function (e) {
+      var ch = e.target.closest('[data-char]'); if (ch) { setChar(ch.dataset.char); renderOnboard(); return; }
       var t = e.target.closest('[data-ob]'); if (!t) return;
       var a = t.dataset.ob;
       if (a === 'skip') { closeOnboard(); return; }
+      if (a === 'rename') { renameChar(); renderOnboard(); return; }
       if (a === 'next') { obStep = Math.min(obStep + 1, STEPS.length - 1); renderOnboard(); return; }
       if (a === 'scan') { closeOnboard(); go('scan'); return; }
       closeOnboard(); showHome();
     });
-    document.addEventListener('click', function (e) {
-      var menu = document.getElementById('vs-fab-menu');
-      if (menu && menu.classList.contains('open') && !e.target.closest('#vs-fab') && !e.target.closest('#vs-fab-menu')) menu.classList.remove('open');
-    });
     setInterval(updateFab, 1500);
     if (!onboardDone()) setTimeout(showOnboard, 700);
+    else setTimeout(dailyPlan, 1200);
     les.addEventListener('click', onLesson);
     b.classList.add('vs-shell');
     nav.addEventListener('click', function (e) {
