@@ -2,6 +2,9 @@
    Delega ai pulsanti e alle API v13 esistenti: non riscrive nessuna funzione. */
 (function () {
   'use strict';
+  // v29: versione unica mostrata accanto al logo nella Home
+  window.AlgorShell = window.AlgorShell || {};
+  window.AlgorShell.version = '29.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -92,7 +95,7 @@
     if (others.length) {
       html += '<section class="vs-panel"><div class="vs-row" style="margin-bottom:6px"><b class="vs-grow">Altre lezioni</b><button type="button" class="vs-link" data-act="lib">Vedi tutte (' + lessons.length + ')</button></div>';
       others.slice(0, 3).forEach(function (L) {
-        html += '<button type="button" class="vs-item" data-act="lesson" data-id="' + esc(L.id) + '"><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span>' + ic('book') + '</button>';
+        html += '<div class="vs-item vs-item--row" data-lesson-row="' + esc(L.id) + '"><button type="button" class="vs-item vs-item--open" data-act="lesson" data-id="' + esc(L.id) + '"><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span>' + ic('book') + '</button><button type="button" class="vs-del" data-del-lesson="' + esc(L.id) + '" title="Elimina lezione" aria-label="Elimina la lezione ' + esc(L.topic) + '">🗑</button></div>';
       });
       html += '</section>';
     }
@@ -183,6 +186,18 @@
     try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { /* ok */ }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ok */ }
   }
+  document.addEventListener('click', function (e) {
+    var del = e.target.closest('[data-del-lesson]');
+    if (!del) return;
+    e.preventDefault(); e.stopPropagation();
+    var id = del.getAttribute('data-del-lesson');
+    var L = null; try { L = window.VSCore.lesson(id); } catch (err) {}
+    var name = L && L.topic ? L.topic : 'questa lezione';
+    if (!window.confirm('Eliminare definitivamente "' + name + '"?')) return;
+    try { if (window.AlgorLib && window.AlgorLib.remove) window.AlgorLib.remove(id); else if (window.AlgorScanner && window.AlgorScanner.deleteLesson) window.AlgorScanner.deleteLesson(id); } catch (err) {}
+    try { window.VSApp && window.VSApp.toast && window.VSApp.toast('Lezione eliminata'); } catch (err) {}
+  });
+
   function go(dest) {
     if (dest !== 'all' || !document.body.classList.contains('vs-all-on')) closeModals();
     if (dest !== 'tutor' && document.body.classList.contains('vs-tutor-on')) { try { openCapability('close-tutor'); } catch (e) { /* ok */ } }
