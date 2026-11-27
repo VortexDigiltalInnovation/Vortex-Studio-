@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '31.0';
+  window.AlgorShell.version = '33.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -182,11 +182,10 @@
   function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);}catch(e){}}
   new MutationObserver(syncModalClass).observe(document.body,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
   function closeModals() {
-    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { /* ok */ }
-    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ok */ }
+    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { }
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { }
   }
 
-  // v31: chiudendo una scheda si torna alla Home, non alla mappa rimasta sotto
   var openModals = new Set();
   function refreshOpenModals() {
     var now = new Set();
@@ -198,9 +197,7 @@
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
     if (!stillOpen && current !== 'home') showHome();
   }
-  try {
-    new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
-  } catch (e) { /* osservatore non disponibile */ }
+  try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
   document.addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-lesson]');
     if (!del) return;
@@ -220,7 +217,7 @@
     if (dest === 'studio') { hideAll(); hideLesson(); hideHome(); current = 'studio'; markNav(); return; }
     if (dest === 'study') {
       hideAll(); hideLesson(); hideHome();
-      try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { /* hub non disponibile */ }
+      try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { }
       current = 'study'; markNav(); return;
     }
     if (dest === 'home') { showHome(); return; }
@@ -332,6 +329,75 @@
   window.addEventListener('resize', applyDevice);
   window.addEventListener('orientationchange', applyDevice);
 
+  var ONBOARD_KEY = 'vs_onboard_v1';
+  var STEPS = [
+    { t: 'Benvenuto in Vortex Study', d: 'Scatta una foto del compito: la trasformo in lezione, mappa e flashcard.', a: 'Scansiona il primo compito', act: 'scan' },
+    { t: 'Studia la lezione', d: 'Dalla lezione apri la mappa, le flashcard, la verifica e il Tutor.', a: 'Avanti', act: 'next' },
+    { t: 'Ripassa quando serve', d: 'Le carte da ripassare vengono proposte al momento giusto.', a: 'Avanti', act: 'next' },
+    { t: 'Il Tutor ti segue', d: 'Tocca il pulsante del Tutor in basso a destra per spiegazioni, consigli e interrogazione.', a: 'Inizia', act: 'finish' }
+  ];
+  var obStep = 0;
+  function onboardDone() { try { return localStorage.getItem(ONBOARD_KEY) === '1'; } catch (e) { return true; } }
+  function renderOnboard() {
+    var el = document.getElementById('vs-onboard'); if (!el) return;
+    var s = STEPS[obStep];
+    el.innerHTML = '<div class="vs-ob-card" role="dialog" aria-modal="true" aria-label="Guida iniziale">' +
+      '<div class="vs-ob-dots">' + STEPS.map(function (_, i) { return '<span class="' + (i === obStep ? 'on' : '') + '"></span>'; }).join('') + '</div>' +
+      '<h2>' + s.t + '</h2><p>' + s.d + '</p>' +
+      '<div class="vs-ob-row"><button type="button" class="vs-link" data-ob="skip">Salta</button><span class="vs-grow"></span>' +
+      '<button type="button" class="vs-btn vs-btn--primary" data-ob="' + s.act + '">' + s.a + '</button></div></div>';
+    el.classList.add('open');
+  }
+  function showOnboard() { obStep = 0; renderOnboard(); }
+  function closeOnboard() { var el = document.getElementById('vs-onboard'); if (el) el.classList.remove('open'); try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (e) { } }
+
+  // v33: il pulsante mostra il Tutor scelto nelle impostazioni AI
+  function tutorIcon() {
+    try {
+      var p = window.AlgorAI && window.AlgorAI.provider ? window.AlgorAI.provider() : '';
+      if (p === 'gemini') return '✦';
+      if (p === 'chrome') return '🌐';
+      if (p === 'webllm') return '🧠';
+      if (p === 'ollama') return '🦙';
+      if (p === 'cloud') return '☁️';
+      if (p === 'puter') return '🤖';
+      if (p === 'proxy') return '🛡️';
+      return '📴';
+    } catch (e) { return '🤖'; }
+  }
+  function tutorName() {
+    try { return (window.AlgorAI && window.AlgorAI.label) ? window.AlgorAI.label() : 'Tutor locale'; } catch (e) { return 'Tutor locale'; }
+  }
+  function updateFab() {
+    var fab = document.getElementById('vs-fab'); if (!fab) return;
+    fab.textContent = tutorIcon();
+    fab.title = 'Tutor: ' + tutorName();
+    fab.setAttribute('aria-label', 'Apri il Tutor: ' + tutorName());
+  }
+  function tutorMenu() {
+    var el = document.getElementById('vs-fab-menu'); if (!el) return;
+    var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
+    var canTutor = !!(L && window.VSTutor);
+    el.innerHTML = '<div class="vs-fab-card" role="menu">' +
+      '<b>Tutor: ' + esc(tutorName()) + '</b>' +
+      (canTutor ? '<button type="button" data-fab="tutor">Spiegami la lezione</button>' : '') +
+      (canTutor ? '<button type="button" data-fab="oral">Interrogami</button>' : '') +
+      '<button type="button" data-fab="scan">Scansiona un compito</button>' +
+      '<button type="button" data-fab="review">Ripassa ora</button>' +
+      '<button type="button" data-fab="engine">Cambia Tutor AI</button>' +
+      '<button type="button" data-fab="guide">Rivedi la guida</button></div>';
+    el.classList.toggle('open');
+  }
+  function fabAction(a) {
+    var menu = document.getElementById('vs-fab-menu'); if (menu) menu.classList.remove('open');
+    if (a === 'tutor') { var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { } if (L && window.VSTutor) window.VSTutor.open(L.id); return; }
+    if (a === 'oral') { var L2 = null; try { L2 = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { } if (L2 && window.VSTutor) window.VSTutor.open(L2.id, { oral: true }); return; }
+    if (a === 'scan') { go('scan'); return; }
+    if (a === 'review') { go('study'); return; }
+    if (a === 'engine') { try { if (window.AlgorAI && window.AlgorAI.open) window.AlgorAI.open(); } catch (e) { } return; }
+    if (a === 'guide') { showOnboard(); return; }
+  }
+
   function build() {
     var b = document.body;
     applyDevice();
@@ -339,7 +405,28 @@
     var home = document.createElement('main'); home.id = 'vs-home'; home.setAttribute('aria-label', 'Home');
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');
     var les = document.createElement('section'); les.id = 'vs-lesson'; les.setAttribute('aria-label', 'Lezione');
+    var fab = document.createElement('button'); fab.id = 'vs-fab'; fab.type = 'button'; fab.innerHTML = tutorIcon();
+    var fabMenu = document.createElement('div'); fabMenu.id = 'vs-fab-menu';
+    var ob = document.createElement('div'); ob.id = 'vs-onboard';
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
+    b.appendChild(fab); b.appendChild(fabMenu); b.appendChild(ob);
+    updateFab();
+    fab.addEventListener('click', function (e) { e.stopPropagation(); tutorMenu(); });
+    fabMenu.addEventListener('click', function (e) { var t = e.target.closest('[data-fab]'); if (t) fabAction(t.dataset.fab); });
+    ob.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-ob]'); if (!t) return;
+      var a = t.dataset.ob;
+      if (a === 'skip') { closeOnboard(); return; }
+      if (a === 'next') { obStep = Math.min(obStep + 1, STEPS.length - 1); renderOnboard(); return; }
+      if (a === 'scan') { closeOnboard(); go('scan'); return; }
+      closeOnboard(); showHome();
+    });
+    document.addEventListener('click', function (e) {
+      var menu = document.getElementById('vs-fab-menu');
+      if (menu && menu.classList.contains('open') && !e.target.closest('#vs-fab') && !e.target.closest('#vs-fab-menu')) menu.classList.remove('open');
+    });
+    setInterval(updateFab, 1500);
+    if (!onboardDone()) setTimeout(showOnboard, 700);
     les.addEventListener('click', onLesson);
     b.classList.add('vs-shell');
     nav.addEventListener('click', function (e) {
