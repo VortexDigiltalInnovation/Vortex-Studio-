@@ -198,7 +198,6 @@
       function openScanner() {
         goStep(1);
         renderRecent();
-        try { const ch=document.getElementById('scan-char'); if (ch) ch.textContent=(window.VSTutorChar&&window.VSTutorChar.emoji)||''; } catch(e){}
         $('modal-scan').classList.add('open');
       }
 
@@ -1345,7 +1344,6 @@ ${text.slice(0, 12000)}`;
       // Rendering lezione
       // ------------------------------------------------------------------
       function openLesson(L) {
-        try { const ch=document.getElementById('lesson-char'); if (ch) ch.textContent=(window.VSTutorChar&&window.VSTutorChar.emoji)||''; } catch(e){}
         scan.lesson = L;
         stopReading();
         const s = SUBJECTS[L.subject] || SUBJECTS.scienze;

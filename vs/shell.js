@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.0';
+  window.AlgorShell.version = '40.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -115,7 +115,7 @@
     ['Nuova / Scanner', ['open-ai']],
     ['Studio & Laboratori', ['open-mathlab', 'view-outline', 'toggle-tutor']],
     ['Ripasso & Verifiche', ['open-hand', 'flashcard']],
-    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help', 'char']]
+    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help']]
   ];
   function renderAll() {
     var el = $('#vs-all'); if (!el) return;
@@ -196,7 +196,6 @@
     openModals = now;
     if (!closedAny) return;
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
-    var b = document.getElementById('vs-buddy'); if (b && stillOpen) b.classList.remove('open');
     if (!stillOpen && current !== 'home') showHome();
   }
   try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
@@ -224,13 +223,7 @@
     if (dest === 'study') {
       hideAll(); hideLesson(); hideHome();
       try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { }
-      current = 'study'; markNav();
-      try {
-        var due = (window.AlgorHub && window.AlgorHub.dueCards) ? window.AlgorHub.dueCards().length : 0;
-        if (due) buddy('Hai ' + due + ' carte da ripassare. Vuoi iniziare?', [{ label: 'Ripassa ora', act: 'review' }, { label: 'Scegli lezione', act: 'lessons' }]);
-        else buddy('Non ci sono carte in scadenza. Vuoi scegliere una lezione da studiare?', [{ label: 'Scegli lezione', act: 'lessons' }, { label: 'Cosa studio oggi?', act: 'today' }]);
-      } catch (e) { }
-      return;
+      current = 'study'; markNav(); return;
     }
     if (dest === 'home') { showHome(); return; }
     if (dest === 'all') { if (document.body.classList.contains('vs-all-on')) { hideAll(); current = 'home'; markNav(); } else showAll(); return; }
@@ -326,8 +319,7 @@
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }   // stesso controllo aggiornamenti del pulsante versione originale
-    else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { }
-    else if (act === 'char') { openAI(); ai.showChars = true; renderAI(); } }
+    else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
   function applyDevice() {
