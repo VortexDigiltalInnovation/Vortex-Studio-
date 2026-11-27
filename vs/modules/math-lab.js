@@ -1703,26 +1703,11 @@ addEventListener('load',()=>setTimeout(()=>{try{
   document.getElementById('vs-fileban-no').onclick=()=>b.remove();
   document.getElementById('vs-fileban-go').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch{}location.reload()};
 }catch{}},1500));
-/* ---- Controllo e aggiornamento automatico ---- */
-window.VSCheckUpdate = function(manual){
-  const toast=(m)=>{try{(window.VSApp&&typeof VSApp.toast==='function')&&VSApp.toast(m)}catch(e){}};
-  if(!('serviceWorker' in navigator)){ toast('Aggiornamenti non disponibili: apri l’app da un server o hosting.'); return; }
-  navigator.serviceWorker.getRegistration().then(async r=>{
-    if(!r){ toast(manual? 'Nessun Service Worker: apri l’app da un server per gli aggiornamenti.' : ''); return; }
-    try{ await r.update(); }catch(e){ toast('Controllo aggiornamenti non riuscito.'); return; }
-    const sw=r.waiting||r.installing;
-    if(sw){ sw.postMessage('SKIP_WAITING'); toast('Aggiornamento trovato: applicazione in aggiornamento…'); }
-    else if(manual){ toast('Vortex Study v'+VS_VERSION+' è aggiornata.'); }
-  }).catch(()=>{ if(manual) toast('Controllo aggiornamenti non riuscito.'); });
-};
-setInterval(()=>{ if(navigator.onLine) window.VSCheckUpdate(false); }, 5*60*1000);
-window.addEventListener('online', ()=>window.VSCheckUpdate(false));
-navigator.serviceWorker && navigator.serviceWorker.addEventListener('controllerchange', ()=>{ location.reload(); });
 /* ---- Versione accanto al logo ---- */
 (function(){const lg=document.querySelector('.brand-logo');const br=document.querySelector('header.topbar .brand');if(!br)return;
  const v=document.createElement('button');v.type='button';v.className='vs-ver';v.id='vs-ver';v.textContent='v'+VS_VERSION;v.title='Versione dell’app: tocca per cercare aggiornamenti';
  (lg&&lg.parentNode?lg.parentNode:br).insertBefore(v,lg?lg.nextSibling:null);
- v.addEventListener('click',()=>{ if(window.VSCheckUpdate) window.VSCheckUpdate(true); });
+ v.addEventListener('click',async()=>{let m='Vortex Study v'+VS_VERSION;try{const r=await navigator.serviceWorker.getRegistration();if(r){await r.update();m+=' · controllo aggiornamenti fatto'}else m+=' · versione da file (non installata)'}catch{}try{(window.VSApp && typeof VSApp.toast === 'function')&&VSApp.toast(m)}catch{}});
  const h=document.querySelector('#sh-help .sh-note');if(h)h.insertAdjacentHTML('afterend','<p class="sh-note" style="margin-top:6px">Vortex Study · versione '+VS_VERSION+'</p>')})();
-window.AlgorShell={version:VS_VERSION,open:()=>openOv(lau),help:()=>openOv(hp),actions:ALL,checkUpdate:()=>window.VSCheckUpdate&&window.VSCheckUpdate(true)};
+window.AlgorShell={version:VS_VERSION,open:()=>openOv(lau),help:()=>openOv(hp),actions:ALL};
 })();

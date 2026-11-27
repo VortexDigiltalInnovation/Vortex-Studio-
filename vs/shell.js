@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '48.0';
+  window.AlgorShell.version = '42.0';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -115,7 +115,7 @@
     ['Nuova / Scanner', ['open-ai']],
     ['Studio & Laboratori', ['open-mathlab', 'view-outline', 'toggle-tutor']],
     ['Ripasso & Verifiche', ['open-hand', 'flashcard']],
-    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help', 'char', 'version', 'quiet']]
+    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help', 'char']]
   ];
   function renderAll() {
     var el = $('#vs-all'); if (!el) return;
@@ -325,8 +325,7 @@
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
-    else if (act === 'ver' || act === 'version') { if (window.VSCheckUpdate) window.VSCheckUpdate(true); }
-    else if (act === 'quiet') { if (window.VSQuiet) window.VSQuiet.toggle(); }
+    else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }   // stesso controllo aggiornamenti del pulsante versione originale
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { }
     else if (act === 'char') { openAI(); ai.showChars = true; renderAI(); } }
   }
@@ -547,10 +546,8 @@
   }
   // compagno: fumetto del personaggio in ogni fase
   var buddyTimer = null;
-  function quietOn() { try { return localStorage.getItem('vs_quiet_v1') === '1'; } catch (e) { return false; } }
   function buddy(text, actions) {
     var el = document.getElementById('vs-buddy'); if (!el) return;
-    if (quietOn()) return;
     var acts = (actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
     el.innerHTML = '<div class="vs-buddy-card"><div class="vs-buddy-avatar">' + charEmoji() + '</div><div class="vs-grow"><b>' + esc(charName()) + '</b><p>' + esc(text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div><button type="button" class="vs-buddy-close" data-buddy-close aria-label="Chiudi">✕</button></div>';
     el.classList.add('open');
@@ -606,53 +603,9 @@
     if (ai.open) aiPush('ai', msg, acts);
   });
 
-  /* ---------- installazione automatica ---------- */
-  var INSTALL_KEY = 'vs_install_dismissed_v1';
-  var deferredPrompt = null;
-  function isStandalone() {
-    return window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  }
-  function installDismissed() { try { return localStorage.getItem(INSTALL_KEY) === '1'; } catch (e) { return false; } }
-  function showInstall() {
-    if (isStandalone() || installDismissed() || !deferredPrompt) return;
-    var el = document.getElementById('vs-install'); if (!el) return;
-    el.classList.add('open');
-  }
-  function hideInstall(permanent) {
-    var el = document.getElementById('vs-install'); if (el) el.classList.remove('open');
-    if (permanent) { try { localStorage.setItem(INSTALL_KEY, '1'); } catch (e) { } }
-  }
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferredPrompt = e;
-    setTimeout(showInstall, 2500);
-  });
-  window.addEventListener('appinstalled', function () { deferredPrompt = null; hideInstall(true); });
-  window.addEventListener('vs:installable', function () { setTimeout(showInstall, 2500); });
-
-  /* ---------- modalità studio silenzioso ---------- */
-  var QUIET_KEY = 'vs_quiet_v1';
-  function quietOn() { try { return localStorage.getItem(QUIET_KEY) === '1'; } catch (e) { return false; } }
-  function applyQuiet() {
-    var b = document.body;
-    b.classList.toggle('vs-quiet', quietOn());
-    var fab = document.getElementById('vs-fab');
-    if (fab) fab.classList.toggle('vs-fab--quiet', quietOn());
-    var bud = document.getElementById('vs-buddy');
-    if (bud && quietOn()) bud.classList.remove('open');
-  }
-  window.VSQuiet = {
-    get on() { return quietOn(); },
-    toggle: function () {
-      try { localStorage.setItem(QUIET_KEY, quietOn() ? '0' : '1'); } catch (e) { }
-      applyQuiet();
-      try { window.VSApp && window.VSApp.toast && window.VSApp.toast(quietOn() ? 'Studio silenzioso attivo: niente suggerimenti automatici.' : 'Studio silenzioso disattivato.'); } catch (e) { }
-    }
-  };
-
   function build() {
     var b = document.body;
     applyDevice();
-    applyQuiet();
     var nav = document.createElement('nav'); nav.id = 'vs-nav'; nav.setAttribute('data-vs-protect', ''); nav.setAttribute('aria-label', 'Navigazione principale');
     var home = document.createElement('main'); home.id = 'vs-home'; home.setAttribute('aria-label', 'Home');
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');
@@ -661,22 +614,8 @@
     var aiPanel = document.createElement('div'); aiPanel.id = 'vs-ai';
     var buddyEl = document.createElement('div'); buddyEl.id = 'vs-buddy';
     var ob = document.createElement('div'); ob.id = 'vs-onboard';
-    var inst = document.createElement('div'); inst.id = 'vs-install';
-    inst.innerHTML = '<div class="vs-install-card"><span class="vs-install-ic">📲</span><div class="vs-grow"><b>Installa Vortex Study</b><p>Aggiungila alla schermata Home per usarla come app.</p></div><button type="button" class="vs-btn vs-btn--primary" data-install>Installa</button><button type="button" class="vs-install-close" data-install-close aria-label="Non installare ora">✕</button></div>';
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
-    b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob); b.appendChild(inst);
-    inst.addEventListener('click', function (e) {
-      if (e.target.closest('[data-install-close]')) { hideInstall(true); return; }
-      if (!e.target.closest('[data-install]')) return;
-      if (!deferredPrompt) { hideInstall(false); return; }
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(function (res) {
-        if (res && res.outcome === 'dismissed') hideInstall(true);
-        else hideInstall(false);
-        deferredPrompt = null;
-      });
-    });
-    setTimeout(showInstall, 2500);
+    b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
     updateFab();
     fab.addEventListener('click', function (e) { e.stopPropagation(); if (ai.open) closeAI(); else openAI(); });
     buddyEl.addEventListener('click', function (e) {

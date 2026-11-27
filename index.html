@@ -2480,7 +2480,6 @@ body.sh .sh-tile:hover{border-color:rgba(124,92,255,.5)}
         <button class="btn" id="lesson-copy">Copia</button>
         <button class="btn" id="lesson-print">Stampa</button>
         <button class="btn" id="lesson-to-diary">Nel diario</button>
-        <button class="btn" id="lesson-tutor">🤖 Tutor passo passo</button>
         <button class="btn btn-primary" id="lesson-to-map">Mappa + Tutor</button>
       </div>
     </div>
@@ -3421,30 +3420,6 @@ body.kids-on .vs-ver{display:none}
 <script src="vs/tutor.js"></script>
 <script src="vs/caps.js"></script>
 <link rel="stylesheet" href="vs/orbita-ext.css">
-<script>
-(function(){
-  if(!('serviceWorker' in navigator)) return;
-  window.addEventListener('load', function(){
-    navigator.serviceWorker.register('./sw.js').then(function(reg){
-      function check(){ try{ reg.update(); }catch(e){} }
-      check(); setInterval(check, 5*60*1000);
-      reg.addEventListener('updatefound', function(){
-        var sw = reg.installing || reg.waiting;
-        if(!sw) return;
-        sw.addEventListener('statechange', function(){
-          if(sw.state === 'installed' && navigator.serviceWorker.controller){
-            try{ sw.postMessage('SKIP_WAITING'); }catch(e){}
-          }
-        });
-      });
-    }).catch(function(){});
-    var reloading=false;
-    navigator.serviceWorker.addEventListener('controllerchange', function(){
-      if(reloading) return; reloading=true; location.reload();
-    });
-  });
-})();
-</script>
 <script src="vs/shell.js"></script>
 <script src="vs/syncui.js"></script>
 <script src="vs/reorg.js"></script>

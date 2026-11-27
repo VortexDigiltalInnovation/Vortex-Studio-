@@ -205,28 +205,6 @@
       // ------------------------------------------------------------------
       // Gestione immagini
       // ------------------------------------------------------------------
-      async function fileToDataUrl(file, maxW = 1000, quality = 0.72) {
-        return new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxW / (img.width || maxW));
-            const c = document.createElement('canvas');
-            c.width = Math.round((img.width || maxW) * scale);
-            c.height = Math.round((img.height || maxW) * scale);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            resolve(c.toDataURL('image/jpeg', quality));
-          };
-          img.onerror = () => resolve('');
-          img.src = URL.createObjectURL(file);
-        });
-      }
-      async function lessonImages() {
-        const imgs = [];
-        for (const im of scan.images.slice(0, 4)) {
-          try { const d = await fileToDataUrl(im.file); if (d) imgs.push(d); } catch (e) { }
-        }
-        return imgs;
-      }
       function addFiles(files) {
         [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
           scan.images.push({ file: f, url: URL.createObjectURL(f) });
@@ -1349,16 +1327,11 @@ ${text.slice(0, 12000)}`;
           lesson.id = prev ? prev.id : 'L' + lesson.createdAt;
           lesson.unit = unit || (prev && prev.unit) || '';
           if (prev) lesson.pages = (prev.pages || 1) + 1;
-          const newImgs = await lessonImages();
-          lesson.images = ((prev && prev.images) || []).concat(newImgs).slice(-6);
           saveLesson(lesson, !prev);
           if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');
           window.dispatchEvent(new CustomEvent('am:lesson', { detail: lesson }));
           $('modal-scan').classList.remove('open');
           openLesson(lesson);
-          if (window.VSTutor && window.VSTutor.open) {
-            setTimeout(() => window.VSTutor.open(lesson.id), 400);
-          }
         } catch (err) {
           console.error(err);
           VSApp.toast('Errore: ' + err.message);
@@ -1383,11 +1356,8 @@ ${text.slice(0, 12000)}`;
         $('lesson-unit').textContent = L.unit ? '📁 ' + L.unit : '';
         $('lesson-unit').style.display = L.unit ? '' : 'none';
 
-        let h = '';
-        if (L.images && L.images.length) {
-          h += `<div class="lesson-gallery">` + L.images.map((src, i) => `<figure class="lesson-figure"><img src="${src}" alt="Pagina ${i + 1}" loading="lazy"><figcaption>Pagina ${i + 1}</figcaption></figure>`).join('') + `</div>`;
-        }
-        h += `<div class="lesson-intro">${esc(L.intro)}</div>`;
+        // Lezione
+        let h = `<div class="lesson-intro">${esc(L.intro)}</div>`;
         L.sections.forEach((sec, i) => {
           h += `<div class="lesson-section"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><p>${esc(sec.content)}</p></div>`;
         });
@@ -1585,13 +1555,6 @@ ${text.slice(0, 12000)}`;
       // ------------------------------------------------------------------
       // Eventi
       // ------------------------------------------------------------------
-      const ltBtn = document.getElementById('lesson-tutor');
-      if (ltBtn) ltBtn.addEventListener('click', () => {
-        const L = scan.lesson;
-        if (!L) return;
-        $('modal-lesson').classList.remove('open');
-        if (window.VSTutor && window.VSTutor.open) window.VSTutor.open(L.id);
-      });
       $('btn-open-scan').addEventListener('click', openScanner);
       $('scan-input-camera').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
       $('scan-input-files').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
