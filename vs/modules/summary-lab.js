@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Laboratorio del riassunto */
+/* Vortex Study v25 — modulo: Laboratorio del riassunto */
 // =====================================================================
     // MODULO 17 · Laboratorio del riassunto (scaletta → stesura → revisione)
     // Guida chi scrive senza scrivere al posto suo.

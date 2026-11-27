@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Studio Hub: progressi, ripasso SRS (Leitner), Pomodoro, diario */
+/* Vortex Study v25 — modulo: Studio Hub: progressi, ripasso SRS (Leitner), Pomodoro, diario */
 /**
      * ============================================================================
      * 13. STUDIO HUB — Progressi & badge, Ripasso SRS, Pomodoro, Diario compiti,

@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Laboratorio Matematica/Geometria con Tutor maieutico e Compito a mano */
+/* Vortex Study v25 — modulo: Laboratorio Matematica/Geometria, Tutor maieutico, Compito a mano */
 /* ============ AlgorMath engine: parser sicuro, passi, equazioni lineari, geometria ============ */
 (function (root) {
   'use strict';
@@ -812,7 +812,6 @@
   }
 
 
-  /* TUTOR MAIEUTICO (Fase 3): prima tocca allo studente. */
   const FORM_POOL = ["A = ((B + b) × h) ÷ 2", "A = (D × d) ÷ 2", "A = (b × h) ÷ 2", "A = b × h", "A = l × l", "A = π × r²", "C = 2 × π × r", "P = 2 × (b + h)", "P = 2 × (b + l)", "P = 4 × l", "P = l₁ + l₂ + l₃", "b = 2 × A ÷ h", "b = A ÷ h", "b = P ÷ 2 − h", "d = √(b² + h²)", "d = √(l² + l²)", "h = 2 × A ÷ b", "h = A ÷ b", "h = P ÷ 2 − b", "i = √(c₁² + c₂²)", "l = P ÷ 4", "l = √A", "r = C ÷ (2 × π)", "r = √(A ÷ π)"];
   const mqHash = n => { let h = 7 * (n + 3); return () => (h = (h * 9301 + 49297) % 233280) / 233280; };
   function mqBuild(p, i) {
@@ -1108,7 +1107,7 @@ PROBLEMA: """${text.slice(0, 1500)}"""`;
     return r;
   }
 
-  async function aiEval(L, kind, text, structure) {
+  async function aiEval(L, kind, text, structure, imgs) {
     const k = kids(), sections = (L.sections || []).map((s, i) => `${i + 1}. ${s.title}: ${s.content}`).join('\n').slice(0, 6500);
     const terms = (L.keyTerms || []).map(t => `${t.term}: ${t.definition}`).join('\n').slice(0, 1500);
     const names = kind === 'summary' ? ['Contenuto', 'Correttezza', 'Parole tue e chiarezza', 'Ordine e forma'] : ['Idee principali', 'Correttezza', 'Struttura e collegamenti', 'Chiarezza'];
@@ -1123,7 +1122,7 @@ ${L.intro || ''}
 ${sections}
 Parole chiave:
 ${terms}
-
+${kind === 'map' ? '\nMAPPA DI RIFERIMENTO (idee principali della lezione): centro «' + L.topic + '»; rami: ' + (L.sections || []).map(s => s.title).join(' | ') + '; parole chiave: ' + (L.keyTerms || []).map(t => t.term).join(', ') + (imgs && imgs.length ? '\nHai anche la FOTO della mappa: valuta pure la disposizione, le frecce e le scritte sui collegamenti.' : '') : ''}
 ELABORATO DELL'ALUNNO (${wordCount(text)} parole):
 """${text.slice(0, 4000)}"""
 ${structure ? 'STRUTTURA DELLA MAPPA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 2500) : ''}
@@ -1131,7 +1130,7 @@ ${structure ? 'STRUTTURA DELLA MAPPA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stri
 Rispondi SOLO con JSON valido:
 {"voto":numero da 1 a 10 (anche .5),"commento":"2-4 frasi: prima ciò che è riuscito","criteri":[${names.map(n => `{"nome":"${n}","punti":0-10,"nota":"max 15 parole"}`).join(',')}],"presi":["concetti della lezione presenti (max 8)"],"mancanti":["concetti importanti assenti (max 6)"],"errori":[{"testo":"frase dell'alunno","correzione":"come è corretto","motivo":"perché, in breve"}],"dadubitare":["parole poco leggibili"],"consiglio":"una frase con il prossimo passo"}
 In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5); se non ce ne sono, array vuoto.`;
-    const j = parseJSON(await aiText(prompt, { json: true, temperature: 0.2 }));
+    const j = parseJSON(await aiText(prompt, Object.assign({ json: true, temperature: 0.2 }, imgs && imgs.length ? { images: imgs } : {})));
     const r = {
       voto: Number(j.voto), commento: String(j.commento || ''),
       criteri: (j.criteri || []).slice(0, 5).map(c => ({ nome: String(c.nome || ''), punti: Math.max(0, Math.min(10, Number(c.punti) || 0)), nota: String(c.nota || '') })),
@@ -1308,9 +1307,41 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       ${r.approx ? `<div class="av-box warn">${r.note ? esc(r.note) + ' ' : ''}Valutazione di base calcolata sul dispositivo (parole chiave, lunghezza, parole proprie). Con un motore AI attivo il Tutor controlla anche la correttezza di ogni frase.</div>` : `<p class="av-note">Valutazione: ${esc(r.engine)}. Il Tutor può sbagliare: se qualcosa non ti torna, chiedi a un adulto.</p>`}
       ${rec.thumb ? `<details><summary class="av-label" style="cursor:pointer">Il tuo foglio e il testo letto</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px"><img class="hw-thumb am-zoomable" src="${rec.thumb}" alt="Foto del tuo foglio"><div class="av-box" style="white-space:pre-wrap;font-size:14px">${esc(rec.text)}</div></div></details>` : `<details><summary class="av-label" style="cursor:pointer">Il testo letto</summary><div class="av-box" style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(rec.text)}</div></details>`}
       <p class="av-note">📎 Salvato nell’argomento <b>${esc(rec.topic)}</b>: lo ritrovi nella lezione, scheda “✋ A mano”.</p>
+      ${extraHW(rec)}
       <div class="av-row">${H.view ? '' : '<button class="av-btn" data-again>✍️ Riscrivi e riprova</button>'}<button class="av-btn ghost" data-lesson>📖 Apri la lezione</button>${H.view ? '<button class="av-btn ghost" data-delrec>🗑 Elimina</button>' : ''}<button class="av-btn soft" data-close>Chiudi</button></div>`;
   }
 
+  function structureToNodes(st, topic) {
+    const pal = (window.VSApp && VSApp.palette) ? VSApp.palette.length - 1 : 6, id0 = 'hwm_' + Date.now().toString(36), nodes = [];
+    nodes.push({ id: id0, parentId: null, text: String(st.centro || topic || 'Mappa'), relation: '', colorIdx: 0, x: 0, y: 0 });
+    (st.rami || []).slice(0, 8).forEach((r, i) => {
+      const bid = id0 + '_b' + i, c = (i % Math.max(1, pal)) + 1;
+      nodes.push({ id: bid, parentId: id0, text: String(r.titolo || '').slice(0, 90) || 'Idea', relation: String(r.collegamento || ''), colorIdx: c, x: 0, y: 0 });
+      (r.figli || []).slice(0, 6).forEach((f, j) => nodes.push({ id: bid + '_' + j, parentId: bid, text: String(f).slice(0, 90), relation: 'dettaglio', colorIdx: c, x: 0, y: 0 }));
+    });
+    return nodes;
+  }
+  function extraHW(rec) {
+    let h = '';
+    const r = rec.res || {};
+    if (r.approx && hasAI()) h += '<button class="av-btn soft" data-reai>🤖 Rivaluta con l’AI</button>';
+    if (rec.kind === 'map' && rec.structure && (rec.structure.rami || []).length) h += '<button class="av-btn soft" data-tomap>🗺️ Trasforma in mappa digitale</button>';
+    const L = lessonById(rec.lessonId);
+    const ref = rec.kind === 'map' && L ? `<details><summary class="av-label" style="cursor:pointer">Confronta con la mappa della lezione</summary><div class="av-box" style="margin-top:8px"><b>${esc(L.topic)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:14px">${(L.sections || []).map(s => `<li>${esc(s.title)}</li>`).join('')}</ul>${(L.keyTerms || []).length ? `<p class="av-note" style="margin:6px 0 0">Parole chiave: ${(L.keyTerms || []).map(k => esc(k.term)).join(', ')}</p>` : ''}</div></details>` : '';
+    return (h ? `<div class="av-row">${h}</div>` : '') + ref;
+  }
+  async function reEvalAI() {
+    const rec = H.rec; if (!rec) return; const L = lessonById(rec.lessonId); if (!L) return;
+    H.busy = true; render();
+    try {
+      const res = await aiEval(L, rec.kind, rec.text, rec.structure || null, null);
+      rec.res = res; rec.voto = res.voto; rec.stelle = res.stelle;
+      HW.save(HW.load().map(x => x.id === rec.id ? rec : x));
+      try { const hub = window.AlgorHub; if (hub) { [].concat(res.mancanti || []).slice(0, 4).forEach(x => hub.addCard('Quale concetto di «' + L.topic + '» mancava nel tuo elaborato?', String(x), L.subject, L.id)); hub.saveCards(); } } catch { }
+      window.dispatchEvent(new CustomEvent('am:handwork', { detail: rec }));
+    } catch (e) { VSApp.toast('Il Tutor AI non ha risposto (' + (e && e.message || e) + ')'); }
+    H.busy = false; render();
+  }
   async function onHwChange(e) {
     const t = e.target;
     if (t.id === 'hw-lesson') { H.lessonId = t.value; render(); return; }
@@ -1342,6 +1373,13 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     else if (d.again != null) { H.step = 1; H.pages = []; H.text = ''; H.structure = null; H.rec = null; H.view = false; render(); }
     else if (d.lesson != null) { const L = lessonById(H.rec ? H.rec.lessonId : H.lessonId); closeModal(H.el); if (L) tryDo(() => window.AlgorScanner.openLesson(L)); }
     else if (d.delrec != null) { if (confirm('Eliminare questo compito dall’argomento?')) { HW.save(HW.load().filter(x => x.id !== H.rec.id)); window.dispatchEvent(new CustomEvent('am:handwork')); closeModal(H.el); } }
+    else if (d.reai != null) await reEvalAI();
+    else if (d.tomap != null) {
+      const rec = H.rec; if (!rec || !rec.structure) return;
+      VSApp.loadMap((rec.structure.centro || rec.topic) + ' (la mia mappa)', structureToNodes(rec.structure, rec.topic));
+      closeModal(H.el); try { window.VSShell.go('studio'); } catch { }
+      VSApp.toast('Mappa creata dal tuo disegno: ora puoi modificarla');
+    }
     else if (d.close != null) closeModal(H.el);
   }
 
@@ -1350,14 +1388,14 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     H.step = 4; H.busy = true; render();
     let res, note = '';
     try {
-      if (hasAI()) res = await aiEval(L, H.kind, H.text, H.structure);
+      if (hasAI()) { let canPh = false; try { canPh = window.AlgorAI.canReadPhotos(); } catch { } res = await aiEval(L, H.kind, H.text, H.structure, H.kind === 'map' && canPh ? H.pages.slice(0, 3).map(p => p.data.split(',')[1]) : null); }
       else res = localEval(L, H.kind, H.text, H.structure);
     } catch (e) {
       res = localEval(L, H.kind, H.text, H.structure);
       res.note = e.message === 'json' ? 'Il Tutor AI ha risposto in un formato non valido.' : 'Il Tutor AI non ha risposto (' + e.message + ').';
     }
     const thumb = H.pages.length ? await thumbOf(H.pages[0]) : '';
-    const rec = { id: 'hw_' + Date.now().toString(36), lessonId: L.id, topic: L.topic, subject: L.subject || '', unit: L.unit || '', kind: H.kind, at: Date.now(), text: H.text, voto: res.voto, stelle: res.stelle, res, thumb, pages: H.pages.length, closed: !!H.closed };
+    const rec = { id: 'hw_' + Date.now().toString(36), lessonId: L.id, topic: L.topic, subject: L.subject || '', unit: L.unit || '', kind: H.kind, at: Date.now(), text: H.text, voto: res.voto, stelle: res.stelle, res, thumb, pages: H.pages.length, closed: !!H.closed, structure: H.structure || null };
     const all = HW.load(); all.unshift(rec);
     if (!HW.save(all)) toast('Memoria piena: non sono riuscito a salvare il compito. Libera spazio dalle lezioni vecchie.');
     H.rec = rec; H.busy = false; H.view = false;
@@ -1381,6 +1419,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       Object.assign(H, { step: 1, pages: [], text: '', structure: null, uncertain: [], readInfo: '', rec: null, view: false, busy: false, closed: false });
       H.kind = o.kind || H.kind || 'summary';
       H.lessonId = o.lessonId || (cur && cur.id) || (lessons[0] && lessons[0].id) || '';
+      if (o.step) H.step = o.step;
       render(); openModal(m);
     },
     view(id) {
@@ -1397,13 +1436,22 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     const box = $('pane-hand'); if (!box || !L) return;
     const list = HW.forLesson(L.id);
     const dt = t => window.vsDate(t, { day: 'numeric', month: 'short' }) || '—';
-    box.innerHTML = `<div class="pane-title">Riassunto o mappa scritti a mano</div>
-      <p class="av-note" style="margin:0">Scrivi sul quaderno, fotografa il foglio: il Tutor lo legge, lo valuta rispetto a questa lezione e lo conserva qui.</p>
-      <div class="av-row"><button class="av-btn" data-hk="summary">✍️ Riassunto a mano</button><button class="av-btn ghost" data-hk="map">🗺️ Mappa a mano</button></div>
-      ${list.length ? `<div class="hw-hist">${list.map(x => `<button class="hw-h" data-hv="${esc(x.id)}">${x.thumb ? `<img src="${x.thumb}" alt="">` : `<span style="font-size:34px;width:64px;text-align:center">${x.kind === 'map' ? '🗺️' : '✍️'}</span>`}<span class="m"><b>${x.kind === 'map' ? 'Mappa concettuale' : 'Riassunto'}</b><small>${dt(x.at)} · ${esc(x.res && x.res.engine || '')}</small></span><span class="st"><span style="color:#f59e0b">${stars(x.stelle)}</span><br><small>${String(x.voto).replace('.', ',')}/10</small></span></button>`).join('')}</div>` : '<div class="empty-hint">Ancora nessun compito a mano per questo argomento.</div>'}`;
+    const best = k => { const v = list.filter(x => x.kind === k); return v.length ? v.reduce((a, b) => (b.voto > a.voto ? b : a)) : null; };
+    const card = (k, ico, title) => {
+      const b = best(k), A = assignmentFor(L, k);
+      const asg = k === 'summary'
+        ? `Scrivi su carta un riassunto di circa <b>${A.target} parole</b>, con parole tue${A.terms.length ? `, usando: ${A.terms.map(t => '<b>' + esc(t) + '</b>').join(', ')}` : ''}.`
+        : `Disegna su carta una mappa con <b>«${esc(L.topic)}»</b> al centro e almeno <b>${A.branches} rami</b>: parole chiave brevi e frecce con una scritta sul collegamento.`;
+      return `<div class="av-box hw-card"><div class="av-h">${ico} ${title} ${b ? `<span class="hw-ok">✔ ${String(b.voto).replace('.', ',')}/10</span>` : '<span class="hw-todo">da fare</span>'}</div><p class="av-note" style="margin:4px 0 10px">${asg}</p><div class="av-row"><button class="av-btn" data-hscan="${k}">📷 Ho scritto: scansiona</button><button class="av-btn ghost" data-hk="${k}">Vedi la consegna</button></div></div>`;
+    };
+    box.innerHTML = `<div class="pane-title">Elaborati a mano</div>
+      <p class="av-note" style="margin:0">1) Scrivi o disegna su carta · 2) Scansiona il foglio · 3) Il Tutor AI lo legge, lo valuta rispetto a questa lezione e trasforma le lacune in flashcard.</p>
+      ${card('summary', '✍️', 'Riassunto a mano')}${card('map', '🗺️', 'Mappa concettuale a mano')}
+      ${list.length ? `<div class="hw-hist">${list.map(x => `<button class="hw-h" data-hv="${esc(x.id)}">${x.thumb ? `<img src="${x.thumb}" alt="">` : `<span style="font-size:34px;width:64px;text-align:center">${x.kind === 'map' ? '🗺️' : '✍️'}</span>`}<span class="m"><b>${x.kind === 'map' ? 'Mappa concettuale' : 'Riassunto'}</b><small>${dt(x.at)} · ${esc(x.res && x.res.engine || '')}</small></span><span class="st"><span style="color:#f59e0b">${stars(x.stelle)}</span><br><small>${String(x.voto).replace('.', ',')}/10</small></span></button>`).join('')}</div>` : '<div class="empty-hint">Ancora nessun elaborato a mano per questo argomento.</div>'}`;
     box.onclick = e => {
-      const a = e.target.closest('[data-hk]'), v = e.target.closest('[data-hv]');
-      if (a) window.AlgorHand.open({ lessonId: L.id, kind: a.dataset.hk });
+      const s = e.target.closest('[data-hscan]'), a = e.target.closest('[data-hk]'), v = e.target.closest('[data-hv]');
+      if (s) window.AlgorHand.open({ lessonId: L.id, kind: s.dataset.hscan, step: 2 });
+      else if (a) window.AlgorHand.open({ lessonId: L.id, kind: a.dataset.hk });
       else if (v) window.AlgorHand.view(v.dataset.hv);
     };
   }
@@ -1417,6 +1465,12 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     const a = $('btn-open-mathlab'), b = $('btn-open-hand');
     if (a) a.addEventListener('click', () => window.AlgorMath.open());
     if (b) b.addEventListener('click', () => window.AlgorHand.open({}));
+    const mh = $('btn-map-hand');
+    if (mh) mh.addEventListener('click', () => {
+      const ls = lessonsList(), title = norm((document.getElementById('map-title') || {}).value || '');
+      const L = ls.find(x => norm(x.topic) === title) || tryDo(() => window.AlgorScanner.current) || ls[0];
+      window.AlgorHand.open({ lessonId: L && L.id, kind: 'map' });
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
@@ -1550,7 +1604,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 
 /* ---- Icone nei pulsanti delle schede e dei piè di pagina ---- */
 const decorate=(sel,map,key)=>document.querySelectorAll(sel).forEach(b=>{const k=key(b);const n=map[k];if(!n||b.querySelector(':scope>.sh-ic'))return;b.insertAdjacentHTML('afterbegin',ic(n))});
-decorate('.lesson-tab',{lesson:'book',facts:'bulb',quiz:'target',summary:'pen',oral:'mic',hand:'edit',source:'doc'},b=>b.dataset.pane);
+decorate('.lesson-tab',{lesson:'book',map:'map',verify:'target',facts:'bulb',quiz:'target',summary:'pen',oral:'mic',hand:'edit',source:'doc'},b=>b.dataset.pane);
 decorate('.hub-tab',{stats:'chart',srs:'cards',pomo:'timer',diary:'cal'},b=>b.dataset.hpane);
 decorate('.lesson-footer .btn',{'lesson-edit':'edit','lesson-delete':'trash','lesson-speak':'speak','lesson-copy':'copy','lesson-print':'print','lesson-to-diary':'cal','lesson-to-map':'map','lesson-enrich':'wand'},b=>b.id);
 // il pulsante "Curiosità extra" viene creato più tardi

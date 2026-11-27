@@ -182,7 +182,7 @@
     var qs = concept().questions;
     if (!qs.length) return null;
     var q = qs[Math.min(S.tries, qs.length - 1)];
-    return shuffled(q);   // v18.8: sempre mescolata (prima la prima proposta usciva nell'ordine di scrittura, con la giusta spesso per prima)
+    return copyQ(q);   // v18.8: sempre mescolata (prima la prima proposta usciva nell'ordine di scrittura, con la giusta spesso per prima)
   }
   function state() {
     if (!S || !concept()) return S ? { phase: S.phase, i: S.pos, level: S.level, conceptId: '', tries: S.tries, marked: S.marked.slice() } : null;
@@ -402,7 +402,13 @@
     }).catch(function () { clearTimeout(timer); asking = false; return fromLesson(); });
   }
 
-  function copyQ(q) { return { q: q.q, why: q.why, options: q.options.slice(), answer: q.answer }; }
+  function copyQ(q) {
+    if (q.options.length === 2 && /^vero$/i.test(String(q.options[0]).trim())) return { q: q.q, why: q.why, options: q.options.slice(), answer: q.answer };
+    var s = shuffled(q), tries = 0;
+    while (S && S.lastPos === s.answer && tries++ < 8 && s.options.length > 2) s = shuffled(q);
+    if (S) S.lastPos = s.answer;
+    return s;
+  }
   function startFinal() {
     S.q = null; S.phase = 'final'; S.fb = false; S.answered = false; S.lastRight = null; S.picked = null;
     S.f = { i: 0, score: 0 };

@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Scanner OCR, riconoscimento materia, creazione lezione */
+/* Vortex Study v25 — modulo: Scanner OCR, riconoscimento materia, creazione lezione */
 /**
      * ============================================================================
      * 12. SCANNER OCR → RICONOSCIMENTO MATERIA → LEZIONE CON ANEDDOTI E QUIZ
@@ -1219,11 +1219,63 @@ ${text.slice(0, 12000)}`;
           }
           if (idea.length) { note('riassunto', L.summary); L.summary = idea.join(' '); L.summaryCondensed = true; }
         }
-        // 6) l'introduzione non ripete il titolo del tema parola per parola
+        // 6) argomenti: lo stesso tema non si ripete in titoli, "da ricordare" e domande
+        {
+          const FILL = /^(e|ed|di|del|della|dei|a|ai|il|lo|la)$/;
+          const cleanTitle = t => {
+            const seenStem = new Set(), out = [];
+            String(t).split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).forEach(part => {
+              const kept = [];
+              part.split(/\s+/).forEach(w => { const k = normW(w).trim(); if (!k) return; if (FILL.test(k)) { kept.push(w); return; } const st = k.slice(0, 5); if (seenStem.has(st)) return; seenStem.add(st); kept.push(w); });
+              while (kept.length && FILL.test(normW(kept[kept.length - 1]).trim())) kept.pop();
+              while (kept.length && FILL.test(normW(kept[0]).trim())) kept.shift();
+              if (kept.length) out.push(kept.join(' '));
+            });
+            return out.join(' · ');
+          };
+          L.sections.forEach(sec => { const nt = cleanTitle(sec.title); if (nt && nt !== sec.title) { note('titolo', sec.title); sec.title = nt; } });
+          const tSeen = [];
+          L.sections.forEach(sec => {
+            let k = dToks(sec.title);
+            if (k.size && tSeen.some(p => dJac(k, p) >= 0.6)) {
+              const kw = extractKeywords(sec.content, 5).map(x => cap(x.word)).filter(w => { const kk = dToks(w); return kk.size && !tSeen.some(p => [...kk].every(z => p.has(z))); }).slice(0, 2);
+              if (kw.length) { note('titolo', sec.title); sec.title = kw.join(' · '); k = dToks(sec.title); }
+            }
+            tSeen.push(k);
+          });
+          const titleStems = new Set([L.topic, ...L.sections.map(s => s.title)].flatMap(t => [...dToks(t)]));
+          const rem2 = (L.remember || []).filter(r => { const k = dToks(r); return !(k.size && [...k].every(z => titleStems.has(z))); });
+          if (rem2.length >= 3 || rem2.length === (L.remember || []).length) { (L.remember || []).filter(r => !rem2.includes(r)).forEach(r => note('da ricordare', r)); L.remember = rem2; }
+          const fact = q => dToks(String(q.question || '').replace(/_{3,}/g, (q.options && q.options[q.answer] && !/^(vero|falso)$/i.test(q.options[q.answer])) ? q.options[q.answer] : ' '));
+          const isTF = q => (q.options || []).length === 2 && /^vero$/i.test(String(q.options[0]).trim());
+          const order = (L.quiz || []).map((q, i) => ({ q, i })).sort((a, b) => (isTF(a.q) - isTF(b.q)) || a.i - b.i);
+          const kept = [], keptK = [];
+          order.forEach(({ q, i }) => { const k = fact(q); if (keptK.some(p => dSim(k, p, 3) >= 0.6)) { note('quiz (stessa informazione)', q.question); return; } keptK.push(k); kept.push({ q, i }); });
+          if (kept.length >= 4) L.quiz = kept.sort((a, b) => a.i - b.i).map(x => x.q);
+        }
         L.dedupe = removed.length;
         return L;
       }
       // Coppie di frasi che dicono la stessa cosa in punti diversi della lezione (per controlli e test)
+      function dedupeSource(t) {
+        const seen = [];
+        return String(t || '').split(/\n{2,}/).map(par => dSplit(par).filter(x => { if (dSame(x, seen, 0.9)) return false; seen.push(dToks(x)); return true; }).join(' ')).filter(Boolean).join('\n\n');
+      }
+      function balanceQuiz(L, force) {
+        const qs = (L && L.quiz || []).filter(q => q && Array.isArray(q.options) && q.options.length >= 3 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length);
+        if (qs.length < 3) return false;
+        if (!force && qs.filter(q => q.answer === 0).length / qs.length < 0.5) return false;
+        const n = Math.max(...qs.map(q => q.options.length));
+        let bag = [];
+        qs.forEach(q => {
+          if (!bag.length) { bag = Array.from({ length: n }, (_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+          let t = bag.pop(); if (t >= q.options.length) t = q.options.length - 1;
+          if (t === q.answer) return;
+          const o = q.options.slice(), c = o[q.answer]; o[q.answer] = o[t]; o[t] = c;
+          q.options = o; q.answer = t;
+        });
+        return true;
+      }
       function repeatsIn(L) {
         const items = [];
         const add = (where, t) => dSplit(t).forEach(x => { const k = dToks(x); if (k.size >= 4) items.push({ where, x, k }); });
@@ -1263,7 +1315,7 @@ ${text.slice(0, 12000)}`;
         let lesson = null;
         const unit = ($('scan-unit').value || '').trim();
         const prev = $('scan-attach').value ? getLessons().find(x => x.id === $('scan-attach').value) : null;
-        const fullText = prev ? (prev.sourceText || '') + '\n\n' + text : text;
+        const fullText = dedupeSource(prev ? (prev.sourceText || '') + '\n\n' + text : text);
         const topicFinal = prev && !$('scan-topic').dataset.touched ? prev.topic : topic;
         try {
           lesson = await buildLesson(fullText, prev ? prev.subject : subjectKey, topicFinal);
@@ -1333,6 +1385,8 @@ ${text.slice(0, 12000)}`;
         $('lesson-source').textContent = L.sourceText || '';
         switchPane('lesson');
         $('modal-lesson').classList.add('open');
+        document.body.classList.add('vs-lesson-open');
+        document.body.classList.remove('vs-home-on');
         window.dispatchEvent(new CustomEvent('am:lesson-open', { detail: L }));
       }
 
@@ -1462,6 +1516,7 @@ ${text.slice(0, 12000)}`;
       }
       // Salva: se la lezione esiste la aggiorna al suo posto, altrimenti la mette in cima
       function saveLesson(L, toTop = true) {
+        try { balanceQuiz(L); } catch { }
         const all = getLessons();
         const i = all.findIndex(x => x.id === L.id);
         if (i >= 0 && !toTop) all[i] = L; else { if (i >= 0) all.splice(i, 1); all.unshift(L); }
@@ -1557,7 +1612,14 @@ ${text.slice(0, 12000)}`;
         stopReading();
       }));
 
+      try {
+        const MK = 'vs_quizbal_v1', ids = new Set(JSON.parse(localStorage.getItem(MK) || '[]')), all = getLessons();
+        let ch = false;
+        all.forEach(L => { if (!ids.has(L.id)) { if (balanceQuiz(L)) ch = true; ids.add(L.id); } });
+        if (ch) storeLessons(all);
+        localStorage.setItem(MK, JSON.stringify([...ids].slice(-300)));
+      } catch { }
       // Esposto per test
       window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
-      window.AlgorScanner = { dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
+      window.AlgorScanner = { balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
     })();

@@ -36,8 +36,9 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
-  var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso & Verifiche', 'chart'], ['all', 'Tutto', 'grid']];
-  var NAV_KID = [['kid-home', 'Casa', 'home'], ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
+  var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['home', 'Home', 'home'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso & Verifiche', 'chart'], ['all', 'Tutto', 'grid']];
+  var NAV_KID = [
+    ['home', 'Home', 'home'],['kid-home', 'Casa', 'home'], ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
 
   var current = 'home';
@@ -98,7 +99,7 @@
     html += '</div>';
     home.innerHTML = html;
   }
-  function showHome() { renderHome(); document.body.classList.add('vs-home-on'); hideAll(); hideLesson(); current = 'home'; markNav(); }
+  function showHome() { renderHome(); document.body.classList.add('vs-home-on'); document.body.classList.remove('vs-lesson-open','vs-modal-open'); hideAll(); hideLesson(); closeModals(); current = 'home'; markNav(); }
   function hideHome() { document.body.classList.remove('vs-home-on'); }
   // nasconde anche lo studio guidato (v15): è un'altra schermata a tutto campo sopra la scheda lezione
   function hideLesson() { document.body.classList.remove('vs-lesson-on'); document.body.classList.remove('vs-tutor-on'); }
@@ -161,7 +162,8 @@
     var nav = $('#vs-nav'); if (!nav) return;
     var kid = level() === 'kid', list = kid ? NAV_KID : NAV_ADULT;
     nav.innerHTML = list.map(function (t) {
-      return '<button type="button" class="vs-tab" data-dest="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
+      var cls = t[0] === 'home' ? 'vs-tab vs-home-btn' : 'vs-tab';
+      return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
     }).join('') + (kid ? '<button type="button" id="vs-lock" class="vs-lock" aria-label="Area adulti">' + ic('lock') + '</button>' : '');
     markNav();
   }
@@ -175,8 +177,10 @@
   }
   // v18.6: la barra in basso passa da una sezione all'altra: le finestre della sezione precedente si chiudono
   // (prima restavano impilate: da Studio, "Home" o "Tutor" non cambiavano nulla perché lo Studio restava sopra).
+  function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);}catch(e){}}
+  new MutationObserver(syncModalClass).observe(document.body,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
   function closeModals() {
-    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); } catch (e) { /* ok */ }
+    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { /* ok */ }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ok */ }
   }
   function go(dest) {
@@ -201,7 +205,7 @@
 
 
   /* ---------- scheda lezione: la lezione al centro, le azioni in orbita ---------- */
-  var ORBIT_COL = ['#3dd6f5', '#8b7cff', '#ffc83d', '#5be3a6', '#ff8fa3', '#7ad7ff', '#ffa15c'];
+  var ORBIT_COL = ['#3dd6f5', '#8b7cff', '#ffc83d', '#5be3a6', '#ff8fa3', '#7ad7ff', '#ffa15c', '#d58bff'];
   var sel = null;       // id della lezione mostrata
   var notice = null;    // 'cards' | 'quiz' quando manca il contenuto
   function spiralPath() {
@@ -227,7 +231,8 @@
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga'],
       ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta')],
-      window.AlgorHand ? ['hand', 'A mano', 'pen', 'Riassunto o mappa a penna'] : null   // v18: riassunto/mappa scritti a mano, agganciati a questa lezione
+      window.AlgorHand ? ['hand-summary', 'Riassunto a mano', 'pen', p.hwSummary !== null ? 'Voto ' + String(p.hwSummary).replace('.', ',') + '/10' : 'Scrivi e scansiona'] : null,
+      window.AlgorHand ? ['hand-map', 'Mappa a mano', 'map', p.hwMap !== null ? 'Voto ' + String(p.hwMap).replace('.', ',') + '/10' : 'Disegna e scansiona'] : null
     ].filter(Boolean);
     var html = '<div class="vs-wrap"><div class="vs-row"><button type="button" class="vs-btn" data-act="back">' + '← Indietro</button><span class="vs-grow"></span><span class="vs-chip">' + esc(subjectName(L)) + '</span></div>' +
       '<h2 class="vs-h" data-title>' + esc(L.topic) + '</h2>' + nextPanel(L.id) + '<p class="vs-mu">Oppure scegli tu come studiare questa lezione.</p>' +
@@ -259,6 +264,7 @@
     notice = null;
     if (v === 'cards' && !core.parts(sel).cardCount) { notice = 'cards'; renderLesson(); return; }
     if (v === 'quiz' && !core.parts(sel).hasQuiz) { notice = 'quiz'; renderLesson(); return; }
+    if (v === 'hand-summary' || v === 'hand-map') { renderLesson(); try { window.AlgorHand.open({ lessonId: sel, kind: v === 'hand-map' ? 'map' : 'summary' }); } catch (x) { /* modulo non disponibile */ } return; }
     if (v === 'hand') { renderLesson(); try { window.AlgorHand.open({ lessonId: sel }); } catch (x) { /* scheda A mano non disponibile */ } return; }
     if (v === 'tutor' && window.VSTutor && window.VSTutor.open(sel)) return; // studio guidato v15; il Prof. Leo v13 resta in VSCore.open(id,'tutor')
     renderLesson();

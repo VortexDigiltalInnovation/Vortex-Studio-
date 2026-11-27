@@ -1,4 +1,4 @@
-/* Vortex Study v23 */
+/* Vortex Study v25 */
 .brand-logo{background:transparent!important;padding:0!important;overflow:hidden;border-radius:10px}
 .brand-logo img{display:block;width:34px;height:34px;border-radius:10px}
 img.vs-logo{width:40px;height:40px;border-radius:11px}
@@ -10,13 +10,13 @@ img.vs-logo{width:40px;height:40px;border-radius:11px}
 .quick-actions{display:flex;align-items:center;gap:6px}.show-mobile{display:none}
 @media (max-width:900px){.macro-btn{padding:7px 9px;font-size:12px}.macro-menu{min-width:220px}}
 @media (max-width:640px){.show-mobile{display:inline}.macro-nav{gap:4px}.quick-actions .btn span{display:none}}
+.lesson-tab--legacy{display:none!important}
 .verify-subtabs{display:none;gap:6px;padding:10px 14px 0;flex-wrap:wrap}.lesson-body.verify-mode .verify-subtabs{display:flex}
 .verify-subtab{padding:7px 12px;border-radius:999px;border:1px solid var(--border,#e2e8f0);background:#fff;color:#334155;font-weight:700;font-size:12.5px;cursor:pointer}
 .verify-subtab.active{background:#4f46e5;border-color:#4f46e5;color:#fff}
 .ml-mq .mq-q{margin:10px 0}.ml-mq .mq-q>div:first-child{font-weight:700;font-size:14px}
 .ml-mq .av-chips{margin-top:6px}.ml-mq .av-chip[disabled]{opacity:.4;text-decoration:line-through}
 .ml-mq .av-chip.right{background:#dcfce7;border-color:#16a34a;color:#166534}
-/* Voce unica (Fase 1): un solo comando per ascolto, pausa, stop e velocità */
 #lesson-speak{display:none!important}
 #tutor-speed-btn{display:none!important}
 #vs-stopvoice{display:none!important}
@@ -26,3 +26,17 @@ img.vs-logo{width:40px;height:40px;border-radius:11px}
 #vs-voice button:focus-visible{outline:3px solid #3dd6f5;outline-offset:2px}
 #vs-voice button[data-v="listen"]{background:#0f766e}
 #vs-voice button[data-v="stop"]{background:#d6304a}
+.hw-card{margin:10px 0}.hw-ok{margin-left:8px;color:#166534;background:#dcfce7;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}.hw-todo{margin-left:8px;color:#92400e;background:#fef3c7;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+
+/* v26 — la mappa concettuale non resta sotto le schede: si vede solo in Studio */
+body.vs-home-on #canvas-container,body.vs-home-on #node-toolbar,body.vs-home-on .view-switcher{display:none!important}
+body.vs-lesson-open #canvas-container,body.vs-lesson-open #node-toolbar,body.vs-lesson-open .view-switcher{display:none!important}
+body.vs-modal-open #canvas-container,body.vs-modal-open #node-toolbar,body.vs-modal-open .view-switcher{display:none!important}
+#canvas-container{position:fixed;inset:0;z-index:1}
+.vs-home-on #vs-home,.vs-lesson-open .modal-backdrop.open,.vs-modal-open .modal-backdrop.open{z-index:50}
+
+/* v26 — Home centrale sempre visibile */
+.vs-home-btn{flex:0 0 auto;min-width:64px;background:#15598a;color:#fff;border-radius:16px}
+.vs-home-btn span{font-weight:800}
+.vs-home-btn[aria-current="page"]{background:#0d4a70}
+@media(max-width:640px){.vs-home-btn{min-width:56px}}

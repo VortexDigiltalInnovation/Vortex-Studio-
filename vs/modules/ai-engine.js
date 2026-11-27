@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Motore AI libero */
+/* Vortex Study v25 — modulo: Motore AI libero */
 // =====================================================================
     // MODULO 15 — MOTORE AI LIBERO (senza chiavi)
     // Instrada tutte le richieste "Gemini" dell'app verso un motore gratuito:

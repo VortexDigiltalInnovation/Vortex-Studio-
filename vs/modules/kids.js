@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Modalità Bambini */
+/* Vortex Study v25 — modulo: Modalità Bambini */
 // =====================================================================
     // MODULO 14 — MODALITÀ BAMBINI (pensata per bambini con ADHD e DOP)
     // Principi: compiti a pezzetti, feedback immediato e positivo, scelte chiuse,

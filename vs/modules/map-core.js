@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Mappa concettuale, stato applicazione e preset di studio */
+/* Vortex Study v25 — modulo: Mappa concettuale, stato applicazione e preset di studio */
 // PWA: registrazione del service worker e installazione sono in shell (VSInstall)
 
     /**
@@ -1774,7 +1774,6 @@ Domanda dello studente: "${q}"`;
       });
     })();
 
-/* Vortex Study — API unica dello stato condiviso della mappa. */
 window.VSApp = {
   toast: function (m) { return showToast(m); },
   get state() { return state; },

@@ -1,4 +1,4 @@
-/* Vortex Study v23 — modulo: Archivio lezioni ed editor della lezione */
+/* Vortex Study v25 — modulo: Archivio lezioni ed editor della lezione */
 // =====================================================================
     // MODULO 16 · Archivio lezioni (materie e unità) + editor della lezione
     // =====================================================================

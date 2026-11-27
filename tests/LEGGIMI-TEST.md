@@ -1,0 +1,9 @@
+# Test Vortex Study v25
+
+Servono Node 20+ e `playwright` (`npm i -D playwright && npx playwright install chromium`).
+
+- `npm test` — test unitari della sincronizzazione (`sync-merge`, `sync-worker`; quest'ultimo richiede Node 22+ per `node:sqlite`).
+- `npm run e2e` — prove nel browser: riorganizzazione, voce unica, Laboratorio maieutico, quiz, voce AI, scansione, finestre, filtro immagini.
+- `tests/e2e-sync.js` richiede Node 22+ (`node:sqlite`).
+
+Le prove sulla voce usano un sintetizzatore simulato: l'audio reale va controllato a mano su telefono.

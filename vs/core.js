@@ -37,6 +37,11 @@
     return true;
   }
 
+  function hwBest(id, kind) {
+    var all = readJSON('algormind_handwork_v1', []); if (!Array.isArray(all)) return null;
+    var v = all.filter(function (x) { return x && x.lessonId === id && x.kind === kind; }).map(function (x) { return Number(x.voto) || 0; });
+    return v.length ? Math.max.apply(null, v) : null;
+  }
   function parts(id) {
     var L = lesson(id);
     if (!L) return null;
@@ -50,7 +55,9 @@
       dueCount: mine.filter(function (c) { return c.due <= now; }).length,
       hasQuiz: Array.isArray(L.quiz) && L.quiz.length > 0,
       quizBest: q && typeof q.best === 'number' ? q.best : null,
-      hasMath: L.subject === 'matematica' || L.subject === 'fisica'
+      hasMath: L.subject === 'matematica' || L.subject === 'fisica',
+      hwSummary: hwBest(id, 'summary'),
+      hwMap: hwBest(id, 'map')
     };
   }
 
@@ -89,6 +96,8 @@
     if (p.dueCount) return { act: 'cards', label: 'Ripassa ' + p.dueCount + (p.dueCount === 1 ? ' carta' : ' carte'), hint: 'Sono scadute: ripassarle ora è il momento giusto.' };
     if (p.hasQuiz && p.quizBest === null) return { act: 'quiz', label: 'Fai la verifica', hint: 'Capisci cosa hai già chiaro.' };
     if (p.quizBest !== null && p.quizBest < 70) return { act: 'tutor', label: 'Rivedi col Tutor', hint: 'Verifica al ' + p.quizBest + '%: ripassa i punti deboli, poi riprova.' };
+    if (p.hwSummary === null) return { act: 'hand-summary', label: 'Scrivi il riassunto a mano', hint: 'Poi scansionalo: il Tutor AI lo legge e lo valuta.' };
+    if (p.hwMap === null) return { act: 'hand-map', label: 'Disegna la mappa a mano', hint: 'Poi scansionala: il Tutor AI controlla idee e collegamenti.' };
     return { act: 'none', label: 'Lezione ben studiata', hint: p.quizBest !== null ? 'Verifica migliore: ' + p.quizBest + '%.' : '' };
   }
 
