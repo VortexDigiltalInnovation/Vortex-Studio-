@@ -169,3 +169,25 @@ body.vs-kid .vs-tt-opt{min-height:60px;font-size:18px}
 #vs-nav .vs-tab[aria-current="page"] .vs-ic .fl{fill-opacity:.32}
 .vs-node i .vs-ic{width:24px;height:24px}
 .vs-cap .vs-ic{width:26px;height:26px;color:var(--vs-accent-ink)}
+
+/* v27: barra inferiore — icone colorate e Home sempre al centro */
+#vs-nav .vs-tab .vs-ic{transition:transform .15s ease, filter .15s ease}
+#vs-nav .vs-tab:active .vs-ic{transform:scale(.92)}
+#vs-nav .vs-tab[data-tone="scan"] .vs-ic{color:#0ea5e9}
+#vs-nav .vs-tab[data-tone="lessons"] .vs-ic{color:#8b5cf6}
+#vs-nav .vs-tab[data-tone="home"] .vs-ic{color:#f97316}
+#vs-nav .vs-tab[data-tone="studio"] .vs-ic{color:#10b981}
+#vs-nav .vs-tab[data-tone="study"] .vs-ic{color:#eab308}
+#vs-nav .vs-tab[data-tone="all"] .vs-ic{color:#64748b}
+#vs-nav .vs-tab[data-tone="kid-missions"] .vs-ic{color:#ef4444}
+#vs-nav .vs-tab[data-tone="kid-review"] .vs-ic{color:#3b82f6}
+#vs-nav .vs-tab[data-tone="kid-shop"] .vs-ic{color:#f59e0b}
+#vs-nav .vs-home-btn{position:relative;z-index:1}
+#vs-nav .vs-home-btn .vs-ic{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(249,115,22,.35))}
+#vs-nav .vs-home-btn[aria-current="page"] .vs-ic{filter:drop-shadow(0 0 8px rgba(249,115,22,.55))}
+@media (max-width:767px){
+  #vs-nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;align-items:end}
+  #vs-nav .vs-home-btn{align-self:center}
+  #vs-nav .vs-home-btn .vs-ic{margin-top:-10px}
+  #vs-nav .vs-home-btn span{font-weight:800}
+}

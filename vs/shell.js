@@ -38,7 +38,7 @@
 
   var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['home', 'Home', 'home'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso & Verifiche', 'chart'], ['all', 'Tutto', 'grid']];
   var NAV_KID = [
-    ['home', 'Home', 'home'],['kid-home', 'Casa', 'home'], ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
+    ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
 
   var current = 'home';
@@ -163,14 +163,14 @@
     var kid = level() === 'kid', list = kid ? NAV_KID : NAV_ADULT;
     nav.innerHTML = list.map(function (t) {
       var cls = t[0] === 'home' ? 'vs-tab vs-home-btn' : 'vs-tab';
-      return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
+      return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '" data-tone="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
     }).join('') + (kid ? '<button type="button" id="vs-lock" class="vs-lock" aria-label="Area adulti">' + ic('lock') + '</button>' : '');
     markNav();
   }
   function markNav() {
     var nav = $('#vs-nav'); if (!nav) return;
     var map = { 'open-lib': 'lessons', 'open-hub': 'study', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'studio' };
-    var on = current === 'all' ? 'all' : current === 'home' ? (level() === 'kid' ? 'kid-home' : 'home') : (map[current] || '');
+    var on = current === 'all' ? 'all' : current === 'home' ? 'home' : (map[current] || '');
     Array.prototype.forEach.call(nav.querySelectorAll('[data-dest]'), function (b) {
       if (b.dataset.dest === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
