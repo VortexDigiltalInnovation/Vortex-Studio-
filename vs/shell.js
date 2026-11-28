@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.1';
+  window.AlgorShell.version = '41.2';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -475,8 +475,10 @@
   }
   function aiLesson() { try { return ai.lessonId ? window.VSCore.lesson(ai.lessonId) : null; } catch (e) { return null; } }
   function dueCards() { try { return window.AlgorHub.dueCards().length; } catch (e) { return 0; } }
-  function aiPush(who, text, actions) {
-    ai.messages.push({ who: who, text: String(text || ''), actions: actions || [] });
+  function aiPush(who, text, actions, tmp) {
+    text = String(text || '');
+    if (who === 'ai') ai.messages = ai.messages.filter(function (m) { return !(m.who === 'ai' && ((m.actions && m.actions.length) || m.tmp || m.text === text)); });   // i consigli vecchi non si accumulano
+    ai.messages.push({ who: who, text: text, actions: actions || [], tmp: !!tmp });
     if (ai.messages.length > 30) ai.messages.shift();
     saveAI(); renderAI();
   }
@@ -517,10 +519,10 @@
     var chars = '<div class="vs-ai-picker vs-ob-chars">' + CHARS.map(function (c) {
       return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
     }).join('') + '</div>';
-    var mic = ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) ? '<button type="button" class="vs-ai-mic" data-ai-act="mic" aria-label="Detta il messaggio">🎤</button>' : '';
+    var mic = ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) ? '<button type="button" class="vs-ai-mic" data-ai-act="mic" aria-label="Detta il messaggio">' + '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0012 0M12 17v3"/></svg>' + '</button>' : '';
     el.innerHTML = '<div class="vs-ai-card" role="dialog" aria-label="Prof virtuale">' +
       '<div class="vs-ai-head"><span class="vs-ai-avatar">' + charEmoji() + '</span><div class="vs-grow"><b>' + esc(charName()) + '</b><small>' + esc(engineName()) + (L ? ' · ' + esc(L.topic) : '') + '</small></div>' +
-      '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">✕</button></div>' +
+      '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">' + ic('x') + '</button></div>' +
       '<div class="vs-ai-body">' + (msgs || '') + (ai.showLessons ? picker : '') + (ai.showChars ? chars : '') + '<div class="vs-ai-chips">' + chips + '</div></div>' +
       '<form class="vs-ai-form" data-ai-form><input id="vs-ai-input" type="text" placeholder="Chiedi al prof o scegli una lezione…" autocomplete="off">' + mic + '<button type="submit" class="vs-btn vs-btn--primary">Invia</button></form></div>';
     var body = el.querySelector('.vs-ai-body'); if (body) body.scrollTop = body.scrollHeight;
@@ -529,11 +531,14 @@
     ai.open = true; ai.showLessons = false; ai.showChars = false;
     var panel = document.getElementById('vs-ai'); if (panel) panel.classList.add('open');
     document.body.classList.add('vs-ai-open');
-    if (!ai.messages.length) {
+    ai.messages = ai.messages.filter(function (m) { return !(m.who === 'ai' && ((m.actions && m.actions.length) || m.tmp)); });
+    {
       var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
-      if (L) { ai.lessonId = L.id; aiPush('ai', charLine('hi') + ' Sei su «' + L.topic + '»: vuoi che ti spieghi, ti interroghi o prepari le flashcard?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); }
-      else aiPush('ai', charLine('hi') + ' Non hai ancora lezioni: scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [{ label: 'Scansiona un compito', act: 'scan' }]);
-    } else renderAI();
+      if (L && !ai.lessonId) ai.lessonId = L.id;
+      L = aiLesson() || L;
+      if (L) { ai.lessonId = L.id; aiPush('ai', charLine('hi') + ' Sei su «' + L.topic + '»: vuoi che ti spieghi, ti interroghi o prepari le flashcard?', [], true); }
+      else aiPush('ai', charLine('hi') + ' Non hai ancora lezioni: scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [], true);
+    }
   }
   function closeAI() { ai.open = false; var el = document.getElementById('vs-ai'); if (el) el.classList.remove('open'); document.body.classList.remove('vs-ai-open'); updateBar(); }
   function pickLesson(id) {
@@ -573,7 +578,6 @@
     }
     if (!L) { aiPush('ai', 'Prima scegli una lezione.'); ai.showLessons = true; renderAI(); return; }
     if (act === 'explain') {
-      aiPush('ai', 'Apro la lezione e ti spiego i punti principali.');
       closeAI(); try { window.VSCore.open(L.id, 'read'); } catch (e) { }
       if (window.VSTutor) setTimeout(function () { window.VSTutor.open(L.id); }, 250);
       return;

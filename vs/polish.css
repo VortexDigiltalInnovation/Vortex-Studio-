@@ -30,3 +30,19 @@ body.vs-kid .vs-verify{padding:18px}
 body.vs-kid .vs-vhead h3{font-size:21px}
 /* riga consigliata E debole: il sottotitolo eredita il colore del pulsante (l'ambra sul gradiente non si legge) */
 .vs-actions .vs-node--main.vs-node--weak small{color:inherit}
+
+/* ---- pannello del Tutor: bolle compatte, intestazione su una riga, niente spazi vuoti ---- */
+.vs-ai-msg p{margin:0}
+.vs-ai-msg{padding:11px 14px;border-radius:18px 18px 18px 6px;font-size:14.5px;line-height:1.45}
+.vs-ai-msg--user{border-radius:18px 18px 6px 18px}
+.vs-ai-body{gap:8px;padding:14px}
+.vs-ai-actions{margin-top:10px}
+.vs-ai-head{padding:12px 14px}
+.vs-ai-head .vs-grow{min-width:0}
+.vs-ai-head b{display:block;font:700 17px/1.2 var(--vs-font)}
+.vs-ai-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.vs-ai-close,.vs-ai-mic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.vs-ai-close .vs-ic,.vs-ai-mic .vs-ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vs-ai-chips{padding-top:6px;border-top:1px solid var(--vs-line);margin-top:6px}
+.vs-ai-chips button{background:var(--vs-bg)}
+.vs-ai-actions button:active,.vs-ai-chips button:active{transform:scale(.97)}

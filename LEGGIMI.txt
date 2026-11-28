@@ -213,6 +213,15 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.2 — PANNELLO DEL TUTOR PIU' PULITO
+  - Correzione: i consigli del Tutor non si accumulano più. Prima ogni «Cosa studio oggi?» o riapertura aggiungeva un messaggio
+    (es. «ripassare 191 carte», poi «193 carte», poi «Apro la lezione…» due volte) e i numeri restavano vecchi.
+    Ora c'è un solo consiglio aggiornato e un solo saluto; i pulsanti stanno nella riga sotto, non ripetuti nella bolla.
+  - «Spiegami» non scrive più «Apro la lezione…» mentre il pannello si chiude.
+  - Grafica: bolle compatte (prima avevano margini enormi), intestazione su una riga con titolo della lezione tagliato con «…»,
+    chiudi e microfono come icone a linea al posto di ✕ e 🎤, riga dei pulsanti separata dalla conversazione.
+  - Versione mostrata: v41.2. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.1 — VERIFICA DELL'ARGOMENTO (QUIZ + RIASSUNTO A MANO + MAPPA A MANO)
   - Nella scheda lezione c'è il blocco «Verifica l'argomento»: tre prove (quiz, riassunto a mano, mappa a mano),
     barra a tre segmenti, voti, stato (Da verificare / In corso / Verificato / Da rinforzare) e un solo passo consigliato.
