@@ -1175,7 +1175,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
   }
   function loadTess() {
     if (window.Tesseract) return Promise.resolve();
-    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('tess')); document.head.appendChild(s); });
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = () => rej(new Error('tess')); document.head.appendChild(s); });
   }
   function grayCanvas(p) {
     return new Promise(res => {
@@ -1482,7 +1482,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
 /* ===== AlgorMind v12 — Shell: icone, dock, launcher, aiuto "?" ===== */
 (function(){
 'use strict';
-const VS_VERSION='18.8';
+const VS_VERSION='40.1';
 const $=id=>document.getElementById(id);
 const P={
 scan:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/>',

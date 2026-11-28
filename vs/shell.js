@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '40.0';
+  window.AlgorShell.version = '40.1';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -212,6 +212,7 @@
   });
 
   function go(dest) {
+    try { var bd = document.getElementById('vs-buddy'); if (bd) bd.classList.remove('open'); } catch (e) { }   // v40.1: cambiando sezione il vecchio fumetto non resta sopra i comandi
     if (dest !== 'all' || !document.body.classList.contains('vs-all-on')) closeModals();
     if (dest !== 'tutor' && document.body.classList.contains('vs-tutor-on')) { try { openCapability('close-tutor'); } catch (e) { /* ok */ } }
     if (dest !== 'tutor') { var tw = document.getElementById('tutor-widget'), tc = document.getElementById('btn-close-tutor'); if (tw && tc && tw.classList.contains('open')) { try { tc.click(); } catch (e) { /* ok */ } } }
@@ -540,6 +541,7 @@
   var buddyTimer = null;
   function buddy(text, actions) {
     var el = document.getElementById('vs-buddy'); if (!el) return;
+    if (document.querySelector('.modal-backdrop.open')) return;   // v40.1: il fumetto non copre i comandi di una finestra aperta (es. «Crea lezione» nello scanner)
     var acts = (actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
     el.innerHTML = '<div class="vs-buddy-card"><div class="vs-buddy-avatar">' + charEmoji() + '</div><div class="vs-grow"><b>' + esc(charName()) + '</b><p>' + esc(text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div><button type="button" class="vs-buddy-close" data-buddy-close aria-label="Chiudi">✕</button></div>';
     el.classList.add('open');

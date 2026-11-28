@@ -9,7 +9,7 @@
      */
     (function setupScanner() {
       const LESSONS_KEY = 'algormind_lessons_v1';
-      const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 
       // ------------------------------------------------------------------
       // Dizionario materie
@@ -513,7 +513,7 @@
         if (window.Tesseract) return Promise.resolve();
         return new Promise((res, rej) => {
           const s = document.createElement('script');
-          s.src = TESSERACT_CDN; s.onload = res;
+          s.src = TESSERACT_CDN; s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'; s.crossOrigin = 'anonymous'; s.onload = res;
           s.onerror = () => rej(new Error('Impossibile caricare il motore OCR (serve connessione la prima volta)'));
           document.head.appendChild(s);
         });

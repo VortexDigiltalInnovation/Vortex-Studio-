@@ -5,7 +5,7 @@ const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]
  const b=await chromium.launch();
  for(const [w,h] of [[360,740],[390,844],[768,1024],[1024,768],[1440,900]]){
   const pg=await (await b.newContext({viewport:{width:w,height:h},serviceWorkers:'block'})).newPage();
-  await pg.addInitScript(()=>{localStorage.setItem('vs_level_v1',JSON.stringify({level:'adult'}));});
+  await pg.addInitScript(()=>{localStorage.setItem('vs_level_v1',JSON.stringify({level:'adult'}));localStorage.setItem('vs_onboard_v1','1');});
   await pg.goto('http://localhost:'+srv.address().port+'/index.html');await pg.waitForTimeout(1000);
   const res=[];
   for(const [dest,btns] of [['scan',['scan-run-ocr']],['lessons',[]],['study',[]]]){

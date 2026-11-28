@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return l
 const kidsOn=()=>document.body.classList.contains('kids-on');
 const realKey=()=>{try{const k=window.AlgorAI.effectiveKey();return k&&!window.AlgorAI.isFree(k)?k:null}catch{return null}};
 /* ---------- 1. AI: modelli aggiornati, ripetizioni, ripiego, regole di qualità ---------- */
-const MODELS=['gemini-2.5-flash','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash-lite'],TTS=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts'];   // v18.8: nomi documentati (prima: 'gemini-3.8-flash-tts', inesistente → la voce AI falliva sempre)
+const MODELS=['gemini-2.5-flash','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash-lite'],TTS=['gemini-3.1-flash-tts-preview'];   // v40.1: ID riportato nella documentazione Google (ai.google.dev, «speech generation», interactions); 'gemini-3.8-flash-tts' non risulta documentato. Se Google cambia nome, la voce ripiega sul telefono.
 const BASE='[Regole di qualità] Scrivi in italiano corretto e naturale. Sii accurato: non inventare date, nomi o fatti; se non sei certo di un dato, resta generico. Rispetta esattamente il formato di output richiesto.';
 const KIDS='[Stile] Chi studia è un bambino di 8-11 anni, anche con difficoltà di attenzione: frasi brevi, parole semplici, un solo concetto alla volta, esempi concreti della vita di ogni giorno, tono caldo e incoraggiante, mai colpevolizzante.';
 function augment(j){
@@ -82,14 +82,14 @@ async function aiChunk(text){
   const style=kidsOn()?'calmo, chiaro e incoraggiante, adatto a un bambino':'naturale, chiaro e ben scandito';
   const voiceName=kidsOn()?'Kore':'Aoede',tried=[];let j=null,lastErr='';
   try{
-    const r=await window.fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({model:TTS_MODELS[0],input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice:voiceName}]},speech_metadata:{style}})});
+    const r=await window.fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k,'Api-Revision':'2026-05-20'},body:JSON.stringify({model:TTS_MODELS[0],input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice:voiceName}]},speech_metadata:{style}})});
     if(r.ok){j=await r.json();window.__amTts.model=TTS_MODELS[0]}
     else{let msg='';try{msg=((await r.json()).error||{}).message||''}catch{}lastErr=r.status+(msg?' '+msg.slice(0,120):'');tried.push(lastErr)}
   }catch(e){lastErr='rete: '+(e&&e.message||e);tried.push(lastErr)}
   window.__amTts.tried=tried;
   if(!j){window.__amTts.ok=false;window.__amTts.err=lastErr||'nessuna risposta';throw new Error('tts '+(lastErr||'?'))}
   const data=j.steps&&j.steps.filter(x=>x.type==='model_output').flatMap(x=>x.content||[]).filter(x=>x.type==='audio').pop();
-  const b64=data&&data.data;
+  const b64=(data&&data.data)||(j.output_audio&&j.output_audio.data);   // v40.1: la documentazione indica anche output_audio.data
   if(!b64){window.__amTts.ok=false;window.__amTts.err='risposta senza audio';throw new Error('no audio')}
   window.__amTts.ok=true;window.__amTts.err='';
   const bin=atob(b64),f=new Float32Array(bin.length>>1);

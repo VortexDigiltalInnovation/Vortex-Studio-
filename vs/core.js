@@ -129,5 +129,5 @@
     emit('lesson-changed', { id: d.lessonId, reason: 'quiz' });
   });
 
-  window.VSCore = { version: '18.8', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '40.1', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, open: open, ai: ai, on: on, emit: emit };
 })();

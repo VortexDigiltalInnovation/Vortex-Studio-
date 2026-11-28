@@ -1,3 +1,5 @@
+/* v40.1: escape per testo (AI, nodi, domande) inserito via innerHTML */
+function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 /* Vortex Study v25 — modulo: Mappa concettuale, stato applicazione e preset di studio */
 // PWA: registrazione del service worker e installazione sono in shell (VSInstall)
 
@@ -1588,7 +1590,7 @@ Rispondi SOLO in JSON valido:
 
         setAvatarExpression('thinking');
         statusLabel.textContent = 'Preparo la spiegazione...';
-        speechBox.innerHTML = `<span style="color:var(--text-muted)">Elaborazione spiegazione per <strong>${currentNode.text}</strong>...</span>`;
+        speechBox.innerHTML = `<span style="color:var(--text-muted)">Elaborazione spiegazione per <strong>${vsEscHtml(currentNode.text)}</strong>...</span>`;
 
         const explanation = await getExplanationForNode(currentNode);
         // Verifica che nel frattempo l'utente non abbia cambiato step
@@ -1689,7 +1691,7 @@ Rispondi SOLO in JSON valido:
         stopSpeech();
         setAvatarExpression('thinking');
         statusLabel.textContent = 'Sto riflettendo...';
-        speechBox.innerHTML = `<span style="color:var(--text-muted)">Analizzo la tua domanda: <em>"${q}"</em>...</span>`;
+        speechBox.innerHTML = `<span style="color:var(--text-muted)">Analizzo la tua domanda: <em>"${vsEscHtml(q)}"</em>...</span>`;
 
         const activeNode = (state.tutor.currentStepIdx >= 0 && state.tutor.steps[state.tutor.currentStepIdx])
           ? state.tutor.steps[state.tutor.currentStepIdx]
@@ -1755,7 +1757,7 @@ Domanda dello studente: "${q}"`;
 
         setAvatarExpression('excited');
         statusLabel.textContent = 'Risposta del Tutor';
-        speechBox.innerHTML = `<div>${answer.replace(/\n/g, '<br>')}</div>`;
+        speechBox.innerHTML = `<div>${vsEscHtml(answer).replace(/\n/g, '<br>')}</div>`;
         speakText(answer, false);
       }
 

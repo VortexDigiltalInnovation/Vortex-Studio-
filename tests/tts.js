@@ -8,10 +8,9 @@ const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]
   const pg=await (await b.newContext({viewport:{width:360,height:740},serviceWorkers:'block'})).newPage();
   const errs=[];pg.on('pageerror',e=>errs.push(e.message));
   const reqs=[];
-  await pg.route('https://generativelanguage.googleapis.com/**',async rt=>{const u=rt.request().url();reqs.push(u.split('?')[0].split('/models/')[1]);const body=rt.request().postData()||'';
-   if(scenario==='ok-nuovo'&&u.includes('gemini-2.5-flash-preview-tts')){const pcm=Buffer.alloc(48000);for(let i=0;i<24000;i++)pcm.writeInt16LE(Math.round(Math.sin(i/20)*8000),i*2);return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{inlineData:{mimeType:'audio/L16;codec=pcm;rate=24000',data:pcm.toString('base64')}}]}}]})})}
-   if(scenario==='primo-ko-secondo-ok'&&u.includes('gemini-2.5-flash-preview-tts'))return rt.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{message:'not found'}})});
-   if(scenario==='primo-ko-secondo-ok'&&u.includes('gemini-2.5-pro-preview-tts')){const pcm=Buffer.alloc(9600);return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{inlineData:{mimeType:'audio/L16;rate=24000',data:pcm.toString('base64')}}]}}]})})}
+  await pg.route('https://generativelanguage.googleapis.com/**',async rt=>{const u=rt.request().url();let m='';try{m=JSON.parse(rt.request().postData()||'{}').model||''}catch{}reqs.push(m||u.split('?')[0].split('/models/')[1]);const hdr=rt.request().headers();
+   if(scenario==='ok-nuovo'&&/\/v1beta\/interactions/.test(u)&&m==='gemini-3.1-flash-tts-preview'&&hdr['api-revision']){const pcm=Buffer.alloc(48000);for(let i=0;i<24000;i++)pcm.writeInt16LE(Math.round(Math.sin(i/20)*8000),i*2);return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({output_audio:{data:pcm.toString('base64')}})})}
+   if(scenario==='ok-steps'&&/\/v1beta\/interactions/.test(u)){const pcm=Buffer.alloc(9600);return rt.fulfill({status:200,contentType:'application/json',body:JSON.stringify({steps:[{type:'model_output',content:[{type:'audio',data:pcm.toString('base64')}]}]})})}
    if(scenario==='quota')return rt.fulfill({status:429,contentType:'application/json',body:JSON.stringify({error:{message:'Quota exceeded'}})});
    return rt.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{message:'model not found'}})})});
   await pg.addInitScript(sc=>{
@@ -29,13 +28,13 @@ const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]
   const out=await pg.evaluate(()=>({said:window.__said,tts:window.__amTts,done:!!window.__done,opts:[...document.querySelectorAll('#am-voice-sel option')].map(o=>o.value)}));
   await pg.close();return {out,reqs,errs};
  }
- for(const sc of ['telefono','404-tutti','ok-nuovo','primo-ko-secondo-ok','quota']){
+ for(const sc of ['telefono','404-tutti','ok-nuovo','ok-steps','quota']){
   const {out,reqs,errs}=await run(sc);
   console.log('---',sc,'| richieste Gemini:',JSON.stringify(reqs),'| voce telefono usata:',JSON.stringify(out.said.map(s=>s.voice)),'| fine lettura:',out.done,'| tts:',JSON.stringify(out.tts).slice(0,200),errs.length?'ERR '+errs:'');
   if(sc==='telefono')ok('Voce del telefono: legge, e tra le voci italiane mette per prima la "network" (neurale)',out.said.length>0&&out.done&&out.opts[1]==='it-it-x-itd-network',JSON.stringify(out.opts));
   if(sc==='404-tutti')ok('Modelli inesistenti: ripiega sulla voce del telefono e lo segnala',out.said.length>0&&out.done&&out.tts.ok===false&&/404/.test(out.tts.err));
-  if(sc==='ok-nuovo')ok('Modello documentato risponde: riproduce con la voce AI, niente voce del telefono',out.tts.ok===true&&out.tts.model==='gemini-2.5-flash-preview-tts'&&out.said.length===0&&out.done);
-  if(sc==='primo-ko-secondo-ok')ok('Primo modello non risponde: il gestore passa al secondo e la voce AI funziona',out.tts.ok===true&&reqs.length===2&&out.said.length===0);
+  if(sc==='ok-nuovo')ok('Modello documentato (gemini-3.1-flash-tts-preview, header Api-Revision) risponde con output_audio: voce AI, niente voce del telefono',out.tts.ok===true&&out.tts.model==='gemini-3.1-flash-tts-preview'&&out.said.length===0&&out.done);
+  if(sc==='ok-steps')ok('Risposta nel formato steps/model_output: la voce AI funziona ugualmente',out.tts.ok===true&&out.said.length===0&&out.done);
   if(sc==='quota')ok('Quota esaurita (429): ripiega sul telefono e segnala l\'errore',out.said.length>0&&/429/.test(out.tts.err));
  }
  console.log(res.join('\n'));await b.close();srv.close();});

@@ -25,7 +25,7 @@ const res = []; const ok = (n, c, x) => res.push((c ? 'PASS ' : 'FAIL ') + n + (
   async function device(name, lessons) {
     const ctx = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block' }); const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(name + ': ' + e.message));
-    await pg.addInitScript(l => { localStorage.setItem('vs_level_v1', JSON.stringify({ level: 'adult' })); if (l && !localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('algormind_lessons_v1', JSON.stringify(l)); } }, lessons);
+    await pg.addInitScript(l => { localStorage.setItem('vs_level_v1', JSON.stringify({ level: 'adult' })); localStorage.setItem('vs_onboard_v1', '1'); if (l && !localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('algormind_lessons_v1', JSON.stringify(l)); } }, lessons);
     await pg.goto(base + '/index.html'); await pg.waitForTimeout(1200); return { ctx, pg, name };
   }
   const L = (id, t) => ({ id, topic: t, subject: 'scienze', summary: 's', sections: [], keyTerms: [], quiz: [] });

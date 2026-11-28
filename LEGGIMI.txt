@@ -211,3 +211,24 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Correzione: nelle liste delle lezioni (Scansiona → ultime lezioni, Le mie lezioni, riepilogo) compariva
     "Invalid Date" per le lezioni salvate senza data. Ora la data si mostra solo se esiste, altrimenti nulla.
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
+
+
+AGGIORNAMENTO VORTEX STUDY 40.1 — PULIZIA, SICUREZZA E TEST
+  - Nessun codice esterno non fissato: jsonrepair è incluso in vs/vendor/ (prima da esm.sh); Tesseract è fissato alla 5.1.1 con
+    controllo SRI; web-llm è fissato alla 0.2.89. RESTA NON FISSABILE: js.puter.com/v2/ (servizio vivo, caricato solo se scegli Puter).
+  - Mappa: testo dei nodi, domande e risposte dell'AI nel riquadro del Tutor ora sono "escapati" (prima potevano inserire HTML).
+  - Scanner: il fumetto del Professor Gufo non copre più «Crea lezione». Si chiude cambiando sezione e non compare sopra una finestra aperta.
+  - Voce AI: il modello TTS era 'gemini-3.8-flash-tts', che non risulta nella documentazione Google, quindi la voce AI ripiegava
+    sempre sul telefono. Ora: 'gemini-3.1-flash-tts-preview' + header Api-Revision 2026-05-20 (come nella documentazione) e lettura
+    di output_audio.data oltre al formato precedente. NON PROVATO CON UNA CHIAVE REALE: se non senti la voce AI, resta quella del telefono.
+    Anche l'elenco MODELS (testo) contiene nomi non verificati ('gemini-3.5-flash-lite', 'gemini-3.8-flash'): fanno solo ripiegare sul successivo.
+  - sw.js: tolti 14 duplicati dall'elenco SHELL; versione cache v40.1.
+  - Test: i 6 e2e passano tutti (erano rotti perché il riquadro di benvenuto copriva la barra e il test voce simulava la vecchia API).
+    `npm run e2e` ora li lancia tutti e la scansione fallisce davvero se non si salva la lezione.
+  - Versione: core.js, math-lab.js, shell.js e tutor.js ora dichiarano tutte 40.1 (prima 18.8 / 18.8 / 40.0 / 40.0). Il controllo
+    «file di versioni diverse» confronta core.js e math-lab.js: se cambi la versione, cambiali insieme. worker.js ha una sua numerazione (18.8).
+  - Codice "vecchio guscio" (dock, barra, menu e aiuto della v13) in math-lab.js righe ~1529-1712: NON rimosso. È nascosto da CSS ma nello
+    stesso blocco vivono funzioni attive (VSInstall = installazione dell'app, controllo file, tasto versione, scorciatoie ?a=scan) e icone
+    usate dal resto. Toglierlo richiede prima di estrarre quelle funzioni in un file proprio e scrivere test per installazione e aiuto.
+  - Non toccato: PIN adulti (REQUIRE_PIN_FOR_ADULT resta false), CSS/menu nascosti, numerazione di worker.js (18.8).
+  - Non provato: web-llm 0.2.89 e Tesseract con SRI su dispositivo reale. Sostituisci TUTTI i file, compresa vs/vendor/.

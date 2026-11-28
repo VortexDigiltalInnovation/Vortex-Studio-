@@ -117,7 +117,7 @@
         if (engine && engineModel === cfg.webllmModel) return engine;
         if (loading) return loading;
         loading = (async () => {
-          webllm = webllm || await import('https://esm.run/@mlc-ai/web-llm');
+          webllm = webllm || await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
           const list = (webllm.prebuiltAppConfig && webllm.prebuiltAppConfig.model_list || []).map(m => m.model_id);
           let id = cfg.webllmModel;
           if (list.length && !list.includes(id)) {
@@ -341,7 +341,11 @@
         try { JSON.parse(fixed); return fixed; } catch { }
         // Riparazione robusta (virgolette non chiuse, virgole mancanti, testo troncato)
         try {
-          if (!jsonrepairFn) jsonrepairFn = (await import('https://esm.sh/jsonrepair@3')).jsonrepair;
+          if (!jsonrepairFn) {
+            // libreria inclusa nel pacchetto (vs/vendor): niente codice esterno nella pagina che contiene chiavi e token
+            if (!window.JSONRepair) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vs/vendor/jsonrepair-3.15.0.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('jsonrepair')); document.head.appendChild(sc); });
+            jsonrepairFn = window.JSONRepair.jsonrepair;
+          }
           const r = jsonrepairFn(s); JSON.parse(r); return r;
         } catch (e) { console.warn('JSON non riparabile', e); }
         throw new Error('Risposta AI non in formato JSON');
