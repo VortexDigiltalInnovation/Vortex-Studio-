@@ -59,3 +59,19 @@ body.vs-kid .vs-vhead h3{font-size:21px}
 button:has(> .vs-ic--i),a:has(> .vs-ic--i),summary:has(> .vs-ic--i){-webkit-tap-highlight-color:transparent}
 .modal-backdrop h2 .vs-ic--i,.modal-backdrop h3 .vs-ic--i{width:1.1em;height:1.1em;color:var(--vs-accent-ink);margin-inline-end:.45em}
 .modal-backdrop .close-btn,.modal-backdrop [class*="close"]{display:inline-grid;place-items:center}
+
+/* ---- 41.4 carte: la domanda resta visibile quando si gira, risposta in evidenza, spiegazione più piccola ---- */
+.kr-q{display:block;font:600 .62em/1.35 var(--vs-font);color:var(--vs-muted,#5b6490);margin:0 0 12px;padding-bottom:10px;border-bottom:1px dashed var(--vs-line,#d9def5)}
+.kr-a{display:block;font-weight:800}
+.kr-why{display:block;margin-top:12px;font:500 .58em/1.45 var(--vs-font);color:var(--vs-muted,#5b6490)}
+.flip-back .ff-q{font:600 12.5px/1.35 var(--vs-font);color:var(--vs-muted,#5b6490);margin:6px 0 10px;padding-bottom:8px;border-bottom:1px dashed var(--vs-line,#d9def5)}
+.flip-back .ff-ans{font-weight:800}
+.flip-back .ff-why{margin-top:10px;font:500 13px/1.45 var(--vs-font);color:var(--vs-muted,#5b6490)}
+
+/* ---- 41.4 immagini: didascalia che spiega (2 righe), pulsante «Non c'entra» ---- */
+.am-fig figcaption{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;line-height:1.3;padding:5px 100px 5px 10px}
+.am-fig .am-no{position:absolute;right:56px;bottom:3px;width:44px;height:30px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#475569;font-size:15px;line-height:1;cursor:pointer;touch-action:manipulation;padding:0;display:grid;place-items:center}
+.am-fig .am-no:active{background:#fee2e2}
+.flip-back .am-fig .am-no{bottom:6px}
+.am-fig .am-no .vs-ic--solo,.am-fig .am-swap .vs-ic--solo{width:18px;height:18px}
+@media print{.am-no{display:none!important}}

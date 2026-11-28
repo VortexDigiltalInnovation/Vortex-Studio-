@@ -1,7 +1,7 @@
 /* Vortex Study v25 — modulo: Immagini nelle lezioni con filtro per minori */
 /* Immagini nelle lezioni (v2): Wikipedia it, cache, "cambia immagine", zoom, flashcard, stampa. */
 (()=>{
-const KEY='am_img_v5',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
+const KEY='am_img_v6',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map();
@@ -36,7 +36,25 @@ const SAFE=(()=>{
 const BADDESC=/disambiguazione|elenco|lista di|cronologia|categoria|voce di servizio/i,BADTITLE=/^(elenco|lista|cronologia|categoria|wikipedia|portale)\b/i;
 const okImg=p=>p.thumbnail&&p.thumbnail.source&&!SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source})&&!/\.(svg|gif|tiff?)(\.png)?(\/|$|\?)/i.test(p.thumbnail.source)&&(p.thumbnail.width||999)>=180&&!BADDESC.test(p.description||'')&&!BADTITLE.test(p.title||'');
 const rank=(q,p)=>{const qt=norm(q).split(' ').filter(w=>w.length>2),tt=norm(p.title).split(' ');if(!qt.length)return 0;return qt.filter(w=>tt.some(x=>stem(x)===stem(w))).length/qt.length};
-async function api(qs){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,{signal:ac.signal});if(!r.ok)throw 0;return((await r.json()).query||{}).pages||[]}finally{clearTimeout(to)}}
+/* --- 41.4 Contesto: un'immagine si mostra solo se la pagina di Wikipedia parla DELLO STESSO argomento della lezione (o della carta).
+   Si confronta descrizione + primo estratto della pagina con le parole del contesto (titolo, capitolo, termini, testo). Se non torna, niente immagine. */
+const OFF=/gruppo musicale|\bband\b|album|singolo|canzone|\bbrano\b|\bfilm\b|serie televisiva|programma televisivo|videogioc|calciator|cantante|\battore\b|\battrice\b|cestista|pallavolist|tennista|politico|comune (?:italiano|francese|spagnolo|svizzero)|frazione|cognome|nome proprio|romanzo|fumett|\bmanga\b|\banime\b|personaggio|azienda|marchio|rivista|quotidiano|etichetta discografica|stazione (?:ferroviaria|della metropolitana)|squadra di|disambigua/i;
+const ctxToks=t=>norm(t).split(' ').filter(w=>w.length>3&&!STOPN.has(w));
+function mkCtx(){ // parts: [[testo,peso],...]; il primo testo è l'argomento
+  const w=new Map(),all=[];
+  [...arguments].forEach(([t,wt])=>{t=String(t||'');if(!t)return;all.push(t);const seen=new Set();ctxToks(t).forEach(x=>{const k=stem(x);if(seen.has(k))return;seen.add(k);w.set(k,Math.max(w.get(k)||0,wt))})});
+  return{w,text:all.join(' ').toLowerCase(),key:norm(String(arguments[0]&&arguments[0][0]||'')).slice(0,40)+'#'+all.join(' ').length%997}}
+function relevance(p,q,ctx){
+  if(!ctx||!ctx.w.size)return 99;
+  const qk=new Set(ctxToks(q).map(stem)),head=String(p.description||'')+' '+String(p.extract||'').slice(0,150);
+  if(OFF.test(head)&&!OFF.test(ctx.text))return -1;      // «gruppo musicale», «film»… in una lezione che non parla di musica o cinema
+  const pw=new Set(ctxToks(String(p.description||'')+' '+String(p.extract||'')+' '+String(p.title||'')).map(stem));
+  let sc=0;ctx.w.forEach((wt,k)=>{if(pw.has(k)&&!qk.has(k))sc+=wt});
+  if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=1.5;   // titolo specifico a più parole che coincide con la ricerca E le cui parole stanno nel testo della lezione («Piramide di Giza» in una lezione sugli Egizi che la nomina)
+  return sc}
+const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]'))}catch{return new Set()}};
+const markBad=(ctx,t)=>{try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
+async function api(qs){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,{signal:ac.signal});if(!r.ok)throw 0;return((await r.json()).query||{}).pages||[]}finally{clearTimeout(to)}}
 const cc=new Map();
 const strip=h=>String(h||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ');
 const fkey=f=>String(f||'').replace(/ /g,'_');
@@ -58,13 +76,15 @@ async function commonsVerdicts(files,lv){
   }
 }
 const fileOk=(f,lv)=>{if(lv==='off')return true;const v=cc.get(lv+'|'+fkey(f));if(v)return v.ok;return lv!=='strict'};
-async function wiki(q){
-  const key=SAFE.level()+'|'+q.toLowerCase();if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000)return null;
+async function wiki(q,ctx){
+  const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000)return null;
   if(inflight.has(key))return inflight.get(key);
   const p=(async()=>{try{
     const [ex,se]=await Promise.all([api('redirects=1&titles='+encodeURIComponent(q)).catch(()=>[]),api('generator=search&gsrnamespace=0&gsrlimit=10&pilimit=10&gsrsearch='+encodeURIComponent(q)).catch(()=>[])]);
-    const exact=ex.filter(p=>!p.missing&&okImg(p)).map(p=>({src:p.thumbnail.source,title:p.title,file:p.pageimage}));
-    const found=se.filter(okImg).map(p=>({p,r:rank(q,p)})).filter(x=>x.r>=0.5).sort((a,b)=>b.r-a.r||a.p.index-b.p.index).map(x=>({src:x.p.thumbnail.source,title:x.p.title,file:x.p.pageimage}));
+    const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
+    const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
+    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=1.5).map(x=>mk(x.p,x.rel));
+    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=0.5&&x.rel>=1.5).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
     const list=cand.filter(x=>fileOk(x.file,lv)).slice(0,5);
@@ -73,29 +93,32 @@ async function wiki(q){
   }catch{miss.set(key,Date.now());return null}finally{inflight.delete(key)}})();
   inflight.set(key,p);return p;
 }
-async function find(list,from=0){for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;const r=await wiki(c);if(r)return{entry:r,qi:k}}return null}
+async function find(list,from=0,ctx){for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;const r=await wiki(c,ctx);if(r)return{entry:r,qi:k}}return null}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
-function fig(res,queries,cls=''){
+function fig(res,queries,cls='',ctx){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
-  const draw=()=>{const v=cur(entry);if(!/^https:\/\/upload\.wikimedia\.org\//.test(v.src)){f.remove();return}f.innerHTML=`<img loading="lazy" alt="${esc(v.title)}" src="${esc(v.src)}"><figcaption>${esc(v.title)} · Wikipedia</figcaption><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
+  const draw=()=>{const v=cur(entry);if(!/^https:\/\/upload\.wikimedia\.org\//.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');f.innerHTML=`<img loading="lazy" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · Wikipedia</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
   let busy=false;
   async function swap(auto){if(busy)return;busy=true;
     if(entry.list.length>1){entry.i=(entry.i+1)%entry.list.length;saveCache();draw()}
-    else{const n=await find(queries,qi+1);if(n){entry=n.entry;qi=n.qi;draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else f.remove()}
+    else{const n=await find(queries,qi+1,ctx);if(n){entry=n.entry;qi=n.qi;draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else f.remove()}
     busy=false}
-  f.addEventListener('click',e=>{if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
+  f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
   draw();return f}
 const sk=()=>{const f=document.createElement('figure');f.className='am-fig am-sk';return f};
-async function place(anchor,mode,queries,cls,after){
+async function place(anchor,mode,queries,cls,after,ctx){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
-  const r=await find(queries);if(!s.isConnected)return;
-  if(r){s.replaceWith(fig(r,queries,cls));after&&after()}else s.remove();
+  const r=await find(queries,0,ctx);if(!s.isConnected)return;
+  if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after()}else s.remove();
 }
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
 const subj=l=>{try{return window.AlgorScanner.SUBJECTS[l.subject].name}catch{return''}};
 const STOP=new Set('il lo la i gli le un uno una di del dello della dei degli delle a al allo alla ai agli alle da dal dallo dalla dai dagli dalle in nel nello nella nei negli nelle con su sul sullo sulla sui sugli sulle per tra fra e ed o ma che chi cui non si come quando dove anche più molto era erano fu furono è sono hanno ha aveva avevano essere stato stata stati state questo questa questi queste quello quella loro suo sua suoi sue ogni tutti tutte tutto dopo prima durante molti molte alcuni alcune così poi quale quali fatto fatti parte parti modo anni anno cosa cose chiamato chiamata grande grandi piccolo nuovo nuova primo prima dentro fuori sotto sopra vicino lungo oggi allora ancora sempre mai'.split(' '));
+const STOPN=new Set([...STOP].map(norm));
+const lctx=(L,title,content)=>{if(!L)return null;const t=clean(title),ct=String(content||''),hay=(ct+' '+t).toLowerCase();
+  return mkCtx([L.topic,3],[t&&!GEN.test(t)?t:'',2.5],[ct,1],[subj(L),1],[(L.keyTerms||[]).map(k=>k&&k.term).filter(k=>k&&hay.includes(String(k).toLowerCase())).join(' '),2],[L.intro,0.5])};
 const VERB=/(are|ere|ire|ato|ata|ati|ate|ito|ita|iti|ite|uto|uta|uti|ono|ano|ava|avano|eva|evano|iva|ivano|arono|erono|irono|endo|ando|mente|issimo|zione)$/;
 const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function visualQueries(title,L,content){
@@ -126,8 +149,8 @@ const qs=(title,L,content,i)=>{const secs=(L&&L.sections)||[],t=clean(title);
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
-  await Promise.race([aiSubjects(L).catch(()=>null),new Promise(r=>setTimeout(r,4000))]);if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)])}
-  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i))});
+  await Promise.race([aiSubjects(L).catch(()=>null),new Promise(r=>setTimeout(r,4000))]);if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)],'',null,lctx(L,'',L.intro))}
+  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,lctx(L,s.title,s.content))});
 }
 addEventListener('am:lesson-open',e=>decorate(e.detail));
 // Modalità Bambini
@@ -142,7 +165,7 @@ if(km)new MutationObserver(()=>{
     if(term){title=term.textContent;anchor=term;cls='am-word'}else if(qt){title=qt.textContent;anchor=qt}else{title=tx.split('·').pop().replace(/^[^\wÀ-ÿ]+/,'');anchor=tag}
     const L=lessonFor(title);if(!L)return;
     const q=qs(title,L);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
-    place(anchor,'after',q,cls);
+    place(anchor,'after',q,cls,null,lctx(L,title,card.textContent));
   });
 }).observe(km,{childList:true,subtree:true});
 // Flashcard (Studio): immagine sul retro
@@ -152,21 +175,26 @@ const cardLesson=front=>{const f=clean(front).toLowerCase();const m=front.match(
 function decCard(root){
   if(!on())return;root.querySelectorAll('.flip-card:not([data-am])').forEach(c=>{c.dataset.am='1';
     const front=(c.querySelector('.flip-front .ff-text')||{}).textContent||'',back=c.querySelector('.flip-back');if(!back)return;
-    const{L,term}=cardLesson(front);const q=term?[term,term+(L?' '+subj(L):''),L&&L.topic]:[L&&L.topic];
-    place(back.querySelector('.ff-tag'),'after',q.filter(Boolean),'',()=>c.classList.add('am-has'));
+    const{L,term}=cardLesson(front),btxt=((c.querySelector('.flip-back .ff-ans')||c.querySelector('.flip-back .ff-text')||{}).textContent||'')+' '+((c.querySelector('.flip-back .ff-why')||{}).textContent||'');
+    const q=(term?[term,term+(L?' '+subj(L):'')]:visualQueries(front,L,front+' '+btxt)).concat(L?[L.topic]:[]);
+    const ctx=L?lctx(L,front,front+' '+btxt):mkCtx([front,3],[btxt,1.5]);
+    place(back.querySelector('.ff-ans')||back.querySelector('.ff-tag'),'after',q.filter(Boolean),'',()=>c.classList.add('am-has'),ctx);
   })}
 if(ss)new MutationObserver(()=>decCard(ss)).observe(ss,{childList:true,subtree:true});
 // Ripasso Modalità Bambini: immagine quando si gira la carta
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('#kr-card');if(!c||!on())return;
-  setTimeout(()=>{const face=document.getElementById('kr-face');if(!face||c.dataset.am)return;c.dataset.am='1';
-    const front=c.dataset.front||'';const L=window.AlgorScanner.current;const lessons=L_();
-    const txt=face.textContent;const l=lessons.find(x=>(x.keyTerms||[]).some(k=>k.definition===txt||txt.startsWith(k.definition)))||lessons.find(x=>(x.quiz||[]).some(q=>(q.options||[])[q.answer]&&txt.startsWith(q.options[q.answer])))||L;
-    const k=l&&(l.keyTerms||[]).find(k=>k.definition===txt||txt.startsWith(k.definition));
-    const q=[k&&k.term+' '+subj(l),k&&k.term,l&&l.topic].filter(Boolean);if(q.length)place(face,'after',q);},40)});
+  setTimeout(()=>{const face=document.getElementById('kr-face');if(!face||c.dataset.am||!face.querySelector('.kr-a'))return;c.dataset.am='1';
+    let card=null;try{card=JSON.parse(localStorage.getItem('algormind_cards_v1')||'[]').find(x=>x.id===c.dataset.cid)}catch{}
+    const front=(face.querySelector('.kr-q')||{}).textContent||(card&&card.front)||'',ans=(face.querySelector('.kr-a')||{}).textContent||'',why=(face.querySelector('.kr-why')||{}).textContent||'';
+    const l=L_().find(x=>card&&x.id===c.dataset.lid)||(card&&L_().find(x=>x.id===card.lessonId))||null;
+    const m=front.match(/«(.+?)»/),term=m?m[1]:null,body=front+' '+ans+' '+why;
+    const q=(term?[term+(l?' '+subj(l):''),term]:visualQueries(front,l,body)).concat(l?[l.topic]:[]).filter(Boolean);
+    const ctx=l?lctx(l,front,body):mkCtx([front,3],[ans+' '+why,1.5]);
+    if(q.length)place(face,'after',q,'',null,ctx);},40)});
 // Stampa: immagini precaricate
 async function forPrint(L){
-  if(!on())return null;const out={topic:null,sec:[]};const get=async qq=>{const r=await find(qq);return r?cur(r.entry):null};
-  const jobs=[get([L.topic]).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>get(qs(s.title,L,s.content,i)).then(v=>{out.sec[i]=v}))];
+  if(!on())return null;const out={topic:null,sec:[]};const get=async(qq,cx)=>{const r=await find(qq,0,cx);return r?cur(r.entry):null};
+  const jobs=[get([L.topic],lctx(L,'',L.intro)).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>get(qs(s.title,L,s.content,i),lctx(L,s.title,s.content)).then(v=>{out.sec[i]=v}))];
   await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,6500))]);return out}
 const pfig=v=>v&&/^https:\/\/upload\.wikimedia\.org\//.test(v.src)?`<figure><img src="${esc(v.src)}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · Wikipedia</figcaption></figure>`:'';
 async function waitImgs(root){const im=[...root.querySelectorAll('img')];await Promise.race([Promise.all(im.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))])}
@@ -187,5 +215,5 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const sel=box.querySelector('select');try{sel.value=localStorage.getItem('am_img_safe')||'std'}catch{}
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
-window.AlgorImages={safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

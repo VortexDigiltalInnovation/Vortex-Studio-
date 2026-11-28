@@ -213,6 +213,29 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.4 — CARTE PENSATE MEGLIO + IMMAGINI COERENTI COL CONTESTO
+  CARTE (hub.js, kids.js)
+  - Girando la carta la DOMANDA resta visibile sopra la risposta (prima spariva e restava solo un frammento di frase).
+    Risposta in evidenza, spiegazione più piccola e separata. Vale per Bambini e per Studio.
+  - Le nuove carte: «Completa la frase: … _____ …» → risposta breve + frase completa; domande senza «?» lo ricevono;
+    spiegazioni lunghe tagliate a fine frase; termini con «def» o senza definizione non rompono più la creazione.
+  - Scartate le carte con domanda troncata («…») o testo rovinato dalla lettura del libro (troppi simboli).
+  - Le carte GIA' create non vengono modificate (sono dati tuoi): le nuove usano le regole nuove.
+  IMMAGINI (images.js)
+  - Prima si accettava qualsiasi pagina di Wikipedia con un titolo simile alla parola cercata («Cuore» poteva essere un gruppo musicale).
+    Ora si confronta descrizione + primo estratto della pagina con il contesto (argomento, capitolo, termini, testo della carta):
+    se non c'è nulla in comune, o la pagina è un film/album/gruppo/calciatore in una lezione che non ne parla, l'immagine NON si mostra.
+    Meglio nessuna immagine che una sbagliata.
+  - La didascalia dice cosa è («Cuore — organo muscolare dell'apparato circolatorio»); nuovo pulsante «Non c'entra»: toglie l'immagine
+    e non la ripropone per quell'argomento. «Cambia immagine» c'è ancora.
+  - Sulle carte l'immagine ora nasce dal testo della carta (domanda + risposta), non più solo dall'argomento della lezione.
+  - La cache delle immagini si azzera (am_img_v6): le immagini scelte con le regole vecchie non vengono riproposte.
+  LIMITI ONESTI
+  - Il controllo è sul TESTO delle pagine di Wikipedia, non guarda i pixel: una pagina giusta può avere una foto poco chiara. Per questo c'è «Non c'entra».
+  - Testato con Wikipedia SIMULATA: non ho potuto interrogare quella vera da qui. Le soglie (1,5) sono scelte da me: si cambiano in images.js (relevance).
+  - Parole italiane con forme diverse («egizi»/«Egitto») possono non combaciare: in quel caso non si mostra nulla, non si sbaglia.
+  - Versione mostrata: v41.4. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.3 — ICONE A LINEA AL POSTO DELLE EMOJI + NAVIGAZIONE UNIFORME
   - Nuovo vs/icons.js: nelle finestre degli adulti le emoji di interfaccia (📚 📸 ✏️ 📁 🗑️ ✕ ✍️ 🎤 ⭐ ecc.) diventano icone a linea,
     tutte della stessa misura e allineate al testo. I pulsanti con sola icona ricevono un nome accessibile (es. «Chiudi»).

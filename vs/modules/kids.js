@@ -660,7 +660,14 @@
               <div class="l-text" id="kr-face">${esc(it.c.front)}</div><p class="k-sub" id="kr-hint">Pensa alla risposta, poi tocca la carta per girarla.</p></div>
             <div class="k-row" id="kr-act" style="display:none;"><button class="k-btn warm" data-g="0">🤔 Non ancora</button><button class="k-btn good" data-g="2">😄 La sapevo</button></div></div>`;
           wire();
-          $('kr-card').onclick = () => { $('kr-face').textContent = it.c.back; $('kr-hint').textContent = 'Era questa la risposta. Com\'è andata?'; $('kr-act').style.display = ''; sfx.tap(); };
+          $('kr-card').dataset.cid = it.c.id; if (it.c.lessonId) $('kr-card').dataset.lid = it.c.lessonId;
+          $('kr-card').onclick = () => {
+            if ($('kr-act').style.display === '') return;   // già girata
+            let P; try { P = window.AlgorHub.cardParts(it.c); } catch { P = { q: it.c.front, a: it.c.back, why: '' }; }
+            // la domanda resta visibile sopra la risposta, così si capisce a cosa risponde
+            $('kr-face').innerHTML = `<small class="kr-q">${esc(P.q)}</small><span class="kr-a">${esc(P.a)}</span>${P.why ? `<span class="kr-why">${esc(P.why)}</span>` : ''}`;
+            $('kr-hint').textContent = 'Era questa la risposta. Com\'è andata?'; $('kr-act').style.display = ''; sfx.tap();
+          };
           main.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
             const g = +b.dataset.g;
             try { window.AlgorHub.gradeCard(it.c, g); } catch { }

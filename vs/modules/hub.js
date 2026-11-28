@@ -175,12 +175,55 @@
         cards.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), front: f, back: b, subject: subject || 'altro', box: 0, due: Date.now(), lessonId: lessonId || null, reps: 0 });
         return true;
       }
+      // ---- 41.4: carte pensate bene. Domanda chiara, risposta breve, spiegazione separata; via i testi rovinati dalla lettura del libro.
+      const squash = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+      function trimTo(t, max) {
+        t = squash(t); if (t.length <= max) return t;
+        const cut = t.slice(0, max), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+        return i > max * 0.5 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, '') + '…';
+      }
+      const letterRatio = t => (String(t).match(/[A-Za-zÀ-ÿ]/g) || []).length / Math.max(1, String(t).length);
+      function cardOk(f, b) {
+        if (f.length < 8 || f.length > 240 || !b || b.length > 420) return false;
+        if (/\.\.\.$|…$/.test(f)) return false;                          // domanda troncata
+        if (letterRatio(f.replace(/_+/g, ' ')) < 0.6) return false;       // testo rovinato dall'OCR
+        if (b.length > 12 && letterRatio(b) < 0.6) return false;
+        if (/(.)\1{5,}/.test(f)) return false;
+        return true;
+      }
+      // divide «risposta» e «spiegazione» (la risposta è il primo paragrafo, la spiegazione il resto)
+      function cardParts(c) {
+        const b = String((c && c.back) || ''), i = b.indexOf('\n\n');
+        return { q: String((c && c.front) || ''), a: (i < 0 ? b : b.slice(0, i)).trim(), why: i < 0 ? '' : b.slice(i + 2).replace(/\s+/g, ' ').trim() };
+      }
+      function cardFromQuestion(q) {
+        if (!q || !Array.isArray(q.options) || q.options.length < 2) return null;
+        const ans = squash(q.options[q.answer]); if (!ans) return null;
+        const raw = squash(q.question).replace(/^Completa:\s*/i, '').replace(/^["“«]\s*|\s*["”»]$/g, '');
+        const expl = squash(q.explanation);
+        let front, why = '';
+        if (/_{3,}/.test(raw)) {
+          front = 'Completa la frase: ' + raw;
+          // la frase intera: dal libro (spiegazione) se contiene la risposta, altrimenti ricostruita
+          why = expl && expl.toLowerCase().includes(ans.toLowerCase()) && !/^(è vero|è falso)/i.test(expl) ? expl : raw.replace(/_{3,}/, ans);
+        } else {
+          front = raw; if (!/[?:.!]$/.test(front)) front += '?';
+          why = expl && expl.toLowerCase() !== ans.toLowerCase() ? expl : '';
+        }
+        why = trimTo(why, 220);
+        return { front: front, back: trimTo(ans, 160) + (why ? '\n\n' + why : '') };
+      }
       function cardsFromLesson(L) {
         let n = 0;
-        (L.keyTerms || []).forEach(k => { if (addCard(`Che cosa significa «${k.term}»?`, k.definition, L.subject, L.id)) n++; });
-        (L.quiz || []).filter(q => q.options && q.options.length > 2).slice(0, 8).forEach(q => {
-          const ans = q.options[q.answer];
-          if (ans && addCard(q.question.replace(/^Completa:\s*/, ''), ans + (q.explanation && q.explanation !== ans ? `\n\n${q.explanation}` : ''), L.subject, L.id)) n++;
+        (L.keyTerms || []).forEach(k => {
+          const term = squash(k && k.term), def = trimTo(k && (k.definition || k.def), 260);
+          if (!term || def.length < 8 || def.toLowerCase() === term.toLowerCase()) return;
+          const front = `Che cosa significa «${term}»?`;
+          if (cardOk(front, def) && addCard(front, def, L.subject, L.id)) n++;
+        });
+        (L.quiz || []).filter(q => q && q.options && q.options.length > 2).slice(0, 8).forEach(q => {
+          const cd = cardFromQuestion(q);
+          if (cd && cardOk(cd.front, cd.back) && addCard(cd.front, cd.back, L.subject, L.id)) n++;
         });
         if (n) saveCards();
         return n;
@@ -188,14 +231,11 @@
 
       // v18.7: una risposta sbagliata al quiz diventa una flashcard (o, se esiste già, torna da ripassare subito).
       function markMissed(q, subject, lessonId) {
-        if (!q || typeof q !== 'object' || !Array.isArray(q.options) || q.options.length < 2) return false;
-        const ans = q.options[q.answer];
-        const front = String(q.question || '').replace(/^Completa:\s*/, '').trim();
-        if (!front || !ans) return false;
-        const back = ans + (q.explanation && q.explanation !== ans ? `\n\n${q.explanation}` : '');
-        const old = cards.find(c => c.front.toLowerCase() === front.toLowerCase());
+        const cd = cardFromQuestion(q); if (!cd || !cardOk(cd.front, cd.back)) return false;
+        const plain = String(q.question || '').replace(/^Completa:\s*/, '').trim().toLowerCase();
+        const old = cards.find(c => c.front.toLowerCase() === cd.front.toLowerCase() || c.front.toLowerCase() === plain);
         if (old) { old.box = 0; old.due = Date.now(); old.missed = (old.missed || 0) + 1; saveCards(); return true; }
-        if (!addCard(front, back, subject, lessonId)) return false;
+        if (!addCard(cd.front, cd.back, subject, lessonId)) return false;
         cards[cards.length - 1].missed = 1; saveCards(); return true;
       }
       let srsQueue = [], srsIdx = 0;
@@ -227,7 +267,7 @@
           <div class="flip-card" id="flip-card">
             <div class="flip-inner">
               <div class="flip-face flip-front"><span class="ff-tag">Domanda</span><div class="ff-text">${esc(c.front)}</div><span class="ff-hint">Tocca per girare la carta</span></div>
-              <div class="flip-face flip-back"><span class="ff-tag">Risposta</span><div class="ff-text">${esc(c.back).replace(/\n/g, '<br>')}</div></div>
+              <div class="flip-face flip-back"><span class="ff-tag">Risposta</span>${(() => { const P = cardParts(c); return `<div class="ff-q">${esc(P.q)}</div><div class="ff-text ff-ans">${esc(P.a)}</div>${P.why ? `<div class="ff-why">${esc(P.why)}</div>` : ''}`; })()}</div>
             </div>
           </div>
           <div class="srs-actions" id="srs-actions" style="margin-top:12px;visibility:hidden;">
@@ -687,5 +727,5 @@ Restituisci SOLO JSON: {"voto": numero da 3 a 10 (anche mezzi voti), "feedback":
       updateHeaderBadge();
       setInterval(updateHeaderBadge, 60000);
       checkBadges();
-      window.AlgorHub = { addXp, addMinutes, openHub, cardsFromLesson, markMissed, addCard: (f,b,s,l)=>addCard(f,b,s,l), saveDiary: () => saveDiary(), saveCards: () => saveCards(), dueCards: () => dueCards(), gradeCard: (c, g) => { const card = cards.find(x => x.id === c.id); if (!card) return; if (g === 0) card.box = 0; else card.box = Math.min(5, card.box + 1); card.due = g === 0 ? Date.now() + 60000 : addDays(INTERVALS[card.box]).setHours(4, 0, 0, 0); card.reps++; hub.cardsReviewed++; saveCards(); saveHub(); }, get state() { return { hub, cards, diary }; } };
+      window.AlgorHub = { cardParts, addXp, addMinutes, openHub, cardsFromLesson, markMissed, addCard: (f,b,s,l)=>addCard(f,b,s,l), saveDiary: () => saveDiary(), saveCards: () => saveCards(), dueCards: () => dueCards(), gradeCard: (c, g) => { const card = cards.find(x => x.id === c.id); if (!card) return; if (g === 0) card.box = 0; else card.box = Math.min(5, card.box + 1); card.due = g === 0 ? Date.now() + 60000 : addDays(INTERVALS[card.box]).setHours(4, 0, 0, 0); card.reps++; hub.cardsReviewed++; saveCards(); saveHub(); }, get state() { return { hub, cards, diary }; } };
     })();
