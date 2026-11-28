@@ -213,6 +213,17 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.3 — ICONE A LINEA AL POSTO DELLE EMOJI + NAVIGAZIONE UNIFORME
+  - Nuovo vs/icons.js: nelle finestre degli adulti le emoji di interfaccia (📚 📸 ✏️ 📁 🗑️ ✕ ✍️ 🎤 ⭐ ecc.) diventano icone a linea,
+    tutte della stessa misura e allineate al testo. I pulsanti con sola icona ricevono un nome accessibile (es. «Chiudi»).
+  - Regola di sicurezza: si converte solo il testo DIRETTO di pulsanti, titoli ed etichette. I testi scritti dall'utente
+    (titoli di lezioni, unità, appunti) non vengono mai toccati: un titolo «⭐ Le frazioni 📚» resta com'è (c'è un test).
+    Per escludere un punto: data-keep-emoji / data-user. Per includere una emoji dentro una frase: <span data-ico>✏️</span>.
+  - Restano emoji di proposito: area Bambini, mascotte (🦉) e icone delle materie (🏛️ 📐 …), che scegli tu.
+  - Navigazione: «Home» non è più un blocco blu fisso (residuo della v26): tutte le schede uguali, una sola evidenziata.
+  - NON verificato su telefono reale; i test sono nel browser simulato a 390 px.
+  - Versione mostrata: v41.3. Sostituisci TUTTI i file (nuovo: vs/icons.js).
+
 AGGIORNAMENTO VORTEX STUDY 41.2 — PANNELLO DEL TUTOR PIU' PULITO
   - Correzione: i consigli del Tutor non si accumulano più. Prima ogni «Cosa studio oggi?» o riapertura aggiungeva un messaggio
     (es. «ripassare 191 carte», poi «193 carte», poi «Apro la lezione…» due volte) e i numeri restavano vecchi.

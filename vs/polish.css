@@ -46,3 +46,16 @@ body.vs-kid .vs-vhead h3{font-size:21px}
 .vs-ai-chips{padding-top:6px;border-top:1px solid var(--vs-line);margin-top:6px}
 .vs-ai-chips button{background:var(--vs-bg)}
 .vs-ai-actions button:active,.vs-ai-chips button:active{transform:scale(.97)}
+
+/* ---- 41.3 navigazione: tutte le schede uguali, una sola «selezionata» (prima Home restava sempre un blocco blu pieno) ---- */
+#vs-nav .vs-home-btn{background:none;min-width:0;border-radius:16px}
+#vs-nav .vs-home-btn[aria-current="page"]{background:var(--vs-surface-2)}
+#vs-nav .vs-tab[data-tone="home"] .vs-ic{width:26px;height:26px;filter:none}
+
+/* ---- 41.3 icone a linea al posto delle emoji: stessa misura e allineamento ovunque ---- */
+.vs-ic--i{width:1.2em;height:1.2em;vertical-align:-.22em;margin-inline-end:.4em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vs-ic--solo{margin-inline-end:0;width:1.3em;height:1.3em;vertical-align:middle}
+.vs-ic--fill{fill:currentColor}
+button:has(> .vs-ic--i),a:has(> .vs-ic--i),summary:has(> .vs-ic--i){-webkit-tap-highlight-color:transparent}
+.modal-backdrop h2 .vs-ic--i,.modal-backdrop h3 .vs-ic--i{width:1.1em;height:1.1em;color:var(--vs-accent-ink);margin-inline-end:.45em}
+.modal-backdrop .close-btn,.modal-backdrop [class*="close"]{display:inline-grid;place-items:center}

@@ -2102,7 +2102,7 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
           </button>
         </div>
 
-        <div class="control-pill"><button class="tool-btn" id="btn-map-hand" title="Disegna la mappa su carta, scansionala e falla valutare"><span>✍️</span><span class="hide-mobile">Mappa a mano</span></button></div>
+        <div class="control-pill"><button class="tool-btn" id="btn-map-hand" title="Disegna la mappa su carta, scansionala e falla valutare"><span data-ico>✍️</span><span class="hide-mobile">Mappa a mano</span></button></div>
         <div class="control-pill">
           <button class="tool-btn" id="btn-zoom-out" title="Riduci zoom">−</button>
           <span class="zoom-label" id="zoom-level">100%</span>
@@ -2633,7 +2633,7 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
           <input type="search" id="lib-search" class="form-control" placeholder="Cerca una lezione" aria-label="Cerca una lezione" />
           <select id="lib-subject" class="form-control" aria-label="Filtra per materia"></select>
         </div>
-        <p class="hint-text" style="margin:0;">Le lezioni sono raccolte per materia e unità del libro. Usa ✏️ per correggerle, 📁 per spostarle in un'unità, 🗑️ per eliminarle. Dentro un'unità puoi unire più lezioni in una sola.</p>
+        <p class="hint-text" style="margin:0;">Le lezioni sono raccolte per materia e unità del libro. Usa <span data-ico>✏️</span> per correggerle, <span data-ico>📁</span> per spostarle in un'unità, <span data-ico>🗑️</span> per eliminarle. Dentro un'unità puoi unire più lezioni in una sola.</p>
         <div id="lib-upgrade" class="lib-upgrade" style="display:none;"></div>
         <div id="lib-list" class="lib-list"></div>
       </div>
@@ -3385,5 +3385,6 @@ body.kids-on .vs-ver{display:none}
 <script src="vs/shell.js"></script>
 <script src="vs/syncui.js"></script>
 <script src="vs/reorg.js"></script>
+<script src="vs/icons.js"></script>
 <script src="vs/voice.js"></script>
 </body></html>
