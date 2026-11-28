@@ -86,6 +86,29 @@
     } catch (e) { return false; }
   }
 
+
+  // v41.1: verifica dell'argomento = quiz + riassunto a mano + mappa a mano (questi due li legge e li valuta il Tutor AI).
+  // Ogni prova vale 0-100 (il voto a mano /10 si moltiplica per 10). «Verificato» = tutte le prove disponibili fatte, media >= 70 e nessuna sotto 50.
+  var HW_OK = 7;
+  function verification(id) {
+    var p = parts(id), L = lesson(id);
+    if (!p || !L) return null;
+    var hand = !!window.AlgorHand;
+    var steps = [{ kind: 'quiz', label: 'Verifica', avail: p.hasQuiz, score: p.quizBest }];
+    if (hand) {
+      steps.push({ kind: 'summary', label: 'Riassunto a mano', avail: true, score: p.hwSummary === null ? null : Math.round(p.hwSummary * 10) });
+      steps.push({ kind: 'map', label: 'Mappa a mano', avail: true, score: p.hwMap === null ? null : Math.round(p.hwMap * 10) });
+    }
+    var av = steps.filter(function (s) { return s.avail; });
+    var done = av.filter(function (s) { return s.score !== null; });
+    var avg = done.length ? Math.round(done.reduce(function (a, s) { return a + s.score; }, 0) / done.length) : null;
+    var weakest = null; done.forEach(function (s) { if (!weakest || s.score < weakest.score) weakest = s; });
+    var status = !done.length ? 'none' : done.length < av.length ? 'progress' : (avg >= 70 && weakest.score >= 50 ? 'verified' : 'reinforce');
+    var fmt10 = function (n) { return String(Math.round(n) / 10).replace('.', ','); };
+    var parts_ = done.map(function (s) { return (s.kind === 'quiz' ? 'quiz ' + s.score + '%' : (s.kind === 'summary' ? 'riassunto ' : 'mappa ') + fmt10(s.score) + '/10'); });
+    return { steps: steps, total: av.length, done: done.length, avg: avg, status: status, weakest: status === 'reinforce' && weakest ? weakest.kind : null, summary: parts_.join(', ') };
+  }
+
   // v18.8: il passo successivo consigliato per una lezione, calcolato dai dati reali (carte, scadenze, verifica).
   // act: 'mkcards' | 'cards' | 'quiz' | 'tutor' | 'none'
   function next(id) {
@@ -98,7 +121,11 @@
     if (p.quizBest !== null && p.quizBest < 70) return { act: 'tutor', label: 'Rivedi col Tutor', hint: 'Verifica al ' + p.quizBest + '%: ripassa i punti deboli, poi riprova.' };
     if (p.hwSummary === null) return { act: 'hand-summary', label: 'Scrivi il riassunto a mano', hint: 'Poi scansionalo: il Tutor AI lo legge e lo valuta.' };
     if (p.hwMap === null) return { act: 'hand-map', label: 'Disegna la mappa a mano', hint: 'Poi scansionala: il Tutor AI controlla idee e collegamenti.' };
-    return { act: 'none', label: 'Lezione ben studiata', hint: p.quizBest !== null ? 'Verifica migliore: ' + p.quizBest + '%.' : '' };
+    var fmt = function (n) { return String(n).replace('.', ','); };
+    if (p.hwSummary < HW_OK) return { act: 'hand-summary', label: 'Rifai il riassunto a mano', hint: 'Voto ' + fmt(p.hwSummary) + '/10: guarda cosa mancava e riscrivilo.' };
+    if (p.hwMap < HW_OK) return { act: 'hand-map', label: 'Rifai la mappa a mano', hint: 'Voto ' + fmt(p.hwMap) + '/10: aggiungi i collegamenti che mancavano.' };
+    var vv = verification(id);
+    return { act: 'none', label: vv && vv.status === 'verified' ? 'Argomento verificato' : 'Lezione ben studiata', hint: vv && vv.summary ? vv.summary + '.' : (p.quizBest !== null ? 'Verifica migliore: ' + p.quizBest + '%.' : '') };
   }
 
   // Unico punto di chiamata AI per il codice nuovo (in v16 qui si cambiano provider e sicurezza).
@@ -129,5 +156,5 @@
     emit('lesson-changed', { id: d.lessonId, reason: 'quiz' });
   });
 
-  window.VSCore = { version: '40.1', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '41.1', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

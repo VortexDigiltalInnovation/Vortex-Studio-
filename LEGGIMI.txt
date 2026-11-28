@@ -213,6 +213,31 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.1 — VERIFICA DELL'ARGOMENTO (QUIZ + RIASSUNTO A MANO + MAPPA A MANO)
+  - Nella scheda lezione c'è il blocco «Verifica l'argomento»: tre prove (quiz, riassunto a mano, mappa a mano),
+    barra a tre segmenti, voti, stato (Da verificare / In corso / Verificato / Da rinforzare) e un solo passo consigliato.
+  - Il riassunto e la mappa a mano contano davvero: il voto dato dal Tutor AI (flusso «a mano» già esistente) entra nella verifica.
+    Si usa il voto migliore di ciascuna prova. «Verificato» = tutte fatte, media >= 70% e nessuna prova sotto 50%. Soglie scelte da me: si cambiano in core.js.
+  - Un voto basso a mano non è più «Lezione ben studiata»: il prossimo passo diventa «Rifai il riassunto a mano» / «Rifai la mappa a mano».
+  - Si aggiorna da solo appena il Tutor valuta un elaborato; il Tutor commenta l'esito; la Home mostra «Argomento verificato ✓».
+  - Grafica: stati con anello verde/ambra e spunta, contrasto corretto sulla riga consigliata (nuovo vs/polish.css).
+  - NON fatto: le emoji nelle finestre vecchie (Lezioni, Scanner, Ripasso) non sono ancora sostituite da icone a linea.
+  - NON verificato: la valutazione AI su un elaborato reale (provata solo con voti simulati), la voce Gemini con chiave vera.
+  - File nuovi: vs/polish.css, vs/tutorbar.css, vs/modules/legacy-shell.js, vs/vendor/. Sostituisci TUTTI i file. Versione mostrata: v41.1.
+
+AGGIORNAMENTO VORTEX STUDY 41.0 — IL TUTOR SEMPRE A DISPOSIZIONE
+  - Nuova barra Tutor fissa sopra la navigazione (vs/tutorbar.css + shell.js): «Chiedi al Tutor» + il passo giusto del momento in una
+    pillola (Ripassa 3 carte, Crea le flashcard, Fai la verifica, Scansiona…, calcolato da VSCore.next). Toccare il testo apre il dialogo
+    col Tutor, toccare la pillola esegue il passo. Dentro una finestra (scanner, ripasso, matematica, a mano, lezioni) la barra dà il
+    consiglio di quella finestra e la pillola diventa «Chiedi aiuto».
+  - Ogni area (Home, lezione, Tutto, finestre, Bambini) si ferma sopra la barra: nulla viene coperto. Il Gufo flottante non si vede più
+    (il codice resta). Il fumetto del consiglio giornaliero è sostituito dalla barra; restano i fumetti di risposta agli eventi.
+  - Navigazione a una riga: Scansiona, Lezioni, Home, Studio, Ripasso, Tutto (i nomi completi restano nel title e in «Tutto»).
+  - Scheda lezione: l'evidenza va al passo consigliato (prima era sempre «Leggi»). Home: tolto il saluto del Gufo (ora è nella barra) e
+    la scheda «N carte da ripassare» quando ripete il «Prossimo passo».
+  - Test nuovo: tests/e2e-tutorbar.js (layout, nessuna copertura, Tutor, scanner, computer, Bambini).
+  - NON FATTO (da decidere): le finestre storiche (Lezioni, Scanner, Ripasso) usano ancora emoji al posto delle icone a linea della Home.
+
 AGGIORNAMENTO VORTEX STUDY 40.1 — PULIZIA, SICUREZZA E TEST
   - Nessun codice esterno non fissato: jsonrepair è incluso in vs/vendor/ (prima da esm.sh); Tesseract è fissato alla 5.1.1 con
     controllo SRI; web-llm è fissato alla 0.2.89. RESTA NON FISSABILE: js.puter.com/v2/ (servizio vivo, caricato solo se scegli Puter).
@@ -223,12 +248,15 @@ AGGIORNAMENTO VORTEX STUDY 40.1 — PULIZIA, SICUREZZA E TEST
     di output_audio.data oltre al formato precedente. NON PROVATO CON UNA CHIAVE REALE: se non senti la voce AI, resta quella del telefono.
     Anche l'elenco MODELS (testo) contiene nomi non verificati ('gemini-3.5-flash-lite', 'gemini-3.8-flash'): fanno solo ripiegare sul successivo.
   - sw.js: tolti 14 duplicati dall'elenco SHELL; versione cache v40.1.
-  - Test: i 6 e2e passano tutti (erano rotti perché il riquadro di benvenuto copriva la barra e il test voce simulava la vecchia API).
+  - Test: gli e2e passano tutti (7 + guscio) (erano rotti perché il riquadro di benvenuto copriva la barra e il test voce simulava la vecchia API).
     `npm run e2e` ora li lancia tutti e la scansione fallisce davvero se non si salva la lezione.
   - Versione: core.js, math-lab.js, shell.js e tutor.js ora dichiarano tutte 40.1 (prima 18.8 / 18.8 / 40.0 / 40.0). Il controllo
     «file di versioni diverse» confronta core.js e math-lab.js: se cambi la versione, cambiali insieme. worker.js ha una sua numerazione (18.8).
-  - Codice "vecchio guscio" (dock, barra, menu e aiuto della v13) in math-lab.js righe ~1529-1712: NON rimosso. È nascosto da CSS ma nello
-    stesso blocco vivono funzioni attive (VSInstall = installazione dell'app, controllo file, tasto versione, scorciatoie ?a=scan) e icone
-    usate dal resto. Toglierlo richiede prima di estrarre quelle funzioni in un file proprio e scrivere test per installazione e aiuto.
+  - Vecchio guscio v13: ESTRATTO da math-lab.js in vs/modules/legacy-shell.js (caricato subito dopo; aggiunto a sw.js e index.html).
+    Tolti barra superiore, dock, launcher e il controllo che girava ogni 500 ms solo per loro (erano sempre nascosti da CSS), più 40 righe
+    di CSS che li riguardavano. Gli screenshot (telefono e computer, Adulti e Bambini, aiuto aperto) sono identici pixel per pixel.
+    RESTANO, perché vivi: registrazione del service worker e avviso «Nuova versione pronta», installazione dell'app (VSInstall), il
+    foglio di aiuto «Come installarla», scorciatoie ?a=scan / ?a=math, icone, riquadro «Motore in uso». Nuovo test: tests/e2e-guscio.js.
+    math-lab.js passa da 136 KB a 114 KB e contiene ora solo il laboratorio di matematica.
   - Non toccato: PIN adulti (REQUIRE_PIN_FOR_ADULT resta false), CSS/menu nascosti, numerazione di worker.js (18.8).
   - Non provato: web-llm 0.2.89 e Tesseract con SRI su dispositivo reale. Sostituisci TUTTI i file, compresa vs/vendor/.

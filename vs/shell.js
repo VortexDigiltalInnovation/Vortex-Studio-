@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '40.1';
+  window.AlgorShell.version = '41.1';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -38,7 +38,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
-  var NAV_ADULT = [['scan', 'Nuova / Scanner', 'scan'], ['lessons', 'Lezioni & Diario', 'book'], ['home', 'Home', 'home'], ['studio', 'Studio & Laboratori', 'map'], ['study', 'Ripasso', 'cards'], ['all', 'Tutto', 'grid']];
+  var NAV_ADULT = [['scan', 'Scansiona', 'scan', 'Nuova lezione / Scanner'], ['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Tutto', 'grid', 'Tutte le funzioni']];
   var NAV_KID = [
     ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -69,6 +69,7 @@
     if (!p) return '';
     if (p.cardCount) out.push(p.cardCount + (p.cardCount === 1 ? ' flashcard' : ' flashcard'));
     if (p.quizBest !== null) out.push('Quiz ' + p.quizBest + '%');
+    try { var v = window.VSCore.verification(id); if (v && v.done) out.push(v.status === 'verified' ? 'Argomento verificato ✓' : 'Verifica ' + v.done + '/' + v.total); } catch (e) { }
     return out.join(' · ') || 'Aprila per iniziare';
   }
   function appVersion() { try { return (window.AlgorShell && window.AlgorShell.version) || window.VSCore.version || ''; } catch (e) { return ''; } }
@@ -82,7 +83,7 @@
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
     var html = '<div class="vs-wrap"><div class="vs-top"><img class=\"vs-logo\" src=\"icons/logo-symbol.png\" alt=\"\" width=\"40\" height=\"40\"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
-    html += '<div class="vs-char-hello"><span class="vs-char-avatar">' + charEmoji() + '</span><div><b>' + esc(charName()) + '</b><p>' + esc(charLine('hi')) + '</p></div></div>';
+    // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
     if (cur) {
       html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
         '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + homeNext(cur.id) + '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(cur.id) + '">Continua</button></section>';
@@ -90,7 +91,9 @@
       html += '<section class="vs-panel" data-empty><h3 class="vs-h">Nessuna lezione per ora</h3><p class="vs-mu" style="margin:8px 0 14px">Fotografa una pagina del libro e la trasformo in lezione, mappa e flashcard.</p><button type="button" class="vs-btn vs-btn--primary" data-act="scan">Scansiona il primo compito</button></section>';
     }
     // v18.8: la Home mostra solo ciò che non è già nella barra in basso (Scansiona, Lezioni, Tutor).
-    if (due > 0) html += '<button type="button" class="vs-panel vs-tile vs-wide" data-act="due"><span class="vs-row"><span class="vs-n" data-due>' + due + '</span><span class="vs-grow"><b>' + (due === 1 ? 'carta da ripassare' : 'carte da ripassare') + '</b><span class="vs-mu" style="display:block">Ripassarle oggi è il momento giusto.</span></span></span></button>';
+    // v41.0: se il «prossimo passo» qui sopra è già «ripassa N carte» con lo stesso numero, la scheda delle carte non si ripete
+    var dupDue = false; try { var nx0 = cur && window.VSCore.next(cur.id); dupDue = !!(nx0 && nx0.act === 'cards' && window.VSCore.parts(cur.id).dueCount === due); } catch (e) { }
+    if (due > 0 && !dupDue) html += '<button type="button" class="vs-panel vs-tile vs-wide" data-act="due"><span class="vs-row"><span class="vs-n" data-due>' + due + '</span><span class="vs-grow"><b>' + (due === 1 ? 'carta da ripassare' : 'carte da ripassare') + '</b><span class="vs-mu" style="display:block">Ripassarle oggi è il momento giusto.</span></span></span></button>';
     var others = lessons.filter(function (L) { return !cur || L.id !== cur.id; });
     if (others.length) {
       html += '<section class="vs-panel"><div class="vs-row" style="margin-bottom:6px"><b class="vs-grow">Altre lezioni</b><button type="button" class="vs-link" data-act="lib">Vedi tutte (' + lessons.length + ')</button></div>';
@@ -166,7 +169,7 @@
     var kid = level() === 'kid', list = kid ? NAV_KID : NAV_ADULT;
     nav.innerHTML = list.map(function (t) {
       var cls = t[0] === 'home' ? 'vs-tab vs-home-btn' : 'vs-tab';
-      return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '" data-tone="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
+      return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '" data-tone="' + t[0] + '"' + (t[3] ? ' title="' + t[3] + '" aria-label="' + t[3] + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
     }).join('') + (kid ? '<button type="button" id="vs-lock" class="vs-lock" aria-label="Area adulti">' + ic('lock') + '</button>' : '');
     markNav();
   }
@@ -262,23 +265,48 @@
     var el = $('#vs-lesson'), L = sel && window.VSCore.lesson(sel);
     if (!el || !L) return;
     var p = window.VSCore.parts(L.id);
-    var nodes = [
+    var fmt10 = function (n) { return String(n).replace('.', ','); };
+    var study = [
       ['read', 'Leggi', 'book', 'Testo e curiosità'],
       ['map', 'Mappa', 'map', 'Albero dei concetti'],
       ['cards', 'Flashcard', 'cards', p.cardCount ? (p.dueCount ? p.dueCount + ' da ripassare' : p.cardCount + ' carte') : 'Da creare'],
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
-      ['tutor', 'Tutor', 'chat', 'Spiega e interroga'],
-      ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta')],
-      window.AlgorHand ? ['hand-summary', 'Riassunto a mano', 'pen', p.hwSummary !== null ? 'Voto ' + String(p.hwSummary).replace('.', ',') + '/10' : 'Scrivi e scansiona'] : null,
-      window.AlgorHand ? ['hand-map', 'Mappa a mano', 'map', p.hwMap !== null ? 'Voto ' + String(p.hwMap).replace('.', ',') + '/10' : 'Disegna e scansiona'] : null
+      ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
     ].filter(Boolean);
+    // v41.1: la verifica dell'argomento mette insieme quiz, riassunto a mano e mappa a mano (questi li legge e li valuta il Tutor AI)
+    var verify = [
+      ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta'), p.quizBest, 70],
+      window.AlgorHand ? ['hand-summary', 'Riassunto a mano', 'pen', p.hwSummary !== null ? 'Voto ' + fmt10(p.hwSummary) + '/10 · rifallo' : 'Scrivi e scansiona', p.hwSummary === null ? null : p.hwSummary * 10, 70] : null,
+      window.AlgorHand ? ['hand-map', 'Mappa a mano', 'map', p.hwMap !== null ? 'Voto ' + fmt10(p.hwMap) + '/10 · rifalla' : 'Disegna e scansiona', p.hwMap === null ? null : p.hwMap * 10, 70] : null
+    ].filter(Boolean);
+    var rec = null; try { rec = window.VSCore.next(L.id); } catch (e) { }
+    var recView = rec && rec.act !== 'none' ? (rec.act === 'mkcards' ? 'cards' : rec.act) : 'read';
+    if (!study.concat(verify).some(function (nd) { return nd[0] === recView; })) recView = 'read';
+    var V = null; try { V = window.VSCore.verification(L.id); } catch (e) { }
+    var node = function (nd, k, extra) {
+      var done = nd[4] != null && nd[4] >= nd[5], weak = nd[4] != null && nd[4] < nd[5];
+      return '<button type="button" class="vs-node' + (nd[0] === recView ? ' vs-node--main' : '') + (done ? ' vs-node--done' : '') + (weak ? ' vs-node--weak' : '') + '" data-view="' + nd[0] + '" style="--c:' + ORBIT_COL[(k + (extra || 0)) % ORBIT_COL.length] + '"><i>' + ic(done ? 'check' : nd[2]) + '</i><b>' + nd[1] + '</b><small>' + esc(nd[3]) + '</small></button>';
+    };
+    var STATUS = { none: 'Da verificare', progress: 'In corso', verified: 'Verificato ✓', reinforce: 'Da rinforzare' };
     var html = '<div class="vs-wrap"><div class="vs-row"><button type="button" class="vs-btn" data-act="back">' + '← Indietro</button><span class="vs-grow"></span><span class="vs-chip">' + esc(subjectName(L)) + '</span></div>' +
       '<h2 class="vs-h" data-title>' + esc(L.topic) + '</h2>' + nextPanel(L.id) + '<p class="vs-mu">Oppure scegli tu come studiare questa lezione.</p>' +
-      '<div class="vs-actions">';
-    nodes.forEach(function (nd, i) {
-      html += '<button type="button" class="vs-node' + (i === 0 ? ' vs-node--main' : '') + '" data-view="' + nd[0] + '" style="--c:' + ORBIT_COL[i] + '"><i>' + ic(nd[2]) + '</i><b>' + nd[1] + '</b><small>' + esc(nd[3]) + '</small></button>';
-    });
+      '<div class="vs-actions vs-actions--study">';
+    study.forEach(function (nd, i) { html += node(nd, i); });
     html += '</div>';
+    if (V && V.total) {
+      var segs = '';
+      V.steps.filter(function (s) { return s.avail; }).forEach(function (s) { segs += '<span class="' + (s.score === null ? '' : (s.score >= 70 ? 'ok' : 'weak')) + '"></span>'; });
+      html += '<section class="vs-verify" data-verdict="' + V.status + '" aria-label="Verifica dell\'argomento">' +
+        '<div class="vs-vhead"><h3>Verifica l\'argomento</h3><span class="vs-vchip" data-status="' + V.status + '">' + STATUS[V.status] + '</span></div>' +
+        '<p class="vs-mu vs-vsub">Quiz, riassunto e mappa a mano: il Tutor AI legge i tuoi fogli e li valuta.</p>' +
+        '<div class="vs-vbar" role="img" aria-label="' + V.done + ' prove su ' + V.total + '">' + segs + '</div>' +
+        '<p class="vs-vsum">' + (V.done ? V.done + ' di ' + V.total + ' fatte' + (V.avg !== null ? ' · media ' + V.avg + '%' : '') + (V.summary ? ' — ' + esc(V.summary) : '') : 'Nessuna prova ancora: inizia da quella che preferisci.') + '</p>' +
+        '<div class="vs-actions vs-actions--verify">';
+      verify.forEach(function (nd, i) { html += node(nd, i, 4); });
+      html += '</div></section>';
+    } else {
+      html += '<div class="vs-actions">'; verify.forEach(function (nd, i) { html += node(nd, i, 4); }); html += '</div>';
+    }
     if (notice === 'cards') html += '<div class="vs-panel" data-notice role="status"><p style="margin:0 0 12px">Nessuna flashcard: creale dalla lezione.</p><button type="button" class="vs-btn vs-btn--primary" data-act="mkcards">Crea flashcard</button></div>';
     if (notice === 'quiz') html += '<div class="vs-panel" data-notice role="status"><p style="margin:0">Questa lezione non ha ancora una verifica.</p></div>';
     el.innerHTML = html + '</div>';
@@ -398,6 +426,47 @@
   function engineName() {
     try { return (window.AlgorAI && window.AlgorAI.label) ? window.AlgorAI.label() : 'Tutor locale'; } catch (e) { return 'Tutor locale'; }
   }
+
+  /* ---------- v41.0: barra Tutor fissa — sempre a disposizione, propone il passo giusto del momento ---------- */
+  function runNext(id) {
+    // esegue il «prossimo passo» di una lezione come se si toccasse il pulsante nella scheda lezione
+    sel = id; var b = document.createElement('button'); b.dataset.act = 'next'; onLesson({ target: b });
+  }
+  // v41.0: dentro una finestra il consiglio parla di quella finestra (prima la barra diceva «Ripassa» anche nello scanner)
+  var WINDOW_TIPS = {
+    'modal-scan': 'Foto dritta, con buona luce e tutta la pagina',
+    'modal-mathlab': 'Prova prima tu: la soluzione solo se serve',
+    'modal-hand': 'Scrivi o disegna con calma, poi scansiona',
+    'modal-lib': 'Scegli una lezione da studiare o creane una nuova',
+    'modal-hub': 'Poche carte alla volta: meglio ogni giorno'
+  };
+  function windowTip() {
+    for (var id in WINDOW_TIPS) { var m = document.getElementById(id); if (m && m.classList.contains('open')) return WINDOW_TIPS[id]; }
+    return null;
+  }
+  function momentSuggest() {
+    var tip = windowTip();
+    if (tip) return { hint: tip, label: 'Chiedi aiuto', run: function () { openAI(); } };
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    if (!lessons.length) return { hint: 'Parti da un compito: lo trasformo in lezione', label: 'Scansiona', run: function () { go('scan'); } };
+    var L = null;
+    try { L = (sel && document.body.classList.contains('vs-lesson-on') && window.VSCore.lesson(sel)) || window.VSCore.current() || null; } catch (e) { }
+    var n = null; if (L) { try { n = window.VSCore.next(L.id); } catch (e) { } }
+    if (L && n && n.act !== 'none') return { hint: L.topic + ' · ' + (n.hint || ''), label: n.label, run: function () { runNext(L.id); } };
+    var due = dueCards();
+    if (due) return { hint: 'Ripassarle ora è il momento giusto', label: 'Ripassa ' + due + (due === 1 ? ' carta' : ' carte'), run: function () { go('study'); } };
+    return { hint: 'Ti spiego, ti interrogo o scegliamo insieme', label: 'Cosa studio oggi?', run: function () { openAI(); aiAct('today'); } };
+  }
+  var barMove = null;
+  function updateBar() {
+    var bar = document.getElementById('vs-tutorbar'); if (!bar) return;
+    var m = momentSuggest(); barMove = m;
+    var av = bar.querySelector('.vs-tb-av'), nm = bar.querySelector('.vs-tb-tx b'), hi = bar.querySelector('.vs-tb-tx small'), go_ = bar.querySelector('.vs-tb-go');
+    if (av) av.textContent = charEmoji();
+    if (nm) nm.textContent = 'Chiedi al Tutor';
+    if (hi && hi.textContent !== m.hint) hi.textContent = m.hint;
+    if (go_ && go_.textContent !== m.label) go_.textContent = m.label;
+  }
   function updateFab() {
     var fab = document.getElementById('vs-fab'); if (!fab) return;
     fab.textContent = charEmoji();
@@ -459,13 +528,14 @@
   function openAI() {
     ai.open = true; ai.showLessons = false; ai.showChars = false;
     var panel = document.getElementById('vs-ai'); if (panel) panel.classList.add('open');
+    document.body.classList.add('vs-ai-open');
     if (!ai.messages.length) {
       var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
       if (L) { ai.lessonId = L.id; aiPush('ai', charLine('hi') + ' Sei su «' + L.topic + '»: vuoi che ti spieghi, ti interroghi o prepari le flashcard?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); }
       else aiPush('ai', charLine('hi') + ' Non hai ancora lezioni: scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [{ label: 'Scansiona un compito', act: 'scan' }]);
     } else renderAI();
   }
-  function closeAI() { ai.open = false; var el = document.getElementById('vs-ai'); if (el) el.classList.remove('open'); }
+  function closeAI() { ai.open = false; var el = document.getElementById('vs-ai'); if (el) el.classList.remove('open'); document.body.classList.remove('vs-ai-open'); updateBar(); }
   function pickLesson(id) {
     var L = null; try { L = window.VSCore.lesson(id); } catch (e) { }
     if (!L) return;
@@ -549,12 +619,12 @@
     buddyTimer = setTimeout(function () { el.classList.remove('open'); }, 12000);
   }
   function dailyPlan() {
-    var due = dueCards();
+    // v41.0: il consiglio del giorno vive nella barra Tutor (sempre visibile); il fumetto che diceva la stessa cosa non si apre più
     var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
-    if (due) { buddy('Oggi hai ' + due + ' carte da ripassare. Vuoi iniziare?', [{ label: 'Ripassa ora', act: 'review' }, { label: 'Scegli lezione', act: 'lessons' }]); return; }
-    if (lessons.length) { ai.lessonId = lessons[0].id; saveAI(); buddy('Riprendiamo «' + lessons[0].topic + '». Vuoi una spiegazione o un\'interrogazione?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); return; }
-    buddy('Non hai ancora lezioni. Scansiona un compito e lo trasformo in lezione, mappa e flashcard.', [{ label: 'Scansiona un compito', act: 'scan' }]);
+    if (!dueCards() && lessons.length) { ai.lessonId = lessons[0].id; saveAI(); }
+    updateBar();
   }
+
   window.addEventListener('am:lesson-open', function (e) {
     var L = e.detail || {};
     if (!L.id || ai.lessonId === L.id) return;
@@ -587,12 +657,28 @@
     buddy(msg, acts);
     if (ai.open) aiPush('ai', msg, acts);
   });
+  function refreshViews() {
+    try {
+      if (sel && document.body.classList.contains('vs-lesson-on')) renderLesson();
+      if (document.body.classList.contains('vs-home-on')) renderHome();
+      updateBar();
+    } catch (e) { }
+  }
+  window.addEventListener('am:quiz', function () { setTimeout(refreshViews, 80); });
   window.addEventListener('am:handwork', function (e) {
     var rec = e.detail || {};
-    if (rec.kind !== 'map' || !rec.lessonId) return;
+    setTimeout(refreshViews, 80);
+    if (!rec.lessonId) return;   // eliminazione di un elaborato: nessun messaggio
     ai.lessonId = rec.lessonId; saveAI();
-    var msg = 'Ho salvato la tua mappa su «' + (rec.topic || 'la lezione') + '». Vuoi che la usi per interrogarti?';
-    var acts = [{ label: 'Interrogami', act: 'oral' }, { label: 'Apri la mappa', act: 'map' }];
+    var v = null; try { v = window.VSCore.verification(rec.lessonId); } catch (x) { }
+    var what = rec.kind === 'map' ? 'la tua mappa' : 'il tuo riassunto', msg, acts;
+    if (v && v.status === 'verified') {
+      msg = charLine('ok') + ' Argomento «' + (rec.topic || 'la lezione') + '» verificato: ' + v.summary + '.';
+      acts = [{ label: 'Ripassa', act: 'review' }];
+    } else {
+      msg = 'Ho salvato ' + what + ' su «' + (rec.topic || 'la lezione') + '»' + (v && v.total ? ' (verifica ' + v.done + ' di ' + v.total + ')' : '') + '.' + (v && v.status === 'reinforce' ? ' Ti consiglio di rinforzare: ' + (v.weakest === 'quiz' ? 'la verifica' : v.weakest === 'summary' ? 'il riassunto' : 'la mappa') + '.' : '') + (rec.kind === 'map' ? ' Vuoi che la usi per interrogarti?' : '');
+      acts = rec.kind === 'map' ? [{ label: 'Interrogami', act: 'oral' }, { label: 'Apri la mappa', act: 'map' }] : [{ label: 'Spiegami', act: 'explain' }];
+    }
     buddy(msg, acts);
     if (ai.open) aiPush('ai', msg, acts);
   });
@@ -605,13 +691,23 @@
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');
     var les = document.createElement('section'); les.id = 'vs-lesson'; les.setAttribute('aria-label', 'Lezione');
     var fab = document.createElement('button'); fab.id = 'vs-fab'; fab.type = 'button'; fab.innerHTML = charEmoji();
+    var tbar = document.createElement('div'); tbar.id = 'vs-tutorbar'; tbar.setAttribute('role', 'region'); tbar.setAttribute('aria-label', 'Tutor');
+    tbar.innerHTML = '<button type="button" class="vs-tb-main" data-tb="open" aria-label="Apri il Tutor"><span class="vs-tb-av" aria-hidden="true"></span><span class="vs-tb-tx"><b></b><small></small></span></button><button type="button" class="vs-tb-go" data-tb="go"></button>';
     var aiPanel = document.createElement('div'); aiPanel.id = 'vs-ai';
     var buddyEl = document.createElement('div'); buddyEl.id = 'vs-buddy';
     var ob = document.createElement('div'); ob.id = 'vs-onboard';
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
-    b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
+    b.appendChild(tbar); b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
     updateFab();
     fab.addEventListener('click', function (e) { e.stopPropagation(); if (ai.open) closeAI(); else openAI(); });
+    tbar.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-tb]'); if (!x) return;
+      if (x.dataset.tb === 'open') { openAI(); return; }
+      var m = barMove || momentSuggest(); try { m.run(); } catch (err) { openAI(); }
+      setTimeout(updateBar, 150);
+    });
+    document.addEventListener('click', function () { setTimeout(updateBar, 160); }, true);
+    updateBar();
     buddyEl.addEventListener('click', function (e) {
       if (e.target.closest('[data-buddy-close]')) { buddyEl.classList.remove('open'); return; }
       var act = e.target.closest('[data-ai-act]'); if (act) { buddyEl.classList.remove('open'); aiAct(act.dataset.aiAct); }
@@ -637,7 +733,7 @@
       if (a === 'scan') { closeOnboard(); go('scan'); return; }
       closeOnboard(); showHome();
     });
-    setInterval(updateFab, 1500);
+    setInterval(function () { updateFab(); updateBar(); }, 1500);
     if (!onboardDone()) setTimeout(showOnboard, 700);
     else setTimeout(dailyPlan, 1200);
     les.addEventListener('click', onLesson);

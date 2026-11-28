@@ -1,0 +1,51 @@
+/* Vortex Study 41.0 — barra Tutor fissa sopra la navigazione.
+   Il Tutor è sempre a portata di mano e propone il passo giusto del momento, senza coprire i contenuti:
+   ogni area dell'app si ferma sopra la barra (variabile --vs-stack). Caricato per ultimo. */
+:root{--vs-bar-h:60px;--vs-stack:calc(var(--vs-navbox) + var(--vs-bar-h))}
+body.vs-kid{--vs-bar-h:72px;--vs-stack:calc(var(--vs-navbox) + var(--vs-bar-h))}   /* va ricalcolata qui: sulla radice userebbe l'altezza degli adulti */
+
+#vs-tutorbar{position:fixed;z-index:58;left:0;right:0;bottom:var(--vs-navbox);height:var(--vs-bar-h);box-sizing:border-box;
+  display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--vs-surface);color:var(--vs-text);
+  border-top:1px solid var(--vs-line);box-shadow:0 -6px 20px rgba(11,16,48,.07);font-family:var(--vs-font)}
+body.vs-ai-open #vs-tutorbar,body.vs-onboarding #vs-tutorbar{display:none}
+#vs-tutorbar button{font:inherit;color:inherit;cursor:pointer}
+.vs-tb-main{flex:1 1 0;min-width:0;min-height:var(--vs-tap);display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:0}
+.vs-tb-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 2px 8px rgba(99,102,241,.35)}
+.vs-tb-tx{min-width:0;display:flex;flex-direction:column;gap:1px}
+.vs-tb-tx b{font-size:15px;line-height:1.2}
+.vs-tb-tx small{font-size:12.5px;line-height:1.25;color:var(--vs-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-tb-go{flex:0 0 auto;max-width:62%;min-height:var(--vs-tap);padding:0 16px;border:0;border-radius:999px;
+  background:var(--vs-accent);color:var(--vs-on-accent);font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-tb-go:active,.vs-tb-main:active .vs-tb-av{transform:scale(.96)}
+#vs-tutorbar button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
+body.vs-kid .vs-tb-av{width:52px;height:52px;font-size:28px}
+body.vs-kid .vs-tb-tx b{font-size:18px}
+body.vs-kid .vs-tb-go{font-size:17px}
+
+/* il Gufo flottante è sostituito dalla barra: resta nel codice ma non si vede e non copre nulla */
+#vs-fab{display:none!important}
+
+/* tutte le aree si fermano sopra la barra */
+body.vs-shell #app{height:calc(100% - var(--vs-stack))}
+body.vs-shell #kids-app{inset:0 0 var(--vs-stack) 0}
+#vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-stack) 0}
+body.vs-shell .modal-backdrop{inset:0 0 var(--vs-stack) 0}
+body.vs-shell .lib-undo{bottom:calc(var(--vs-stack) + 12px)}
+#vs-buddy{bottom:calc(var(--vs-stack) + 10px)}
+body.vs-shell #toast-container{bottom:calc(var(--vs-stack) + 8px)}
+#vs-ai{bottom:calc(var(--vs-navbox) + 10px);max-height:min(640px,calc(100vh - var(--vs-navbox) - 24px))}
+
+@media (min-width:768px){
+  #vs-tutorbar{left:var(--vs-rail);bottom:0}
+  body.vs-shell #app{height:calc(100% - var(--vs-bar-h));margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
+  body.vs-shell #kids-app{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
+  #vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
+  body.vs-shell .modal-backdrop{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
+  body.vs-shell .lib-undo{bottom:calc(var(--vs-bar-h) + 12px)}
+  #vs-buddy{bottom:calc(var(--vs-bar-h) + 10px);left:calc(var(--vs-rail) + 12px)}
+  #vs-ai{bottom:16px}
+  body.vs-shell #toast-container{bottom:calc(var(--vs-bar-h) + 8px)}
+}
+@media (max-width:359px){.vs-tb-tx small{display:none}.vs-tb-go{padding:0 12px;font-size:13.5px}}
+@media (prefers-reduced-motion:no-preference){.vs-tb-go,.vs-tb-av{transition:transform .12s ease}}

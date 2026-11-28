@@ -1,0 +1,32 @@
+/* Vortex Study 41.1 — verifica dell'argomento e rifinitura grafica. Caricato dopo tutorbar.css. */
+
+/* ---- blocco «Verifica l'argomento» nella scheda lezione ---- */
+.vs-actions--study{margin-bottom:4px}
+.vs-verify{margin:22px 0 8px;padding:16px;border-radius:22px;background:var(--vs-surface);box-shadow:inset 0 0 0 1.5px var(--vs-line)}
+.vs-verify[data-verdict="verified"]{box-shadow:inset 0 0 0 2px var(--vs-ok)}
+.vs-verify[data-verdict="reinforce"]{box-shadow:inset 0 0 0 2px var(--vs-warn)}
+.vs-vhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vs-vhead h3{margin:0;font:700 18px/1.25 var(--vs-font);color:var(--vs-text)}
+.vs-vchip{flex:none;padding:5px 12px;border-radius:999px;font:700 12.5px/1 var(--vs-font);color:var(--vs-text);box-shadow:inset 0 0 0 1.5px var(--vs-line)}
+.vs-vchip[data-status="progress"]{color:var(--vs-accent-ink);box-shadow:inset 0 0 0 1.5px var(--vs-accent-ink)}
+.vs-vchip[data-status="verified"]{background:var(--vs-ok);color:var(--vs-on-accent);box-shadow:none}
+.vs-vchip[data-status="reinforce"]{background:var(--vs-warn);color:var(--vs-on-accent);box-shadow:none}
+.vs-vsub{margin:6px 0 12px}
+.vs-vbar{display:flex;gap:6px;margin:0 0 8px}
+.vs-vbar span{flex:1;height:8px;border-radius:99px;background:var(--vs-line)}
+.vs-vbar span.ok{background:var(--vs-ok)}
+.vs-vbar span.weak{background:var(--vs-warn)}
+.vs-vsum{margin:0 0 12px;font:400 13.5px/1.4 var(--vs-font);color:var(--vs-muted)}
+.vs-verify .vs-actions{margin:0}
+.vs-verify .vs-node{background:var(--vs-bg)}
+.vs-verify .vs-node--main{background:linear-gradient(135deg,var(--vs-accent),var(--vs-accent-2))}
+.vs-actions .vs-node--done{box-shadow:inset 0 0 0 2px var(--vs-ok)}
+.vs-actions .vs-node--done i{background:var(--vs-ok);box-shadow:none}
+.vs-actions .vs-node--done i .vs-ic{stroke:var(--vs-on-accent)}
+.vs-actions .vs-node--weak{box-shadow:inset 0 0 0 2px var(--vs-warn)}
+.vs-actions .vs-node--weak small{color:var(--vs-warn);font-weight:700}
+.vs-actions .vs-node--main.vs-node--done{box-shadow:none}
+body.vs-kid .vs-verify{padding:18px}
+body.vs-kid .vs-vhead h3{font-size:21px}
+/* riga consigliata E debole: il sottotitolo eredita il colore del pulsante (l'ambra sul gradiente non si legge) */
+.vs-actions .vs-node--main.vs-node--weak small{color:inherit}

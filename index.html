@@ -1998,13 +1998,7 @@ body.sh .modal-card{border:1px solid rgba(124,92,255,.16);box-shadow:0 28px 80px
 body.sh .modal-header{background:linear-gradient(110deg,rgba(247,247,255,.98),rgba(239,249,255,.96))}
 body.sh .form-control,body.sh input:not([type=radio]):not([type=checkbox]),body.sh textarea,body.sh select{border-color:#dfe3f4;transition:border-color .16s,box-shadow .16s}
 body.sh .form-control:focus,body.sh input:focus,body.sh textarea:focus,body.sh select:focus{outline:none;border-color:#8170f8;box-shadow:0 0 0 4px rgba(124,92,255,.12)}
-body.sh #sh-dock{background:rgba(14,19,48,.92);border:1px solid rgba(150,140,255,.34);box-shadow:0 14px 40px rgba(15,20,55,.32),0 0 28px rgba(124,92,255,.16)}
-body.sh .sh-d{color:#b9c4e8}
-body.sh .sh-d.on{color:#fff;background:linear-gradient(180deg,rgba(124,92,255,.32),rgba(6,182,212,.16))}
-body.sh .sh-d.fab b{background:linear-gradient(135deg,#8065ff,#4d7cff 55%,#08b6d4);box-shadow:0 8px 24px rgba(91,83,255,.5),0 0 0 5px rgba(14,19,48,.95)}
 body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rgba(12,18,52,.3)}
-body.sh .sh-tile{border-color:rgba(124,92,255,.16);background:linear-gradient(145deg,#fff,#f4f7ff)}
-body.sh .sh-tile:hover{border-color:rgba(124,92,255,.5)}
 /* Connessione: indicatore informativo, non sostituisce il test del provider */
 .vs-connection-card{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;margin:0 0 14px;border:1px solid #d9def7;border-radius:17px;background:linear-gradient(120deg,#f7f5ff,#effbff);color:#26315d}
 .vs-connection-card .vs-pulse{width:11px;height:11px;border-radius:50%;margin-top:4px;flex:none;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.13)}
@@ -3224,13 +3218,6 @@ body.sh header.topbar{background:rgba(255,255,255,.78)!important;backdrop-filter
 body.sh header.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--sh-v),var(--sh-c),var(--sh-m));opacity:.85;pointer-events:none}
 body.sh .view-btn{display:inline-flex;align-items:center;gap:6px}
 body.sh .view-btn .sh-ic{width:17px;height:17px}
-#sh-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.sh-top{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;color:var(--sh-ink);font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;transition:transform .12s,box-shadow .12s}
-.sh-top:hover{box-shadow:0 6px 18px rgba(124,92,255,.18);transform:translateY(-1px)}
-.sh-top.pri{background:linear-gradient(135deg,var(--sh-v),#5b8cff 60%,var(--sh-c));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(124,92,255,.35)}
-.sh-help{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:1px solid #c4b5fd;background:#f5f3ff;color:var(--sh-v);cursor:pointer;touch-action:manipulation}
-.sh-help .sh-ic{width:22px;height:22px}
-#sh-dock{display:none}
 /* overlay */
 .sh-ov{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:rgba(10,12,32,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:16px}
 .sh-ov.open{display:flex}
@@ -3242,19 +3229,11 @@ body.sh-lock{overflow:hidden}
 .sh-x{width:40px;height:40px;border-radius:50%;border:0;background:#f1f5f9;color:#475569;display:grid;place-items:center;cursor:pointer}
 .sh-sheet h4{margin:16px 2px 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sh-mut);display:flex;gap:8px;align-items:baseline}
 .sh-sheet h4 span{text-transform:none;letter-spacing:0;font-weight:500;opacity:.8}
-.sh-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.sh-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;border-radius:18px;border:1px solid #e8ecf4;background:linear-gradient(180deg,#fff,#f8faff);cursor:pointer;min-height:112px;touch-action:manipulation;font-family:inherit;transition:transform .12s,box-shadow .12s}
-.sh-tile:active{transform:scale(.97)}
-.sh-tile:hover{box-shadow:0 10px 24px rgba(30,27,75,.12)}
-.sh-tile b{font-size:14.5px;color:var(--sh-ink);margin-top:4px}
-.sh-tile small{font-size:12px;line-height:1.3;color:var(--sh-mut)}
 .sh-chip{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;flex:none;background:linear-gradient(135deg,var(--sh-v),#5b8cff);box-shadow:0 6px 14px rgba(124,92,255,.3)}
 .t-c .sh-chip,.sh-chip.t-c{background:linear-gradient(135deg,#0ea5e9,var(--sh-c));box-shadow:0 6px 14px rgba(6,182,212,.3)}
 .t-m .sh-chip,.sh-chip.t-m{background:linear-gradient(135deg,#059669,#34d399);box-shadow:0 6px 14px rgba(16,185,129,.3)}
 .t-g .sh-chip,.sh-chip.t-g{background:linear-gradient(135deg,#475569,#94a3b8);box-shadow:none}
 .t-k .sh-chip,.sh-chip.t-k{background:linear-gradient(135deg,#f97316,#f472b6);box-shadow:0 6px 14px rgba(249,115,22,.3)}
-.sh-helpbtn{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;padding:14px;border-radius:16px;border:1px dashed #c4b5fd;background:#faf8ff;color:var(--sh-ink);font:inherit;cursor:pointer;min-height:52px}
-.sh-helpbtn .sh-ic{color:var(--sh-v);width:24px;height:24px}
 .sh-steps{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:8px}
 .sh-steps li{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:16px;background:#f8faff;border:1px solid #e8ecf4}
 .sh-steps b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;background:linear-gradient(135deg,var(--sh-v),var(--sh-c))}
@@ -3269,7 +3248,6 @@ body.sh-lock{overflow:hidden}
 .sh-engchip .sh-ic{color:var(--sh-v)}.sh-engchip span{flex:1;min-width:0}
 .sh-link{border:0;background:none;color:var(--sh-v);font:700 13px inherit;font-family:inherit;cursor:pointer;padding:8px}
 .sh-hidden{display:none!important}
-.sh-badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:#ef4444;color:#fff;font:700 10px/17px inherit;font-style:normal;text-align:center;padding:0 4px}
 @keyframes shUp{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
 /* schede e piè di pagina con icone */
 .lesson-tab,.hub-tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -3286,19 +3264,6 @@ body.sh-lock{overflow:hidden}
  body.sh .view-switcher{flex:none}
  body.sh .view-btn span{display:none}
  body.sh .view-btn{width:40px;height:38px;justify-content:center;padding:0}
- #sh-actions{margin-left:0;gap:0}
- #sh-actions .sh-top{display:none}
- .sh-help{width:40px;height:40px}
- #sh-dock{display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr 1fr;align-items:end;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));height:var(--sh-dock);z-index:48;padding:6px 6px 4px;border-radius:26px;background:rgba(255,255,255,.82);backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);border:1px solid rgba(124,92,255,.22);box-shadow:0 14px 40px rgba(30,27,75,.28),0 0 0 1px rgba(255,255,255,.7) inset}
- body.kids-on #sh-dock{display:none}
- .sh-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:100%;border:0;background:none;color:#64748b;font:600 11px/1 inherit;font-family:inherit;border-radius:18px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:color .15s,background .15s}
- .sh-d .sh-ic{width:24px;height:24px}
- .sh-d.on{color:var(--sh-v);background:linear-gradient(180deg,rgba(124,92,255,.14),rgba(6,182,212,.08))}
- .sh-d:active{transform:scale(.94)}
- .sh-d.fab b{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;margin-top:-26px;background:linear-gradient(135deg,var(--sh-v),#5b8cff 55%,var(--sh-c));box-shadow:0 10px 24px rgba(124,92,255,.5),0 0 0 5px rgba(255,255,255,.9)}
- .sh-d.fab{color:var(--sh-v)}
- .sh-d.fab .sh-ic{width:27px;height:27px}
- .sh-d.fab span{margin-top:-1px}
  /* elementi sopra il dock */
  body.sh .bottom-controls{bottom:calc(var(--dock-h) + 8px)!important;left:10px!important;right:10px!important}
  body.sh #node-toolbar{bottom:calc(var(--dock-h) + 66px)!important}
@@ -3320,17 +3285,12 @@ body.sh-lock{overflow:hidden}
  .sh-ov{padding:0;align-items:flex-end}
  .sh-sheet{max-width:100%;border-radius:26px 26px 0 0;max-height:90dvh;padding:8px 14px calc(20px + env(safe-area-inset-bottom))}
  .sh-grab{display:block}
- .sh-grid{grid-template-columns:repeat(2,1fr)}
- .sh-tile{min-height:104px}
 }
 @media (max-width:380px){.sh-grid{grid-template-columns:1fr 1fr}.sh-tile small{font-size:11.5px}}
 @media (min-width:761px){.sh-ov{align-items:flex-start;padding-top:72px;justify-content:flex-end}.sh-sheet{max-width:560px}.sh-grid{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){.sh-sheet{animation:none}}
 body.sh .map-title-input,body.sh #map-title{color:var(--sh-ink)!important;-webkit-text-fill-color:var(--sh-ink)}
-.sh-grid>.sh-tile:last-child:nth-child(odd){grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;gap:12px}
-.sh-grid>.sh-tile:last-child:nth-child(odd) b{margin-top:0}
 @media (max-width:760px){
- #sh-dock{background:rgba(255,255,255,.94)}
  .lesson-footer{display:flex!important;flex-wrap:wrap!important;gap:8px}
  .lesson-footer .btn:not(.btn-primary){flex:1 1 calc(25% - 8px);min-width:72px}
  .lesson-footer .btn.btn-primary{flex:1 1 100%}
@@ -3374,6 +3334,7 @@ body.kids-on .vs-ver{display:none}
 
 </style>
 <script src="vs/modules/math-lab.js"></script>
+<script src="vs/modules/legacy-shell.js"></script>
 <!--AM-V11-END-->
 
 <script id="vortex-connection-diagnostics">
@@ -3419,6 +3380,8 @@ body.kids-on .vs-ver{display:none}
 <script src="vs/tutor.js"></script>
 <script src="vs/caps.js"></script>
 <link rel="stylesheet" href="vs/orbita-ext.css">
+<link rel="stylesheet" href="vs/tutorbar.css">
+<link rel="stylesheet" href="vs/polish.css">
 <script src="vs/shell.js"></script>
 <script src="vs/syncui.js"></script>
 <script src="vs/reorg.js"></script>
