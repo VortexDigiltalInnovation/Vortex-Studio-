@@ -213,6 +213,19 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.8 — MENU «TUTTO» RAZIONALIZZATO
+  Raggruppato per scopo, ogni voce con una riga che spiega cosa fa. Eliminati i doppioni:
+  - «Home: continua da dove eri»: c'e' gia' Home nella barra in basso.
+  - «Vista Elenco»: e' lo switch Mappa/Elenco che hai gia' in Studio e nella lezione.
+  - Scansiona / Lezioni / Ripasso (adulti): gia' nella barra in basso. Per i bambini restano, sotto «Le mie lezioni», perche' la loro barra non li ha.
+  - «Tutor» (bambini) e «Tutor della mappa (narratore)» (adulti) si confondevano col Tutor in basso: ora «Narratore della mappa».
+  - «Verifica e flashcard» era in realta' la modalita' che nasconde i riquadri della mappa: ora «Mappa a memoria».
+  Gruppi: Crea · Studia · Dati e profilo · Impostazioni (adulti); Crea · Studia · Le mie lezioni · Aiuto (bambini).
+  Per i bambini sono nascosti «Modalità Bambini» (c'e' gia' il lucchetto «Area adulti» nella loro barra) e «Mappa con l'AI» (richiede il motore AI, che si configura solo da adulti). Restano per gli adulti.
+  «Sincronizza dispositivi» ora si chiama «Profilo e sincronizzazione»; «Esporta, backup e mappe salvate» → «Esporta e mappe salvate».
+  Nessuna funzione e' stata rimossa: tutto resta raggiungibile (Elenco dallo switch di Studio, Home dalla barra).
+  Versione mostrata: v41.8. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.7 — PROFILO CON NOME E PASSWORD SU OGNI DISPOSITIVO
   - Tutto -> Sincronizza dispositivi: ora c'e' «Accedi» / «Crea profilo». Su ogni dispositivo scrivi lo stesso nome profilo e la stessa password: lezioni, carte, mappe, progressi e Tutor si ritrovano. Niente codice da copiare.
   - Nome e password generano (PBKDF2, 310.000 giri) l'identificativo sul server e la chiave di cifratura. La password non viene inviata ne' salvata: sul server c'e' solo testo cifrato.

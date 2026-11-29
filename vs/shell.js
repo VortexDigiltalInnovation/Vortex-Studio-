@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.7';
+  window.AlgorShell.version = '41.8';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -29,11 +29,12 @@
     chip: '<rect class="fl" x="6.500" y="6.500" width="11" height="11" rx="2.500"/><rect x="6.500" y="6.500" width="11" height="11" rx="2.500"/><path d="M9.500 2.500v4M14.500 2.500v4M9.500 17.500v4M14.500 17.500v4M2.500 9.500h4M2.500 14.500h4M17.500 9.500h4M17.500 14.500h4"/>',
     smile: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8.500 14c1 1.600 2.300 2.400 3.500 2.400s2.500-.8 3.500-2.400M9 9.500h.01M15 9.500h.01"/>',
     kids: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8.500 14c1 1.600 2.300 2.400 3.500 2.400s2.500-.8 3.500-2.400M9 9.500h.01M15 9.500h.01"/>',
+    user: '<circle class="fl" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.600-6 8-6s8 2 8 6"/>',
     help: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 015 .9c0 1.700-2.500 2.200-2.500 3.700M12 17.300h.01"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
@@ -113,29 +114,54 @@
 
   /* ---------- Tutto ---------- */
   function hasBackup() { try { return !!localStorage.getItem('vs_backup_pre14'); } catch (e) { return false; } }
-  var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso
-  var GROUPS = [
-    ['Nuova / Scanner', ['open-ai']],
-    ['Studio & Laboratori', ['open-mathlab', 'view-outline', 'toggle-tutor']],
-    ['Ripasso & Verifiche', ['open-hand', 'flashcard']],
-    ['Dati e impostazioni', ['open-export', 'aiengine', 'install-pwa', 'kids', 'help']]
+  var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
+  // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
+  // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
+  // [id, etichetta, descrizione, per chi: 'a' adulti, 'k' bambini, 'ak' entrambi]
+  var MENU = [
+    ['Crea', [
+      ['open-ai', 'Mappa con l’AI', 'Scrivi un argomento e ottieni una mappa pronta', 'a'],
+      ['open-hand', 'Compito a mano', 'Riassunto o mappa scritti a mano: il Tutor li valuta', 'ak']]],
+    ['Studia', [
+      ['toggle-tutor', 'Narratore della mappa', 'Il professore legge e spiega la mappa a voce', 'ak'],
+      ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordarli e li scopri toccando', 'ak'],
+      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'ak']]],
+    ['Le mie lezioni', [
+      ['open-scan', 'Scansiona compito', 'Fotografa la pagina e creo la lezione', 'k'],
+      ['open-lib', 'Tutte le lezioni', 'Elenco, diario e lezioni salvate', 'k'],
+      ['open-hub', 'Progressi e diario', 'Risultati, Pomodoro e diario di studio', 'k']]],
+    ['Dati e profilo', [
+      ['vs-sync', 'Profilo e sincronizzazione', 'Ritrova tutto su ogni dispositivo con nome e password', 'a'],
+      ['open-export', 'Esporta e mappe salvate', 'Le mie mappe, stampa, backup, importa ed esporta', 'a'],
+      ['vs-backup', 'Backup di sicurezza', 'Scarica la copia dei dati prima dell’aggiornamento', 'a']]],
+    ['Impostazioni', [
+      ['aiengine', 'Motore AI', 'Chiave e server per Tutor e mappe con l’AI', 'a'],
+      ['kids', 'Modalità Bambini', 'Profilo bambino: nome, stelle e codice genitori', 'a'],   // per i bambini c\u2019è già il lucchetto «Area adulti» nella barra
+      ['help', 'Aiuto', 'Come si usa l’app, passo dopo passo', 'a']]],
+    ['Aiuto', [['help', 'Come si usa l’app', 'Una guida breve, passo dopo passo', 'k']]]
   ];
   function renderAll() {
     var el = $('#vs-all'); if (!el) return;
-    var lvl = level(), seen = {}, groups = '', rest = '';
-    function tile(c) { var lab = c.id === 'toggle-tutor' && lvl === 'adult' ? 'Tutor della mappa (narratore)' : c.label; return '<button type="button" class="vs-panel vs-cap" data-cap="' + esc(c.id) + '">' + ic(CAPICON[c.id] || 'grid') + '<span>' + esc(lab) + '</span></button>'; }
+    var lvl = level(), who = lvl === 'kid' ? 'k' : 'a', groups = '', shown = {};
     var visible = CAPS.filter(function (c) { return !c.internal && !(c.adultOnly && lvl === 'kid'); });
-    GROUPS.forEach(function (g) {
+    function tile(id, lab, hint) { return '<button type="button" class="vs-panel vs-cap" data-cap="' + esc(id) + '">' + ic(CAPICON[id] || 'grid') + '<span class="vs-cap-t"><b>' + esc(lab) + '</b><small>' + esc(hint) + '</small></span></button>'; }
+    MENU.forEach(function (g) {
       var h = '';
-      g[1].forEach(function (id) { var c = visible.filter(function (x) { return x.id === id; })[0]; if (c) { seen[id] = 1; h += tile(c); } });   // (nei Bambini 'toggle-tutor' e 'view-outline' non sono visibili: nessun effetto)
-      if (g[0] === 'Dati e impostazioni' && lvl === 'adult' && window.VSSync) h += '<button type="button" class="vs-panel vs-cap" data-cap="vs-sync">' + ic('save') + '<span>Sincronizza dispositivi</span></button>';
-      if (g[0] === 'Dati e impostazioni' && lvl === 'adult' && hasBackup()) h += '<button type="button" class="vs-panel vs-cap" data-cap="vs-backup">' + ic('save') + '<span>Scarica backup di sicurezza</span></button>';
+      g[1].forEach(function (m) {
+        if (m[3].indexOf(who) < 0) return;
+        if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
+        else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
+        else if (!visible.some(function (x) { return x.id === m[0]; })) return;
+        shown[m[0]] = 1; h += tile(m[0], m[1], m[2]);
+      });
       if (h) groups += '<h3 class="vs-h3">' + g[0] + '</h3><div class="vs-caps">' + h + '</div>';
     });
-    visible.forEach(function (c) { if (seen[c.id]) return; if (DOCK_DUP[c.id] && lvl === 'adult') return; /* già nella barra in basso */ rest += tile(c); });
+    // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque, sotto «Altro» (come prima)
+    var rest = '';
+    var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });   // voci decise (anche «solo adulti»): non vanno in «Altro»
+    visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<h3 class="vs-h3">Altro</h3><div class="vs-caps">' + rest + '</div>';
-    var homeTile = lvl === 'adult' ? '<div class="vs-caps"><button type="button" class="vs-panel vs-cap" data-cap="vs-home">' + ic('home') + '<span>Home: continua da dove eri</span></button></div>' : '';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Tutto</h2>' + homeTile + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Tutto</h2>' + groups + '</div>';
   }
   function showAll() { renderAll(); document.body.classList.add('vs-all-on'); current = 'all'; markNav(); }
   function hideAll() { document.body.classList.remove('vs-all-on'); }

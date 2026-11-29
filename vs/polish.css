@@ -114,3 +114,11 @@ body.vs-tutor-on #vs-tutorbar{display:none!important}   /* nel percorso guidato 
 #scan-cam .sc-bar .sc-ok{background:#16a34a}
 #scan-cam .sc-shot{width:76px;height:76px;min-width:76px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 0 0 5px rgba(255,255,255,.4)}
 #scan-cam .sc-n{position:absolute;top:calc(12px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font:600 15px system-ui,sans-serif;text-shadow:0 1px 4px #000}
+
+/* ---- 41.8 menu «Tutto»: voce + descrizione ---- */
+.vs-cap .vs-cap-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.vs-cap .vs-cap-t b{font:700 15px var(--vs-font,system-ui)}
+.vs-cap .vs-cap-t small{font:500 12.5px/1.3 var(--vs-font,system-ui);color:var(--vs-muted,#5b6490);overflow-wrap:anywhere}
+#vs-all .vs-caps{grid-template-columns:1fr}
+@media (min-width:700px){#vs-all .vs-caps{grid-template-columns:1fr 1fr}}
+#vs-all .vs-cap{min-height:68px}
