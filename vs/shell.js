@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.11';
+  window.AlgorShell.version = '41.12';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -794,7 +794,7 @@
   }
   // Sposta il contenitore verso l'alto finché l'avviso non tocca nessun [data-vs-protect] visibile.
   function placeToast(box, t) {
-    var lift = 12, i, hit;
+    var dk = parseInt(document.body.style.getPropertyValue('--dock-h'), 10) || 0, lift = Math.max(12, dk + 10), i, hit;   // 41.12: sempre sopra il pannello in basso
     for (i = 0; i < 6; i++) {
       box.style.setProperty('bottom', lift + 'px', 'important'); // v13 forza il bottom con !important (body.sh)
       var a = t.getBoundingClientRect(); hit = 0;

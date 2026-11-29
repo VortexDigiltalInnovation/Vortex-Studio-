@@ -155,3 +155,33 @@ body.vs-kid .vs-tb-go{background:linear-gradient(135deg,#fbbf24,#fb923c);color:#
 
 /* ---- 41.11 gesti Android: nell'app installata le X sono nascoste (si chiude col gesto indietro) ---- */
 body.vs-nox [data-close],body.vs-nox .tutor-close-btn,body.vs-nox .vs-ai-close,body.vs-nox .lh-close,body.vs-nox .hub-close{display:none!important}
+
+/* ===== 41.12 — Studio: elenco visibile, controlli sopra il pannello, barra «Mappa | Elenco | Le mie mappe», icone più curate ===== */
+body.vs-outline-on #canvas-container{display:none!important}               /* l'elenco non finisce più sotto la mappa */
+body.vs-outline-on #outline-view.active{z-index:3}
+body.sh .view-switcher{display:none!important}                              /* sostituito dalla barra con le parole scritte */
+body.sh .bottom-controls{bottom:calc(var(--dock-h) + 10px)!important}
+body.sh #node-toolbar{bottom:calc(var(--dock-h) + 72px)!important}
+#vs-mapbar{position:fixed;z-index:40;left:10px;right:10px;top:68px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#vs-mapbar[hidden]{display:none}
+#vs-mapbar>*{pointer-events:auto}
+#vs-mapbar .mb-seg{display:flex;gap:2px;padding:3px;border-radius:16px;background:rgba(255,255,255,.92);box-shadow:0 6px 18px rgba(31,41,95,.22);backdrop-filter:blur(14px)}
+#vs-mapbar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:0;border-radius:13px;background:transparent;color:#4b5580;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+#vs-mapbar button svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:currentColor;fill-opacity:.14;flex:none}
+#vs-mapbar button.on{background:linear-gradient(135deg,#6d5cff,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(79,70,229,.4)}
+#vs-mapbar button.on svg{fill-opacity:.3}
+#vs-mapbar .mb-lib{margin-left:auto;background:rgba(255,255,255,.92);box-shadow:0 6px 18px rgba(31,41,95,.22);color:#3b2fb8;backdrop-filter:blur(14px)}
+#vs-mapbar .mb-n{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#6d5cff;color:#fff;font:800 12px/20px inherit;font-family:inherit;text-align:center}
+@media (max-width:370px){#vs-mapbar button{padding:0 9px;font-size:13px}}
+body.vs-mapbar-on #map-title-hint{display:none}
+#modal-maps .maps-library{max-height:52vh}
+#modal-maps{z-index:130}
+/* icone: forma piena leggera (duotone) sulle figure chiuse, tratto più morbido */
+.vs-ic{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vs-ic rect,.vs-ic circle,.vs-ic ellipse,.vs-ic path[d$="z"],.vs-ic path[d$="Z"]{fill:currentColor;fill-opacity:.13}
+#vs-nav .vs-ic{width:26px;height:26px}
+#vs-nav [aria-current="page"] .vs-ic rect,#vs-nav [aria-current="page"] .vs-ic circle,#vs-nav [aria-current="page"] .vs-ic path[d$="z"],#vs-nav [aria-current="page"] .vs-ic path[d$="Z"]{fill-opacity:.26}
+body.vs-mapbar-on #outline-view{padding-top:84px}
+#modal-maps .map-lib-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+#modal-maps .map-lib-info{grid-column:1/-1;flex:none}
+#modal-maps .map-lib-row .btn{width:100%;justify-content:center}

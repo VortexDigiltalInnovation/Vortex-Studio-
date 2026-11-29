@@ -142,15 +142,16 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
     }
     function deleteSavedMap(id) { libWrite(libRead().filter(m => m.id !== id)); renderLibrary(); }
     function renderLibrary() {
-      const box = document.getElementById('maps-library'); if (!box) return;
+      const boxes = document.querySelectorAll('.maps-library'); if (!boxes.length) return;
       const a = libRead();
-      if (!a.length) { box.innerHTML = '<p class="hint-text" style="margin:0;">Nessuna mappa salvata ancora. Le mappe si salvano da sole mentre le modifichi.</p>'; return; }
-      box.innerHTML = a.map(m => {
+      const html = !a.length ? '<p class="hint-text" style="margin:0;">Nessuna mappa salvata ancora. Le mappe si salvano da sole mentre le modifichi.</p>' : a.map(m => {
         const d = new Date(m.at || 0), when = isNaN(d) ? '' : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
         const cur = m.id === state.mapId;
         return `<div class="map-lib-row${cur ? ' current' : ''}" data-id="${escHtml(m.id)}"><div class="map-lib-info"><b>${escHtml(m.title)}</b><small>${m.nodes.length} riquadri · ${escHtml(when)}${cur ? ' · aperta ora' : ''}</small></div>` +
           `<button type="button" class="btn" data-maplib="open">Apri</button><button type="button" class="btn" data-maplib="print" aria-label="Stampa ${escHtml(m.title)}">Stampa</button><button type="button" class="btn" data-maplib="del" aria-label="Elimina ${escHtml(m.title)}">Elimina</button></div>`;
       }).join('');
+      boxes.forEach(b => { b.innerHTML = html; });
+      try { document.dispatchEvent(new CustomEvent('vs-maps-changed', { detail: { n: a.length } })); } catch (e) { }
     }
     const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1175,6 +1176,7 @@ ${text}`;
 
         const isOutline = state.view === 'outline';
         document.getElementById('outline-view').classList.toggle('active', isOutline);
+        document.body.classList.toggle('vs-outline-on', isOutline);   // 41.12: l'elenco sta SOPRA la mappa (prima la mappa fissa lo copriva)
         document.getElementById('canvas-controls').style.display = isOutline ? 'none' : 'flex';
         updateNodeToolbar();
         if (isOutline) renderOutline();
@@ -1329,19 +1331,19 @@ ${text}`;
 
     // 41.5: Le mie mappe (apri / stampa / elimina), «Salva ora» e «Stampa mappa»
     (function setupMapLibrary() {
-      const box = document.getElementById('maps-library');
-      if (box) box.addEventListener('click', (e) => {
+      const closeMapModals = () => { ['modal-export', 'modal-maps'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.remove('open'); }); };
+      document.querySelectorAll('.maps-library').forEach(box => box.addEventListener('click', (e) => {
         const b = e.target.closest('[data-maplib]'); if (!b) return;
         const row = b.closest('.map-lib-row'), id = row && row.dataset.id, act = b.dataset.maplib;
-        if (act === 'open') { if (openSavedMap(id)) { document.getElementById('modal-export').classList.remove('open'); showToast('Mappa aperta'); } }
-        else if (act === 'print') { const m = libRead().find(x => x.id === id); if (m) { document.getElementById('modal-export').classList.remove('open'); printMap({ title: m.title, nodes: m.nodes, layoutMode: m.layoutMode }); } }
+        if (act === 'open') { if (openSavedMap(id)) { closeMapModals(); showToast('Mappa aperta'); } }
+        else if (act === 'print') { const m = libRead().find(x => x.id === id); if (m) { closeMapModals(); printMap({ title: m.title, nodes: m.nodes, layoutMode: m.layoutMode }); } }
         else if (act === 'del') { const m = libRead().find(x => x.id === id); if (m && window.confirm('Eliminare la mappa «' + m.title + '»?')) deleteSavedMap(id); }
-      });
+      }));
       const sv = document.getElementById('btn-save-map'); if (sv) sv.addEventListener('click', () => { saveToLibrary(true); showToast('Mappa salvata in «Le mie mappe»'); });
       const pr = document.getElementById('btn-print-map'); if (pr) pr.addEventListener('click', () => { document.getElementById('modal-export').classList.remove('open'); printMap(state); });
       const pr2 = document.getElementById('btn-print-map-quick'); if (pr2) pr2.addEventListener('click', () => printMap(state));
-      const mo = document.getElementById('modal-export');
-      if (mo) new MutationObserver(() => { if (mo.classList.contains('open')) renderLibrary(); }).observe(mo, { attributes: true, attributeFilter: ['class'] });
+      ['modal-export', 'modal-maps'].forEach(id => { const mo = document.getElementById(id);
+        if (mo) new MutationObserver(() => { if (mo.classList.contains('open')) renderLibrary(); }).observe(mo, { attributes: true, attributeFilter: ['class'] }); });
       renderLibrary();
     })();
 

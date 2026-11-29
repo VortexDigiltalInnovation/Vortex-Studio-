@@ -378,3 +378,11 @@ NUOVO FILE: vs/gestures.js  (sostituisci TUTTI i file)
 - Le X di chiusura sono nascoste nell'app installata su Android. Si cambia da Tutto → Impostazioni → «Pulsanti X di chiusura».
 - Su iPhone installato: swipe dal bordo = indietro (fallback interno).
 - Non verificato su dispositivo reale: simulato con la cronologia del browser.
+
+== 41.12 — Studio: elenco, mappe, sovrapposizioni, icone ==
+NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
+- CORRETTO: i controlli della mappa (disposizione, stampa, centra, zoom) finivano sotto il pannello del Tutor. Ora l'altezza del pannello viene misurata e tutto sta sopra. Vale anche per gli avvisi.
+- CORRETTO: «Elenco» non si vedeva (la mappa lo copriva). Ora funziona.
+- NUOVO: in Studio c'è una barra con le parole scritte: Mappa | Elenco | Mappe. «Mappe» apre le tue mappe salvate (Apri, Stampa, Elimina, + Nuova mappa, Salva questa). Prima erano nascoste in Tutto → Esporta.
+- Le due icone senza nome in alto sono state tolte (sostituite dalla barra).
+- Icone con forma piena leggera e tratto più morbido; barra in basso con icone più grandi.

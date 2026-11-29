@@ -2289,6 +2289,25 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
     </div>
   </div>
 
+  <!-- 41.12: Le mie mappe (scelta rapida dallo Studio) -->
+  <div class="modal-backdrop" id="modal-maps">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Le mie mappe</h2>
+        <button class="btn btn-icon" data-close="modal-maps" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <div id="maps-library-2" class="maps-library"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button class="btn btn-primary" type="button" id="mm-new">+ Nuova mappa</button>
+          <button class="btn" type="button" id="mm-save">Salva questa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modale Esporta / Backup / PWA -->
   <div class="modal-backdrop" id="modal-export">
     <div class="modal-card">
@@ -3401,6 +3420,7 @@ body.kids-on .vs-ver{display:none}
 <link rel="stylesheet" href="vs/polish.css">
 <script src="vs/shell.js"></script>
 <script src="vs/gestures.js"></script>
+<script src="vs/studio.js"></script>
 <script src="vs/syncui.js"></script>
 <script src="vs/reorg.js"></script>
 <script src="vs/icons.js"></script>

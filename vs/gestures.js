@@ -17,6 +17,7 @@
     try {
       var box = document.getElementById('toast-container'); if (!box) return;
       var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('data-vs-toast', ''); t.setAttribute('role', 'status'); t.textContent = m;
+      var dk = parseInt(document.body.style.getPropertyValue('--dock-h'), 10) || 0; box.style.setProperty('bottom', Math.max(12, dk + 10) + 'px', 'important');
       box.appendChild(t); setTimeout(function () { t.style.transition = 'opacity .25s'; t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 260); }, 2200);
     } catch (e) { }
   }
