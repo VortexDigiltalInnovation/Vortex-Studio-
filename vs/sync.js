@@ -293,7 +293,7 @@
     return { url: String(o.u).replace(/\/+$/, ''), token: o.t, code: o.c };
   }
   function enable(cfg) {   // salva la configurazione e fa subito la prima sincronizzazione; la ricarica avviene da sola se arrivano dati
-    saveCfg({ url: cfg.url, token: cfg.token, code: cfg.code, base: {}, lt: {}, linked: false });
+    saveCfg({ url: cfg.url, token: cfg.token, code: cfg.code, profile: cfg.profile || '', base: {}, lt: {}, linked: false });
     hook(); setState('idle');
     return deriveId(cfg.code).then(function () { return syncNow('link'); }).then(function () {
       var c = loadCfg();
@@ -308,12 +308,43 @@
     if (!cfg.token) return Promise.reject(new Error('Manca il token'));
     return enable(cfg).then(function () { return makeLink(cfg); }); }
   function connect(linkText) { var cfg; try { cfg = parseLink(linkText); } catch (e) { return Promise.reject(e); } return enable(cfg); }
+  // 41.6: PROFILO con nome + password. Dal nome e dalla password si derivano (PBKDF2, 310.000 giri) sia l'identificativo sul server sia la chiave di cifratura:
+  // su ogni dispositivo basta riscrivere gli stessi nome e password. Niente codice da copiare. La password non viene mai inviata né salvata.
+  function profileCode(name, password) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 310000, salt: enc.encode('vortex-study-profile|' + String(name).trim().toLowerCase()) }, k, 256);
+    }).then(function (b) { return hex(new Uint8Array(b)).toUpperCase(); });
+  }
+  function profileCheck(name, password, url, token, mode, password2) {
+    name = String(name || '').trim(); url = String(url || '').trim().replace(/\/+$/, ''); token = String(token || '').trim();
+    if (name.length < 3) return 'Il nome del profilo deve avere almeno 3 caratteri';
+    if (String(password || '').length < 8) return 'La password deve avere almeno 8 caratteri (meglio una frase)';
+    if (mode === 'create' && password !== password2) return 'Le due password non coincidono';
+    if (!okUrl(url)) return 'L\'indirizzo del server deve iniziare con https://';
+    if (!token) return 'Manca il token del server';
+    return '';
+  }
+  function signIn(mode, name, password, url, token, password2) {
+    var err = profileCheck(name, password, url, token, mode, password2); if (err) return Promise.reject(new Error(err));
+    url = String(url).trim().replace(/\/+$/, ''); token = String(token).trim(); name = String(name).trim();
+    return profileCode(name, password).then(function (code) {
+      var cfg = { url: url, token: token, code: code, profile: name };
+      return deriveId(code).then(function (id) { return http(cfg, id, 'GET'); }).then(function (r) {
+        if (r.status === 401 || r.status === 403) throw new Error('Il server ha rifiutato il token: controlla indirizzo e token');
+        if (r.status !== 200 && r.status !== 404) throw new Error(errText(r));
+        if (mode === 'create' && r.status === 200) throw new Error('Questo profilo esiste già: usa «Accedi» (o scegli un altro nome)');
+        if (mode === 'login' && r.status === 404) throw new Error('Profilo non trovato: nome o password sbagliati, oppure non è ancora stato creato');
+        return enable(cfg);
+      });
+    });
+  }
   function disconnect() { clearTimeout(timer); lsDel(CFG); lsDel(PENDING); state.status = 'off'; emit(); }
-  function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, link: makeLink(c) } : null; }
+  function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, profile: c.profile || '', link: c.profile ? '' : makeLink(c) } : null; }
 
   var api = {
-    version: '18.8', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
-    config: current, createNew: createNew, connect: connect, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
+    version: '41.6', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
+    config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
     onChange: function (f) { listeners.push(f); },
     hasBackup: function () { return !!ls(PRESYNC); }, hasPending: function () { return !!ls(PENDING); },
     reload: function () { try { sessionStorage.removeItem('vs_sync_rl'); } catch (e) { /* ok */ } reloadNow(); },

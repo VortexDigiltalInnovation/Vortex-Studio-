@@ -43,7 +43,12 @@ PREPARAZIONE DEL WORKER (una volta sola)
 
   Verifica: apri  <indirizzo-worker>/health  nel browser: deve rispondere {"ok":true,...}
 
-COLLEGARE I DISPOSITIVI
+COLLEGARE I DISPOSITIVI — con nome profilo e password (da v41.7)
+  Tutto -> Sincronizza dispositivi -> «Crea profilo» sul primo dispositivo (nome, password due volte, indirizzo Worker e token una sola volta).
+  Sugli altri: «Accedi» con lo stesso nome e la stessa password. Se compili vs/sync-config.js con indirizzo e token, sugli altri bastano nome e password.
+  Nessun recupero password. Il metodo con codice qui sotto resta disponibile (sezione «avanzato»).
+
+COLLEGARE I DISPOSITIVI — con codice (metodo precedente)
   Primo dispositivo: Tutto -> Sincronizza dispositivi -> inserisci indirizzo del Worker e token -> "Attiva e crea il codice".
                      Poi "Copia il codice".
   Altri dispositivi: Tutto -> Sincronizza dispositivi -> incolla il codice (inizia con VS1.) -> "Collega questo dispositivo".
