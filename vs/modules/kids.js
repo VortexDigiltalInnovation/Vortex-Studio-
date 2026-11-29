@@ -1055,7 +1055,7 @@
         $('pp-name').onchange = e => { K.name = e.target.value.trim(); save(); renderTop(); };
         $('pp-buddy').onchange = e => { K.buddy = e.target.value; save(); renderTop(); };
         $('pp-newpin').onchange = e => { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { K.pin = v; save(); toast('Codice aggiornato'); e.target.value = ''; } else toast('Il codice deve avere 4 cifre'); };
-        $('pp-full').onclick = () => setKids(false);
+        $('pp-full').onclick = () => setKids(false, true);
         $('pp-ai').onclick = () => window.AlgorAI && window.AlgorAI.open();
         $('pp-lib').onclick = () => window.AlgorLib && window.AlgorLib.open();
         $('pp-reset').onclick = () => { if (confirm('Azzerare le stelle da spendere? Il compagno resta al suo livello.')) { K.stars = 0; save(); renderTop(); } };
@@ -1077,12 +1077,13 @@
       // ---------------------------------------------------------------
       // Ingresso / uscita e collegamenti con il resto dell'app
       // ---------------------------------------------------------------
-      function setKids(on) {
+      function setKids(on, announce) {
         K.enabled = on; save();
         document.body.classList.toggle('kids-on', on);
         hush();
         if (on) { applySettings(); go('home'); }
-        else { parentOk = false; toast('Versione completa. Per tornare alla Modalità Bambini tocca «Bambini» in alto nella Home'); }
+        // 41.9: il messaggio compariva a OGNI avvio dell'app da adulti e copriva la barra in basso: solo quando l'adulto sceglie «Versione completa» dall'Area genitori (non all'avvio)
+        else { parentOk = false; if (announce) toast('Versione completa. Per tornare alla Modalità Bambini tocca «Bambini» in alto nella Home'); }
       }
       // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti
       window.addEventListener('am:lesson-open', e => {

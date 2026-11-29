@@ -213,6 +213,13 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.9 — BARRA INFERIORE
+  - Corretto: a ogni avvio da adulti compariva il messaggio «Versione completa. Per tornare alla Modalita' Bambini…» e copriva la barra. Ora appare solo quando scegli «Versione completa» dall'Area genitori.
+  - Nuova grafica: Tutor e navigazione formano un'unica «dock» con angoli arrotondati e ombra morbida; voce attiva con pastiglia del suo colore e puntino (prima riquadro grigio);
+    pulsante del Tutor con sfumatura (azzurro per gli adulti, arancio per i bambini); sui telefoni molto stretti (320 px) le etichette non si toccano piu'.
+  - Su tablet/computer (da 768 px) resta la colonna a sinistra, con la stessa pastiglia colorata.
+  - Versione mostrata: v41.9. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.8 — MENU «TUTTO» RAZIONALIZZATO
   Raggruppato per scopo, ogni voce con una riga che spiega cosa fa. Eliminati i doppioni:
   - «Home: continua da dove eri»: c'e' gia' Home nella barra in basso.
