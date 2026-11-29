@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.9';
+  window.AlgorShell.version = '41.10';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -93,13 +93,12 @@
     }
     // v18.8: la Home mostra solo ciò che non è già nella barra in basso (Scansiona, Lezioni, Tutor).
     // v41.0: se il «prossimo passo» qui sopra è già «ripassa N carte» con lo stesso numero, la scheda delle carte non si ripete
-    var dupDue = false; try { var nx0 = cur && window.VSCore.next(cur.id); dupDue = !!(nx0 && nx0.act === 'cards' && window.VSCore.parts(cur.id).dueCount === due); } catch (e) { }
-    if (due > 0 && !dupDue) html += '<button type="button" class="vs-panel vs-tile vs-wide" data-act="due"><span class="vs-row"><span class="vs-n" data-due>' + due + '</span><span class="vs-grow"><b>' + (due === 1 ? 'carta da ripassare' : 'carte da ripassare') + '</b><span class="vs-mu" style="display:block">Ripassarle oggi è il momento giusto.</span></span></span></button>';
+    // 41.10: la scheda «N carte da ripassare» non c'è più: lo dicono già il pulsante del Tutor in basso e il numero sulla voce Ripasso
     var others = lessons.filter(function (L) { return !cur || L.id !== cur.id; });
     if (others.length) {
-      html += '<section class="vs-panel"><div class="vs-row" style="margin-bottom:6px"><b class="vs-grow">Altre lezioni</b><button type="button" class="vs-link" data-act="lib">Vedi tutte (' + lessons.length + ')</button></div>';
+      html += '<section class="vs-panel"><p class="vs-mu" style="margin:0 0 2px;font-weight:700">Altre lezioni</p>';
       others.slice(0, 3).forEach(function (L) {
-        html += '<div class="vs-item vs-item--row" data-lesson-row="' + esc(L.id) + '"><button type="button" class="vs-item vs-item--open" data-act="lesson" data-id="' + esc(L.id) + '"><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span>' + ic('book') + '</button><button type="button" class="vs-del" data-del-lesson="' + esc(L.id) + '" title="Elimina lezione" aria-label="Elimina la lezione ' + esc(L.topic) + '">🗑</button></div>';
+        html += '<button type="button" class="vs-item vs-item--open" data-act="lesson" data-id="' + esc(L.id) + '" data-lesson-row="' + esc(L.id) + '"><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span></button>';
       });
       html += '</section>';
     }
@@ -201,6 +200,10 @@
   }
   function markNav() {
     var nav = $('#vs-nav'); if (!nav) return;
+    try {   // 41.10: numero delle carte da ripassare sulla voce Ripasso (al posto della scheda doppia in Home)
+      var st = nav.querySelector('[data-dest="study"]'), n = dueCount();
+      if (st) { var bd = st.querySelector('.vs-badge'); if (n > 0) { if (!bd) { bd = document.createElement('span'); bd.className = 'vs-badge'; st.appendChild(bd); } bd.textContent = n > 99 ? '99+' : String(n); bd.setAttribute('aria-label', n + ' carte da ripassare'); } else if (bd) bd.remove(); }
+    } catch (e) { }
     var map = { 'open-lib': 'lessons', 'open-hub': 'study', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'studio' };
     var on = current === 'all' ? 'all' : current === 'home' ? 'home' : (map[current] || '');
     Array.prototype.forEach.call(nav.querySelectorAll('[data-dest]'), function (b) {

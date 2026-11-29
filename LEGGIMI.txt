@@ -213,6 +213,13 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.10 — HOME E BARRA SENZA DOPPIONI
+  - Corretto: il pulsante Home era piu' in alto delle altre voci. Ora tutte le icone sono sulla stessa linea e della stessa misura.
+  - Home: tolta la scheda «203 carte da ripassare» (lo dicevano gia' il pulsante del Tutor in basso e la voce Ripasso): il numero ora sta come pallino rosso sulla voce Ripasso («99+» oltre 99).
+  - Home, «Altre lezioni»: tolti «Vedi tutte» (c'e' la voce Lezioni), l'icona del libro e il cestino su ogni riga (si elimina da Lezioni). Righe semplici, tutta la riga apre la lezione.
+  - Il pulsante del Tutor e piu' compatto e «Chiedi al Tutor» non va piu' a capo.
+  Versione mostrata: v41.10. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.9 — BARRA INFERIORE
   - Corretto: a ogni avvio da adulti compariva il messaggio «Versione completa. Per tornare alla Modalita' Bambini…» e copriva la barra. Ora appare solo quando scegli «Versione completa» dall'Area genitori.
   - Nuova grafica: Tutor e navigazione formano un'unica «dock» con angoli arrotondati e ombra morbida; voce attiva con pastiglia del suo colore e puntino (prima riquadro grigio);
