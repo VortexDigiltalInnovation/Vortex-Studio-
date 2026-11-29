@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.4';
+  window.AlgorShell.version = '41.6';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -183,7 +183,9 @@
   }
   // v18.6: la barra in basso passa da una sezione all'altra: le finestre della sezione precedente si chiudono
   // (prima restavano impilate: da Studio, "Home" o "Tutor" non cambiavano nulla perché lo Studio restava sopra).
-  function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);}catch(e){}}
+  function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);
+    // 41.5: «vs-lesson-open» segue la finestra della lezione: prima restava accesa dopo la chiusura (es. Mappa/Elenco) e nascondeva la mappa
+    document.body.classList.toggle('vs-lesson-open',!!document.querySelector('#modal-lesson.open'));}catch(e){}}
   new MutationObserver(syncModalClass).observe(document.body,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
   function closeModals() {
     try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { }
@@ -199,7 +201,7 @@
     openModals = now;
     if (!closedAny) return;
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
-    if (!stillOpen && current !== 'home') showHome();
+    if (!stillOpen && current !== 'home' && current !== 'studio') showHome();   // 41.5: sulla mappa (Studio) chiudere una finestra (modifica nodo, Prof. Leo…) NON riporta alla home
   }
   try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
   document.addEventListener('click', function (e) {
@@ -221,7 +223,7 @@
     if (dest !== 'tutor') { var tw = document.getElementById('tutor-widget'), tc = document.getElementById('btn-close-tutor'); if (tw && tc && tw.classList.contains('open')) { try { tc.click(); } catch (e) { /* ok */ } } }
     if (dest === 'studio') {
       hideAll(); hideLesson(); hideHome(); current = 'studio'; markNav();
-      try { buddy('Ecco la mappa. Vuoi che te la spieghi o ti faccia qualche domanda?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }]); } catch (e) { }
+      // 41.5: nessun fumetto del Tutor sulla mappa: compariva a ogni passaggio e copriva i comandi (il Tutor resta nel suo pulsante)
       return;
     }
     if (dest === 'study') {
@@ -336,6 +338,7 @@
     renderLesson();
     if (v === 'map' || v === 'tutor') hideLesson();
     core.open(sel, v);
+    if (v === 'map') { hideHome(); hideAll(); current = 'studio'; markNav(); }   // 41.5: la mappa è la sezione Studio: resta lì anche dopo aver chiuso finestre
   }
 
   /* ---------- eventi ---------- */
@@ -635,7 +638,7 @@
     ai.lessonId = L.id; saveAI();
     var msg = 'Stiamo studiando «' + (L.topic || 'questa lezione') + '». Vuoi che ti spieghi o ti interroghi?';
     var acts = [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }];
-    buddy(msg, acts);
+    if (!window.__vsMapOnly && current !== 'studio') buddy(msg, acts);   // 41.5: aprendo la mappa il fumetto non copre il lavoro
     if (ai.open) aiPush('ai', msg, acts);
   });
   window.addEventListener('am:lessons-changed', function () {

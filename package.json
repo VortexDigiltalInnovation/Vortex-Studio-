@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
-    "e2e": "for t in quiz tts nav e2e-scansione e2e-finestre-barra e2e-bambini-intestazione e2e-guscio e2e-tutorbar e2e-verifica e2e-tutor-pannello e2e-icone e2e-carte-immagini; do node tests/$t.js . /tmp || exit 1; done",
+    "e2e": "for t in quiz tts nav e2e-scansione e2e-finestre-barra e2e-bambini-intestazione e2e-guscio e2e-tutorbar e2e-verifica e2e-tutor-pannello e2e-icone e2e-carte-immagini e2e-mappa e2e-rivaluta e2e-tutor-orale e2e-fotocamera; do node tests/$t.js . /tmp || exit 1; done",
     "e2e:sync": "node tests/e2e-sync.js . /tmp"
   }
 }

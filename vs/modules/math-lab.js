@@ -1307,6 +1307,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       ${r.approx ? `<div class="av-box warn">${r.note ? esc(r.note) + ' ' : ''}Valutazione di base calcolata sul dispositivo (parole chiave, lunghezza, parole proprie). Con un motore AI attivo il Tutor controlla anche la correttezza di ogni frase.</div>` : `<p class="av-note">Valutazione: ${esc(r.engine)}. Il Tutor può sbagliare: se qualcosa non ti torna, chiedi a un adulto.</p>`}
       ${rec.thumb ? `<details><summary class="av-label" style="cursor:pointer">Il tuo foglio e il testo letto</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px"><img class="hw-thumb am-zoomable" src="${rec.thumb}" alt="Foto del tuo foglio"><div class="av-box" style="white-space:pre-wrap;font-size:14px">${esc(rec.text)}</div></div></details>` : `<details><summary class="av-label" style="cursor:pointer">Il testo letto</summary><div class="av-box" style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(rec.text)}</div></details>`}
       <p class="av-note">📎 Salvato nell’argomento <b>${esc(rec.topic)}</b>: lo ritrovi nella lezione, scheda “✋ A mano”.</p>
+      ${fixBox(rec)}
       ${extraHW(rec)}
       <div class="av-row"><button class="av-btn good" data-oral>🎤 Interroga col Tutor</button><button class="av-btn" data-tutor>🤖 Apri nel Tutor</button></div>
       <div class="av-row">${H.view ? '' : '<button class="av-btn" data-again>✍️ Riscrivi e riprova</button>'}<button class="av-btn ghost" data-lesson>📖 Apri la lezione</button>${H.view ? '<button class="av-btn ghost" data-delrec>🗑 Elimina</button>' : ''}<button class="av-btn soft" data-close>Chiudi</button></div>`;
@@ -1321,6 +1322,28 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       (r.figli || []).slice(0, 6).forEach((f, j) => nodes.push({ id: bid + '_' + j, parentId: bid, text: String(f).slice(0, 90), relation: 'dettaglio', colorIdx: c, x: 0, y: 0 }));
     });
     return nodes;
+  }
+  // 41.5: dopo aver corretto il proprio testo (riassunto o mappa) si può far rivalutare: il voto precedente resta nello storico
+  function fixBox(rec) {
+    const st = rec.storia || [];
+    const hist = st.length ? `<p class="av-note">Valutazioni precedenti: ${st.map(x => String(x.voto).replace('.', ',')).join(' → ')} → <b>${String(rec.voto).replace('.', ',')}</b></p>` : '';
+    return `${hist}<details${st.length ? ' open' : ''}><summary class="av-label" style="cursor:pointer">✏️ Correggi il testo e fallo rivalutare</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px"><textarea class="av-input hw-ta" id="hw-fix" spellcheck="false" aria-label="Testo da rivalutare">${esc(rec.text || '')}</textarea><button class="av-btn good" data-fixeval>⚖️ Rivaluta il testo corretto</button><p class="av-note">${hasAI() ? 'Lo rilegge il Tutor AI.' : 'Valutazione di base sul dispositivo: con un motore AI attivo è più precisa.'}</p></div></details>`;
+  }
+  async function reEvalText() {
+    const rec = H.rec; if (!rec) return; const L = lessonById(rec.lessonId); if (!L) return;
+    const ta = $('hw-fix'); const text = ta ? ta.value.trim() : ''; if (text.length < 8) { toast('Scrivi almeno qualche parola da valutare'); return; }
+    if (text === String(rec.text || '').trim()) { toast('Non hai cambiato il testo: correggilo e poi rivaluta'); return; }
+    H.busy = true; render();
+    let res;
+    try { res = hasAI() ? await aiEval(L, rec.kind, text, null, null) : localEval(L, rec.kind, text, null); }
+    catch (e) { res = localEval(L, rec.kind, text, null); res.note = 'Il Tutor AI non ha risposto (' + (e && e.message || e) + '): valutazione di base.'; }
+    rec.storia = [...(rec.storia || []), { voto: rec.voto, stelle: rec.stelle, at: rec.at }];
+    rec.text = text; rec.structure = null; rec.res = res; rec.voto = res.voto; rec.stelle = res.stelle; rec.at = Date.now();
+    HW.save(HW.load().map(x => x.id === rec.id ? rec : x));
+    window.dispatchEvent(new CustomEvent('am:handwork', { detail: rec }));
+    H.busy = false; render();
+    const prev = rec.storia[rec.storia.length - 1].voto;
+    toast(res.voto > prev ? 'Rivalutato: sei migliorato!' : res.voto === prev ? 'Rivalutato: stesso voto' : 'Rivalutato: il voto è sceso, guarda cosa manca');
   }
   function extraHW(rec) {
     let h = '';
@@ -1375,6 +1398,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
     else if (d.lesson != null) { const L = lessonById(H.rec ? H.rec.lessonId : H.lessonId); closeModal(H.el); if (L) tryDo(() => window.AlgorScanner.openLesson(L)); }
     else if (d.delrec != null) { if (confirm('Eliminare questo compito dall’argomento?')) { HW.save(HW.load().filter(x => x.id !== H.rec.id)); window.dispatchEvent(new CustomEvent('am:handwork')); closeModal(H.el); } }
     else if (d.reai != null) await reEvalAI();
+    else if (d.fixeval != null) await reEvalText();
     else if (d.oral != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId, { oral: true }); } }
     else if (d.tutor != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId); } }
     else if (d.tomap != null) {

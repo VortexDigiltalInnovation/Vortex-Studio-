@@ -216,7 +216,14 @@
         box.innerHTML = scan.images.map((im, i) => `
           <div class="scan-thumb"><img src="${im.preview || im.url}" alt="Pagina ${i + 1}" /><span class="pg">Pag. ${i + 1}${im.crop ? ' · ritagliata' : ''}</span>
           <button data-rm="${i}" title="Rimuovi" aria-label="Rimuovi pagina ${i + 1}">✕</button>
-          <button class="th-edit" data-ed="${i}" title="Ritaglia e ruota" aria-label="Ritaglia e ruota pagina ${i + 1}">✂ Ritaglia</button></div>`).join('');
+          <button class="th-edit" data-ed="${i}" title="Ritaglia e ruota" aria-label="Ritaglia e ruota pagina ${i + 1}">✂ Ritaglia</button>
+          ${scan.images.length > 1 ? `<span class="th-mv"><button type="button" data-mv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Sposta la pagina ${i + 1} prima">◀</button><button type="button" data-mv="${i}" data-dir="1" ${i === scan.images.length - 1 ? 'disabled' : ''} aria-label="Sposta la pagina ${i + 1} dopo">▶</button></span>` : ''}</div>`).join('');
+        // 41.5: l'ordine delle pagine è quello in cui le inserisci (e si può cambiare): è lo stesso in cui vengono lette e unite
+        box.querySelectorAll('[data-mv]').forEach(b => b.addEventListener('click', () => {
+          const i = +b.dataset.mv, j = i + (+b.dataset.dir);
+          if (j < 0 || j >= scan.images.length) return;
+          const t = scan.images[i]; scan.images[i] = scan.images[j]; scan.images[j] = t; renderThumbs();
+        }));
         box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
           const i = +b.dataset.rm;
           URL.revokeObjectURL(scan.images[i].url);
@@ -628,6 +635,7 @@
           setProgress(10 + (i / scan.images.length) * 30, `Preparo la pagina ${i + 1}...`);
           const c = await preprocess(await sourceImage(scan.images[i]), 1600, false);
           const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+          parts.push({ text: `[Pagina ${i + 1} di ${scan.images.length}]` });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
         }
         setProgress(55, window.AlgorAI.label(true) + ' sta leggendo le pagine...');
@@ -1476,6 +1484,8 @@ ${text.slice(0, 12000)}`;
       // ------------------------------------------------------------------
       async function lessonToMap() {
         const L = scan.lesson; if (!L) return;
+        // 41.5: se per questa lezione esiste già una mappa salvata (magari corretta a mano) la riapro invece di rigenerarla
+        const saved = VSApp.savedMapFor && VSApp.savedMapFor(L.id);
         const nodes = [];
         const rootId = 'root_' + Date.now().toString(36);
         nodes.push({ id: rootId, parentId: null, text: L.topic, relation: '', colorIdx: 0, x: 0, y: 0 });
@@ -1497,13 +1507,16 @@ ${text.slice(0, 12000)}`;
           nodes.push({ id: kId, parentId: rootId, text: 'Parole chiave', relation: 'lessico', colorIdx: cIdx, x: 0, y: 0 });
           L.keyTerms.slice(0, 4).forEach((k, j) => nodes.push({ id: kId + '_' + j, parentId: kId, text: k.term, relation: 'termine', colorIdx: cIdx, x: 0, y: 0 }));
         }
-        VSApp.loadMap(L.topic, nodes);
+        if (!(saved && VSApp.openSavedMap(saved.id))) VSApp.loadMap(L.topic, nodes, L.id);
         stopReading();
         $('modal-lesson').classList.remove('open');
+        document.body.classList.remove('vs-lesson-open');   // 41.5: la mappa torna visibile subito (la classe la nascondeva) e si ricentra a contenitore visibile
+        try { requestAnimationFrame(() => { try { VSApp.centerCamera(); } catch { } }); setTimeout(() => { try { VSApp.centerCamera(); } catch { } }, 250); } catch { }
         VSApp.toast('Mappa creata dalla lezione');
         const tutorBtn = document.getElementById('btn-toggle-tutor');
         const widget = document.getElementById('tutor-widget');
-        if (tutorBtn && widget && !widget.classList.contains('open')) setTimeout(() => tutorBtn.click(), 350);
+        // 41.5: dal pulsante «Mappa» della lezione il Prof. Leo NON si apre da solo (copriva metà mappa); con «Mappa + Tutor» sì
+        if (!window.__vsMapOnly && tutorBtn && widget && !widget.classList.contains('open')) setTimeout(() => tutorBtn.click(), 350);
       }
 
       // ------------------------------------------------------------------
@@ -1555,6 +1568,39 @@ ${text.slice(0, 12000)}`;
       // ------------------------------------------------------------------
       $('btn-open-scan').addEventListener('click', openScanner);
       $('scan-input-camera').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+      // 41.5: fotocamera DENTRO l'app. Sul tablet il modulo «capture» apre l'app Fotocamera e a volte la foto non torna indietro
+      // (la pagina viene scaricata dalla memoria): qui l'anteprima è nella pagina, scatti e la pagina è già aggiunta. Più pagine di fila.
+      let camStream = null, camShots = 0;
+      function closeLiveCam() {
+        try { if (camStream) camStream.getTracks().forEach(t => t.stop()); } catch { }
+        camStream = null; const o = document.getElementById('scan-cam'); if (o) o.remove();
+      }
+      async function openLiveCam() {
+        const fallback = () => $('scan-input-camera').click();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { fallback(); return; }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false });
+        } catch (e) { VSApp.toast('Fotocamera non disponibile qui: scegli la foto dalla galleria'); fallback(); return; }
+        camShots = 0;
+        const o = document.createElement('div'); o.id = 'scan-cam'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Fotocamera');
+        o.innerHTML = '<video autoplay playsinline muted></video><div class="sc-bar"><button type="button" class="sc-x" data-c="cancel">Annulla</button><button type="button" class="sc-shot" data-c="shot" aria-label="Scatta"></button><button type="button" class="sc-ok" data-c="done">Fine</button></div><div class="sc-n" aria-live="polite"></div>';
+        document.body.appendChild(o);
+        const v = o.querySelector('video'); v.srcObject = camStream; v.play().catch(() => { });
+        o.addEventListener('click', ev => {
+          const c = ev.target.closest('[data-c]'); if (!c) return;
+          if (c.dataset.c === 'shot') {
+            if (!v.videoWidth) { VSApp.toast('Un attimo: la fotocamera si sta avviando'); return; }
+            const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
+            cv.toBlob(b => {
+              if (!b) { VSApp.toast('Foto non riuscita, riprova'); return; }
+              addFiles([new File([b], 'pagina-' + Date.now() + '.jpg', { type: 'image/jpeg' })]); camShots++;
+              o.querySelector('.sc-n').textContent = camShots + (camShots === 1 ? ' pagina scattata' : ' pagine scattate');
+              o.classList.add('flash'); setTimeout(() => o.classList.remove('flash'), 150);
+            }, 'image/jpeg', 0.92);
+          } else closeLiveCam();
+        });
+      }
+      $('scan-cam-btn').addEventListener('click', openLiveCam);
       $('scan-input-files').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
       $('scan-run-ocr').addEventListener('click', runOcr);
       $('scan-ai-fix').addEventListener('click', manualAiFix);

@@ -110,14 +110,61 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       }, 2800);
     }
 
+    // ---- 41.5: «Le mie mappe». Ogni mappa si salva da sola (con un'identità) e si può riaprire, stampare, eliminare.
+    //      Prima esisteva UNA sola mappa corrente: ogni nuova mappa da lezione cancellava la precedente.
+    const LIB_KEY = 'algormind_maps_v1';
+    function libRead() { try { const a = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+    function libWrite(a) { try { localStorage.setItem(LIB_KEY, JSON.stringify(a.slice(0, 40))); return true; } catch (e) { showToast('Memoria piena: elimina qualche mappa salvata'); return false; } }
+    let libTimer = 0;
+    function saveToLibrary(now) {
+      clearTimeout(libTimer);
+      const run = () => {
+        if (!state.nodes || state.nodes.length < 2 || (state.preset && !state.mapId)) return;
+        if (!state.mapId) state.mapId = 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        const a = libRead(), i = a.findIndex(m => m.id === state.mapId);
+        const rec = { id: state.mapId, title: state.title || 'Mappa', lessonId: state.lessonId || null, layoutMode: state.layoutMode, nodes: JSON.parse(JSON.stringify(state.nodes)), at: Date.now() };
+        if (i >= 0) a.splice(i, 1);
+        a.unshift(rec);
+        libWrite(a);
+        try { renderLibrary(); } catch (e) { }
+        try { window.dispatchEvent(new CustomEvent('am:map-saved', { detail: { id: rec.id, lessonId: rec.lessonId } })); } catch (e) { }
+      };
+      if (now) run(); else libTimer = setTimeout(run, 500);
+    }
+    function openSavedMap(id) {
+      const m = libRead().find(x => x.id === id); if (!m) return false;
+      state.title = m.title; state.layoutMode = m.layoutMode || 'tree'; state.nodes = JSON.parse(JSON.stringify(m.nodes));
+      state.mapId = m.id; state.lessonId = m.lessonId || null; state.selectedNodeId = null; state.revealedIds.clear();
+      const t = document.getElementById('map-title'); if (t) t.value = state.title;
+      centerCamera(); renderAll();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: state.title, layoutMode: state.layoutMode, nodes: state.nodes, mapId: state.mapId, lessonId: state.lessonId })); } catch (e) { }
+      return true;
+    }
+    function deleteSavedMap(id) { libWrite(libRead().filter(m => m.id !== id)); renderLibrary(); }
+    function renderLibrary() {
+      const box = document.getElementById('maps-library'); if (!box) return;
+      const a = libRead();
+      if (!a.length) { box.innerHTML = '<p class="hint-text" style="margin:0;">Nessuna mappa salvata ancora. Le mappe si salvano da sole mentre le modifichi.</p>'; return; }
+      box.innerHTML = a.map(m => {
+        const d = new Date(m.at || 0), when = isNaN(d) ? '' : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+        const cur = m.id === state.mapId;
+        return `<div class="map-lib-row${cur ? ' current' : ''}" data-id="${escHtml(m.id)}"><div class="map-lib-info"><b>${escHtml(m.title)}</b><small>${m.nodes.length} riquadri · ${escHtml(when)}${cur ? ' · aperta ora' : ''}</small></div>` +
+          `<button type="button" class="btn" data-maplib="open">Apri</button><button type="button" class="btn" data-maplib="print" aria-label="Stampa ${escHtml(m.title)}">Stampa</button><button type="button" class="btn" data-maplib="del" aria-label="Elimina ${escHtml(m.title)}">Elimina</button></div>`;
+      }).join('');
+    }
+    const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     function saveState() {
       try {
         const serializable = {
           title: state.title,
           layoutMode: state.layoutMode,
-          nodes: state.nodes
+          nodes: state.nodes,
+          mapId: state.mapId || null,
+          lessonId: state.lessonId || null
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+        saveToLibrary();
       } catch (e) {
         console.warn('Errore salvataggio localStorage:', e);
       }
@@ -132,6 +179,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
             state.title = parsed.title || "Mappa Concettuale";
             state.layoutMode = parsed.layoutMode || "tree";
             state.nodes = parsed.nodes;
+            state.mapId = parsed.mapId || null; state.lessonId = parsed.lessonId || null;
             return;
           }
         }
@@ -144,6 +192,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       if (!preset) return;
       state.title = preset.title;
       state.layoutMode = preset.layoutMode;
+      state.mapId = null; state.lessonId = null; state.preset = true;   // mappa d'esempio: non va in «Le mie mappe» finché non la tocchi
       state.nodes = JSON.parse(JSON.stringify(preset.nodes));
       state.selectedNodeId = null;
       state.revealedIds.clear();
@@ -289,6 +338,32 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       updateCameraTransform();
     }
 
+    // 41.5: tracciato di un collegamento (usato da renderMap e dal trascinamento veloce)
+    function edgePathD(parent, node) {
+      if (state.layoutMode === 'tree') {
+        const midY = (parent.y + node.y) / 2;
+        return `M ${parent.x} ${parent.y} C ${parent.x} ${midY}, ${node.x} ${midY}, ${node.x} ${node.y}`;
+      }
+      const midX = (parent.x + node.x) / 2;
+      return `M ${parent.x} ${parent.y} Q ${midX} ${parent.y}, ${node.x} ${node.y}`;
+    }
+    // 41.5: durante il trascinamento si aggiorna SOLO il riquadro mosso e i suoi collegamenti (prima si ridisegnava tutta la mappa a ogni movimento del dito)
+    function moveNodeLive(node, el) {
+      el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
+      edgesSvg.querySelectorAll('path').forEach(p => {
+        if (p.dataset.to !== node.id && p.dataset.from !== node.id) return;
+        const child = p.dataset.to === node.id ? node : state.nodes.find(n => n.id === p.dataset.to);
+        const parent = p.dataset.to === node.id ? state.nodes.find(n => n.id === p.dataset.from) : node;
+        if (child && parent) p.setAttribute('d', edgePathD(parent, child));
+      });
+      edgesLabelsLayer.querySelectorAll('.edge-label-pill').forEach(pl => {
+        const child = state.nodes.find(n => n.id === pl.dataset.to); if (!child) return;
+        const parent = state.nodes.find(n => n.id === child.parentId); if (!parent) return;
+        if (child.id !== node.id && parent.id !== node.id) return;
+        pl.style.left = ((parent.x + child.x) / 2) + 'px'; pl.style.top = ((parent.y + child.y) / 2) + 'px';
+      });
+    }
+
     function renderMap() {
       edgesSvg.innerHTML = '';
       edgesLabelsLayer.innerHTML = '';
@@ -307,17 +382,8 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
         const color = PALETTE[node.colorIdx % PALETTE.length].border;
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 
-        let d = '';
-        if (state.layoutMode === 'tree') {
-          const midY = (parent.y + node.y) / 2;
-          d = `M ${parent.x} ${parent.y} C ${parent.x} ${midY}, ${node.x} ${midY}, ${node.x} ${node.y}`;
-        } else {
-          const midX = (parent.x + node.x) / 2;
-          const midY = (parent.y + node.y) / 2;
-          d = `M ${parent.x} ${parent.y} Q ${midX} ${parent.y}, ${node.x} ${node.y}`;
-        }
-
-        path.setAttribute('d', d);
+        path.setAttribute('d', edgePathD(parent, node));
+        path.dataset.to = node.id; path.dataset.from = parent.id;
         let edgeClass = 'edge-path';
         if (activeTutorNodeId) {
           edgeClass += (node.id === activeTutorNodeId) ? ' tutor-active' : ' tutor-dimmed';
@@ -333,6 +399,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
           pill.textContent = node.relation;
           pill.style.left = ((parent.x + node.x) / 2) + 'px';
           pill.style.top = ((parent.y + node.y) / 2) + 'px';
+          pill.dataset.to = node.id;
           pill.title = 'Clicca per modificare etichetta ramo';
           pill.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -384,7 +451,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
     }
 
     function setupNodeInteraction(el, node) {
-      let startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
+      let startX = 0, startY = 0, origX = 0, origY = 0, moved = false, raf = 0;
 
       el.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -399,10 +466,10 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
           const dx = (ev.clientX - startX) / state.camera.scale;
           const dy = (ev.clientY - startY) / state.camera.scale;
           if (Math.hypot(dx, dy) > 4) {
-            moved = true;
+            moved = true; el.classList.add('dragging');
             node.x = origX + dx;
             node.y = origY + dy;
-            renderMap();
+            if (!raf) raf = requestAnimationFrame(() => { raf = 0; moveNodeLive(node, el); });   // un aggiornamento per fotogramma, senza ricostruire la mappa
           }
         };
 
@@ -410,8 +477,11 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
           el.releasePointerCapture(ev.pointerId);
           el.removeEventListener('pointermove', onMove);
           el.removeEventListener('pointerup', onUp);
+          el.removeEventListener('pointercancel', onUp);
 
           if (moved) {
+            if (raf) { cancelAnimationFrame(raf); raf = 0; }
+            moveNodeLive(node, el); el.classList.remove('dragging');
             saveState();
           } else {
             // Click / Tap sul nodo
@@ -427,6 +497,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
 
         el.addEventListener('pointermove', onMove);
         el.addEventListener('pointerup', onUp);
+        el.addEventListener('pointercancel', onUp);
       });
 
       el.addEventListener('dblclick', (e) => {
@@ -731,7 +802,8 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       document.getElementById('modal-edit').classList.remove('open');
     }
 
-    document.getElementById('btn-save-edit').addEventListener('click', commitEditModal);
+    document.getElementById('btn-save-edit').addEventListener('click', () => { state.preset = false; commitEditModal(); });
+    canvasContainer.addEventListener('pointerup', () => { if (state.preset && state.dragMoved) state.preset = false; });
     document.getElementById('edit-modal-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') commitEditModal();
     });
@@ -935,11 +1007,12 @@ ${text}`;
      * 9. ESPORTAZIONE PNG PULITA E BACKUP JSON
      * ============================================================================
      */
-    function exportMapToPNG() {
-      if (state.nodes.length === 0) return;
+    function buildMapCanvas(S) {
+      if (!S.nodes.length) return null;
+      const depthOf = id => { let d = 0, c = S.nodes.find(n => n.id === id); const seen = new Set(); while (c && c.parentId && !seen.has(c.id)) { seen.add(c.id); d++; c = S.nodes.find(n => n.id === c.parentId); } return d; };
 
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      state.nodes.forEach(n => {
+      S.nodes.forEach(n => {
         minX = Math.min(minX, n.x - 160);
         maxX = Math.max(maxX, n.x + 160);
         minY = Math.min(minY, n.y - 70);
@@ -964,9 +1037,9 @@ ${text}`;
       ctx.fillRect(0, 0, width, height);
 
       // Collegamenti
-      state.nodes.forEach(node => {
+      S.nodes.forEach(node => {
         if (!node.parentId) return;
-        const parent = state.nodes.find(p => p.id === node.parentId);
+        const parent = S.nodes.find(p => p.id === node.parentId);
         if (!parent) return;
 
         const px = parent.x + offsetX;
@@ -977,7 +1050,7 @@ ${text}`;
 
         ctx.beginPath();
         ctx.moveTo(px, py);
-        if (state.layoutMode === 'tree') {
+        if (S.layoutMode === 'tree') {
           const midY = (py + ny) / 2;
           ctx.bezierCurveTo(px, midY, nx, midY, nx, ny);
         } else {
@@ -1009,8 +1082,8 @@ ${text}`;
       });
 
       // Nodi
-      state.nodes.forEach(node => {
-        const depth = getNodeDepth(node.id);
+      S.nodes.forEach(node => {
+        const depth = depthOf(node.id);
         const theme = PALETTE[node.colorIdx % PALETTE.length];
         const nx = node.x + offsetX;
         const ny = node.y + offsetY;
@@ -1056,12 +1129,37 @@ ${text}`;
       ctx.textAlign = 'right';
       ctx.fillText('Creato con Vortex Study', width - 16, height - 14);
 
+      return canvas;
+    }
+
+    function exportMapToPNG() {
+      const canvas = buildMapCanvas(state); if (!canvas) return;
       const link = document.createElement('a');
       link.download = `${state.title.toLowerCase().replace(/[^a-z0-9]+/gi, '_') || 'mappa'}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
       showToast('Immagine PNG scaricata!');
     }
+
+    // 41.5: stampa della mappa (stesso sistema della stampa lezione: #print-area + body.printing), in orizzontale e a pagina intera
+    function printMap(src) {
+      const S = src || state;
+      const canvas = buildMapCanvas(S);
+      if (!canvas) { showToast('La mappa è vuota: niente da stampare'); return false; }
+      const area = document.getElementById('print-area'); if (!area) { showToast('Stampa non disponibile'); return false; }
+      let url; try { url = canvas.toDataURL('image/png'); } catch (e) { showToast('Mappa troppo grande per la stampa'); return false; }
+      area.innerHTML = `<h1>${escHtml(S.title || 'Mappa concettuale')}</h1><div class="p-sub">Mappa concettuale</div><div class="p-map"><img alt="Mappa concettuale: ${escHtml(S.title || '')}" src="${url}"></div>`;
+      let ps = document.getElementById('print-page'); if (!ps) { ps = document.createElement('style'); ps.id = 'print-page'; document.head.appendChild(ps); }
+      ps.textContent = '@page{size:A4 landscape;margin:10mm}';
+      document.body.classList.add('printing');
+      const done = () => { document.body.classList.remove('printing'); ps.textContent = ''; window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      const img = area.querySelector('img');
+      const go = () => setTimeout(() => { try { window.print(); } catch (e) { } setTimeout(done, 1500); }, 60);
+      if (img.complete) go(); else img.onload = go;
+      return true;
+    }
+
 
     /**
      * ============================================================================
@@ -1198,6 +1296,7 @@ ${text}`;
       try {
         const result = await generateMapFromText(text, apiKey);
         state.title = result.title;
+        state.mapId = null; state.lessonId = null; state.preset = false;
         state.nodes = result.nodes;
         state.selectedNodeId = null;
         state.revealedIds.clear();
@@ -1215,6 +1314,7 @@ ${text}`;
         showToast('Errore AI: ' + err.message + '. Uso motore locale...');
         const fallback = generateWithLocalParser(text);
         state.title = fallback.title;
+        state.mapId = null; state.lessonId = null; state.preset = false;
         state.nodes = fallback.nodes;
         applyAutoLayout('tree');
         centerCamera();
@@ -1226,6 +1326,24 @@ ${text}`;
         label.textContent = 'Genera Mappa';
       }
     });
+
+    // 41.5: Le mie mappe (apri / stampa / elimina), «Salva ora» e «Stampa mappa»
+    (function setupMapLibrary() {
+      const box = document.getElementById('maps-library');
+      if (box) box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-maplib]'); if (!b) return;
+        const row = b.closest('.map-lib-row'), id = row && row.dataset.id, act = b.dataset.maplib;
+        if (act === 'open') { if (openSavedMap(id)) { document.getElementById('modal-export').classList.remove('open'); showToast('Mappa aperta'); } }
+        else if (act === 'print') { const m = libRead().find(x => x.id === id); if (m) { document.getElementById('modal-export').classList.remove('open'); printMap({ title: m.title, nodes: m.nodes, layoutMode: m.layoutMode }); } }
+        else if (act === 'del') { const m = libRead().find(x => x.id === id); if (m && window.confirm('Eliminare la mappa «' + m.title + '»?')) deleteSavedMap(id); }
+      });
+      const sv = document.getElementById('btn-save-map'); if (sv) sv.addEventListener('click', () => { saveToLibrary(true); showToast('Mappa salvata in «Le mie mappe»'); });
+      const pr = document.getElementById('btn-print-map'); if (pr) pr.addEventListener('click', () => { document.getElementById('modal-export').classList.remove('open'); printMap(state); });
+      const pr2 = document.getElementById('btn-print-map-quick'); if (pr2) pr2.addEventListener('click', () => printMap(state));
+      const mo = document.getElementById('modal-export');
+      if (mo) new MutationObserver(() => { if (mo.classList.contains('open')) renderLibrary(); }).observe(mo, { attributes: true, attributeFilter: ['class'] });
+      renderLibrary();
+    })();
 
     // Export / Import JSON & PNG
     document.getElementById('btn-export-png').addEventListener('click', exportMapToPNG);
@@ -1255,6 +1373,7 @@ ${text}`;
           if (!data.nodes || !Array.isArray(data.nodes)) throw new Error();
           state.title = data.title || 'Mappa Importata';
           state.layoutMode = data.layoutMode || 'tree';
+          state.mapId = null; state.lessonId = null; state.preset = false;
           state.nodes = data.nodes;
           state.selectedNodeId = null;
           document.getElementById('map-title').value = state.title;
@@ -1274,6 +1393,7 @@ ${text}`;
     document.getElementById('btn-new-blank').addEventListener('click', () => {
       state.title = "Nuovo Argomento";
       state.layoutMode = "tree";
+      state.mapId = null; state.lessonId = null; state.preset = false;
       state.nodes = [
         { id: "root_new", parentId: null, text: "Nuovo Argomento", relation: "", colorIdx: 0, x: 0, y: 0 },
         { id: "ch_1", parentId: "root_new", text: "Primo Concetto", relation: "inizia da", colorIdx: 1, x: 0, y: 0 }
@@ -1785,7 +1905,12 @@ window.VSApp = {
   saveState: function () { return saveState(); },
   centerCamera: function () { return centerCamera(); },
   applyAutoLayout: function (mode) { return applyAutoLayout(mode); },
-  loadMap: function (title, nodes) {
+  savedMapFor: function (lessonId) { var m = libRead().filter(function (x) { return lessonId && x.lessonId === lessonId; })[0]; return m ? { id: m.id, title: m.title, at: m.at } : null; },
+  openSavedMap: function (id) { return openSavedMap(id); },
+  printMap: function (src) { return printMap(src); },
+  library: function () { return libRead(); },
+  loadMap: function (title, nodes, lessonId) {
+    state.mapId = null; state.lessonId = lessonId || null; state.preset = false;
     state.title = title; state.nodes = nodes; state.selectedNodeId = null;
     state.revealedIds.clear();
     if (state.tutor && state.tutor.explanationsCache) state.tutor.explanationsCache.clear();

@@ -75,3 +75,42 @@ button:has(> .vs-ic--i),a:has(> .vs-ic--i),summary:has(> .vs-ic--i){-webkit-tap-
 .flip-back .am-fig .am-no{bottom:6px}
 .am-fig .am-no .vs-ic--solo,.am-fig .am-swap .vs-ic--solo{width:18px;height:18px}
 @media print{.am-no{display:none!important}}
+
+/* ---- 41.5 mappa: trascinamento fluido, stampa, «Le mie mappe» ---- */
+.mind-node{touch-action:none;-webkit-user-select:none;user-select:none}
+body.vs-shell .mind-node{backdrop-filter:none!important}   /* la sfocatura su ogni riquadro rallentava spostamento e zoom */
+.mind-node.dragging{transition:none!important;cursor:grabbing;z-index:30;box-shadow:0 12px 26px rgba(15,23,42,.28)}
+#canvas-container{touch-action:none}
+.maps-library{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto}
+.map-lib-row{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--vs-line,#d9def5);flex-wrap:wrap}
+.map-lib-row.current{box-shadow:inset 0 0 0 2px var(--vs-ok,#16a34a)}
+.map-lib-info{flex:1 1 140px;min-width:0;display:flex;flex-direction:column}
+.map-lib-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-lib-info small{color:var(--vs-muted,#5b6490)}
+.map-lib-row .btn{min-height:40px;padding:0 12px}
+@media print{#print-area .p-map{text-align:center}#print-area .p-map img{max-width:100%;max-height:165mm;width:auto;height:auto}}
+.scan-thumb{position:relative}
+.scan-thumb .th-mv{position:absolute;left:4px;bottom:34px;display:flex;gap:4px}
+.scan-thumb .th-mv button{position:static;width:32px;height:32px;line-height:32px;border-radius:10px;border:0;background:rgba(15,23,42,.72);color:#fff;font-size:13px}
+.scan-thumb .th-mv button:disabled{opacity:.35}
+
+/* ---- 41.5 Tutor: interrogazione a voce/scritta, voto, spazio sotto per non finire dietro la barra voce e il Tutor ---- */
+#vs-tutor .vs-wrap{padding-bottom:calc(var(--dock-h,76px) + 150px)}
+body.vs-tutor-on #vs-tutorbar{display:none!important}   /* nel percorso guidato il Tutor è già al centro: niente seconda barra sotto */
+.vs-oral-box{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.vs-oral-ta{width:100%;min-height:120px;resize:vertical;font:inherit;padding:12px 14px;border-radius:14px;box-sizing:border-box}
+.vs-oral-row{display:flex;gap:10px;flex-wrap:wrap}
+.vs-oral-row .vs-btn{flex:1 1 150px;min-height:48px}
+.vs-oral-mic.on{background:#fee2e2;box-shadow:inset 0 0 0 2px #ef4444;color:#991b1b}
+.vs-oral-vote{font-size:34px;font-weight:800;margin:0;line-height:1.1}
+.vs-oral-fb,.vs-oral-final{margin:12px 0;display:flex;flex-direction:column;gap:8px}
+
+/* ---- 41.5 fotocamera nell'app (scansione compito) ---- */
+#scan-cam{position:fixed;inset:0;z-index:200000;background:#000;display:flex;flex-direction:column}
+#scan-cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+#scan-cam.flash{background:#fff}
+#scan-cam .sc-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:rgba(0,0,0,.85)}
+#scan-cam .sc-bar button{border:0;font:700 16px system-ui,sans-serif;min-height:52px;min-width:88px;border-radius:16px;color:#fff;background:rgba(255,255,255,.16)}
+#scan-cam .sc-bar .sc-ok{background:#16a34a}
+#scan-cam .sc-shot{width:76px;height:76px;min-width:76px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 0 0 5px rgba(255,255,255,.4)}
+#scan-cam .sc-n{position:absolute;top:calc(12px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font:600 15px system-ui,sans-serif;text-shadow:0 1px 4px #000}

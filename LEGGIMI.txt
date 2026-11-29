@@ -213,6 +213,36 @@ AGGIORNAMENTO VORTEX STUDY 18.7 — "INVALID DATE"
   - Versione mostrata: v18.7. Sostituisci TUTTI i file.
 
 
+AGGIORNAMENTO VORTEX STUDY 41.6 — FOTOCAMERA DENTRO L'APP
+  - «Scatta foto» nella scansione del compito ora apre la fotocamera nell'app (anteprima, pulsante tondo per scattare, «Fine»). Ogni scatto aggiunge la pagina: puoi farne più di fila.
+    Prima si apriva l'app Fotocamera del tablet e la foto spesso non tornava all'app: bisognava prenderla dalla galleria.
+  - Se il browser nega la fotocamera o non la offre, si ricade sul vecchio metodo (selettore file).
+  - Serve HTTPS (GitHub Pages va bene) e il permesso fotocamera per il sito. Provato con una fotocamera finta di Chromium, NON su un tablet reale.
+  - Versione mostrata: v41.6. Sostituisci TUTTI i file.
+
+AGGIORNAMENTO VORTEX STUDY 41.5 — MAPPA CHE RESTA, SI SALVA E SI STAMPA · INTERROGAZIONE A VOCE · RIVALUTAZIONE
+  Mappa concettuale
+  - Lezione → «Mappa» / «Elenco»: ora mostra la mappa (prima restava nascosta e si tornava alla home).
+  - Modificare un riquadro e chiudere la finestra NON riporta più alla home: si resta sulla mappa (Studio evidenziato).
+  - I riquadri seguono subito il dito/mouse (prima si muovevano a scatti: ridisegnava tutto a ogni movimento; tolta anche la sfocatura che rallentava).
+  - Salvataggio: ogni mappa si salva da sola in «Le mie mappe» (menu Esporta/Importa della mappa). Si può Aprire, Stampare, Eliminare. «Salva ora» per forzare.
+    Dalla lezione, «Mappa» riapre quella già corretta, invece di rigenerarla e perdere le tue modifiche.
+  - Stampa: pulsante «Stampa» sopra la mappa (A4 orizzontale) e dentro «Le mie mappe».
+  - Il Prof. Leo non si apre più da solo con «Mappa» e il fumetto del Tutor non compare più a ogni cambio sezione.
+  A mano
+  - Dopo aver corretto il testo di un riassunto o di una mappa a mano: «Correggi il testo e fallo rivalutare». Il voto precedente resta nello storico.
+  Scansione
+  - Le pagine si leggono e si uniscono nell'ordine in cui le inserisci; con ◀ ▶ sulle miniature puoi cambiarlo. All'AI si dice esplicitamente «Pagina 1 di N…».
+  Tutor (percorso guidato)
+  - Tasto «◂ Indietro» in ogni passo (concetto, domanda, verifica, interrogazione).
+  - Interrogazione riscritta: rispondi a voce (microfono, italiano) o scrivendo; il Tutor la valuta con un voto /10 (AI se attiva, altrimenti confronto locale con le parole chiave: più grezzo, lo dice) e alla fine dà il voto complessivo, salvato.
+    Niente più riquadro di aiuto sovrapposto né messaggi ripetuti; la barra della voce non copre più il campo risposta.
+  Limiti onesti
+  - Il dettato vocale dipende dal browser (Chrome/Edge/Safari sì, Firefox no): altrove resta la tastiera.
+  - Il voto locale conta parole chiave, non capisce il senso: va preso come indicazione.
+  - Tutto verificato con test automatici in un browser simulato, non su un telefono reale.
+  - Versione mostrata: v41.5. Sostituisci TUTTI i file.
+
 AGGIORNAMENTO VORTEX STUDY 41.4 — CARTE PENSATE MEGLIO + IMMAGINI COERENTI COL CONTESTO
   CARTE (hub.js, kids.js)
   - Girando la carta la DOMANDA resta visibile sopra la risposta (prima spariva e restava solo un frammento di frase).

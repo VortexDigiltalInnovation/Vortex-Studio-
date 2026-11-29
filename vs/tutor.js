@@ -265,7 +265,9 @@
     if (!S) return;
     var wrap = el('div', 'vs-wrap'), row = el('div', 'vs-row');
     var back = el('button', 'vs-btn', '← Lezione'); back.type = 'button'; back.setAttribute('data-act', 'back');
-    row.appendChild(back); row.appendChild(el('span', 'vs-grow'));
+    row.appendChild(back);
+    if (canPrev()) { var pv = el('button', 'vs-btn', '◂ Indietro'); pv.type = 'button'; pv.setAttribute('data-act', 'prev'); pv.setAttribute('aria-label', 'Torna al passo precedente'); row.appendChild(pv); }
+    row.appendChild(el('span', 'vs-grow'));
     var n = S.pack.concepts.length, fq = S.pack.finalQuiz.length;
     var inFinal = S.phase === 'final';
     if (n) row.appendChild(el('span', 'vs-chip', S.phase === 'done' ? 'Fine percorso' : inFinal ? 'Verifica: domanda ' + (S.f.i + 1) + ' di ' + fq : 'Concetto ' + (S.pos + 1) + ' di ' + n));
@@ -278,20 +280,7 @@
       em.appendChild(el('p', '', 'Questa lezione non ha ancora contenuto da studiare.'));
       wrap.appendChild(em);
     } else if (S.phase === 'oral') {
-      var o = S.oral, q = o.qs[o.i];
-      h = el('h2', 'vs-tt-title', 'Interrogazione'); h.tabIndex = -1; focus = h; wrap.appendChild(h);
-      wrap.appendChild(el('p', 'vs-tt-text', q.q)); S.cur = q.q;
-      wrap.appendChild(el('p', 'vs-mu', 'Domanda ' + (o.i + 1) + ' di ' + o.qs.length + ' · Risposte sufficienti: ' + o.score));
-      if (o.fb) { var ofb = el('p', 'vs-tt-fb', o.fb); ofb.setAttribute('data-feedback', ''); wrap.appendChild(ofb); }
-      wrap.appendChild(el('p', 'vs-mu', 'Scrivi la risposta qui sotto e premi “Invia”.'));
-      if (o.finished) {
-        var done = el('div', 'vs-panel'); done.appendChild(el('p', '', 'Interrogazione completata: ' + o.score + ' su ' + o.qs.length + '.'));
-        var back = el('button', 'vs-btn vs-btn--primary', 'Torna alla lezione'); back.type = 'button'; back.setAttribute('data-act', 'back');
-        done.appendChild(back); wrap.appendChild(done);
-      } else if (o.fb) {
-        var nx = el('button', 'vs-btn vs-btn--primary', o.i + 1 < o.qs.length ? 'Prossima domanda' : 'Vedi il risultato');
-        nx.type = 'button'; nx.setAttribute('data-act', 'oral-next'); wrap.appendChild(nx);
-      }
+      oralView(wrap); focus = null;
     } else if (S.phase === 'done') {
       h = el('h2', 'vs-tt-title', 'Percorso completato'); h.tabIndex = -1; focus = h; wrap.appendChild(h);
       var sum = el('p', 'vs-tt-text', fq ? 'Verifica finale: ' + S.f.score + ' su ' + fq + '.' : 'Hai finito tutti i concetti di questa lezione.'); sum.setAttribute('data-summary', '');
@@ -343,7 +332,7 @@
         var nx = el('button', 'vs-btn vs-btn--primary', label); nx.type = 'button'; nx.setAttribute('data-act', 'next'); wrap.appendChild(nx);
       }
     }
-    if (n && S.phase !== 'done' && !inFinal) wrap.appendChild(helpBox());
+    if (n && S.phase !== 'done' && !inFinal && S.phase !== 'oral') wrap.appendChild(helpBox());
     var maps = handMaps(S.id);
     if (maps.length) {
       var mb = el('button', 'vs-btn vs-tt-mapbtn', 'La mia mappa concettuale'); mb.type = 'button'; mb.setAttribute('data-act', 'open-map');
@@ -429,38 +418,143 @@
   function startOral() {
     if (!S) return false;
     var L = lessonOf(S.id); if (!L) return false;
-    S.oral = { qs: oralQuestions(L), i: 0, score: 0, fb: '', finished: false };
+    S.oral = { qs: oralQuestions(L), i: 0, votes: [], score: 0, fb: null, finished: false, busy: false, draft: '', listening: false, micErr: '' };
     S.phase = 'oral'; S.q = null; S.answered = false; S.lastRight = null; S.picked = null;
-    pushMsg('tutor', charLine('hi') + ' Iniziamo l\'interrogazione: rispondi con parole tue.');
-    render(); return true;
+    render(); speakOral(); return true;
   }
+  // Sistema di valutazione locale (senza AI): quante idee chiave dell'argomento ci sono, confrontando le radici delle parole.
+  function stemOf(w) { return w.length > 6 ? w.slice(0, w.length - 2) : w.length > 4 ? w.slice(0, w.length - 1) : w; }
   function oralScore(ans, key) {
-    var aw = words(ans), hit = 0;
-    key.forEach(function (k) { if (aw.indexOf(k) !== -1) hit++; });
+    var aw = words(ans).map(stemOf), hit = 0;
+    key.forEach(function (k) { var sk = stemOf(k); if (aw.some(function (a) { return a === sk || (sk.length >= 5 && (a.indexOf(sk) === 0 || sk.indexOf(a) === 0 && a.length >= 5)); })) hit++; });
     return key.length ? hit / key.length : 0;
   }
+  function localGrade(ans, q) {
+    var pct = oralScore(ans, q.key), nw = String(ans).trim().split(/\s+/).length;
+    var v = 3 + Math.round(pct * 7 * 2) / 2;            // 3 .. 10 a mezzi punti
+    if (nw < 6) v = Math.min(v, 4);                      // risposta troppo breve
+    v = Math.max(3, Math.min(10, v));
+    var missing = q.key.filter(function (k) { return oralScore(ans, [k]) === 0; }).slice(0, 4);
+    return { voto: v, comment: v >= 8 ? 'Hai citato le idee principali.' : v >= 6 ? 'Sei sulla strada giusta, ma manca qualcosa.' : 'Ripassa questo punto e riprova a spiegarlo con parole tue.', missing: missing, engine: 'locale' };
+  }
+  function parseGrade(t) {
+    var m = String(t || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    try {
+      var j = JSON.parse(m[0]), v = Number(String(j.voto).replace(',', '.'));
+      if (!isFinite(v)) return null;
+      return { voto: Math.max(1, Math.min(10, Math.round(v * 2) / 2)), comment: str(j.commento) || '', missing: Array.isArray(j.mancanti) ? j.mancanti.map(str).filter(Boolean).slice(0, 4) : [], engine: 'AI' };
+    } catch (e) { return null; }
+  }
   function oralAnswer(text) {
-    if (!S || !S.oral || S.oral.finished) return;
-    var o = S.oral, q = o.qs[o.i], ans = String(text || '').trim();
-    if (!ans) { pushMsg('tutor', 'Scrivi la risposta e premi Invia.'); render(); return; }
-    var pct = oralScore(ans, q.key), ok = pct >= 0.45;
-    if (ok) o.score++;
-    var missing = q.key.filter(function (k) { return words(ans).indexOf(k) === -1; }).slice(0, 4);
-    o.fb = charLine(ok ? 'ok' : 'ko') + ' ' + (missing.length ? 'Aggiungi o ripassa: ' + missing.join(', ') + '.' : 'Hai citato le idee principali.');
-    pushMsg('user', ans); pushMsg('tutor', o.fb, ok ? 'Risposta sufficiente' : 'Da ripassare');
-    render();
+    if (!S || !S.oral || S.oral.finished || S.oral.busy) return;
+    var o = S.oral, q = o.qs[o.i], ans = String(text == null ? o.draft : text).trim(), mine = S;
+    if (ans.length < 3) { o.micErr = 'Scrivi o detta la risposta, poi premi Invia.'; render(); return; }
+    o.micErr = ''; stopListen();
+    var fin = function (g) {
+      if (S !== mine || !S.oral || S.oral !== o) return;
+      o.busy = false; o.fb = g; o.votes[o.i] = g.voto; if (g.voto >= 6) o.score++; render();
+    };
+    var L = lessonOf(S.id);
+    if (!window.AlgorAI || navigator.onLine === false || !L) { fin(localGrade(ans, q)); return; }
+    o.busy = true; render();
+    var timer, prompt = 'Sei un insegnante italiano che interroga uno studente. Argomento: «' + str(L.topic) + '». Domanda: ' + q.q + '\nRiferimento corretto (dalla lezione): ' + String(q.a || '').slice(0, 1500) +
+      '\nRisposta dello studente (può essere stata dettata a voce: ignora errori di trascrizione): ' + ans.slice(0, 1200) +
+      '\nValuta con onestà ma gentilezza: non dare voti alti se mancano idee importanti. Rispondi SOLO in JSON: {"voto": numero da 1 a 10, "commento": "una o due frasi rivolte allo studente", "mancanti": ["idee mancanti"]}';
+    var call; try { call = Promise.resolve(window.VSCore.ai({ prompt: prompt })); } catch (e) { call = Promise.reject(e); }
+    var giveUp = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, config.timeoutMs); });
+    Promise.race([call, giveUp]).then(function (out) { clearTimeout(timer); var g = parseGrade(out); if (!g) throw new Error('formato'); fin(g); })
+      .catch(function () { clearTimeout(timer); var g = localGrade(ans, q); g.engine = 'locale'; fin(g); });
   }
   function oralNext() {
     if (!S || !S.oral) return;
     var o = S.oral;
-    if (o.i + 1 < o.qs.length) { o.i++; o.fb = ''; render(); return; }
+    if (o.i + 1 < o.qs.length) { o.i++; o.fb = null; o.draft = ''; o.micErr = ''; render(); speakOral(); return; }
     o.finished = true;
-    var total = o.qs.length, pct = total ? Math.round(o.score / total * 100) : 0;
-    pushMsg('tutor', charLine(pct >= 70 ? 'ok' : 'ko') + ' Interrogazione finita: ' + o.score + ' su ' + total + ' (' + pct + '%).');
+    var total = o.qs.length, sum = 0, n = 0; o.votes.forEach(function (v) { if (typeof v === 'number') { sum += v; n++; } });
+    o.final = n ? Math.round(sum / n * 10) / 10 : 0;
     try {
-      var st = readState(); st.progress[S.id] = Object.assign({}, st.progress[S.id], { oral: { at: Date.now(), score: o.score, total: total } });
+      var st = readState(); st.progress[S.id] = Object.assign({}, st.progress[S.id], { oral: { at: Date.now(), score: o.score, total: total, voto: o.final } });
       writeState({ progress: st.progress });
     } catch (e) { }
+    render();
+  }
+  function speakOralNow() { try { if (S && S.oral) say(S.oral.qs[S.oral.i].q); } catch (e) { } }
+  function speakOral() { try { if (S && S.oral && !S.oral.finished && voiceOn()) say(S.oral.qs[S.oral.i].q); } catch (e) { } }
+
+  // --- dettatura (Web Speech API): dove il browser non la offre il pulsante lo dice e resta la tastiera
+  var rec = null;
+  function stopListen() { try { if (rec) rec.stop(); } catch (e) { } rec = null; if (S && S.oral) S.oral.listening = false; }
+  function toggleListen() {
+    if (!S || !S.oral) return;
+    var o = S.oral;
+    if (o.listening) { stopListen(); render(); return; }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { o.micErr = 'Il dettato vocale non è disponibile su questo browser: scrivi la risposta.'; render(); return; }
+    try {
+      stopSpeech();
+      rec = new SR(); rec.lang = 'it-IT'; rec.interimResults = false; rec.continuous = true;
+      var base = o.draft ? o.draft.replace(/\s+$/, '') + ' ' : '';
+      rec.onresult = function (ev) {
+        var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+        if (S && S.oral === o) { o.draft = (base + t).trim(); var ta = document.getElementById('vs-oral-ans'); if (ta) ta.value = o.draft; }
+      };
+      rec.onerror = function (ev) { if (S && S.oral === o) { o.listening = false; o.micErr = ev && ev.error === 'not-allowed' ? 'Consenti l\'uso del microfono per rispondere a voce.' : 'Non ho sentito bene: riprova o scrivi.'; render(); } };
+      rec.onend = function () { if (S && S.oral === o && o.listening) { o.listening = false; render(); } };
+      o.listening = true; o.micErr = ''; rec.start(); render();
+    } catch (e) { o.listening = false; o.micErr = 'Non riesco ad attivare il microfono: scrivi la risposta.'; render(); }
+  }
+  function oralView(wrap) {
+    var o = S.oral, q = o.qs[o.i];
+    var h = el('h2', 'vs-tt-title', 'Interrogazione'); wrap.appendChild(h);
+    if (o.finished) {
+      var f = el('div', 'vs-panel vs-oral-final'); f.setAttribute('data-oral-final', '');
+      f.appendChild(el('p', 'vs-oral-vote', String(o.final).replace('.', ',') + ' / 10'));
+      f.appendChild(el('p', '', o.final >= 8 ? 'Ottima interrogazione!' : o.final >= 6 ? 'Sufficiente: ripassa i punti dove hai preso meno.' : 'Da rivedere: rifai la lezione e riprova.'));
+      f.appendChild(el('p', 'vs-mu', 'Risposte con almeno 6: ' + o.score + ' su ' + o.qs.length + '.'));
+      var bb = el('button', 'vs-btn vs-btn--primary', 'Torna alla lezione'); bb.type = 'button'; bb.setAttribute('data-act', 'back'); f.appendChild(bb);
+      wrap.appendChild(f); return;
+    }
+    wrap.appendChild(el('p', 'vs-mu', 'Domanda ' + (o.i + 1) + ' di ' + o.qs.length));
+    var qq = el('p', 'vs-tt-text', q.q); qq.setAttribute('data-oral-q', ''); wrap.appendChild(qq); S.cur = q.q;
+    var rp = el('button', 'vs-btn vs-tt-quick', 'Ripeti la domanda'); rp.type = 'button'; rp.setAttribute('data-act', 'oral-repeat'); wrap.appendChild(rp);
+    if (o.fb) {
+      var g = o.fb, fb = el('div', 'vs-panel vs-oral-fb'); fb.setAttribute('data-feedback', ''); fb.setAttribute('role', 'status');
+      fb.appendChild(el('p', 'vs-oral-vote', String(g.voto).replace('.', ',') + ' / 10'));
+      fb.appendChild(el('p', '', (charLine(g.voto >= 6 ? 'ok' : 'ko') + ' ' + g.comment).trim()));
+      if (g.missing && g.missing.length) fb.appendChild(el('p', 'vs-mu', 'Da aggiungere: ' + g.missing.join(', ') + '.'));
+      if (g.engine === 'locale') fb.appendChild(el('p', 'vs-mu', 'Valutazione di base sul dispositivo (parole chiave). Con un motore AI attivo il Tutor capisce anche il senso della risposta.'));
+      wrap.appendChild(fb);
+      var nx = el('button', 'vs-btn vs-btn--primary', o.i + 1 < o.qs.length ? 'Prossima domanda' : 'Vedi il voto'); nx.type = 'button'; nx.setAttribute('data-act', 'oral-next'); wrap.appendChild(nx);
+      return;
+    }
+    var box = el('div', 'vs-oral-box');
+    var ta = el('textarea', 'vs-tt-input vs-oral-ta'); ta.id = 'vs-oral-ans'; ta.rows = 5; ta.value = o.draft || ''; ta.maxLength = 1500;
+    ta.placeholder = 'Rispondi a voce con il microfono oppure scrivi qui'; ta.setAttribute('aria-label', 'La tua risposta'); if (o.busy) ta.disabled = true;
+    ta.addEventListener('input', function () { o.draft = ta.value; });
+    box.appendChild(ta);
+    var row2 = el('div', 'vs-oral-row');
+    var mic = el('button', 'vs-btn vs-oral-mic' + (o.listening ? ' on' : ''), o.listening ? 'Sto ascoltando… tocca per fermare' : '🎤 Rispondi a voce'); mic.type = 'button'; mic.setAttribute('data-act', 'oral-mic'); mic.setAttribute('aria-pressed', o.listening ? 'true' : 'false'); if (o.busy) mic.disabled = true;
+    var sd = el('button', 'vs-btn vs-btn--primary', o.busy ? 'Il Tutor sta valutando…' : 'Invia'); sd.type = 'button'; sd.setAttribute('data-act', 'oral-send'); if (o.busy) sd.disabled = true;
+    row2.appendChild(mic); row2.appendChild(sd); box.appendChild(row2);
+    if (o.micErr) { var er = el('p', 'vs-mu', o.micErr); er.setAttribute('role', 'alert'); box.appendChild(er); }
+    wrap.appendChild(box);
+  }
+  // Indietro: dal passo corrente al precedente (prima non c'era modo di tornare indietro)
+  function canPrev() {
+    if (!S || !S.pack.concepts.length) return false;
+    if (S.phase === 'explain') return S.pos > 0;
+    return true;
+  }
+  function prev() {
+    if (!S || !canPrev()) return;
+    stopSpeech(); stopListen();
+    var n = S.pack.concepts.length;
+    if (S.phase === 'oral') { S.oral = null; S.phase = 'explain'; if (S.pos >= n) S.pos = n - 1; }
+    else if (S.phase === 'explain') { S.pos--; }
+    else if (S.phase === 'final' || S.phase === 'done') { S.pos = n - 1; S.phase = 'explain'; S.f = { i: 0, score: 0 }; S.fb = false; }
+    else { S.phase = 'explain'; }       // domanda o risposta → torna alla spiegazione dello stesso concetto
+    S.tries = 0; S.q = null; S.answered = false; S.lastRight = null; S.picked = null; S.spokeKey = '';
+    S.level = levelFor(concept());
     render();
   }
   function ask(text) {
@@ -468,7 +562,7 @@
     var L = S ? lessonOf(S.id) : (window.VSCore.current && window.VSCore.current());
     if (!text) return Promise.resolve({ text: 'Scrivi una domanda.', source: 'lesson' });
     var mine = S;
-    if (mine && S.phase === 'oral') { oralAnswer(text); return Promise.resolve({ text: '', source: 'oral' }); }
+    if (mine && S.phase === 'oral') { oralAnswer(text); return Promise.resolve({ text: '', source: 'oral' }); }   // compatibilità: stessa strada della nuova interrogazione
     if (mine) pushMsg('user', text);
     function fromLesson() {
       var r = answerFromLesson(L, text);
@@ -568,6 +662,10 @@
     if (a === 'next') onNext();
     else if (a === 'oral') startOral();
     else if (a === 'oral-next') oralNext();
+    else if (a === 'oral-send') oralAnswer();
+    else if (a === 'oral-mic') toggleListen();
+    else if (a === 'oral-repeat') speakOralNow();
+    else if (a === 'prev') prev();
     else if (a === 'open-map') {
       var ms = handMaps(S.id);
       if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch (e) { } }
@@ -593,7 +691,7 @@
   function close() {
     var id = S && S.id;
     document.body.classList.remove('vs-tutor-on');
-    stopSpeech();
+    stopSpeech(); stopListen();
     S = null;
     if (window.VSShell && window.VSShell.go) window.VSShell.go('home');
   }
@@ -615,5 +713,5 @@
   } catch (e) { /* VSCore assente: nessun pacchetto tardivo */ }
 
 
-  window.VSTutor = { version: '41.1', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
+  window.VSTutor = { version: '41.5', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
 })();

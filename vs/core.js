@@ -79,7 +79,8 @@
         return true;
       }
       window.AlgorScanner.openLesson(L);
-      if (view === 'map' || view === 'tutor') click('#lesson-to-map'); // la conversione apre già il Tutor
+      if (view === 'map') { window.__vsMapOnly = true; try { click('#lesson-to-map'); } finally { window.__vsMapOnly = false; } }   // 41.5: solo la mappa, senza aprire il Prof. Leo
+      else if (view === 'tutor') click('#lesson-to-map'); // la conversione apre già il Tutor
       else if (view === 'quiz') click('.lesson-tab[data-pane="quiz"]');
       else if (view === 'math') window.AlgorMath.open(window.AlgorScanner.lessonAsText(L));
       return true;
@@ -156,5 +157,5 @@
     emit('lesson-changed', { id: d.lessonId, reason: 'quiz' });
   });
 
-  window.VSCore = { version: '41.4', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '41.6', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();
