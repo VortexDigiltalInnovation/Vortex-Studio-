@@ -116,7 +116,8 @@
     var p = parts(id), L = lesson(id);
     if (!p || !L) return null;
     var canCards = (Array.isArray(L.keyTerms) && L.keyTerms.length > 0) || p.hasQuiz;
-    if (!p.cardCount && canCards) return { act: 'mkcards', label: 'Crea le flashcard', hint: 'Così puoi ripassarla a intervalli.' };
+    // 41.13: il percorso parte dallo studio. Chi ha già fatto quiz / lavori a mano non viene riportato indietro.
+    if (!studied(id) && p.quizBest === null && p.hwSummary === null && p.hwMap === null) return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento passo per passo; poi lo fissi e lo verifichi.' };
     if (p.dueCount) return { act: 'cards', label: 'Ripassa ' + p.dueCount + (p.dueCount === 1 ? ' carta' : ' carte'), hint: 'Sono scadute: ripassarle ora è il momento giusto.' };
     if (p.hasQuiz && p.quizBest === null) return { act: 'quiz', label: 'Fai la verifica', hint: 'Capisci cosa hai già chiaro.' };
     if (p.quizBest !== null && p.quizBest < 70) return { act: 'tutor', label: 'Rivedi col Tutor', hint: 'Verifica al ' + p.quizBest + '%: ripassa i punti deboli, poi riprova.' };
@@ -125,8 +126,32 @@
     var fmt = function (n) { return String(n).replace('.', ','); };
     if (p.hwSummary < HW_OK) return { act: 'hand-summary', label: 'Rifai il riassunto a mano', hint: 'Voto ' + fmt(p.hwSummary) + '/10: guarda cosa mancava e riscrivilo.' };
     if (p.hwMap < HW_OK) return { act: 'hand-map', label: 'Rifai la mappa a mano', hint: 'Voto ' + fmt(p.hwMap) + '/10: aggiungi i collegamenti che mancavano.' };
+    if (!p.cardCount && canCards) return { act: 'mkcards', label: 'Crea le flashcard', hint: 'Così puoi ripassarla a intervalli.' };
     var vv = verification(id);
     return { act: 'none', label: vv && vv.status === 'verified' ? 'Argomento verificato' : 'Lezione ben studiata', hint: vv && vv.summary ? vv.summary + '.' : (p.quizBest !== null ? 'Verifica migliore: ' + p.quizBest + '%.' : '') };
+  }
+
+
+  // 41.13: il percorso di una lezione: Creata → Studia → Fissa → Verifica → Ripasso. Tutto calcolato dai dati reali.
+  function studied(id) { var m = readJSON(CORE_KEY, {}).studied || {}; return !!m[id]; }
+  function markStudied(id) {
+    if (!id || studied(id)) return;
+    var m = Object.assign({}, readJSON(CORE_KEY, {}).studied || {}); m[id] = Date.now(); writeCore({ studied: m });
+    emit('step-done', { id: id, kind: 'study' }); emit('lesson-changed', { id: id, reason: 'studied' });
+  }
+  function path(id) {
+    var p = parts(id), L = lesson(id); if (!p || !L) return null;
+    var engaged = p.quizBest !== null || p.hwSummary !== null || p.hwMap !== null;
+    var st = [
+      { k: 'create', label: 'Creata', done: true },
+      { k: 'study', label: 'Studia', done: studied(id) || engaged, act: 'tutor' },
+      { k: 'fix', label: 'Fissa', done: p.hwSummary !== null && p.hwMap !== null, act: p.hwSummary === null ? 'hand-summary' : 'hand-map' },
+      { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
+      { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }
+    ];
+    var cur = -1; st.forEach(function (x, i) { if (cur < 0 && !x.done) cur = i; });
+    st.forEach(function (x, i) { x.state = x.done ? 'done' : (i === cur ? 'cur' : 'todo'); });
+    return { stages: st, current: cur < 0 ? null : st[cur].k, complete: cur < 0 };
   }
 
   // Unico punto di chiamata AI per il codice nuovo (in v16 qui si cambiano provider e sicurezza).
@@ -155,7 +180,16 @@
     all[d.lessonId] = { best: Math.max(pct, prev && prev.best || 0), last: pct, at: new Date().toISOString() };
     writeCore({ quiz: all });
     emit('lesson-changed', { id: d.lessonId, reason: 'quiz' });
+    if (!d.tutor) emit('step-done', { id: d.lessonId, kind: 'check', pct: pct });
   });
 
-  window.VSCore = { version: '41.12', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.addEventListener('am:handwork', function (e) { var r = e.detail || {}; if (r.lessonId) emit('step-done', { id: r.lessonId, kind: 'fix' }); });
+  // 41.13: le flashcard nascono insieme alla lezione (prima bisognava ricordarsi di crearle)
+  window.addEventListener('am:lesson', function (e) {
+    var L = e.detail; if (!L || !L.id) return;
+    var a = Object.assign({}, readJSON(CORE_KEY, {}).autoCards || {}); if (a[L.id]) return;
+    try { if (window.AlgorHub && window.AlgorHub.cardsFromLesson) { window.AlgorHub.cardsFromLesson(L); a[L.id] = 1; writeCore({ autoCards: a }); emit('lesson-changed', { id: L.id, reason: 'cards' }); } } catch (x) { /* nessuna carta creabile */ }
+  });
+
+  window.VSCore = { version: '41.13', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

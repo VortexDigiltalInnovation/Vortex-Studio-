@@ -387,3 +387,11 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Le due icone senza nome in alto sono state tolte (sostituite dalla barra).
 - Icone con forma piena leggera e tratto più morbido; barra in basso con icone più grandi.
 - 41.12.1: la barra non copre più la mappa (la mappa parte sotto la barra); avvisi sempre sopra i controlli.
+
+== 41.13 — Un percorso solo: crea → studia → fissa → verifica → ripassa ==
+(sostituisci TUTTI i file; nessun file nuovo)
+- Ogni lezione ha un percorso a 5 passi, sempre visibile in Home e nella scheda lezione: Creata · Studia · Fissa (riassunto e mappa a mano) · Verifica · Ripasso. Si calcola dai dati veri, non da una lista fissa.
+- Il «Prossimo passo» ora parte dallo studio col Tutor (prima proponeva le flashcard per prime). Chi ha già fatto quiz o lavori a mano non viene riportato indietro.
+- Le flashcard nascono da sole quando crei la lezione: non devi più ricordarti di crearle.
+- Finito un passo (studio col Tutor, lavoro a mano, verifica) compare «✓ fatto · Ora: …» con il pulsante Vai.
+- Non è obbligatorio: puoi sempre scegliere tu cosa fare dalla scheda lezione.

@@ -191,3 +191,22 @@ body.vs-mapbar-on #vs-mapbar{top:62px}
 body.vs-mapbar-on::before{content:'';position:fixed;z-index:39;left:0;right:0;top:60px;height:52px;background:linear-gradient(180deg,rgba(7,11,31,.96),rgba(7,11,31,.9));pointer-events:none}
 body.vs-mapbar-on.vs-outline-on::before{background:var(--bg-app,#f3f5ff);border-bottom:1px solid rgba(124,92,255,.14)}
 body.vs-mapbar-on #outline-view{padding-top:62px}
+
+/* ===== 41.13 — Percorso: Creata → Studia → Fissa → Verifica → Ripasso ===== */
+.vs-path{list-style:none;margin:0 0 12px;padding:0;display:flex;gap:4px;align-items:flex-start}
+.vs-path li{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;font-size:11.5px;font-weight:800;color:#7a84ad;text-align:center}
+.vs-path li::before{content:'';position:absolute;top:13px;left:-50%;right:50%;height:3px;border-radius:2px;background:#d9defa;z-index:0}
+.vs-path li:first-child::before{display:none}
+.vs-path li.done::before,.vs-path li.cur::before{background:linear-gradient(90deg,#10b981,#6d5cff)}
+.vs-path li i{position:relative;z-index:1;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;background:#eef0fb;color:#7a84ad;box-shadow:inset 0 0 0 2px #d9defa}
+.vs-path li.done i{background:#10b981;color:#fff;box-shadow:none}
+.vs-path li.cur i{background:linear-gradient(135deg,#6d5cff,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(79,70,229,.45)}
+.vs-path li.cur,.vs-path li.done{color:#2b3470}
+.vs-path li span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#vs-carry{position:fixed;z-index:140;left:12px;right:12px;bottom:calc(var(--dock-h,76px) + 12px);display:flex;align-items:center;gap:8px;padding:12px;border-radius:20px;background:#17205c;color:#fff;box-shadow:0 14px 34px rgba(10,14,50,.45)}
+#vs-carry .cy-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#vs-carry .cy-t b{font-size:14px}
+#vs-carry .cy-t span{font-size:13px;opacity:.88;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vs-carry button{min-height:44px;border:0;border-radius:14px;padding:0 16px;font:800 14px/1 inherit;font-family:inherit;cursor:pointer}
+#vs-carry .cy-go{background:linear-gradient(135deg,#22d3ee,#6d5cff);color:#06122e}
+#vs-carry .cy-x{background:rgba(255,255,255,.14);color:#fff}

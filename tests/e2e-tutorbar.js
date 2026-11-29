@@ -52,7 +52,7 @@ const srv = http.createServer((q, r) => {
     // scheda lezione
     await pg.evaluate(() => document.querySelector('#vs-home [data-act="continue"]').click()); await pg.waitForTimeout(500);
     const mains = await pg.evaluate(() => [...document.querySelectorAll('#vs-lesson .vs-node--main')].map(n => n.dataset.view));
-    ok('Lezione: un solo pulsante evidenziato = passo consigliato (Flashcard)', mains.length === 1 && mains[0] === 'cards', mains.join(','));
+    ok('Lezione: un solo pulsante evidenziato = passo consigliato (Studia col Tutor: il percorso parte dallo studio)', mains.length === 1 && mains[0] === 'tutor', mains.join(','));
     // apre il Tutor
     await pg.click('.vs-tb-main'); await pg.waitForTimeout(500);
     ok('Toccare la barra apre il Tutor e la barra si nasconde', await pg.evaluate(() => document.getElementById('vs-ai').classList.contains('open') && getComputedStyle(document.getElementById('vs-tutorbar')).display === 'none'));

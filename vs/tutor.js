@@ -609,6 +609,7 @@
   }
   function finish() {
     S.phase = 'done'; S.q = null;
+    try { window.VSCore.markStudied(S.id); } catch (e) { /* ok */ }   // 41.13: fine dello studio guidato → il percorso avanza
     var total = S.pack.finalQuiz.length;
     if (total) {
       var L = lessonOf(S.id);

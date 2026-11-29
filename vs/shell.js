@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.12';
+  window.AlgorShell.version = '41.13';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -87,7 +87,7 @@
     // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
     if (cur) {
       html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
-        '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + homeNext(cur.id) + '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(cur.id) + '">Continua</button></section>';
+        '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeNext(cur.id) + '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(cur.id) + '">Continua</button></section>';
     } else {
       html += '<section class="vs-panel" data-empty><h3 class="vs-h">Nessuna lezione per ora</h3><p class="vs-mu" style="margin:8px 0 14px">Fotografa una pagina del libro e la trasformo in lezione, mappa e flashcard.</p><button type="button" class="vs-btn vs-btn--primary" data-act="scan">Scansiona il primo compito</button></section>';
     }
@@ -282,6 +282,39 @@
   /* ---------- scheda lezione: la lezione al centro, le azioni in orbita ---------- */
   var ORBIT_COL = ['#3dd6f5', '#8b7cff', '#ffc83d', '#5be3a6', '#ff8fa3', '#7ad7ff', '#ffa15c', '#d58bff'];
   var sel = null;       // id della lezione mostrata
+  // 41.13: il percorso a 5 passi, sempre visibile: dove sei e cosa viene dopo
+  function pathStrip(id) {
+    var P = null; try { P = window.VSCore.path(id); } catch (e) { }
+    if (!P) return '';
+    return '<ol class="vs-path" data-path aria-label="Percorso di studio">' + P.stages.map(function (x, i) {
+      return '<li class="' + x.state + '"' + (x.state === 'cur' ? ' aria-current="step"' : '') + '><i>' + (x.state === 'done' ? '✓' : (i + 1)) + '</i><span>' + esc(x.label) + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  var carryT = 0;
+  function hideCarry() { var c = $('#vs-carry'); if (c) c.remove(); clearTimeout(carryT); }
+  var DONE_MSG = { study: 'Studio completato', fix: 'Lavoro a mano salvato', check: 'Verifica fatta' };
+  function showCarry(d) {
+    try {
+      if (!d || !d.id || document.body.classList.contains('kids-on')) return;
+      var n = window.VSCore.next(d.id); if (!n || n.act === 'none') return;
+      hideCarry();
+      var c = document.createElement('div'); c.id = 'vs-carry'; c.setAttribute('role', 'status');
+      c.innerHTML = '<div class="cy-t"><b>✓ ' + esc(DONE_MSG[d.kind] || 'Fatto') + '</b><span>Ora: ' + esc(n.label) + '</span></div><button type="button" class="cy-go" data-cy="go">Vai</button><button type="button" class="cy-x" data-cy="x" aria-label="Più tardi">Dopo</button>';
+      c.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-cy]'); if (!b) return;
+        hideCarry();
+        if (b.dataset.cy === 'go') {
+          try { var tw = document.getElementById('vs-tutor'); if (document.body.classList.contains('vs-tutor-on') && window.VSTutor && window.VSTutor.close) window.VSTutor.close(); } catch (x) { }
+          api.openLesson(d.id);
+          var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) setTimeout(function () { nb.click(); }, 60);
+        }
+      });
+      document.body.appendChild(c);
+      carryT = setTimeout(hideCarry, 14000);
+    } catch (e) { /* ok */ }
+  }
+  window.addEventListener('vs:step-done', function (e) { setTimeout(function () { showCarry(e.detail); }, 900); });
+  window.addEventListener('vs:lesson-changed', function (e) { try { if (e.detail && e.detail.reason === 'open') hideCarry(); } catch (x) { } });
   var notice = null;    // 'cards' | 'quiz' quando manca il contenuto
   function spiralPath() {
     var d = '', n = 120, i, t, a, r;
@@ -292,8 +325,8 @@
   function nextPanel(id) {
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     if (!n) return '';
-    if (n.act === 'none') return '<div class="vs-panel" data-next="none"><b>' + esc(n.label) + '</b>' + (n.hint ? '<p class="vs-mu" style="margin:6px 0 0">' + esc(n.hint) + '</p>' : '') + '</div>';
-    return '<div class="vs-panel" data-next="' + n.act + '"><p class="vs-mu" style="margin:0 0 4px">Prossimo passo</p><p class="vs-mu" style="margin:0 0 12px">' + esc(n.hint) + '</p><button type="button" class="vs-btn vs-btn--primary" data-act="next">' + esc(n.label) + '</button></div>';
+    if (n.act === 'none') return '<div class="vs-panel" data-next="none">' + pathStrip(id) + '<b>' + esc(n.label) + '</b>' + (n.hint ? '<p class="vs-mu" style="margin:6px 0 0">' + esc(n.hint) + '</p>' : '') + '</div>';
+    return '<div class="vs-panel" data-next="' + n.act + '">' + pathStrip(id) + '<p class="vs-mu" style="margin:0 0 4px">Prossimo passo</p><p class="vs-mu" style="margin:0 0 12px">' + esc(n.hint) + '</p><button type="button" class="vs-btn vs-btn--primary" data-act="next">' + esc(n.label) + '</button></div>';
   }
   function renderLesson() {
     var el = $('#vs-lesson'), L = sel && window.VSCore.lesson(sel);
