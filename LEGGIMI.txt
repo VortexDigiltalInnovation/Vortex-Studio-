@@ -370,3 +370,11 @@ AGGIORNAMENTO VORTEX STUDY 40.1 — PULIZIA, SICUREZZA E TEST
     math-lab.js passa da 136 KB a 114 KB e contiene ora solo il laboratorio di matematica.
   - Non toccato: PIN adulti (REQUIRE_PIN_FOR_ADULT resta false), CSS/menu nascosti, numerazione di worker.js (18.8).
   - Non provato: web-llm 0.2.89 e Tesseract con SRI su dispositivo reale. Sostituisci TUTTI i file, compresa vs/vendor/.
+
+== 41.11 — Gesti di Android ==
+NUOVO FILE: vs/gestures.js  (sostituisci TUTTI i file)
+- Il gesto «indietro» di Android (swipe dal bordo sx/dx) ora funziona nell'app: chiude la finestra in cima; dal Tutor torna al passo precedente; da lezione/Studio/Tutto/schermate bambini torna alla Home.
+- Dalla Home: primo gesto = messaggio «Scorri ancora per uscire»; secondo gesto entro 2,5 s = esce dall'app (su alcuni telefoni può solo ridurla a icona).
+- Le X di chiusura sono nascoste nell'app installata su Android. Si cambia da Tutto → Impostazioni → «Pulsanti X di chiusura».
+- Su iPhone installato: swipe dal bordo = indietro (fallback interno).
+- Non verificato su dispositivo reale: simulato con la cronologia del browser.

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.10';
+  window.AlgorShell.version = '41.11';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -34,7 +34,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
@@ -134,6 +134,7 @@
       ['open-export', 'Esporta e mappe salvate', 'Le mie mappe, stampa, backup, importa ed esporta', 'a'],
       ['vs-backup', 'Backup di sicurezza', 'Scarica la copia dei dati prima dell’aggiornamento', 'a']]],
     ['Impostazioni', [
+      ['vs-xtoggle', 'Pulsanti X di chiusura', 'Mostra o nascondi le X: nell\u2019app installata su Android si chiude col gesto indietro', 'a'],
       ['aiengine', 'Motore AI', 'Chiave e server per Tutor e mappe con l’AI', 'a'],
       ['kids', 'Modalità Bambini', 'Profilo bambino: nome, stelle e codice genitori', 'a'],   // per i bambini c\u2019è già il lucchetto «Area adulti» nella barra
       ['help', 'Aiuto', 'Come si usa l’app, passo dopo passo', 'a']]],
@@ -148,7 +149,8 @@
       var h = '';
       g[1].forEach(function (m) {
         if (m[3].indexOf(who) < 0) return;
-        if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
+        if (m[0] === 'vs-xtoggle') { if (!window.VSGestures) return; }
+        else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
         else if (!visible.some(function (x) { return x.id === m[0]; })) return;
         shown[m[0]] = 1; h += tile(m[0], m[1], m[2]);
@@ -178,6 +180,7 @@
 
   function openCapability(id) {
     if (id === 'vs-home') { showHome(); return true; }
+    if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
     if (id === 'vs-backup') return downloadBackup();
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
     var cap = byId[id];

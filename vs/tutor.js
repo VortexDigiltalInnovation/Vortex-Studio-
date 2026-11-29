@@ -545,6 +545,8 @@
     if (S.phase === 'explain') return S.pos > 0;
     return true;
   }
+  // gesto «indietro» di Android: un passo indietro nello studio guidato; dal primo passo si esce dalla lezione
+  function back() { if (S && canPrev()) { prev(); return true; } close(); return true; }
   function prev() {
     if (!S || !canPrev()) return;
     stopSpeech(); stopListen();
@@ -713,5 +715,5 @@
   } catch (e) { /* VSCore assente: nessun pacchetto tardivo */ }
 
 
-  window.VSTutor = { version: '41.5', config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
+  window.VSTutor = { version: '41.11', back: back, config: config, engine: { buildLocalPack: buildLocalPack, validatePack: validatePack, answerFromLesson: answerFromLesson }, store: store, getPack: getPack, requestAI: requestAI, open: open, close: close, state: state, errorsFor: errorsFor, ask: ask, startOral: startOral, handMaps: handMaps };
 })();

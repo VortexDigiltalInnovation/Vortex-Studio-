@@ -1122,7 +1122,7 @@
       window.addEventListener('am:lesson', () => { if (K.enabled && cur === 'lessons') go('lessons'); });
       setInterval(() => { if (K.enabled) paintTimer(); }, 5000);
 
-      window.AlgorKids = { open: () => setKids(true), close: () => setKids(false), go, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids = { open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
       applySettings();
       if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }
     })();
