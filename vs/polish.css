@@ -181,7 +181,13 @@ body.vs-mapbar-on #map-title-hint{display:none}
 .vs-ic rect,.vs-ic circle,.vs-ic ellipse,.vs-ic path[d$="z"],.vs-ic path[d$="Z"]{fill:currentColor;fill-opacity:.13}
 #vs-nav .vs-ic{width:26px;height:26px}
 #vs-nav [aria-current="page"] .vs-ic rect,#vs-nav [aria-current="page"] .vs-ic circle,#vs-nav [aria-current="page"] .vs-ic path[d$="z"],#vs-nav [aria-current="page"] .vs-ic path[d$="Z"]{fill-opacity:.26}
-body.vs-mapbar-on #outline-view{padding-top:84px}
+
 #modal-maps .map-lib-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
 #modal-maps .map-lib-info{grid-column:1/-1;flex:none}
 #modal-maps .map-lib-row .btn{width:100%;justify-content:center}
+/* 41.12b — la barra non copre più la mappa: l'area della mappa parte SOTTO la barra */
+body.vs-mapbar-on #canvas-container{top:112px!important;inset:112px 0 0 0!important}
+body.vs-mapbar-on #vs-mapbar{top:62px}
+body.vs-mapbar-on::before{content:'';position:fixed;z-index:39;left:0;right:0;top:60px;height:52px;background:linear-gradient(180deg,rgba(7,11,31,.96),rgba(7,11,31,.9));pointer-events:none}
+body.vs-mapbar-on.vs-outline-on::before{background:var(--bg-app,#f3f5ff);border-bottom:1px solid rgba(124,92,255,.14)}
+body.vs-mapbar-on #outline-view{padding-top:62px}

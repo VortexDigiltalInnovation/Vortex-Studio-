@@ -386,3 +386,4 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - NUOVO: in Studio c'è una barra con le parole scritte: Mappa | Elenco | Mappe. «Mappe» apre le tue mappe salvate (Apri, Stampa, Elimina, + Nuova mappa, Salva questa). Prima erano nascoste in Tutto → Esporta.
 - Le due icone senza nome in alto sono state tolte (sostituite dalla barra).
 - Icone con forma piena leggera e tratto più morbido; barra in basso con icone più grandi.
+- 41.12.1: la barra non copre più la mappa (la mappa parte sotto la barra); avvisi sempre sopra i controlli.

@@ -49,7 +49,8 @@
     if (!bar) return;
     var show = onStudio() && !['vs-home-on', 'vs-all-on', 'vs-lesson-on', 'vs-lesson-open', 'vs-modal-open', 'vs-tutor-on', 'kids-on', 'vs-kid'].some(has);
     bar.hidden = !show;
-    document.body.classList.toggle('vs-mapbar-on', show);
+    var was = has('vs-mapbar-on'); document.body.classList.toggle('vs-mapbar-on', show);
+    if (was !== show) { try { window.dispatchEvent(new Event('resize')); } catch (e) { } }   // la mappa si riadatta all'area libera
     var out = has('vs-outline-on');
     var a = bar.querySelector('[data-mb="map"]'), o = bar.querySelector('[data-mb="outline"]');
     a.classList.toggle('on', !out); o.classList.toggle('on', out); a.setAttribute('aria-selected', String(!out)); o.setAttribute('aria-selected', String(out));
