@@ -3079,12 +3079,12 @@ const items=new Set();let raf=0,last=0;
 const state=()=>{try{const K=window.AlgorKids.state;return{sp:K.buddy||'drago',stars:K.totalStars||0,col:K.color||'#6c5ce7'}}catch{return{sp:'drago',stars:0,col:'#6c5ce7'}}};
 function render(it,t){
   const el=it.el,cv=it.cv;if(!cv.isConnected)return false;
-  const w=Math.max(24,el.clientWidth||it.w||48),h=Math.max(24,el.clientHeight||it.h||48),d=Math.min(3,Math.max(1.5,window.devicePixelRatio||1));
+  const w=Math.max(24,el.clientWidth||it.w||48),h=Math.max(24,el.clientHeight||it.h||48),d=Math.min(4,Math.max(2,window.devicePixelRatio||1));
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
   const s=it.fixed||state(),si=it.fixed?it.fixed.si:stageIdx(s.stars),talk=el.classList.contains('talk'),happy=!!(el.classList.contains('happy')||el.closest&&el.closest('.happy'));
   const P=(si===0&&s.stars<40)?egg(s.col,t,happy):build(s.sp,si,s.stars,s.col,t,talk,happy);
   const sc=.52+.48*(1-Math.exp(-s.stars/800)),yaw=(it.drag?it.yaw:0)+Math.sin(t*.7)*.55*(it.anim?1:0)+(it.anim?0:.35);
-  const ctx=cv.getContext('2d');if(!ctx)return false;ctx.setTransform(d,0,0,d,0,0);draw(ctx,w,h,P,yaw+it.spin,sc,t,si,s.col);return true}
+  const ctx=cv.getContext('2d',{alpha:true,desynchronized:false});if(!ctx)return false;ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';draw(ctx,w,h,P,yaw+it.spin,sc,t,si,s.col);return true}
 function loop(ts){raf=requestAnimationFrame(loop);if(document.hidden||ts-last<33)return;last=ts;const t=ts/1000;
   for(const it of [...items]){if(!it.cv.isConnected){items.delete(it);continue}if(!it.anim){const sg=JSON.stringify(state());if(sg!==it.sg){it.sg=sg;render(it,1.2)}continue}if(it.el.offsetParent!==null)render(it,t)}}
 const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
