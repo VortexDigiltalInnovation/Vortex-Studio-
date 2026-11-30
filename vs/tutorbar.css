@@ -51,3 +51,12 @@ body.vs-shell #toast-container{bottom:calc(var(--vs-stack) + 8px)}
 @media (max-width:359px){.vs-tb-tx small{display:none}.vs-tb-go{padding:0 12px;font-size:13.5px}}
 @media (max-width:340px){body.vs-kid .vs-tb-av{width:44px;height:44px;font-size:24px}body.vs-kid .vs-tb-tx b{font-size:16px}body.vs-kid .vs-tb-go{font-size:14.5px;padding:0 12px}}   /* 41.15: schermi da 320 px */
 @media (prefers-reduced-motion:no-preference){.vs-tb-go,.vs-tb-av{transition:transform .12s ease}}
+
+/* 41.18 — mentre si LEGGE una lezione (lettore Bambini, scheda lezione adulti) la barra Tutor non occupa più lo schermo:
+   resta solo il gufo, piccolo, in basso a destra (il Tutor è sempre raggiungibile, ma non copre il testo né propone «Ripassa» a metà studio). */
+body.kids-on.vs-reading,body.vs-lesson-on,body.vs-kid.vs-lesson-on{--vs-bar-h:0px!important;--vs-stack:var(--vs-navbox)!important}
+body.kids-on.vs-reading #vs-tutorbar,body.vs-lesson-on #vs-tutorbar{left:auto!important;right:10px!important;width:auto!important;height:auto!important;bottom:calc(var(--vs-navbox) + 10px)!important;padding:0!important;gap:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+body.kids-on.vs-reading .vs-tb-tx,body.kids-on.vs-reading .vs-tb-go,body.vs-lesson-on .vs-tb-tx,body.vs-lesson-on .vs-tb-go{display:none!important}
+body.kids-on.vs-reading .vs-tb-main,body.vs-lesson-on .vs-tb-main{flex:none;min-height:0}
+body.kids-on.vs-reading .vs-tb-av,body.vs-lesson-on .vs-tb-av{width:46px;height:46px;font-size:25px;opacity:.92;box-shadow:0 6px 16px rgba(99,102,241,.4)}
+body.kids-on.vs-reading #k-main .k-wrap{padding-bottom:62px}   /* il gufo non copre «Ho capito» */

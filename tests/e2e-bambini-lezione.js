@@ -31,6 +31,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   ok('La barra progresso è ORIZZONTALE (a puntini)', dots.n > 3 && dots.dir === 'row' && dots.xSpread > dots.ySpread, JSON.stringify(dots));
   let n = 0; for (let k = 0; k < 8 && !n; k++) { n = await pg.evaluate(() => document.querySelectorAll('#kids-app .am-fig:not(.am-sk) img').length); if (!n) await pg.waitForTimeout(500); }
   ok('Nel lettore Bambini compare l\'immagine dell\'argomento', n === 1, String(n));
+  const bar = await pg.evaluate(() => { const r = document.getElementById('vs-tutorbar').getBoundingClientRect(), v = x => { const e = document.querySelector(x); return e ? getComputedStyle(e).display : 'none'; }; return { w: Math.round(r.width), h: Math.round(r.height), pill: v('.vs-tb-go'), text: v('.vs-tb-tx') }; });
+  ok('Durante la lettura la barra Tutor si riduce al solo gufo (niente pillola «Ripassa», niente barra larga)', bar.pill === 'none' && bar.text === 'none' && bar.w < 80 && bar.h < 80, JSON.stringify(bar));
+  ok('Il gufo resta toccabile (Tutor sempre a disposizione)', await pg.evaluate(() => { const r = document.querySelector('.vs-tb-av').getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && !!x.closest('#vs-tutorbar'); }));
   // avanti fino alla fine
   for (let k = 0; k < 30; k++) {
     if (await pg.evaluate(() => !!document.querySelector('#kids-app [data-go="home"]') && /completata/i.test(document.querySelector('#kids-app h2.k-title') ? document.querySelector('#kids-app h2.k-title').textContent : ''))) break;
@@ -45,6 +48,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await pg.click('#kids-app [data-go="home"]'); await pg.waitForTimeout(700);
   const steps = await pg.evaluate(() => [...document.querySelectorAll('#kids-app .k-route-steps li')].map(x => x.querySelector('span').textContent + ':' + x.className).join(' | '));
   ok('Home Bambini: Crea e Studia fatti, ora tocca a «Fissa»', /Crea:done \| Studia:done \| Fissa:cur/.test(steps), steps);
+  await pg.evaluate(() => { AlgorKids.go('home'); }); await pg.waitForTimeout(300);
+  const bar2 = await pg.evaluate(() => ({ w: Math.round(document.getElementById('vs-tutorbar').getBoundingClientRect().width), pill: getComputedStyle(document.querySelector('.vs-tb-go')).display }));
+  ok('Fuori dalla lettura (Home) la barra Tutor completa torna', bar2.w > 300 && bar2.pill !== 'none', JSON.stringify(bar2));
   // la barra Tutor e le altre vie aprono lo stesso lettore
   await pg.evaluate(() => { AlgorKids.go('home'); }); await pg.waitForTimeout(300);
   await pg.evaluate(() => { VSTutor.open('L1'); }); await pg.waitForTimeout(600); s = await st();

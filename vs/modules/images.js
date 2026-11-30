@@ -4,7 +4,7 @@
 const KEY='am_img_v6',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
-const miss=new Map(),inflight=new Map();
+const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).forEach(x=>delete cache[x]);try{localStorage.setItem(KEY,JSON.stringify(cache))}catch{}};
 const clean=t=>String(t||'').replace(/^[\d.)\s]+/,'').replace(/[«»"“”?!:;]/g,' ').replace(/\s+/g,' ').trim();
@@ -62,7 +62,9 @@ async function commonsVerdicts(files,lv){
   if(lv==='off')return;
   const need=[...new Set(files.filter(Boolean).map(fkey))].filter(f=>!cc.has(lv+'|'+f));
   for(let k=0;k<need.length;k+=20){
-    const batch=need.slice(k,k+20),ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);
+    const batch=need.slice(k,k+20);
+    for(let att=0;att<2;att++){          // 41.18: un secondo tentativo (la rete del telefono a volte perde la prima richiesta)
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),att?10000:7000);
     try{
       const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=categories|imageinfo&cllimit=max&iiprop=extmetadata&iiextmetadatafilter=ImageDescription|ObjectName|Categories&titles='+batch.map(f=>encodeURIComponent('File:'+f)).join('%7C');
       const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw 0;
@@ -72,15 +74,20 @@ async function commonsVerdicts(files,lv){
         const why=SAFE.check({title:(md.ObjectName||{}).value,desc:strip((md.ImageDescription||{}).value),cats,src:key},lv);
         cc.set(lv+'|'+key,{ok:!why,why});
       });
+      break;
     }catch{}finally{clearTimeout(to)}
+    }
   }
 }
 const fileOk=(f,lv)=>{if(lv==='off')return true;const v=cc.get(lv+'|'+fkey(f));if(v)return v.ok;return lv!=='strict'};
 async function wiki(q,ctx){
-  const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000)return null;
+  const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000){lastWhy=whyMap.get(key)||'';return null}
   if(inflight.has(key))return inflight.get(key);
   const p=(async()=>{try{
-    const [ex,se]=await Promise.all([api('redirects=1&titles='+encodeURIComponent(q)).catch(()=>[]),api('generator=search&gsrnamespace=0&gsrlimit=10&pilimit=10&gsrsearch='+encodeURIComponent(q)).catch(()=>[])]);
+    let fails=0;const A=x=>api(x).catch(()=>{fails++;return[]});
+    const [ex,se]=await Promise.all([A('redirects=1&titles='+encodeURIComponent(q)),A('generator=search&gsrnamespace=0&gsrlimit=10&pilimit=10&gsrsearch='+encodeURIComponent(q))]);
+    const fail=(why,net)=>{whyMap.set(key,why);lastWhy=why;miss.set(key,Date.now()-(net?570000:0));return null};   // la rete che non risponde si riprova dopo 30 secondi, non dopo 10 minuti
+    const thumbs=[...ex,...se].filter(p=>p&&p.thumbnail&&p.thumbnail.source);
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
     const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
     const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=1.5).map(x=>mk(x.p,x.rel));
@@ -88,12 +95,14 @@ async function wiki(q,ctx){
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
     const list=cand.filter(x=>fileOk(x.file,lv)).slice(0,5);
-    if(!list.length){miss.set(key,Date.now());return null}
+    if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
+    if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
     const v={list,i:0};cache[key]=v;saveCache();return v;
-  }catch{miss.set(key,Date.now());return null}finally{inflight.delete(key)}})();
+  }catch{miss.set(key,Date.now()-570000);whyMap.set(key,'errore di rete');lastWhy='errore di rete';return null}finally{inflight.delete(key)}})();
   inflight.set(key,p);return p;
 }
-async function find(list,from=0,ctx){for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;const r=await wiki(c,ctx);if(r)return{entry:r,qi:k}}return null}
+async function find(list,from=0,ctx){const rs=[];for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;lastWhy='';const r=await wiki(c,ctx);if(r)return{entry:r,qi:k};if(lastWhy)rs.push(lastWhy)}
+  find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
 function fig(res,queries,cls='',ctx){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
@@ -106,11 +115,17 @@ function fig(res,queries,cls='',ctx){
   f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
   draw();return f}
 const sk=()=>{const f=document.createElement('figure');f.className='am-fig am-sk';return f};
-async function place(anchor,mode,queries,cls,after,ctx){
+async function place(anchor,mode,queries,cls,after,ctx,note){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   const r=await find(queries,0,ctx);if(!s.isConnected)return;
-  if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after()}else s.remove();
+  if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after();return}
+  if(!note){s.remove();return}
+  // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare
+  const n=document.createElement('p');n.className='am-none';n.append('🖼️ Nessuna immagine: '+(find.why||'non trovata')+' ');
+  const b=document.createElement('button');b.type='button';b.textContent='Riprova';
+  b.onclick=()=>{n.remove();delete anchor.dataset.amImg;miss.clear();place(anchor,mode,queries,cls,after,ctx,note)};
+  n.append(b);s.replaceWith(n);
 }
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
@@ -215,6 +230,6 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const sel=box.querySelector('select');try{sel.value=localStorage.getItem('am_img_safe')||'std'}catch{}
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
-const decorateAt=(anchor,L,title,content,i)=>{try{return place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
+const decorateAt=(anchor,L,title,content,i)=>{try{return place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on'))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 window.AlgorImages={decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

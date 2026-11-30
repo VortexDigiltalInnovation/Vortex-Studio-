@@ -231,3 +231,6 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 #kids-app .k-path{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}
 /* 41.17 — immagine nel lettore Bambini: bassa, il testo resta il protagonista */
 #kids-app .k-learn .am-fig img{width:100%;max-height:190px;object-fit:contain;background:#fff;border-radius:14px}
+/* 41.18 — nota «nessuna immagine» con Riprova (lettore Bambini) */
+#kids-app .am-none{margin:8px 0;font-size:.78em;color:var(--k-muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#kids-app .am-none button{font:inherit;font-weight:700;border:2px solid var(--k-line);background:#fff;border-radius:999px;padding:4px 12px;color:var(--k-accent)}

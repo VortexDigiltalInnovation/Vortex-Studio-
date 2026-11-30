@@ -420,3 +420,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Ai Bambini «Studia col Tutor» (Home, barra Tutor, assistente) apre la lezione passo-passo dei Bambini, non il Tutor degli adulti. L'interrogazione orale e le domande libere restano nel Tutor.
 - Il lettore dei Bambini mostra l'immagine dell'argomento (filtro immagini «rigido» già attivo ai Bambini; serve internet).
 - Finita la lezione passo-passo, il percorso segna «Studia» come fatto e passa a «Fissa».
+
+== 41.18 — Immagini Bambini più affidabili + barra Tutor ridotta durante la lettura ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-bambini-immagini.js)
+- Barra Tutor: mentre si legge una lezione (lettore Bambini e scheda lezione adulti) la barra fissa con la pillola «Ripassa N carte» si riduce al solo gufo, piccolo, in basso a destra (tocca il gufo per il Tutor). Nelle altre schermate (Home, ecc.) la barra resta com'era.
+- Immagini nel lettore Bambini: il controllo di sicurezza delle immagini ora riprova una seconda volta se la rete lo perde (prima bastava una richiesta persa per scartare l'immagine), e un fallimento di rete si riprova dopo 30 secondi invece che dopo 10 minuti.
+- Se un'immagine non si trova, il riquadro non sparisce più in silenzio: scrive il motivo («la rete non risponde», «filtro per bambini», «nessuna immagine pertinente»…) con il pulsante «Riprova».
