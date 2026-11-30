@@ -26,24 +26,24 @@ const srv = http.createServer((q, r) => {
 
   // ---- senza lezioni: si parte dalla creazione
   { const { ctx, pg, errs } = await mk(false);
-    const t = await pg.evaluate(() => { const c = document.querySelector('#kids-app .k-path'); const first = document.querySelector('#kids-app .k-wrap > *'); return c ? { first: first === c, title: c.querySelector('h3').textContent, steps: [...c.querySelectorAll('.k-path-steps li')].map(x => x.textContent.trim() + ':' + x.className).join(' | '), btn: c.querySelector('.k-path-go').textContent.trim() } : null; });
+    const t = await pg.evaluate(() => { const c = document.querySelector('#kids-app .k-route'); const first = document.querySelector('#kids-app .k-wrap > *'); return c ? { first: first === c, title: c.querySelector('h3').textContent, steps: [...c.querySelectorAll('.k-route-steps li')].map(x => x.textContent.trim() + ':' + x.className).join(' | '), btn: c.querySelector('.k-route-go').textContent.trim() } : null; });
     ok('Senza lezioni: il percorso è la PRIMA scheda della Home Bambini', !!t && t.first, JSON.stringify(t));
     ok('Senza lezioni: «Prima crea la lezione» con il passo Crea attivo', !!t && /Prima crea la lezione/.test(t.title) && /Crea:cur/.test(t.steps) && /Ripasso:todo/.test(t.steps));
     ok('Senza lezioni: pulsante «Crea la tua prima lezione»', !!t && /Crea la tua prima lezione/.test(t.btn));
-    await pg.click('#kids-app .k-path-go'); await pg.waitForTimeout(900);
+    await pg.click('#kids-app .k-route-go'); await pg.waitForTimeout(900);
     ok('Il pulsante apre la scansione', await pg.evaluate(() => !!document.querySelector('#modal-scan.open, #modal-scan.show, #modal-scan[style*="flex"], .k-scan, #kids-app [data-scan]') || [...document.querySelectorAll('[id^="modal-"]')].some(m => m.classList.contains('open'))));
     ok('Nessun errore JS', errs.length === 0, errs.join('|')); await ctx.close(); }
 
   // ---- con una lezione: Crea ✓, Studia attivo, il pulsante parte col Tutor
   { const { ctx, pg, errs } = await mk(true);
-    const t = await pg.evaluate(() => { const c = document.querySelector('#kids-app .k-path'); return c ? { steps: [...c.querySelectorAll('.k-path-steps li')].map(x => x.querySelector('span').textContent + ':' + x.className).join(' | '), icons: [...c.querySelectorAll('.k-path-steps li i')].map(x => x.textContent).join(''), btn: c.querySelector('.k-path-go').textContent.trim(), more: !!c.querySelector('.k-path-new') } : null; });
+    const t = await pg.evaluate(() => { const c = document.querySelector('#kids-app .k-route'); return c ? { steps: [...c.querySelectorAll('.k-route-steps li')].map(x => x.querySelector('span').textContent + ':' + x.className).join(' | '), icons: [...c.querySelectorAll('.k-route-steps li i')].map(x => x.textContent).join(''), btn: c.querySelector('.k-route-go').textContent.trim(), more: !!c.querySelector('.k-route-new') } : null; });
     ok('Con lezione: Crea fatto, Studia in corso', !!t && /Crea:done \| Studia:cur \| Fissa:todo \| Verifica:todo \| Ripasso:todo/.test(t.steps), t && t.steps);
     ok('Con lezione: icone dei bambini (✅ 🦉 ✍️ 🎯 🃏)', !!t && t.icons === '✅🦉✍️🎯🃏', t && t.icons);
     ok('Con lezione: pulsante «Studia col Tutor» + «Crea un\'altra lezione»', !!t && /Studia col Tutor/.test(t.btn) && t.more);
-    await pg.click('#kids-app .k-path-go'); await pg.waitForTimeout(1200);
+    await pg.click('#kids-app .k-route-go'); await pg.waitForTimeout(1200);
     let s = await state(pg);
-    ok('Studia col Tutor: si apre il Tutor guidato sopra i Bambini', s.tutor && s.kid, JSON.stringify(s));
-    ok('Il Tutor è davvero visibile (non coperto dai Bambini)', await pg.evaluate(() => { const e = document.getElementById('vs-tutor'), r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + 80); return !!x && !!x.closest('#vs-tutor'); }));
+    ok('Studia col Tutor: si apre la lezione passo-passo dei Bambini (non il Tutor adulti)', s.screen === 'player' && !s.tutor && s.kid, JSON.stringify(s));
+    ok('Il lettore dei Bambini è visibile', await pg.evaluate(() => { const e = document.querySelector('#kids-app .k-learn'); const r = e.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return !!x && !!x.closest('#kids-app'); }));
     await pg.evaluate(() => VSShell.go('home')); await pg.waitForTimeout(500); s = await state(pg);
     ok('Home dalla barra: torna alla Home Bambini (mai la Home adulti)', s.kid && !s.adultHome && s.screen === 'home' && !s.tutor, JSON.stringify(s));
     // barra: ogni voce mostra la schermata Bambini e nessuna Home adulti

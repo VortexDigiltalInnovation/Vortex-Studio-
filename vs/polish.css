@@ -215,14 +215,19 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 #vs-tutor .am-fig{margin:10px 0 14px}
 
 /* 41.16 — Home Bambini: percorso Crea → Studia → Fissa → Verifica → Ripasso con le icone dei bambini */
-#kids-app .k-path{display:flex;flex-direction:column;gap:0}
-#kids-app .k-path-steps{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-#kids-app .k-path-steps li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;opacity:.55}
-#kids-app .k-path-steps li i{font-style:normal;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:var(--k-accent-soft);border:3px solid transparent}
-#kids-app .k-path-steps li span{font-size:.72em;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#kids-app .k-path-steps li.done{opacity:1}
-#kids-app .k-path-steps li.done i{background:var(--k-good-soft)}
-#kids-app .k-path-steps li.cur{opacity:1}
-#kids-app .k-path-steps li.cur i{border-color:var(--k-accent);background:#fff;box-shadow:0 0 0 4px var(--k-accent-soft)}
-#kids-app .k-path-go{width:100%;min-height:60px;font-size:1.1em}
-#kids-app .k-path-new{width:100%;margin-top:10px;min-height:52px}
+#kids-app .k-route{display:flex;flex-direction:column;gap:0}
+#kids-app .k-route-steps{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#kids-app .k-route-steps li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;opacity:.55}
+#kids-app .k-route-steps li i{font-style:normal;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:var(--k-accent-soft);border:3px solid transparent}
+#kids-app .k-route-steps li span{font-size:.72em;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kids-app .k-route-steps li.done{opacity:1}
+#kids-app .k-route-steps li.done i{background:var(--k-good-soft)}
+#kids-app .k-route-steps li.cur{opacity:1}
+#kids-app .k-route-steps li.cur i{border-color:var(--k-accent);background:#fff;box-shadow:0 0 0 4px var(--k-accent-soft)}
+#kids-app .k-route-go{width:100%;min-height:60px;font-size:1.1em}
+#kids-app .k-route-new{width:100%;margin-top:10px;min-height:52px}
+
+/* 41.17 — barra a puntini del lettore Bambini: sempre in orizzontale, mai ereditata da altre classi */
+#kids-app .k-path{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}
+/* 41.17 — immagine nel lettore Bambini: bassa, il testo resta il protagonista */
+#kids-app .k-learn .am-fig img{width:100%;max-height:190px;object-fit:contain;background:#fff;border-radius:14px}

@@ -682,6 +682,8 @@
   function open(id, opts) {
     var L = lessonOf(id);
     if (!L) return false;
+    // 41.17: ai Bambini il «Tutor» è la lezione passo-passo dei Bambini; l'interrogazione orale e le domande libere restano qui
+    if (document.body.classList.contains('kids-on') && !(opts && (opts.oral || opts.keep)) && window.AlgorKids && window.AlgorKids.study) { try { if (window.AlgorKids.study(id)) return true; } catch (e) { /* ripiega sul Tutor */ } }
     var pack = getPack(id);
     S = { id: id, pack: pack, order: orderFor(id, pack), pos: 0, phase: 'explain', level: 'normal', tries: 0, marked: [], q: null, answered: false, lastRight: null, picked: null, pend: null, fb: false, f: { i: 0, score: 0 }, chat: [], thinking: false, voice: undefined, cur: '', spokeKey: '' };
     S.level = levelFor(concept());

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.16';
+  window.AlgorShell.version = '41.17';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -660,6 +660,7 @@
     }
     if (!L) { aiPush('ai', 'Prima scegli una lezione.'); ai.showLessons = true; renderAI(); return; }
     if (act === 'explain') {
+      if (level() === 'kid' && window.AlgorKids && window.AlgorKids.study) { closeAI(); window.AlgorKids.study(L.id); return; }
       closeAI(); try { window.VSCore.open(L.id, 'read'); } catch (e) { }
       if (window.VSTutor) setTimeout(function () { window.VSTutor.open(L.id); }, 250);
       return;
@@ -687,7 +688,7 @@
     if (L && window.VSTutor) {
       aiPush('ai', 'Controllo nella lezione «' + L.topic + '»…');
       closeAI();
-      try { window.VSTutor.open(L.id); setTimeout(function () { window.VSTutor.ask(q); }, 350); } catch (e) { }
+      try { window.VSTutor.open(L.id, { keep: true }); setTimeout(function () { window.VSTutor.ask(q); }, 350); } catch (e) { }
       return;
     }
     aiPush('ai', 'Non ho capito. Posso scegliere una lezione, spiegarti un argomento, interrogarti o suggerirti cosa studiare oggi.');

@@ -320,17 +320,17 @@
       function pathCard() {
         const C = window.VSCore; let L = null, P = null, n = null;
         try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
-        const strip = stages => `<ol class="k-path-steps" aria-label="Percorso di studio">${stages.map(x => `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}><i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span></li>`).join('')}</ol>`;
+        const strip = stages => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}><i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span></li>`).join('')}</ol>`;
         if (!L || !P) {
           const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
-          return `<div class="k-card k-path"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
+          return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
             <p class="k-sub" style="margin:0 0 12px">Fotografa la pagina del libro: preparo lezione, mappa e carte.</p>${strip(st)}
-            <button class="k-btn k-path-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
+            <button class="k-btn k-route-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
         }
         const go = n && n.act !== 'none';
-        return `<div class="k-card k-path"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages)}
-          ${go ? `<button class="k-btn k-path-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}
-          <button class="k-btn ghost k-path-new" data-kpath="scan">📸 Crea un'altra lezione</button></div>`;
+        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages)}
+          ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}
+          <button class="k-btn ghost k-route-new" data-kpath="scan">📸 Crea un'altra lezione</button></div>`;
       }
       function pathGo(kind, id) {
         if (kind === 'scan') return openScanner();
@@ -486,7 +486,7 @@
           if (cur.length) parts.push(cur);
           if (parts.length > 1 && parts[parts.length - 1].join(' ').length < 70) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
           parts.forEach((p, pi) => {
-            out.push({ t: 'learn', tag: (nSec > 1 ? `Capitolo ${si + 1} di ${nSec} · ` : '') + sec.title, ico: '📖', text: p.join(' '), part: parts.length > 1 ? `${pi + 1}/${parts.length}` : '' });
+            out.push({ t: 'learn', si, title: sec.title, tag: (nSec > 1 ? `Capitolo ${si + 1} di ${nSec} · ` : '') + sec.title, ico: '📖', text: p.join(' '), part: parts.length > 1 ? `${pi + 1}/${parts.length}` : '' });
             sinceMove++;
             if (every && (pi + 1) % every === 0 && pi < parts.length - 1 && quiz.length) out.push({ t: 'quiz', d: quiz.shift() });
           });
@@ -570,6 +570,7 @@
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
           if (!P.finished) {
             P.finished = true; delete K.progress[L.id]; K.lessonsDone++; save();
+            try { window.VSCore && window.VSCore.markStudied(L.id); } catch { }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
             try { window.AlgorHub.addMinutes(min); } catch { }
             if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
             setTimeout(() => { sfx.done(); confetti(130); addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
@@ -578,6 +579,8 @@
         main.innerHTML = h + '</div>';
         main.scrollTop = 0;
         wire();
+        // 41.17: le immagini dell'argomento anche nel lettore dei Bambini (filtro «rigido» già attivo ai Bambini)
+        try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch { }
         const nx = $('kp-next'), pv = $('kp-prev');
         if (pv) pv.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
         if (nx) nx.onclick = () => { if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
@@ -1142,7 +1145,7 @@
       window.addEventListener('vs:lesson-changed', () => { if (K.enabled && cur === 'home' && K.onboarded) setTimeout(() => { if (cur === 'home') go('home'); }, 60); });   // 41.16: il percorso in Home si aggiorna da solo
       setInterval(() => { if (K.enabled) paintTimer(); }, 5000);
 
-      window.AlgorKids = { open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch { } if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
       applySettings();
       if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }
     })();
