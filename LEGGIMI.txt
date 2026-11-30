@@ -434,3 +434,11 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Tutor adulti: pulsante «↺ Da capo» (con conferma) dopo il primo passo.
 - Compagno: toccando la faccina in alto ai Bambini si apre «Il mio compagno», dove si cambia compagno e personaggio del Tutor. Stelle e livello restano. (Da confermare: è questo il «cambiare dopo l'avatar» che intendevi?)
 - Immagini: le mappe passano in fondo alla lista; si preferiscono foto, dipinti e illustrazioni. Le mappe restano solo come ultima scelta. Provato SOLO con Wikipedia simulata: serve la prova sul telefono vero.
+
+== 41.20 — Voce nella lezione Bambini ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-bambini-voce.js)
+- Causa: dalla 41.17 «Studia col Tutor» ai Bambini apre il lettore dei Bambini, che leggeva solo se «Lettura automatica» era attiva (spenta di default). Il vecchio Tutor invece parlava da solo. Per questo la voce era sparita.
+- Ora il lettore dei Bambini legge ogni pezzetto da solo. Nella barra del lettore c'è «🔊 Voce: sì / 🔇 Voce: no» per spegnerla (vale anche per chi aveva già l'app). Il pulsante 🔊 di ogni pagina legge sempre.
+- La lettura parte con una piccola pausa dopo lo stop della frase precedente (su Chrome/Android a volte la frase veniva scartata) e usa la voce scelta in Impostazioni se c'è.
+- Anche il Tutor degli adulti ora legge con la stessa pausa+resume (stesso problema su Chrome/Android).
+- Provato SOLO con sintesi vocale simulata: la voce vera dipende dal telefono (serve una voce italiana installata).

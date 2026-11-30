@@ -362,7 +362,8 @@
       if (ss.cancel) ss.cancel();
       var u = new window.SpeechSynthesisUtterance(text); u.lang = 'it-IT';
       try { var v = window.AlgorNext && window.AlgorNext.pickVoice && window.AlgorNext.pickVoice(); if (v) u.voice = v; } catch (e) { /* voce di sistema */ }
-      ss.speak(u);
+      // 41.20: cancel() subito seguito da speak() su Chrome/Android a volte butta via la frase → pausa breve + resume()
+      setTimeout(function () { try { if (ss.resume) ss.resume(); ss.speak(u); } catch (e) { /* ok */ } }, 80);
     } catch (e) { /* la voce è un di più */ }
   }
   function pushMsg(who, text, label) { S.chat.push({ who: who, text: String(text), label: label || '' }); if (S.chat.length > 20) S.chat.shift(); }

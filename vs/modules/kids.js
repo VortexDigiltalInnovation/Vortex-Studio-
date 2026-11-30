@@ -58,7 +58,7 @@
 
       const DEFAULTS = {
         enabled: true, onboarded: false, name: '', buddy: 'drago', color: '#6c5ce7', stars: 0, totalStars: 0, pin: '',
-        settings: { font: 'lexend', textSize: 1, spacing: false, contrast: false, sounds: true, reduceMotion: false, autoRead: false, chunkSize: 2, breakEvery: 0, timerDefault: 10, dailyGoal: 15 },
+        settings: { font: 'lexend', textSize: 1, spacing: false, contrast: false, sounds: true, reduceMotion: false, autoRead: false, lessonVoice: true, chunkSize: 2, breakEvery: 0, timerDefault: 10, dailyGoal: 15 },
         rewards: [
           { id: 'r1', ico: '🎮', text: '10 minuti di gioco', cost: 15 },
           { id: 'r2', ico: '🍝', text: 'Scegli la cena', cost: 30 },
@@ -72,7 +72,8 @@
         try {
           const s = JSON.parse(localStorage.getItem(KEY) || 'null');
           if (!s) return JSON.parse(JSON.stringify(DEFAULTS));
-          return Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s, { settings: Object.assign({}, DEFAULTS.settings, s.settings || {}) });
+          const o = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s, { settings: Object.assign({}, DEFAULTS.settings, s.settings || {}) });
+          return o;
         } catch { return JSON.parse(JSON.stringify(DEFAULTS)); }
       }
       let K = load();
@@ -109,12 +110,14 @@
       let voice = null;
       function say(text, rate = 0.95) {
         if (!('speechSynthesis' in window) || !text) return;
+        // 41.20: cancel() subito seguito da speak() su Chrome/Android a volte butta via la frase → piccola pausa + resume(); si usa la voce scelta in Impostazioni se c'è
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(String(text).replace(/[⭐🔊🐢]/g, ''));
         u.lang = 'it-IT'; u.rate = rate; u.pitch = 1.05;
+        try { const pv = window.AlgorNext && window.AlgorNext.pickVoice && window.AlgorNext.pickVoice(); if (pv) voice = pv; } catch { }
         voice = voice || speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
         if (voice) u.voice = voice;
-        speechSynthesis.speak(u);
+        setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { } }, 80);
       }
       const hush = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
 
@@ -552,7 +555,7 @@
         hush();
         if (c.t !== 'end') { K.progress[L.id] = P.i; save(); }
         const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
-          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;
+          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}<button class="k-speak" id="kp-voice" aria-pressed="${K.settings.lessonVoice}">${K.settings.lessonVoice ? '🔊 Voce: sì' : '🔇 Voce: no'}</button></div>`;
         let h = `<div class="k-wrap">${head}`;
         if (c.t === 'learn') {
           h += `<div class="k-card k-learn"><div class="l-tag">${c.ico} ${esc(c.tag)}${c.part ? `<span style="margin-left:auto;opacity:.7;font-size:.9em;">${c.part}</span>` : ''}</div><div class="l-text">${highlight(c.text, L)}</div>
@@ -611,6 +614,7 @@
           if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = '↺ Da capo'; } }, 3500); return; }
           restartLesson();
         };
+        const vb = $('kp-voice'); if (vb) vb.onclick = () => { K.settings.lessonVoice = !K.settings.lessonVoice; save(); sfx.tap(); if (!K.settings.lessonVoice) hush(); renderChunk(); };
         const ag = $('kp-again'); if (ag) ag.onclick = () => restartLesson();
         if (pv) pv.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
         if (nx) nx.onclick = () => { if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; if (!P.again) addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
@@ -624,7 +628,7 @@
         if (c.t === 'move') wireMove(() => { P.i++; renderChunk(); });
         if ($('kp-summary')) $('kp-summary').onclick = () => window.AlgorSummary && window.AlgorSummary.open(L);
         if ($('kp-hand')) $('kp-hand').onclick = () => window.AlgorHand && window.AlgorHand.open({ lessonId: L.id });
-        if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);
+        if ((K.settings.lessonVoice || K.settings.autoRead) && txt) setTimeout(() => say(txt), 300);   // 41.20: la lezione dei Bambini legge da sola (come il Tutor); si spegne con «Voce»
       }
 
       // ---------------------------------------------------------------
