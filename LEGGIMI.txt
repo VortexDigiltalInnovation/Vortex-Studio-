@@ -407,3 +407,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - CORRETTO: nella barra Tutor dei Bambini il titolo «Chiedi al Tutor» finiva sotto la pillola «Ripassa N carte». Ora il titolo è «Tutor» (ai Bambini), non può più sovrapporsi e la pillola non viene tagliata (provato a 320, 360 e 390 px).
 - Menu Bambini: ora Ripasso → Missioni → Home → Negozio → Tutto (prima lo studio, poi le missioni).
 - Lucchetto: tolto dalla barra. Con il PIN adulto disattivato non proteggeva nulla. L'accesso all'Area adulti resta in Tutto → «Area adulti» (solo nella modalità Bambini).
+
+== 41.16 — Home Bambini col percorso + barra Bambini corretta ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-bambini-home.js)
+- CORRETTO: dalla modalità Bambini, toccando «Home» (o chiudendo una finestra) compariva la Home degli adulti SOPRA l'app Bambini. Missioni/Ripasso/Negozio cambiavano la schermata nascosta sotto e il pulsante «Bambini» non aveva effetto. Ora ai Bambini «Home» è la Home dei Bambini e la Home adulti non compare più.
+- Home Bambini: la prima scheda è il percorso Crea → Studia → Fissa → Verifica → Ripasso (icone 📸 🦉 ✍️ 🎯 🃏; ✅ se fatto). Senza lezioni: «Prima crea la lezione». Con una lezione: il pulsante grande fa partire il passo successivo (stesso calcolo degli adulti); «Crea un'altra lezione» resta sotto.
+- Tolta la scheda «Da cosa ti va di iniziare?» (duplicava il percorso). Le sue attività restano tutte in «Tutte le attività».

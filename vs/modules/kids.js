@@ -314,6 +314,29 @@
       const lessons = () => { try { return window.AlgorScanner.getLessons(); } catch { return []; } };
       const dueCount = () => { try { return window.AlgorHub.dueCards().length; } catch { return 0; } };
 
+      // 41.16: la Home dei Bambini segue lo stesso percorso degli adulti (Crea → Studia → Fissa → Verifica → Ripasso), con le sue icone.
+      const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
+      const KNEXT = { tutor: '🦉', cards: '🃏', quiz: '🎯', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
+      function pathCard() {
+        const C = window.VSCore; let L = null, P = null, n = null;
+        try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
+        const strip = stages => `<ol class="k-path-steps" aria-label="Percorso di studio">${stages.map(x => `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}><i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span></li>`).join('')}</ol>`;
+        if (!L || !P) {
+          const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
+          return `<div class="k-card k-path"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
+            <p class="k-sub" style="margin:0 0 12px">Fotografa la pagina del libro: preparo lezione, mappa e carte.</p>${strip(st)}
+            <button class="k-btn k-path-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
+        }
+        const go = n && n.act !== 'none';
+        return `<div class="k-card k-path"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages)}
+          ${go ? `<button class="k-btn k-path-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}
+          <button class="k-btn ghost k-path-new" data-kpath="scan">📸 Crea un'altra lezione</button></div>`;
+      }
+      function pathGo(kind, id) {
+        if (kind === 'scan') return openScanner();
+        try { if (window.VSShell && window.VSShell.runNext) return window.VSShell.runNext(id); } catch { }
+        go('lessons');
+      }
       SCREENS.home = () => {
         if (!K.onboarded) { ob.step = 0; return SCREENS.onboard(); }
         const mood = todayMood();
@@ -326,6 +349,7 @@
         const bubble = mood ? MOOD_TIP[mood.k].t : `Ciao${K.name ? ' ' + esc(K.name) : ''}. Come ti senti oggi?`;
         const sug = mood ? MOOD_TIP[mood.k].s : '';
         let h = `<div class="k-wrap">
+          ${pathCard()}
           <div class="k-card k-buddy-card">
             <div class="k-buddy" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFace()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
             <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">
@@ -348,13 +372,6 @@
           </div>
           <div class="k-progress" style="margin-top:12px;"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
           <p class="k-sub" style="margin-top:6px;font-size:.88em;">Obiettivo di oggi: ${got} di ${goal} stelle${got >= goal ? ' · completato' : ''}</p></div>`;
-        // Scelta tra due
-        const A = first ? { go: 'missions', ico: first.ico, t: 'Una missione', s: first.text } : { go: 'scan', ico: '📸', t: 'Fotografa il compito', s: 'Creo la lezione per te' };
-        const lastL = L[0];
-        const B = lastL ? { go: 'player:' + lastL.id, ico: subjIco(lastL.subject), t: K.progress[lastL.id] ? 'Continua la lezione' : 'Una lezione a pezzetti', s: lastL.topic }
-          : dueCount() ? { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() + ' carte pronte' } : { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Studia con il tempo visibile' };
-        h += `<div><h3 class="k-title" style="font-size:1.2em;margin-bottom:10px;">Da cosa ti va di iniziare? Scegli tu.</h3>
-          <div class="k-choice">${[A, B].map(o => `<button class="k-tile" data-act="${esc(o.go)}"><span class="t-ico">${o.ico}</span><b>${esc(o.t)}</b><small>${esc(String(o.s).slice(0, 60))}</small></button>`).join('')}</div></div>`;
         // Tutte le attività
         const tiles = [
           { go: 'scan', ico: '📸', t: 'Fotografa il compito', s: 'Dal libro alla lezione' },
@@ -369,7 +386,7 @@
           { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
           { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
         ];
-        h += `<div><h3 class="k-title" style="font-size:1.2em;margin-bottom:10px;">Tutte le attività</h3><div class="k-tiles">${tiles.filter(t => t.go !== A.go && t.go !== B.go).map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`;
+        h += `<div><h3 class="k-title" style="font-size:1.2em;margin-bottom:10px;">Tutte le attività</h3><div class="k-tiles">${tiles.map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`;
         h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
         main.innerHTML = h;
         wire();
@@ -381,6 +398,7 @@
           go('home'); say(MOOD_TIP[m.k].t);
         });
         main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { sfx.tap(); act(b.dataset.act); });
+        main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
         $('k-ft-then').onclick = () => chooseThen();
       };
       function act(a) {
@@ -1120,6 +1138,8 @@
       };
       // Aggiorna quando cambia lo stato altrove
       window.addEventListener('am:lesson', () => { if (K.enabled && cur === 'lessons') go('lessons'); });
+      { const again = () => { if (K.enabled && cur === 'home' && K.onboarded && window.VSCore) go('home'); }; if (document.readyState === 'complete') setTimeout(again, 0); else window.addEventListener('load', () => setTimeout(again, 50)); }   // 41.16: all'avvio il core del percorso può caricarsi dopo la Home Bambini
+      window.addEventListener('vs:lesson-changed', () => { if (K.enabled && cur === 'home' && K.onboarded) setTimeout(() => { if (cur === 'home') go('home'); }, 60); });   // 41.16: il percorso in Home si aggiorna da solo
       setInterval(() => { if (K.enabled) paintTimer(); }, 5000);
 
       window.AlgorKids = { open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };

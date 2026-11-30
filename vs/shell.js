@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.15';
+  window.AlgorShell.version = '41.16';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -105,7 +105,10 @@
     html += '</div>';
     home.innerHTML = html;
   }
-  function showHome() { renderHome(); document.body.classList.add('vs-home-on'); document.body.classList.remove('vs-lesson-open','vs-modal-open'); hideAll(); hideLesson(); closeModals(); current = 'home'; markNav(); }
+  function showHome() {
+    // 41.16: ai Bambini «Home» è la Home dei Bambini (prima apriva la Home adulti SOPRA l'app Bambini: le altre voci della barra restavano coperte e «Bambini» non faceva nulla)
+    if (level() === 'kid') { hideLayers(); closeModals(); document.body.classList.remove('vs-lesson-open', 'vs-modal-open'); current = 'home'; markNav(); try { window.AlgorKids.go('home'); } catch (e) { } return; }
+    renderHome(); document.body.classList.add('vs-home-on'); document.body.classList.remove('vs-lesson-open','vs-modal-open'); hideAll(); hideLesson(); closeModals(); current = 'home'; markNav(); }
   function hideHome() { document.body.classList.remove('vs-home-on'); }
   // nasconde anche lo studio guidato (v15): è un'altra schermata a tutto campo sopra la scheda lezione
   function hideLesson() { document.body.classList.remove('vs-lesson-on'); document.body.classList.remove('vs-tutor-on'); }
@@ -236,6 +239,7 @@
     openModals = now;
     if (!closedAny) return;
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
+    if (!stillOpen && level() === 'kid') { current = 'home'; markNav(); return; }   // 41.16: ai Bambini, chiusa una finestra si resta dove si era (prima compariva la Home adulti)
     if (!stillOpen && current !== 'home' && current !== 'studio') showHome();   // 41.5: sulla mappa (Studio) chiudere una finestra (modifica nodo, Prof. Leo…) NON riporta alla home
   }
   try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
@@ -268,7 +272,7 @@
     }
     if (dest === 'home') { showHome(); return; }
     if (dest === 'all') { if (document.body.classList.contains('vs-all-on')) { hideAll(); current = 'home'; markNav(); } else showAll(); return; }
-    if (dest.indexOf('kid-') === 0) { hideAll(); hideLesson(); current = 'home'; try { window.AlgorKids.go(dest.slice(4)); } catch (e) { /* schermata non disponibile */ } markNav(); return; }
+    if (dest.indexOf('kid-') === 0) { hideAll(); hideLesson(); hideHome(); current = 'home'; try { window.AlgorKids.go(dest.slice(4)); } catch (e) { /* schermata non disponibile */ } markNav(); return; }
     if (dest === 'tutor' && openStudyTutor()) return;
     if (DEST_CAP[dest]) openCapability(DEST_CAP[dest]);
   }
@@ -901,7 +905,7 @@
       hideHome(); hideAll(); renderLesson();
       document.body.classList.add('vs-lesson-on'); current = 'lessons'; markNav();
       return true;
-    }, go: go, openCapability: openCapability, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
+    }, go: go, runNext: runNext, openCapability: openCapability, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
   window.VSShell = api;
 
   // v18.3: pulsante "Ferma la voce" sempre disponibile finché qualcosa sta parlando (Adulto, Bambini, Tutor, modali).
