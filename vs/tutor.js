@@ -303,6 +303,8 @@
       h = el('h2', 'vs-tt-title', inFinal ? 'Verifica finale' : c.title);
       if (!inFinal) h.setAttribute('data-concept-title', '');
       h.tabIndex = -1; focus = h; wrap.appendChild(h);
+      // 41.14: l'immagine dell'argomento sta anche nello studio guidato (come nella lettura della lezione)
+      if (!inFinal && S.phase === 'explain') { try { var LL = lessonOf(S.id); if (LL && window.AlgorImages && window.AlgorImages.decorateAt) window.AlgorImages.decorateAt(h, LL, c.title, c.explain, S.order[S.pos]); } catch (e) { /* senza immagine */ } }
       var fbOn = S.phase === 'feedback' || (inFinal && S.fb);
       var txt;
       if (S.phase === 'explain') txt = S.level === 'simple' ? (c.simple || c.explain) : c.explain;

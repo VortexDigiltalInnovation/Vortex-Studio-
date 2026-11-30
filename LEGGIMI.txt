@@ -395,3 +395,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Le flashcard nascono da sole quando crei la lezione: non devi più ricordarti di crearle.
 - Finito un passo (studio col Tutor, lavoro a mano, verifica) compare «✓ fatto · Ora: …» con il pulsante Vai.
 - Non è obbligatorio: puoi sempre scegliere tu cosa fare dalla scheda lezione.
+
+== 41.14 — Immagini nello studio col Tutor + Home diretta ==
+(sostituisci TUTTI i file; nessun file nuovo)
+- CORRETTO: le immagini dell'argomento erano solo nella «lettura» della lezione. Da 41.13 si parte dallo studio col Tutor, dove non c'erano, e sembravano sparite. Ora compaiono anche lì (stessa ricerca e stessi filtri di sicurezza; «Cambia» e «Non c'entra» funzionano come nella lettura).
+- Home: il pulsante principale ora FA PARTIRE il passo successivo (es. «Studia col Tutor»). «Apri la lezione» resta come alternativa.
+- Le immagini richiedono internet (Wikipedia). Senza connessione non compaiono.

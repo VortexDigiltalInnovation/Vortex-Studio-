@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.13';
+  window.AlgorShell.version = '41.14';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -87,7 +87,7 @@
     // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
     if (cur) {
       html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
-        '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeNext(cur.id) + '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(cur.id) + '">Continua</button></section>';
+        '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeGo(cur.id) + '</section>';
     } else {
       html += '<section class="vs-panel" data-empty><h3 class="vs-h">Nessuna lezione per ora</h3><p class="vs-mu" style="margin:8px 0 14px">Fotografa una pagina del libro e la trasformo in lezione, mappa e flashcard.</p><button type="button" class="vs-btn vs-btn--primary" data-act="scan">Scansiona il primo compito</button></section>';
     }
@@ -315,6 +315,12 @@
   }
   window.addEventListener('vs:step-done', function (e) { setTimeout(function () { showCarry(e.detail); }, 900); });
   window.addEventListener('vs:lesson-changed', function (e) { try { if (e.detail && e.detail.reason === 'open') hideCarry(); } catch (x) { } });
+  // 41.14: il pulsante principale della Home fa partire DIRETTAMENTE il passo successivo; «Apri la lezione» resta come alternativa
+  function homeGo(id) {
+    var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
+    if (n && n.act !== 'none') return '<div class="vs-go" data-home-next><button type="button" class="vs-btn vs-btn--primary" data-act="go" data-id="' + esc(id) + '">' + esc(n.label) + '</button><button type="button" class="vs-btn" data-act="continue" data-id="' + esc(id) + '">Apri la lezione</button></div>';
+    return '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(id) + '">Apri la lezione</button>';
+  }
   var notice = null;    // 'cards' | 'quiz' quando manca il contenuto
   function spiralPath() {
     var d = '', n = 120, i, t, a, r;
@@ -411,6 +417,7 @@
     var t = e.target.closest('[data-act]'); if (!t) return;
     var act = t.dataset.act;
     if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
+    else if (act === 'go') { api.openLesson(t.dataset.id); setTimeout(function () { var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) nb.click(); }, 60); }
     else if (act === 'due') { hideAll(); try { window.AlgorHub.openHub('srs'); } catch (x) { /* hub assente */ } }
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
