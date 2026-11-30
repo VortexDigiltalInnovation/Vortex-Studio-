@@ -442,3 +442,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - La lettura parte con una piccola pausa dopo lo stop della frase precedente (su Chrome/Android a volte la frase veniva scartata) e usa la voce scelta in Impostazioni se c'è.
 - Anche il Tutor degli adulti ora legge con la stessa pausa+resume (stesso problema su Chrome/Android).
 - Provato SOLO con sintesi vocale simulata: la voce vera dipende dal telefono (serve una voce italiana installata).
+
+== 41.21 — Compagno e Tutor in una galleria a carte + azzera stelline ==
+(sostituisci TUTTI i file; nessun file nuovo: il test nuovo è stato esteso, tests/e2e-percorso-tornare.js)
+- «Il mio compagno» e «Il mio Tutor» (ai Bambini, toccando la faccina in alto) sono ora una galleria scorrevole di carte: colore proprio per ogni personaggio, aura che pulsa, personaggio che fluttua, scintille, badge «✓ Scelto», e un fumetto con la frase tipica del Tutor. Scegliere un personaggio lo fa anche parlare. Con «Meno animazioni» (o l'impostazione di sistema) le animazioni si fermano.
+- Stelline: due pulsanti con conferma a doppio tocco. «Azzera quelle da spendere» svuota il portafoglio ma lascia la crescita del compagno; «Ricomincia da zero» azzera anche la crescita (il compagno torna uovo). Non si può annullare.
+- Provato solo in browser simulato (390×844); l'aspetto sul telefono vero è da verificare.

@@ -429,11 +429,22 @@
       // ---------------------------------------------------------------
       // Il compagno (pagina dedicata)
       // ---------------------------------------------------------------
+      // 41.21: galleria a carte (scorrevole, con aura animata e fumetto)
+      const GAL_B = { drago: [265, 'coraggioso'], volpe: [25, 'furba'], panda: [160, 'tranquillo'], robot: [205, 'preciso'], unicorno: [320, 'magico'], gatto: [45, 'coccolone'] };
+      const GAL_T = { gufo: 35, roby: 205, micio: 45, dino: 140, astro: 250, luna: 330 };
+      function gallery(kind, items, cur) {
+        return `<div class="k-gal" role="listbox">${items.map(x => `<button type="button" role="option" aria-selected="${x.id === cur}" class="k-gcard ${x.id === cur ? 'sel' : ''}" ${kind === 'b' ? 'data-b' : 'data-tchar'}="${x.id}" data-line="${esc(x.line)}" style="--h:${x.h}">
+          <i class="k-gaura"></i><i class="k-gspark s1">✦</i><i class="k-gspark s2">✦</i><span class="k-gface">${x.e}</span>
+          <b>${esc(x.n)}</b><small>${esc(x.t)}</small><em>${x.id === cur ? '✓ Scelto' : 'Scegli'}</em></button>`).join('')}</div>`;
+      }
       function tutorChars() {
         try {
           const T = window.VSTutorChar, cur = T.emoji;
-          return `<div class="k-card"><h3 class="k-title" style="font-size:1.1em;margin-bottom:10px;">Cambia il tuo Tutor</h3>
-            <div class="k-buddies">${T.list.map(c => `<button class="k-buddy-pick ${c.emoji === cur ? 'sel' : ''}" data-tchar="${c.id}"><span>${c.emoji}</span>${esc(c.name)}</button>`).join('')}</div></div>`;
+          const cur2 = T.list.find(c => c.emoji === cur) || T.list[0];
+          return `<div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio Tutor</h3>
+            <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Chi ti aiuta quando studi. Ogni Tutor ha il suo modo di parlare.</p>
+            ${gallery('t', T.list.map(c => ({ id: c.id, e: c.emoji, n: c.name, t: c.tone, h: GAL_T[c.id] || 250, line: c.hi })), cur2.id)}
+            <div class="k-bubble">“${esc(cur2.hi)}”</div></div>`;
         } catch { return ''; }
       }
       SCREENS.buddy = () => {
@@ -446,14 +457,28 @@
           </div>
           <div class="k-card"><div class="k-lessons">${STAGES.map(s => `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico">${s.min === 0 ? '🥚' : (BUDDIES[K.buddy] || BUDDIES.drago).e}${s.acc}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b>${K.totalStars >= s.min ? '✅' : '🔒'}</div>`).join('')}</div></div>
           <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
-          <div class="k-card"><h3 class="k-title" style="font-size:1.1em;margin-bottom:10px;">Cambia compagno</h3>
-            <div class="k-buddies">${Object.entries(BUDDIES).map(([k, b]) => `<button class="k-buddy-pick ${K.buddy === k ? 'sel' : ''}" data-b="${k}"><span>${b.e}</span>${b.n}</button>`).join('')}</div>
-            <p class="k-sub" style="margin:8px 0 0;font-size:.85em;">Le stelle e il livello restano tuoi, qualunque compagno scegli.</p></div>
-          ${tutorChars()}</div>`;
+          <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
+            <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Scorri e tocca per sceglierne un altro. Stelle e livello restano tuoi.</p>
+            ${gallery('b', Object.entries(BUDDIES).map(([k, b]) => ({ id: k, e: b.e, n: b.n, t: GAL_B[k][1], h: GAL_B[k][0], line: b.n + ' sarà con te in ogni lezione!' })), K.buddy)}</div>
+          ${tutorChars()}
+          <div class="k-card k-reset"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Stelline</h3>
+            <p class="k-sub" style="margin:0 0 10px;font-size:.85em;">Ora ne hai <b>${K.stars}</b> da spendere e <b>${K.totalStars}</b> in tutto (fanno crescere il compagno).</p>
+            <div class="k-row" style="gap:8px;flex-wrap:wrap;">
+              <button class="k-speak" id="k-reset-spend">Azzera quelle da spendere</button>
+              <button class="k-speak" id="k-reset-all">Ricomincia da zero</button></div></div></div>`;
         wire();
         $('k-buddy-talk').onclick = () => { const p = pick(PRAISE); say(p); toast(p); };
-        main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.tap(); save(); renderTop(); SCREENS.buddy(); });
-        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch { } sfx.tap(); SCREENS.buddy(); });
+        const keep = () => { const g = main.querySelector('.k-gal'); return g ? g.scrollLeft : 0; };
+        main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.good(); save(); renderTop(); SCREENS.buddy(); say(b.dataset.line); });
+        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch { } sfx.good(); SCREENS.buddy(); say(b.dataset.line); });
+        // 41.21: azzerare le stelline (due tocchi di conferma; «da spendere» lascia intatta la crescita del compagno)
+        const arm = (id, label, fn) => { const bt = $(id); if (!bt) return; bt.onclick = () => {
+          if (!bt.dataset.sure) { bt.dataset.sure = '1'; bt.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (bt.isConnected) { delete bt.dataset.sure; bt.textContent = label; } }, 3500); return; }
+          fn(); save(); renderTop(); sfx.tap(); toast('Fatto!'); SCREENS.buddy(); }; };
+        arm('k-reset-spend', 'Azzera quelle da spendere', () => { K.stars = 0; });
+        arm('k-reset-all', 'Ricomincia da zero', () => { K.stars = 0; K.totalStars = 0; Object.values(K.days || {}).forEach(d => { d.stars = 0; }); });
+        // la galleria si apre già sul personaggio scelto
+        main.querySelectorAll('.k-gal').forEach(g => { const s = g.querySelector('.sel'); if (s) g.scrollLeft = s.offsetLeft - (g.clientWidth - s.offsetWidth) / 2; });
       };
 
       // ---------------------------------------------------------------

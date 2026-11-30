@@ -242,3 +242,28 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 #kids-app .k-route-step{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 #kids-app .k-route-step:active i{transform:scale(.92)}
 #kids-app .k-route-step:focus-visible{outline:3px solid var(--k-accent);outline-offset:2px;border-radius:12px}
+
+/* 41.21 — galleria compagno/Tutor: carte con aura, scintille e fumetto */
+#kids-app .k-gal{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px 18px 22px;margin:-8px -18px -6px;scroll-padding:0 18px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#kids-app .k-gal::-webkit-scrollbar{display:none}
+#kids-app .k-gcard{all:unset;box-sizing:border-box;position:relative;flex:0 0 148px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px 10px 12px;border-radius:26px;cursor:pointer;overflow:hidden;
+  background:linear-gradient(160deg,hsl(var(--h) 90% 96%),hsl(var(--h) 80% 88%));border:2px solid hsl(var(--h) 60% 80%);color:#222;text-align:center;transition:transform .25s,box-shadow .25s;-webkit-tap-highlight-color:transparent}
+#kids-app .k-gcard:active{transform:scale(.96)}
+#kids-app .k-gcard:focus-visible{outline:3px solid hsl(var(--h) 80% 45%);outline-offset:3px}
+#kids-app .k-gcard.sel{transform:translateY(-4px) scale(1.04);border-color:hsl(var(--h) 75% 48%);box-shadow:0 10px 26px hsl(var(--h) 80% 50% / .38),0 0 0 4px hsl(var(--h) 90% 70% / .45)}
+#kids-app .k-gaura{position:absolute;left:50%;top:34px;width:96px;height:96px;margin-left:-48px;border-radius:50%;background:radial-gradient(circle,hsl(var(--h) 95% 78%) 0%,hsl(var(--h) 90% 85% / 0) 70%);animation:kgPulse 3.2s ease-in-out infinite}
+#kids-app .k-gface{position:relative;font-size:62px;line-height:1.1;filter:drop-shadow(0 6px 6px hsl(var(--h) 60% 30% / .25));animation:kgFloat 3.6s ease-in-out infinite}
+#kids-app .k-gcard:nth-child(even) .k-gface{animation-delay:-1.4s}
+#kids-app .k-gspark{position:absolute;font-style:normal;color:hsl(var(--h) 90% 55%);font-size:14px;opacity:.8;animation:kgTwinkle 2.4s ease-in-out infinite}
+#kids-app .k-gspark.s1{left:18px;top:22px}#kids-app .k-gspark.s2{right:16px;top:60px;animation-delay:-1.1s;font-size:11px}
+#kids-app .k-gcard b{position:relative;font-size:1.02em;margin-top:6px;line-height:1.15}
+#kids-app .k-gcard small{position:relative;font-size:.78em;opacity:.75;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
+#kids-app .k-gcard em{position:relative;font-style:normal;font-weight:800;font-size:.78em;margin-top:6px;padding:4px 12px;border-radius:999px;background:hsl(var(--h) 40% 100% / .7);color:hsl(var(--h) 70% 30%)}
+#kids-app .k-gcard.sel em{background:hsl(var(--h) 75% 45%);color:#fff}
+#kids-app .k-bubble{position:relative;margin:2px 0 0;padding:10px 14px;border-radius:18px;background:rgba(127,110,255,.16);color:var(--k-ink);font-weight:600;font-size:.92em;text-align:center}
+#kids-app .k-bubble:before{content:"";position:absolute;left:50%;top:-7px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom-color:rgba(127,110,255,.16)}
+@keyframes kgFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes kgPulse{0%,100%{transform:scale(.9);opacity:.8}50%{transform:scale(1.12);opacity:1}}
+@keyframes kgTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){#kids-app .k-gaura,#kids-app .k-gface,#kids-app .k-gspark{animation:none}}
+#kids-app.no-motion .k-gaura,#kids-app.no-motion .k-gface,#kids-app.no-motion .k-gspark{animation:none}
