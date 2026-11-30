@@ -1,8 +1,8 @@
 /* Vortex Study — Service Worker (offline-first per la shell, rete per le AI) */
-const VERSION = 'vortex-study-v41.18-crystal';
+const VERSION = 'vortex-study-v41.18-3d-real-avatars';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo.png', './icons/logo-symbol.png', './vs/design.css', './vs/reorg.css', './vs/reorg.js', './vs/icons.js', './vs/voice.js', './vs/modules/map-core.js', './vs/modules/scanner.js', './vs/modules/hub.js', './vs/modules/kids.js', './vs/modules/ai-engine.js', './vs/modules/lesson-library.js', './vs/modules/summary-lab.js', './vs/modules/images.js', './vs/modules/next-ai-voice.js', './vs/modules/math-lab.js', './vs/modules/legacy-shell.js', './vs/orbita-ext.css', './vs/tutorbar.css', './vs/polish.css', './vs/migrate.js', './vs/core.js', './vs/caps.js', './vs/level.js', './vs/tutor.js', './vs/shell.js', './vs/sync-config.js', './vs/gestures.js','./vs/studio.js', './vs/sync.js', './vs/syncui.js', './vs/vendor/jsonrepair-3.15.0.min.js',
-  './vs/fonts/unbounded-latin-500-normal.woff2', './vs/fonts/unbounded-latin-700-normal.woff2', './vs/fonts/unbounded-latin-800-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-400-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-700-normal.woff2'];
+  './vs/fonts/unbounded-latin-500-normal.woff2', './vs/fonts/unbounded-latin-700-normal.woff2', './vs/fonts/unbounded-latin-800-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-400-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-700-normal.woff2', './assets/avatars3d/drago.png', './assets/avatars3d/volpe.png', './assets/avatars3d/panda.png', './assets/avatars3d/robot.png', './assets/avatars3d/unicorno.png', './assets/avatars3d/gatto.png'];
 const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'esm.sh', 'esm.run', 'js.puter.com'];
 
 self.addEventListener('install', e => {

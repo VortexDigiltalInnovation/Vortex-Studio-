@@ -3079,29 +3079,45 @@ const items=new Set();let raf=0,last=0;
 const state=()=>{try{const K=window.AlgorKids.state;return{sp:K.buddy||'drago',stars:K.totalStars||0,col:K.color||'#6c5ce7'}}catch{return{sp:'drago',stars:0,col:'#6c5ce7'}}};
 function render(it,t){
   const el=it.el,cv=it.cv;if(!cv.isConnected)return false;
-  const w=Math.max(24,el.clientWidth||it.w||48),h=Math.max(24,el.clientHeight||it.h||48),d=Math.min(4,Math.max(2,window.devicePixelRatio||1));
+  const w=Math.max(24,el.clientWidth||it.w||48),h=Math.max(24,el.clientHeight||it.h||48),d=Math.min(3,Math.max(1.5,window.devicePixelRatio||1));
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
   const s=it.fixed||state(),si=it.fixed?it.fixed.si:stageIdx(s.stars),talk=el.classList.contains('talk'),happy=!!(el.classList.contains('happy')||el.closest&&el.closest('.happy'));
   const P=(si===0&&s.stars<40)?egg(s.col,t,happy):build(s.sp,si,s.stars,s.col,t,talk,happy);
   const sc=.52+.48*(1-Math.exp(-s.stars/800)),yaw=(it.drag?it.yaw:0)+Math.sin(t*.7)*.55*(it.anim?1:0)+(it.anim?0:.35);
-  const ctx=cv.getContext('2d',{alpha:true,desynchronized:false});if(!ctx)return false;ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';draw(ctx,w,h,P,yaw+it.spin,sc,t,si,s.col);return true}
+  const ctx=cv.getContext('2d');if(!ctx)return false;ctx.setTransform(d,0,0,d,0,0);draw(ctx,w,h,P,yaw+it.spin,sc,t,si,s.col);return true}
 function loop(ts){raf=requestAnimationFrame(loop);if(document.hidden||ts-last<33)return;last=ts;const t=ts/1000;
   for(const it of [...items]){if(!it.cv.isConnected){items.delete(it);continue}if(!it.anim){const sg=JSON.stringify(state());if(sg!==it.sg){it.sg=sg;render(it,1.2)}continue}if(it.el.offsetParent!==null)render(it,t)}}
 const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AVATAR_FILES={drago:'drago.png',volpe:'volpe.png',panda:'panda.png',robot:'robot.png',unicorno:'unicorno.png',gatto:'gatto.png'};
+function avatarImage(el,sp){
+  const key=AVATAR_FILES[sp]?sp:'drago';
+  if(el._avatarKey===key&&el.querySelector('img'))return;
+  el._avatarKey=key;el.textContent='';
+  const img=document.createElement('img');img.src='assets/avatars3d/'+AVATAR_FILES[key];img.alt='Personaggio 3D '+key;img.draggable=false;img.decoding='async';img.loading='eager';el.appendChild(img);
+}
 function mount(el){
-  if(el._b3d)return;const cv=document.createElement('canvas');el.textContent='';el.appendChild(cv);
-  const w=el.clientWidth||48,anim=!reduce&&w>=56,it={el,cv,anim,sg:'',yaw:0,spin:0,drag:false,w,h:el.clientHeight||48};el._b3d=it;items.add(it);
-  if(anim){let x0=0;cv.style.touchAction='pan-y';cv.addEventListener('pointerdown',e=>{it.drag=true;x0=e.clientX;try{cv.setPointerCapture(e.pointerId)}catch{}});
-    cv.addEventListener('pointermove',e=>{if(it.drag){it.yaw+=(e.clientX-x0)*.012;x0=e.clientX}});['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{it.drag=false;it.yaw*=.5}));
-    cv.addEventListener('click',()=>{it.el.classList.add('happy');setTimeout(()=>it.el.classList.remove('happy'),900)})}
-  render(it,anim?performance.now()/1000:1.2)}
-function refresh(){document.querySelectorAll('.am-buddy,.k-buddy,#k-top-buddy').forEach(e=>{if(!e._b3d||!e._b3d.cv.isConnected){e._b3d=null;mount(e)}});if(!raf)raf=requestAnimationFrame(loop)}
+  const s=state();avatarImage(el,s.sp);
+  if(el._avatarBound)return;el._avatarBound=true;
+  el.addEventListener('click',()=>{el.classList.add('happy');setTimeout(()=>el.classList.remove('happy'),900)});
+}
+function refresh(){document.querySelectorAll('.am-buddy,.k-buddy,#k-top-buddy').forEach(el=>mount(el));}
 const ka=document.getElementById('kids-app');if(ka)new MutationObserver(()=>refresh()).observe(ka,{childList:true,subtree:true});
 new MutationObserver(()=>{if(document.querySelector('.am-buddy:not(:has(canvas))'))refresh()}).observe(document.body,{childList:true,subtree:true});
-function gallery(el,o){const cv=document.createElement('canvas');el.appendChild(cv);const S=[0,40,120,260,450,700,1000,1500,2200];let si=0;S.forEach((m,i)=>{if(o.stars>=m)si=i});const it={el,cv,anim:false,sg:'',yaw:0,spin:o.spin||0,drag:false,w:el.clientWidth,h:el.clientHeight,fixed:{sp:o.sp,stars:o.stars,col:o.col||'#6c5ce7',si}};render(it,o.t||1.2)}
-window.AlgorBuddy3D={refresh,build,egg,stageIdx,gallery};refresh();setInterval(refresh,1500);
+function gallery(el,o){avatarImage(el,o.sp);el.classList.add('avatar-3d-real');}
+window.AlgorBuddy3D={refresh,build,egg,stageIdx,gallery};refresh();setInterval(refresh,900);
 })();
 </script>
+
+
+<style id="vortex-real-3d-avatars">
+.am-buddy,.k-buddy,#k-top-buddy{display:inline-flex!important;align-items:center;justify-content:center;overflow:visible!important;}
+.am-buddy img,.k-buddy img,#k-top-buddy img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;filter:drop-shadow(0 7px 8px rgba(15,23,42,.22));transform-origin:50% 80%;animation:vortex3dFloat 3.8s ease-in-out infinite;user-select:none;-webkit-user-drag:none;}
+.am-buddy.happy img,.k-buddy.happy img{animation:vortex3dHappy .55s ease-in-out 2;}
+.tutor-avatar-stage .am-buddy img{padding:2px;}
+@keyframes vortex3dFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-5px) rotate(1deg)}}
+@keyframes vortex3dHappy{0%,100%{transform:scale(1) rotate(0)}35%{transform:scale(1.12) rotate(-5deg)}70%{transform:scale(1.08) rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.am-buddy img,.k-buddy img,#k-top-buddy img{animation:none}}
+</style>
 
 <!--AM-V11-START-->
 <style id="am-v11-css">
