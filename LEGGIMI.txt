@@ -401,3 +401,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - CORRETTO: le immagini dell'argomento erano solo nella «lettura» della lezione. Da 41.13 si parte dallo studio col Tutor, dove non c'erano, e sembravano sparite. Ora compaiono anche lì (stessa ricerca e stessi filtri di sicurezza; «Cambia» e «Non c'entra» funzionano come nella lettura).
 - Home: il pulsante principale ora FA PARTIRE il passo successivo (es. «Studia col Tutor»). «Apri la lezione» resta come alternativa.
 - Le immagini richiedono internet (Wikipedia). Senza connessione non compaiono.
+
+== 41.15 — Bambini: barra Tutor, ordine del menu, lucchetto ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-bambini-barra.js)
+- CORRETTO: nella barra Tutor dei Bambini il titolo «Chiedi al Tutor» finiva sotto la pillola «Ripassa N carte». Ora il titolo è «Tutor» (ai Bambini), non può più sovrapporsi e la pillola non viene tagliata (provato a 320, 360 e 390 px).
+- Menu Bambini: ora Ripasso → Missioni → Home → Negozio → Tutto (prima lo studio, poi le missioni).
+- Lucchetto: tolto dalla barra. Con il PIN adulto disattivato non proteggeva nulla. L'accesso all'Area adulti resta in Tutto → «Area adulti» (solo nella modalità Bambini).

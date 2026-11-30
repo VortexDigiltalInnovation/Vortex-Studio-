@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.14';
+  window.AlgorShell.version = '41.15';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -34,14 +34,14 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
   var NAV_ADULT = [['scan', 'Scansiona', 'scan', 'Nuova lezione / Scanner'], ['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Tutto', 'grid', 'Tutte le funzioni']];
   var NAV_KID = [
-    ['kid-missions', 'Missioni', 'flag'], ['kid-review', 'Ripasso', 'cards'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
+    ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
 
   var current = 'home';
@@ -138,7 +138,8 @@
       ['aiengine', 'Motore AI', 'Chiave e server per Tutor e mappe con l’AI', 'a'],
       ['kids', 'Modalità Bambini', 'Profilo bambino: nome, stelle e codice genitori', 'a'],   // per i bambini c\u2019è già il lucchetto «Area adulti» nella barra
       ['help', 'Aiuto', 'Come si usa l’app, passo dopo passo', 'a']]],
-    ['Aiuto', [['help', 'Come si usa l’app', 'Una guida breve, passo dopo passo', 'k']]]
+    ['Aiuto', [['help', 'Come si usa l’app', 'Una guida breve, passo dopo passo', 'k']]],
+    ['Genitori', [['vs-adult', 'Area adulti', 'Torna alla versione completa dell’app', 'k']]]
   ];
   function renderAll() {
     var el = $('#vs-all'); if (!el) return;
@@ -152,6 +153,7 @@
         if (m[0] === 'vs-xtoggle') { if (!window.VSGestures) return; }
         else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
+        else if (m[0] === 'vs-adult') { if (!window.VSLevel) return; }
         else if (!visible.some(function (x) { return x.id === m[0]; })) return;
         shown[m[0]] = 1; h += tile(m[0], m[1], m[2]);
       });
@@ -182,6 +184,7 @@
     if (id === 'vs-home') { showHome(); return true; }
     if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
     if (id === 'vs-backup') return downloadBackup();
+    if (id === 'vs-adult') { try { window.VSLevel.ask(); } catch (e) { } return true; }   // 41.15: era il lucchetto nella barra (il PIN adulto resta disattivato)
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
     var cap = byId[id];
     if (!cap) return false;
@@ -198,7 +201,7 @@
     nav.innerHTML = list.map(function (t) {
       var cls = t[0] === 'home' ? 'vs-tab vs-home-btn' : 'vs-tab';
       return '<button type="button" class="' + cls + '" data-dest="' + t[0] + '" data-tone="' + t[0] + '"' + (t[3] ? ' title="' + t[3] + '" aria-label="' + t[3] + '"' : '') + '>' + ic(t[2]) + '<span>' + t[1] + '</span></button>';
-    }).join('') + (kid ? '<button type="button" id="vs-lock" class="vs-lock" aria-label="Area adulti">' + ic('lock') + '</button>' : '');
+    }).join('');
     markNav();
   }
   function markNav() {
@@ -538,7 +541,7 @@
     var m = momentSuggest(); barMove = m;
     var av = bar.querySelector('.vs-tb-av'), nm = bar.querySelector('.vs-tb-tx b'), hi = bar.querySelector('.vs-tb-tx small'), go_ = bar.querySelector('.vs-tb-go');
     if (av) av.textContent = charEmoji();
-    if (nm) nm.textContent = 'Chiedi al Tutor';
+    if (nm) nm.textContent = level() === 'kid' ? 'Tutor' : 'Chiedi al Tutor';   // 41.15: bambini, telefono stretto: il titolo lungo finiva sotto la pillola
     if (hi && hi.textContent !== m.hint) hi.textContent = m.hint;
     if (go_ && go_.textContent !== m.label) go_.textContent = m.label;
   }
@@ -818,7 +821,6 @@
     les.addEventListener('click', onLesson);
     b.classList.add('vs-shell');
     nav.addEventListener('click', function (e) {
-      if (e.target.closest('#vs-lock')) { if (window.VSLevel) window.VSLevel.ask(); return; }
       var t = e.target.closest('[data-dest]'); if (t) go(t.dataset.dest);
     });
     home.addEventListener('click', onHome);
