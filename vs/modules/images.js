@@ -1,12 +1,16 @@
 /* Vortex Study v25 — modulo: Immagini nelle lezioni con filtro per minori */
 /* Immagini nelle lezioni (v2): Wikipedia it, cache, "cambia immagine", zoom, flashcard, stampa. */
 (()=>{
-const KEY='am_img_v6',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
+const KEY='am_img_v7',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).forEach(x=>delete cache[x]);try{localStorage.setItem(KEY,JSON.stringify(cache))}catch{}};
+/* 41.19 — le pagine di storia hanno quasi sempre una MAPPA come immagine principale: tra una mappa e una foto/dipinto/disegno si sceglie quello che non è una mappa.
+   La mappa resta come ripiego (meglio una mappa di niente). */
+const MAPRX=/(^|[^a-z])(map|maps|mappa|mappe|carta|cartina|cartine|atlas|atlante|cartograf\w*|locator|regions?|alliances?|routes?|campaigns?|extent|expansion|borders?|distribution)([^a-z]|$)/i;
+const isMap=x=>!!x&&(MAPRX.test(String(x.file||''))||/\b(mappa|cartina|carta geografica|cartografia)\b/i.test(String(x.desc||'')));
 const clean=t=>String(t||'').replace(/^[\d.)\s]+/,'').replace(/[«»"“”?!:;]/g,' ').replace(/\s+/g,' ').trim();
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const stem=w=>w.length>5?w.slice(0,5):w;
@@ -94,14 +98,15 @@ async function wiki(q,ctx){
     const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=0.5&&x.rel>=1.5).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
-    const list=cand.filter(x=>fileOk(x.file,lv)).slice(0,5);
+    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,5);   // 41.19: prima le immagini che non sono mappe
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
     const v={list,i:0};cache[key]=v;saveCache();return v;
   }catch{miss.set(key,Date.now()-570000);whyMap.set(key,'errore di rete');lastWhy='errore di rete';return null}finally{inflight.delete(key)}})();
   inflight.set(key,p);return p;
 }
-async function find(list,from=0,ctx){const rs=[];for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;lastWhy='';const r=await wiki(c,ctx);if(r)return{entry:r,qi:k};if(lastWhy)rs.push(lastWhy)}
+async function find(list,from=0,ctx){const rs=[];let fb=null;for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;lastWhy='';const r=await wiki(c,ctx);if(r){if(!isMap(r.list[Math.min(r.i,r.list.length-1)]))return{entry:r,qi:k};if(!fb)fb={entry:r,qi:k};if(k-from>=3)break}else if(lastWhy)rs.push(lastWhy)}
+  if(fb)return fb;   // c'è solo una mappa: meglio quella di niente
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
 function fig(res,queries,cls='',ctx){

@@ -267,6 +267,7 @@
     var back = el('button', 'vs-btn', '← Lezione'); back.type = 'button'; back.setAttribute('data-act', 'back');
     row.appendChild(back);
     if (canPrev()) { var pv = el('button', 'vs-btn', '◂ Indietro'); pv.type = 'button'; pv.setAttribute('data-act', 'prev'); pv.setAttribute('aria-label', 'Torna al passo precedente'); row.appendChild(pv); }
+    if (S.pos > 0 || S.phase !== 'explain') { var rsb = el('button', 'vs-btn', '↺ Da capo'); rsb.type = 'button'; rsb.setAttribute('data-act', 'restart'); rsb.setAttribute('aria-label', 'Ricomincia la lezione da capo'); row.appendChild(rsb); }   // 41.19
     row.appendChild(el('span', 'vs-grow'));
     var n = S.pack.concepts.length, fq = S.pack.finalQuiz.length;
     var inFinal = S.phase === 'final';
@@ -671,6 +672,7 @@
     else if (a === 'oral-mic') toggleListen();
     else if (a === 'oral-repeat') speakOralNow();
     else if (a === 'prev') prev();
+    else if (a === 'restart') { if (window.confirm('Ricominciare la lezione da capo?')) { stopSpeech(); stopListen(); open(S.id, { keep: true }); } }
     else if (a === 'open-map') {
       var ms = handMaps(S.id);
       if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch (e) { } }

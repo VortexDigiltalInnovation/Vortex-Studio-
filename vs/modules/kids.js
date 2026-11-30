@@ -321,7 +321,7 @@
       function pathCard() {
         const C = window.VSCore; let L = null, P = null, n = null;
         try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
-        const strip = stages => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}><i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span></li>`).join('')}</ol>`;
+        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const inner = `<i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${KPATH[x.k][1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
         if (!L || !P) {
           const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
           return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
@@ -329,7 +329,7 @@
             <button class="k-btn k-route-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
         }
         const go = n && n.act !== 'none';
-        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages)}
+        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages, L.id)}
           ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}
           <button class="k-btn ghost k-route-new" data-kpath="scan">📸 Crea un'altra lezione</button></div>`;
       }
@@ -399,6 +399,7 @@
           go('home'); say(MOOD_TIP[m.k].t);
         });
         main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { sfx.tap(); act(b.dataset.act); });
+        main.querySelectorAll('[data-kstep]').forEach(b => b.onclick = () => { sfx.tap(); try { window.VSShell.runStep(b.dataset.id, b.dataset.kstep); } catch { go('lessons'); } });
         main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
         $('k-ft-then').onclick = () => chooseThen();
       };
@@ -425,6 +426,13 @@
       // ---------------------------------------------------------------
       // Il compagno (pagina dedicata)
       // ---------------------------------------------------------------
+      function tutorChars() {
+        try {
+          const T = window.VSTutorChar, cur = T.emoji;
+          return `<div class="k-card"><h3 class="k-title" style="font-size:1.1em;margin-bottom:10px;">Cambia il tuo Tutor</h3>
+            <div class="k-buddies">${T.list.map(c => `<button class="k-buddy-pick ${c.emoji === cur ? 'sel' : ''}" data-tchar="${c.id}"><span>${c.emoji}</span>${esc(c.name)}</button>`).join('')}</div></div>`;
+        } catch { return ''; }
+      }
       SCREENS.buddy = () => {
         const st = stageOf();
         main.innerHTML = `<div class="k-wrap" data-read>${back()}
@@ -434,9 +442,15 @@
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
           <div class="k-card"><div class="k-lessons">${STAGES.map(s => `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico">${s.min === 0 ? '🥚' : (BUDDIES[K.buddy] || BUDDIES.drago).e}${s.acc}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b>${K.totalStars >= s.min ? '✅' : '🔒'}</div>`).join('')}</div></div>
-          <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button></div>`;
+          <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
+          <div class="k-card"><h3 class="k-title" style="font-size:1.1em;margin-bottom:10px;">Cambia compagno</h3>
+            <div class="k-buddies">${Object.entries(BUDDIES).map(([k, b]) => `<button class="k-buddy-pick ${K.buddy === k ? 'sel' : ''}" data-b="${k}"><span>${b.e}</span>${b.n}</button>`).join('')}</div>
+            <p class="k-sub" style="margin:8px 0 0;font-size:.85em;">Le stelle e il livello restano tuoi, qualunque compagno scegli.</p></div>
+          ${tutorChars()}</div>`;
         wire();
         $('k-buddy-talk').onclick = () => { const p = pick(PRAISE); say(p); toast(p); };
+        main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.tap(); save(); renderTop(); SCREENS.buddy(); });
+        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch { } sfx.tap(); SCREENS.buddy(); });
       };
 
       // ---------------------------------------------------------------
@@ -528,11 +542,17 @@
         const n = P.chunks.length;
         return `<div class="k-path">${P.chunks.map((c, j) => `<span class="k-dot ${c.t === 'quiz' ? 'quiz' : c.t === 'move' ? 'move' : ''} ${j < P.i ? 'done' : j === P.i ? 'now' : ''}" title="${j + 1}/${n}"></span>`).join('')}</div>`;
       }
+      function restartLesson() {
+        // si ricomincia dal primo pezzetto; le stelle del «bravo, hai finito» e il conteggio lezioni si prendono solo la prima volta
+        P.i = 0; P.stars = 0; P.ok = 0; P.tot = 0; P.combo = 0; P.best = 0; P.seen = {}; P.again = (P.again || 0) + 1; P.finished = false; P.start = Date.now();
+        K.progress[P.L.id] = 0; save(); sfx.tap(); renderChunk();
+      }
       function renderChunk() {
         const c = P.chunks[P.i], L = P.L;
         hush();
         if (c.t !== 'end') { K.progress[L.id] = P.i; save(); }
-        const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}`;
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
+          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;
         let h = `<div class="k-wrap">${head}`;
         if (c.t === 'learn') {
           h += `<div class="k-card k-learn"><div class="l-tag">${c.ico} ${esc(c.tag)}${c.part ? `<span style="margin-left:auto;opacity:.7;font-size:.9em;">${c.part}</span>` : ''}</div><div class="l-text">${highlight(c.text, L)}</div>
@@ -567,14 +587,15 @@
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
             <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="shop">🎁 Premi</button></div>
+            <button class="k-btn ghost" id="kp-again" style="align-self:center;">↺ Rifai la lezione da capo</button>
             <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
           if (!P.finished) {
-            P.finished = true; delete K.progress[L.id]; K.lessonsDone++; save();
+            P.finished = true; delete K.progress[L.id]; if (!P.again) K.lessonsDone++; save();
             try { window.VSCore && window.VSCore.markStudied(L.id); } catch { }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
             try { window.AlgorHub.addMinutes(min); } catch { }
             if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
-            setTimeout(() => { sfx.done(); confetti(130); addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
+            setTimeout(() => { sfx.done(); confetti(130); if (!P.again) addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
           }
         }
         main.innerHTML = h + '</div>';
@@ -583,8 +604,16 @@
         // 41.17: le immagini dell'argomento anche nel lettore dei Bambini (filtro «rigido» già attivo ai Bambini)
         try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch { }
         const nx = $('kp-next'), pv = $('kp-prev');
+        // 41.19: tornare indietro in ogni pagina e ricominciare la lezione da capo (con un secondo tocco di conferma)
+        const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
+        const rs = $('kp-restart'); if (rs) rs.onclick = () => {
+          if (P.i === 0) return toast('Sei già all\'inizio');
+          if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = '↺ Da capo'; } }, 3500); return; }
+          restartLesson();
+        };
+        const ag = $('kp-again'); if (ag) ag.onclick = () => restartLesson();
         if (pv) pv.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
-        if (nx) nx.onclick = () => { if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
+        if (nx) nx.onclick = () => { if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; if (!P.again) addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
         const txt = c.t === 'map' ? L.topic + '. ' + c.d.intro + (c.d.titles.length > 1 ? ' Oggi vediamo: ' + c.d.titles.join(', ') + '.' : '') : c.t === 'learn' ? c.text : c.t === 'fun' ? c.d.title + '. ' + c.d.text : c.t === 'word' ? c.d.term + '. ' + c.d.definition : '';
         if ($('kp-say')) $('kp-say').onclick = () => say(txt);
         if ($('kp-slow')) $('kp-slow').onclick = () => say(txt, 0.75);
@@ -1133,7 +1162,7 @@
         $('btn-kids-on').onclick = () => { $('modal-export').classList.remove('open'); setKids(true); };
         $('btn-kids-pin').onclick = () => { K.pin = ''; save(); toast('Codice rimosso: impostatene uno nuovo dall\'Area genitori'); };
       }
-      $('k-top-buddy').onclick = () => { sfx.tap(); go('home'); };
+      $('k-top-buddy').onclick = () => { sfx.tap(); go('buddy'); };   // 41.19: il compagno in alto apre «Il mio compagno», dove si può cambiare compagno e Tutor
       $('k-top-read').onclick = () => {
         const c = P && cur === 'player' ? P.chunks[P.i] : null;
         if (c && c.t === 'learn') return say(c.text);

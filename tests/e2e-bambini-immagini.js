@@ -12,8 +12,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   async function scenario(name, cfg, check) {
     const M = { wiki: 'ok', commonsFailFirst: 0, commonsCalls: 0, cats: [] };
     Object.assign(M, cfg);
-    const PAGES = { 'Cuore': { title: 'Cuore', description: "organo muscolare dell'apparato circolatorio", extract: "Il cuore è l'organo che pompa il sangue in tutto il corpo attraverso i vasi.", thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/Heart.jpg', width: 640, height: 480 }, pageimage: 'Heart.jpg' } };
+    const PAGES = { ...(M.extra ? { 'Sangue': { title: 'Sangue', description: 'tessuto liquido che scorre nel cuore', extract: 'Il sangue scorre nel cuore e nei vasi del corpo.', thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/Blood_map.png', width: 640, height: 480 }, pageimage: 'Blood_map.png' } } : {}), 'Cuore': { title: 'Cuore', description: "organo muscolare dell'apparato circolatorio", extract: "Il cuore è l'organo che pompa il sangue in tutto il corpo attraverso i vasi.", thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/Heart.jpg', width: 640, height: 480 }, pageimage: 'Heart.jpg' } };
     const c = await b.newContext({ viewport: { width: 360, height: 808 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    if (M.noPhoto) delete PAGES['Cuore'];
     await c.route(/upload\.wikimedia\.org/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
     await c.route(/commons\.wikimedia\.org/, r => { M.commonsCalls++; if (M.commonsCalls <= M.commonsFailFirst) return r.abort(); const t = (new URL(r.request().url()).searchParams.get('titles') || '').split('|').filter(Boolean); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: t.map(x => ({ title: x, categories: M.cats.map(k => ({ title: 'Category:' + k })), imageinfo: [{ extmetadata: {} }] })) } }) }); });
     await c.route(/it\.wikipedia\.org\/w\/api\.php/, r => { if (M.wiki === 'down') return r.abort(); const u = new URL(r.request().url()), t = u.searchParams.get('titles'), s = u.searchParams.get('gsrsearch'); let pages = [];
@@ -24,7 +25,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       localStorage.setItem('algormind_kids_v1', JSON.stringify({ name: 'Gabriele', stars: 471, enabled: true, onboarded: true })); localStorage.setItem('vs_onboard_v1', '1');
       localStorage.setItem('algormind_lessons_v1', JSON.stringify([{ id: 'L1', createdAt: 1, topic: 'Il cuore', subject: 'scienze', intro: 'Il sangue porta ossigeno al corpo.',
         sections: [{ title: 'Il cuore', content: 'Il cuore è un organo muscolare che pompa il sangue in tutto il corpo. Si trova nel torace, un po’ a sinistra. Batte circa cento mila volte al giorno.' }],
-        keyTerms: [{ term: 'Cuore', definition: 'Organo muscolare che pompa il sangue' }], quiz: [] }])); });
+        keyTerms: [{ term: 'Cuore', definition: 'Organo muscolare che pompa il sangue' }, { term: 'Sangue', definition: 'Liquido rosso' }], quiz: [] }])); });
     await pg.goto(base); await pg.waitForTimeout(1500);
     await pg.evaluate(() => AlgorKids.study('L1')); await pg.waitForTimeout(300);
     await pg.click('#kp-next').catch(() => { });          // dalla «strada di oggi» al primo capitolo
@@ -37,6 +38,14 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await scenario('base', {}, async ({ pg, errs }) => {
     ok('Base: compare l\'immagine nel capitolo', await wait(pg, '#kids-app .k-learn .am-fig img'));
     ok('Base: nessun errore JS', errs.length === 0, errs.join('|'));
+  });
+  await scenario('foto-prima', { extra: true }, async ({ pg }) => {
+    await wait(pg, '#kids-app .k-learn .am-fig img'); const src = await pg.locator('#kids-app .k-learn .am-fig img').first().getAttribute('src');
+    ok('Tra una mappa (cercata per prima) e una foto, mostra la FOTO', /Heart\.jpg/.test(src || ''), src);
+  });
+  await scenario('solo-mappa', { extra: true, noPhoto: true }, async ({ pg }) => {
+    await wait(pg, '#kids-app .k-learn .am-fig img'); const src = await pg.locator('#kids-app .k-learn .am-fig img').first().getAttribute('src');
+    ok('Se esiste solo la mappa, la mostra comunque', /Blood_map/.test(src || ''), src);
   });
   await scenario('commons', { commonsFailFirst: 1 }, async ({ pg, M }) => {
     ok('Controllo di sicurezza perso una volta: l\'immagine compare comunque (secondo tentativo)', await wait(pg, '#kids-app .k-learn .am-fig img', 12000), 'chiamate commons: ' + M.commonsCalls);

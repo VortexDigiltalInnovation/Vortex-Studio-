@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.18';
+  window.AlgorShell.version = '41.19';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -294,7 +294,7 @@
     var P = null; try { P = window.VSCore.path(id); } catch (e) { }
     if (!P) return '';
     return '<ol class="vs-path" data-path aria-label="Percorso di studio">' + P.stages.map(function (x, i) {
-      return '<li class="' + x.state + '"' + (x.state === 'cur' ? ' aria-current="step"' : '') + '><i>' + (x.state === 'done' ? '✓' : (i + 1)) + '</i><span>' + esc(x.label) + '</span></li>';
+      return '<li class="' + x.state + '"' + (x.state === 'cur' ? ' aria-current="step"' : '') + '><button type="button" class="vs-step" data-act="step" data-step="' + x.k + '" data-id="' + esc(id) + '" aria-label="' + esc(x.label) + ': vai a questo passo"><i>' + (x.state === 'done' ? '✓' : (i + 1)) + '</i><span>' + esc(x.label) + '</span></button></li>';
     }).join('') + '</ol>';
   }
   var carryT = 0;
@@ -395,6 +395,7 @@
     var t = e.target.closest('[data-view],[data-act]'); if (!t || !sel) return;
     var core = window.VSCore;
     if (t.dataset.act === 'back') { notice = null; showHome(); return; }
+    if (t.dataset.act === 'step') { runStep(sel, t.dataset.step); return; }
     if (t.dataset.act === 'mkcards') {
       try { window.AlgorHub.cardsFromLesson(core.lesson(sel)); } catch (x) { /* nessuna carta creabile */ }
       notice = null; renderLesson(); return;
@@ -423,7 +424,8 @@
   function onHome(e) {
     var t = e.target.closest('[data-act]'); if (!t) return;
     var act = t.dataset.act;
-    if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
+    if (act === 'step') runStep(t.dataset.id, t.dataset.step);
+    else if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
     else if (act === 'go') { api.openLesson(t.dataset.id); setTimeout(function () { var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) nb.click(); }, 60); }
     else if (act === 'due') { hideAll(); try { window.AlgorHub.openHub('srs'); } catch (x) { /* hub assente */ } }
     else if (act === 'scan') openCapability('open-scan');
@@ -510,6 +512,21 @@
   }
 
   /* ---------- v41.0: barra Tutor fissa — sempre a disposizione, propone il passo giusto del momento ---------- */
+  // 41.19: ogni passo del percorso si può toccare: da «Verifica» si torna a «Studia», da «Ripasso» a «Fissa», ecc.
+  function runAct(id, act) {
+    sel = id; var b = document.createElement('button');
+    if (act === 'mkcards') b.dataset.act = 'mkcards'; else b.dataset.view = act;
+    onLesson({ target: b });
+  }
+  function runStep(id, key) {
+    var core = window.VSCore, P = null; try { P = core.path(id); } catch (e) { }
+    if (!P) return;
+    if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch (e) { } } else api.openLesson(id); return; }
+    var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
+    var act = st.act;
+    if (key === 'fix') { var p = core.parts(id); act = p.hwSummary === null ? 'hand-summary' : (p.hwMap === null ? 'hand-map' : 'hand-summary'); }
+    runAct(id, act);
+  }
   function runNext(id) {
     // esegue il «prossimo passo» di una lezione come se si toccasse il pulsante nella scheda lezione
     sel = id; var b = document.createElement('button'); b.dataset.act = 'next'; onLesson({ target: b });
@@ -906,7 +923,7 @@
       hideHome(); hideAll(); renderLesson();
       document.body.classList.add('vs-lesson-on'); current = 'lessons'; markNav();
       return true;
-    }, go: go, runNext: runNext, openCapability: openCapability, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
+    }, go: go, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch (e) { } }, openCapability: openCapability, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
   window.VSShell = api;
 
   // v18.3: pulsante "Ferma la voce" sempre disponibile finché qualcosa sta parlando (Adulto, Bambini, Tutor, modali).

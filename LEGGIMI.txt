@@ -426,3 +426,11 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Barra Tutor: mentre si legge una lezione (lettore Bambini e scheda lezione adulti) la barra fissa con la pillola «Ripassa N carte» si riduce al solo gufo, piccolo, in basso a destra (tocca il gufo per il Tutor). Nelle altre schermate (Home, ecc.) la barra resta com'era.
 - Immagini nel lettore Bambini: il controllo di sicurezza delle immagini ora riprova una seconda volta se la rete lo perde (prima bastava una richiesta persa per scartare l'immagine), e un fallimento di rete si riprova dopo 30 secondi invece che dopo 10 minuti.
 - Se un'immagine non si trova, il riquadro non sparisce più in silenzio: scrive il motivo («la rete non risponde», «filtro per bambini», «nessuna immagine pertinente»…) con il pulsante «Riprova».
+
+== 41.19 — Percorso toccabile, «Da capo» nelle lezioni, cambio compagno/Tutor, immagini non solo mappe ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-percorso-tornare.js)
+- Percorso (Crea · Studia · Fissa · Verifica · Ripasso): ogni passo si può toccare, nella Home e nella scheda lezione, adulti e Bambini. Da «Verifica» si torna a «Studia» e si rifà la lezione, anche se era già segnata come fatta.
+- Lettore Bambini: «↺ Da capo» (chiede un secondo tocco per sicurezza), «← Indietro» anche nelle pagine di quiz/movimento, «↺ Rifai la lezione da capo» a fine lezione. Rifacendola non si prendono stelle né «lezioni fatte» due volte.
+- Tutor adulti: pulsante «↺ Da capo» (con conferma) dopo il primo passo.
+- Compagno: toccando la faccina in alto ai Bambini si apre «Il mio compagno», dove si cambia compagno e personaggio del Tutor. Stelle e livello restano. (Da confermare: è questo il «cambiare dopo l'avatar» che intendevi?)
+- Immagini: le mappe passano in fondo alla lista; si preferiscono foto, dipinti e illustrazioni. Le mappe restano solo come ultima scelta. Provato SOLO con Wikipedia simulata: serve la prova sul telefono vero.
