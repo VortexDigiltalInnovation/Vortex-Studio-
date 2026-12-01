@@ -236,5 +236,5 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
 const decorateAt=(anchor,L,title,content,i)=>{try{return place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on'))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
-window.AlgorImages={decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

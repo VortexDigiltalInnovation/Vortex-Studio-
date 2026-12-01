@@ -261,6 +261,7 @@
   }
   function renderInner() {
     var root = ensureLayer();
+    var keepTop = root.scrollTop;   // 41.23: ogni render ricostruisce la pagina: senza questo la vista tornava in cima e la risposta restava sotto
     root.textContent = '';
     if (!S) return;
     var wrap = el('div', 'vs-wrap'), row = el('div', 'vs-row');
@@ -347,6 +348,15 @@
     wrap.insertBefore(charLine, wrap.firstChild);
     root.appendChild(wrap);
     if (focus) { try { focus.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
+    var stepKey = S.id + '|' + S.phase + '|' + S.pos + '|' + (S.f && S.f.i) + '|' + S.tries + '|' + S.picked;
+    var sameStep = root.getAttribute('data-step-key') === stepKey; root.setAttribute('data-step-key', stepKey);
+    try {
+      if (S.reveal) {   // domanda/risposta nuova: si porta in vista
+        S.reveal = false;
+        var tgt = root.querySelector('[data-thinking]') || (function () { var m = root.querySelectorAll('.vs-tt-m'); return m[m.length - 1]; })();
+        if (tgt) { var top = tgt.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - 12; root.scrollTop = Math.max(0, top); }
+      } else root.scrollTop = sameStep ? keepTop : 0;
+    } catch (e) { /* ok */ }
     var key = S.phase + '|' + S.pos + '|' + (S.f && S.f.i) + '|' + S.tries + '|' + S.picked;
     if (S.cur && key !== S.spokeKey) { S.spokeKey = key; if (voiceOn()) say(S.cur); }
   }
@@ -366,7 +376,7 @@
       setTimeout(function () { try { if (ss.resume) ss.resume(); ss.speak(u); } catch (e) { /* ok */ } }, 80);
     } catch (e) { /* la voce è un di più */ }
   }
-  function pushMsg(who, text, label) { S.chat.push({ who: who, text: String(text), label: label || '' }); if (S.chat.length > 20) S.chat.shift(); }
+  function pushMsg(who, text, label, img) { S.reveal = true; var m = { who: who, text: String(text), label: label || '' }; if (img && img.length) m.img = img; S.chat.push(m); if (S.chat.length > 20) S.chat.shift(); }
 
   function helpBox() {
     var box = el('div', 'vs-tt-help');
@@ -380,6 +390,7 @@
     S.chat.forEach(function (m) {
       var wrapM = el('div', 'vs-tt-m vs-tt-m--' + m.who), p = el('p', '', m.text); p.setAttribute('data-msg', ''); p.setAttribute('data-who', m.who);
       wrapM.appendChild(p);
+      if (m.img && window.AlgorImages && window.AlgorImages.find) { var ib = el('div', 'vs-tt-img'); wrapM.appendChild(ib); try { window.AlgorImages.place(ib, 'prepend', m.img, 'vs-tt-fig', null, window.AlgorImages.mkCtx([m.img[0], 3], [m.text, 1]), true); } catch (e) { /* senza immagine */ } }
       if (m.label) wrapM.appendChild(el('small', 'vs-mu', m.label));
       chat.appendChild(wrapM);
     });
@@ -572,6 +583,7 @@
     if (mine) pushMsg('user', text);
     function fromLesson() {
       var r = answerFromLesson(L, text);
+      if (/^Non trovo la risposta/.test(r.text)) r.text += (navigator.onLine === false ? ' Sei offline: con internet e l\'AI attiva posso cercarla anche fuori dalla lezione.' : ' L\'AI ora non risponde: riprova tra poco.');   // 41.22
       if (S && S === mine) { S.thinking = false; pushMsg('tutor', r.text, 'Risposta tratta dalla lezione'); render(); }
       return r;
     }
@@ -581,17 +593,28 @@
     var c = S && concept(), timer;
     var persona = (window.VSTutorChar && window.VSTutorChar.name) ? window.VSTutorChar.name : 'tutor';
     var tono = (window.VSTutorChar && window.VSTutorChar.tone) ? window.VSTutorChar.tone : 'paziente e chiaro';
-    var prompt = 'Sei ' + persona + ', un tutor per studenti italiani con tono ' + tono + '. Rispondi in italiano, in al massimo 4 frasi semplici, usando solo la lezione e la mappa fatta a mano qui sotto. Se non contiene la risposta, dillo.\n\nLezione: ' + str(L.topic) + handContext(L.id) +
+    // 41.22: se la lezione non contiene la risposta il Tutor non si ferma: risponde con l'AI (dichiarandolo) e propone un'immagine da cercare su Wikipedia/Commons
+    var kidMode = document.body.classList.contains('kids-on');
+    var prompt = 'Sei ' + persona + ', un tutor per studenti italiani con tono ' + tono + '. ' + (kidMode ? 'Lo studente è un bambino: parole semplici e contenuti adatti ai minori. ' : '') +
+      'Rispondi SOLO con un oggetto JSON {"inLesson":true|false,"answer":"...","image":"..."}. ' +
+      'Se la lezione qui sotto contiene la risposta: inLesson=true e answer in al massimo 4 frasi semplici, usando solo la lezione. ' +
+      'Se NON la contiene (o la domanda chiede di vedere o descrivere qualcosa): inLesson=false e answer = una risposta corretta e prudente dalle tue conoscenze, in italiano, al massimo 6 frasi semplici; se non sei sicuro dillo, non inventare. ' +
+      'image = da 1 a 4 parole italiane per cercare su Wikipedia UNA foto, un dipinto o un disegno che mostri bene ciò che si chiede (es. "Oplita"), oppure "" se un\'immagine non aiuta.\n\nLezione: ' + str(L.topic) + handContext(L.id) +
       (c ? '\nConcetto in corso: ' + c.title + '\n' + c.explain : '') + '\n\nDomanda dello studente: ' + text;
     var call;
     try { call = Promise.resolve(window.VSCore.ai({ prompt: prompt })); } catch (e) { call = Promise.reject(e); }
     var giveUp = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, config.timeoutMs); });
     return Promise.race([call, giveUp]).then(function (out) {
-      var t = String(out == null ? '' : out).trim().slice(0, 600);
+      var raw = String(out == null ? '' : out).trim(), t = raw, inL = null, imgQ = '';
+      var jm = raw.match(/\{[\s\S]*\}/);
+      if (jm) { try { var j = JSON.parse(jm[0]); if (j && typeof j.answer === 'string' && j.answer.trim()) { t = j.answer.trim(); inL = j.inLesson !== false; imgQ = String(j.image || '').replace(/[^\wÀ-ÿ' -]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); } } catch (e) { /* testo semplice */ } }
+      t = t.slice(0, 900);
       if (!t) throw new Error('vuota');
       clearTimeout(timer); asking = false;
-      if (S && S === mine) { S.thinking = false; pushMsg('tutor', t); render(); }
-      return { text: t, source: 'ai' };
+      var imgs = imgQ.length >= 3 ? [imgQ] : null;
+      var label = inL === false ? 'Non è nella lezione: risposta dell\'AI (controlla sempre sul libro)' : (inL ? 'Risposta tratta dalla lezione' : '');
+      if (S && S === mine) { S.thinking = false; pushMsg('tutor', t, label, imgs); render(); }
+      return { text: t, source: 'ai', outside: inL === false, image: imgQ };
     }).catch(function () { clearTimeout(timer); asking = false; return fromLesson(); });
   }
 

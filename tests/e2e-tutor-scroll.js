@@ -1,0 +1,37 @@
+// v41.23 — Nel Tutor la vista non torna in cima a ogni azione e la risposta nuova viene portata in vista.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = process.argv[2] || path.join(__dirname, '..');
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  fs.readFile(path.join(root, p), (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': T[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); }).listen(0, async () => {
+  const base = 'http://localhost:' + srv.address().port + '/index.html'; const b = await chromium.launch(); const res = [];
+  const ok = (n, c, x) => { res.push(c); console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : '')); };
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const PAGES = { 'Oplita': { title: 'Oplita', description: 'fante pesante della Grecia antica', extract: 'Gli opliti combattevano con lancia, scudo e elmo.', thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/Hoplite.jpg', width: 640, height: 480 }, pageimage: 'Hoplite.jpg' } };
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  await c.route(/upload\.wikimedia\.org/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  await c.route(/commons\.wikimedia\.org/, r => { const t = (new URL(r.request().url()).searchParams.get('titles') || '').split('|').filter(Boolean); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: t.map(x => ({ title: x, categories: [], imageinfo: [{ extmetadata: {} }] })) } }) }); });
+  await c.route(/it\.wikipedia\.org\/w\/api\.php/, r => { const u = new URL(r.request().url()), t = u.searchParams.get('titles'), s = u.searchParams.get('gsrsearch'); let pages = [];
+    if (t) pages = [PAGES[t] ? { ...PAGES[t] } : { title: t, missing: true }]; else if (s) pages = Object.values(PAGES).filter(p => p.title.toLowerCase().includes(s.toLowerCase().split(' ')[0])).map((p, i) => ({ ...p, index: i + 1 }));
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
+  const pg = await c.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.addInitScript(() => { if (localStorage.getItem('seeded')) return; localStorage.setItem('seeded', '1'); localStorage.setItem('vs_onboard_v1', '1'); localStorage.setItem('algormind_kids_v1', JSON.stringify({ enabled: false, onboarded: true }));
+    const long = 'Il cuore è un organo muscolare che pompa il sangue in tutto il corpo. '.repeat(14);
+    localStorage.setItem('algormind_lessons_v1', JSON.stringify([{ id: 'L1', createdAt: 1, topic: 'Il cuore', subject: 'scienze', intro: long, sections: [{ title: 'Il cuore', content: long }, { title: 'I vasi', content: long }], keyTerms: [{ term: 'Cuore', definition: 'Organo' }], quiz: [{ question: 'Che cosa pompa il cuore?', options: ['Il sangue', 'L aria'], answer: 0, type: 'scelta' }] }])); });
+  await pg.goto(base); await pg.waitForTimeout(1500);
+  await pg.evaluate(() => { AlgorAI.generate = async () => '{"inLesson":false,"answer":"Risposta nuova dell\'AI su un tema fuori lezione.","image":""}'; });
+  await pg.evaluate(() => VSTutor.open('L1')); await pg.waitForTimeout(900);
+  const L = () => pg.evaluate(() => { const l = document.getElementById('vs-tutor'); return { st: Math.round(l.scrollTop), max: l.scrollHeight - l.clientHeight }; });
+  const a = await L(); ok('La lezione è più lunga dello schermo (il test ha senso)', a.max > 200, JSON.stringify(a));
+  await pg.evaluate(() => { const l = document.getElementById('vs-tutor'); l.scrollTop = l.scrollHeight; }); await pg.waitForTimeout(200);
+  const b1 = await L(); ok('Si arriva in fondo alla pagina', b1.st >= b1.max - 2, JSON.stringify(b1));
+  await pg.evaluate(() => { document.querySelector('#vs-tutor [data-act="help"]') && document.querySelector('#vs-tutor [data-act="help"]').click(); }); await pg.waitForTimeout(400);
+  const c1 = await L(); ok('«Non ho capito» non butta la vista in cima: la spiegazione semplice è visibile', c1.st > 0, JSON.stringify(c1));
+  await pg.evaluate(() => VSTutor.ask('Parlami di un tema fuori lezione')); await pg.waitForTimeout(900);
+  const vis = await pg.evaluate(() => { const l = document.getElementById('vs-tutor'), r = l.getBoundingClientRect(); const m = [...l.querySelectorAll('.vs-tt-m--tutor')].pop(); const b = m.getBoundingClientRect(); return { top: Math.round(b.top - r.top), h: Math.round(r.height), txt: m.textContent.slice(0, 40) }; });
+  ok('La risposta nuova è dentro lo schermo', vis.top >= 0 && vis.top < vis.h - 20 && /Risposta nuova/.test(vis.txt), JSON.stringify(vis));
+  ok('Nessun errore JS', errs.length === 0, errs.join('|'));
+  console.log('\n' + res.filter(Boolean).length + ' PASS, ' + res.filter(x => !x).length + ' FAIL');
+  await b.close(); srv.close(); process.exit(res.every(Boolean) ? 0 : 1);
+});

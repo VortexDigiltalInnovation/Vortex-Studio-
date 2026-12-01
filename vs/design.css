@@ -256,3 +256,6 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 .vs-tt-char{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--vs-muted)}
 .vs-tt-char span{font-size:22px}
 .vs-tt-mapbtn{margin:10px 0 0;width:100%;justify-content:center}
+
+/* 41.22 — immagine nella risposta del Tutor */
+.vs-tt-img{margin:0 0 8px}.vs-tt-img .am-fig{margin:0}.vs-tt-img .am-fig img{max-height:220px;width:100%;object-fit:contain;border-radius:12px}
