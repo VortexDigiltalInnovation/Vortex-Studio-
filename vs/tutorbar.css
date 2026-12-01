@@ -60,3 +60,11 @@ body.kids-on.vs-reading .vs-tb-tx,body.kids-on.vs-reading .vs-tb-go,body.vs-less
 body.kids-on.vs-reading .vs-tb-main,body.vs-lesson-on .vs-tb-main{flex:none;min-height:0}
 body.kids-on.vs-reading .vs-tb-av,body.vs-lesson-on .vs-tb-av{width:46px;height:46px;font-size:25px;opacity:.92;box-shadow:0 6px 16px rgba(99,102,241,.4)}
 body.kids-on.vs-reading #k-main .k-wrap{padding-bottom:62px}   /* il gufo non copre «Ho capito» */
+
+/* 41.24 — pannello del prof: l'altezza era illimitata (la scheda cresceva oltre lo schermo e il campo di scrittura finiva fuori vista) */
+#vs-ai{--ai-mh:min(640px,calc(100vh - var(--vs-navbox) - 24px))}
+@supports(height:100dvh){#vs-ai{--ai-mh:min(640px,calc(100dvh - var(--vs-navbox) - 24px))}}
+#vs-ai,#vs-ai .vs-ai-card{max-height:var(--ai-mh)}
+#vs-ai .vs-ai-body{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#vs-ai .vs-ai-form{flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.vs-ai-img{margin:0 0 6px}.vs-ai-img .am-fig{margin:0}.vs-ai-img .am-fig img{max-height:200px;width:100%;object-fit:contain;border-radius:12px}

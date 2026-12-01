@@ -574,9 +574,9 @@
     S.level = levelFor(concept());
     render();
   }
-  function ask(text) {
+  function ask(text, lessonId) {   // 41.24: lessonId opzionale → si può chiedere anche dal pannello del prof, senza aprire il percorso
     text = String(text == null ? '' : text).trim().slice(0, 300);
-    var L = S ? lessonOf(S.id) : (window.VSCore.current && window.VSCore.current());
+    var L = lessonId ? lessonOf(lessonId) : (S ? lessonOf(S.id) : (window.VSCore.current && window.VSCore.current()));
     if (!text) return Promise.resolve({ text: 'Scrivi una domanda.', source: 'lesson' });
     var mine = S;
     if (mine && S.phase === 'oral') { oralAnswer(text); return Promise.resolve({ text: '', source: 'oral' }); }   // compatibilità: stessa strada della nuova interrogazione
@@ -585,7 +585,7 @@
       var r = answerFromLesson(L, text);
       if (/^Non trovo la risposta/.test(r.text)) r.text += (navigator.onLine === false ? ' Sei offline: con internet e l\'AI attiva posso cercarla anche fuori dalla lezione.' : ' L\'AI ora non risponde: riprova tra poco.');   // 41.22
       if (S && S === mine) { S.thinking = false; pushMsg('tutor', r.text, 'Risposta tratta dalla lezione'); render(); }
-      return r;
+      r.outside = false; return r;
     }
     if (asking || !window.AlgorAI || navigator.onLine === false || !L) return Promise.resolve(fromLesson());
     asking = true;

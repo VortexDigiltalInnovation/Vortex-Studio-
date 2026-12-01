@@ -461,3 +461,9 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Causa trovata: a ogni azione nel Tutor (domanda, «Non ho capito», esempio…) la pagina veniva ricostruita e la vista tornava in cima: la risposta restava sotto, fuori schermo, e sembrava che «non scorresse fino a giù».
 - Ora la vista resta dove sei e, quando arriva una domanda o una risposta nuova, viene portata in vista. Cambiando passo si riparte dall'alto.
 - Non riprodotto: uno scorrimento che si blocca prima del fondo su un telefono vero. Se succede ancora, dimmi in quale schermata.
+
+== 41.24 — Pannello del prof (Gufo): scorre, e la risposta con immagine compare lì ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-prof-pannello.js)
+- Bug vero (era quello della tua schermata, non il percorso Tutor della v41.23): la scheda del prof non aveva un'altezza massima effettiva, cresceva oltre lo schermo e il campo di scrittura finiva fuori vista, così «non scorreva giù». Ora ha un'altezza massima (anche con la barra del browser mobile) e il corpo scorre, portato in fondo a ogni messaggio.
+- Una domanda libera («Vorrei vedere le armature degli opliti spartani») prima chiudeva il pannello e apriva il Tutor, e la risposta restava altrove. Ora la risposta compare nel pannello: se è nella lezione la prende da lì, altrimenti la chiede all'AI (etichetta «Non è nella lezione…») e mostra l'immagine trovata su Wikipedia/Commons. C'è il pulsante «Apri la lezione con il Tutor».
+- Provato solo con AI e Wikipedia simulate e un viewport 390×700; il telefono vero è da verificare.
