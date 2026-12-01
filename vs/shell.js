@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.29';
+  window.AlgorShell.version = '41.30';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -78,6 +78,19 @@
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
   }
+  // 41.30: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
+  var NUDGE_KEY = 'vs_sync_nudge_v1';
+  function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
+  function nudgeShown() {
+    if (level() !== 'adult' || !window.VSSync || syncConnected()) return false;
+    try { return Date.now() > Number(localStorage.getItem(NUDGE_KEY) || 0); } catch (e) { return true; }
+  }
+  function nudgeHtml() {
+    return '<section class="vs-panel vs-sync-nudge" data-sync-nudge><div class="vs-row"><div class="vs-grow"><b>Non sei collegato</b>' +
+      '<p class="vs-mu" style="margin:4px 0 10px">Le tue lezioni stanno solo su questo dispositivo. Con un profilo le ritrovi su telefono, tablet e PC.</p>' +
+      '<button type="button" class="vs-btn vs-btn--primary" data-act="sync-open">Accedi o crea il profilo</button></div>' +
+      '<button type="button" class="vs-link" data-act="sync-later" aria-label="Non ricordarmelo per 7 giorni" style="align-self:flex-start;min-width:44px;min-height:44px">✕</button></div></section>';
+  }
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -102,6 +115,7 @@
       });
       html += '</section>';
     }
+    if (nudgeShown()) html += nudgeHtml();
     html += '</div>';
     home.innerHTML = html;
   }
@@ -425,6 +439,8 @@
     var t = e.target.closest('[data-act]'); if (!t) return;
     var act = t.dataset.act;
     if (act === 'step') runStep(t.dataset.id, t.dataset.step);
+    else if (act === 'sync-open') { try { window.VSSyncUI.open(); } catch (x) { } }
+    else if (act === 'sync-later') { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 7 * 864e5)); } catch (x) { } renderHome(); }
     else if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
     else if (act === 'go') { api.openLesson(t.dataset.id); setTimeout(function () { var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) nb.click(); }, 60); }
     else if (act === 'due') { hideAll(); try { window.AlgorHub.openHub('srs'); } catch (x) { /* hub assente */ } }
@@ -489,7 +505,8 @@
     if (s.chars) {
       body = '<div class="vs-ob-chars">' + CHARS.map(function (c) {
         return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
-      }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>';
+      }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>' +
+        (level() === 'adult' && !syncConnected() ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="vs-link" data-ob="signin">Ho già un profilo: accedi</button></p>' : '');
     } else {
       body = '<p>' + s.d + '</p><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="skip">Salta</button><span class="vs-grow"></span>' +
         '<button type="button" class="vs-btn vs-btn--primary" data-ob="' + s.act + '">' + s.a + '</button></div>';
@@ -841,6 +858,7 @@
       var t = e.target.closest('[data-ob]'); if (!t) return;
       var a = t.dataset.ob;
       if (a === 'skip') { closeOnboard(); return; }
+      if (a === 'signin') { closeOnboard(); showHome(); setTimeout(function () { try { window.VSSyncUI.open(); } catch (x) { } }, 250); return; }
       if (a === 'rename') { renameChar(); renderOnboard(); return; }
       if (a === 'next') { obStep = Math.min(obStep + 1, STEPS.length - 1); renderOnboard(); return; }
       if (a === 'scan') { closeOnboard(); go('scan'); return; }

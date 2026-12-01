@@ -495,6 +495,14 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.30 — Invito ad accedere (non un blocco) ==
+Decisione: l'accesso obbligatorio all'avvio NON c'è (offline, Bambini e chi non vuole un account resterebbero fuori).
+- Home adulti: se non sei collegato compare «Non sei collegato — Accedi o crea il profilo». La ✕ lo nasconde per 7 giorni.
+- Mai nella modalità Bambini, mai se sei già collegato.
+- Primo avvio: link «Ho già un profilo: accedi» che apre subito l'accesso.
+- Test nuovo: tests/e2e-invito-accesso.js (12 controlli).
+- Eliminazione dal server: serve worker.js 18.10 sul Cloudflare Worker (/health deve dire 18.10).
+
 == 41.29 — Gestione account (worker.js 18.10) ==
 (sostituisci TUTTI i file; nuovi file di test: tests/e2e-account.js, tests/worker-delete.test.js)
 - Tutto → Sincronizza dispositivi → quando sei collegato con un profilo compare «Gestisci il profilo»:
