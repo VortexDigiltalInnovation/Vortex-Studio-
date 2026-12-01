@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.30';
+  window.AlgorShell.version = '41.31';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -78,7 +78,7 @@
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
   }
-  // 41.30: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
+  // 41.31: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
   var NUDGE_KEY = 'vs_sync_nudge_v1';
   function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
   function nudgeShown() {
@@ -96,7 +96,8 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class=\"vs-logo\" src=\"icons/logo-symbol.png\" alt=\"\" width=\"40\" height=\"40\"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class=\"vs-logo\" src=\"icons/logo-symbol.png\" alt=\"\" width=\"40\" height=\"40\"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>? Guida</span></button><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    if (nudgeShown()) html += nudgeHtml();
     // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
     if (cur) {
       html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
@@ -115,7 +116,6 @@
       });
       html += '</section>';
     }
-    if (nudgeShown()) html += nudgeHtml();
     html += '</div>';
     home.innerHTML = html;
   }
@@ -439,6 +439,7 @@
     var t = e.target.closest('[data-act]'); if (!t) return;
     var act = t.dataset.act;
     if (act === 'step') runStep(t.dataset.id, t.dataset.step);
+    else if (act === 'guide') showOnboard();
     else if (act === 'sync-open') { try { window.VSSyncUI.open(); } catch (x) { } }
     else if (act === 'sync-later') { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 7 * 864e5)); } catch (x) { } renderHome(); }
     else if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
@@ -494,6 +495,7 @@
     { t: 'Benvenuto in Vortex Study', d: 'Scatta una foto del compito: la trasformo in lezione, mappa e flashcard.', a: 'Scansiona il primo compito', act: 'scan' },
     { t: 'Studia la lezione', d: 'Dalla lezione apri la mappa, le flashcard, la verifica e il Tutor.', a: 'Avanti', act: 'next' },
     { t: 'Ripassa quando serve', d: 'Le carte da ripassare vengono proposte al momento giusto.', a: 'Avanti', act: 'next' },
+    { t: 'Ritrova le lezioni ovunque', acct: true },
     { t: 'Il prof virtuale ti segue', d: 'Tocca il pulsante del tuo prof: sceglie la lezione, spiega, interroga e suggerisce il prossimo passo.', a: 'Inizia', act: 'finish' }
   ];
   var obStep = 0;
@@ -507,8 +509,15 @@
         return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
       }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>' +
         (level() === 'adult' && !syncConnected() ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="vs-link" data-ob="signin">Ho già un profilo: accedi</button></p>' : '');
+    } else if (s.acct) {
+      var cf = null; try { cf = window.VSSync && window.VSSync.config(); } catch (e) { }
+      body = '<p>' + (cf ? '<b>Sei collegato' + (cf.profile ? ' come «' + esc(cf.profile) + '»' : '') + '.</b> Le lezioni si sincronizzano tra i tuoi dispositivi (cifrate).' :
+        '<b>Non sei collegato.</b> Le lezioni stanno solo su questo dispositivo. Con un profilo (nome + password) le ritrovi su telefono, tablet e PC.') + '</p>' +
+        '<div class="vs-ob-row"><button type="button" class="vs-link" data-ob="next">' + (cf ? 'Avanti' : 'Più tardi') + '</button><span class="vs-grow"></span>' +
+        '<button type="button" class="vs-btn vs-btn--primary" data-ob="signin">' + (cf ? 'Gestisci profilo' : 'Accedi o crea il profilo') + '</button></div>';
     } else {
       body = '<p>' + s.d + '</p><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="skip">Salta</button><span class="vs-grow"></span>' +
+        (s.act === 'scan' ? '<button type="button" class="vs-link" data-ob="next">Avanti</button>' : '') +
         '<button type="button" class="vs-btn vs-btn--primary" data-ob="' + s.act + '">' + s.a + '</button></div>';
     }
     el.innerHTML = '<div class="vs-ob-card" role="dialog" aria-modal="true" aria-label="Guida iniziale">' +

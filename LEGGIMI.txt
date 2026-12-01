@@ -495,6 +495,14 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.31 — Guida richiamabile + invito in alto ==
+- Home: pulsante «? Guida» in alto: riapre la guida passo passo quando vuoi (prima compariva solo al primo avvio).
+- Nuovo passo «Ritrova le lezioni ovunque»: dice se sei collegato (e come) oppure no, con il pulsante per accedere/creare il profilo.
+- Il passo «Benvenuto» ora ha anche «Avanti» (prima la guida non poteva andare avanti senza scansionare).
+- L'invito «Non sei collegato» ora sta IN ALTO nella Home (prima era in fondo, sotto le lezioni).
+- Se l'invito non compare: sei già collegato, sei in modalità Bambini, o l'hai chiuso con ✕ (torna dopo 7 giorni). La guida ti dice lo stato.
+- Test: tests/e2e-invito-accesso.js (19 controlli).
+
 == 41.30 — Invito ad accedere (non un blocco) ==
 Decisione: l'accesso obbligatorio all'avvio NON c'è (offline, Bambini e chi non vuole un account resterebbero fuori).
 - Home adulti: se non sei collegato compare «Non sei collegato — Accedi o crea il profilo». La ✕ lo nasconde per 7 giorni.

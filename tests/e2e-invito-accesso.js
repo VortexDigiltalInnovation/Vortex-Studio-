@@ -42,6 +42,21 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await o.click('[data-ob="signin"]'); await o.waitForTimeout(800);
   ok('il link chiude l’onboarding e apre l’accesso', await o.locator('#vsy-name').count() > 0 && await o.evaluate(() => !document.getElementById('vs-onboard').classList.contains('open')));
   ok('nessun errore JS (onboarding)', o.errs.length === 0, o.errs.join('|'));
+  // v41.30b: guida richiamabile + invito in alto
+  let g = await page({ ...adult, algormind_lessons_v1: JSON.stringify([{ id: 'L1', createdAt: 1, updatedAt: 5, topic: 'Gli Egizi', subject: 'storia', sections: [], keyTerms: [], quiz: [] }]) });
+  const nt = await g.locator('[data-sync-nudge]').boundingBox();
+  ok('con lezioni, l’invito è in alto (visibile senza scorrere)', !!nt && nt.y < 260, 'y=' + (nt && nt.y));
+  ok('pulsante «Guida» in Home (anche a onboarding finito)', await g.locator('[data-act="guide"]').count() === 1 && !(await g.evaluate(() => document.getElementById('vs-onboard').classList.contains('open'))));
+  await g.click('[data-act="guide"]'); await g.waitForTimeout(300);
+  ok('la guida si apre dal pulsante', await g.evaluate(() => document.getElementById('vs-onboard').classList.contains('open')));
+  let guard = 0; while (!(await g.locator('.vs-ob-card h2').innerText()).includes('Ritrova') && guard++ < 8) { await g.click('[data-ob="next"]'); await g.waitForTimeout(150); }
+  ok('c’è il passo «Ritrova le lezioni ovunque» con «Non sei collegato»', (await g.locator('.vs-ob-card').innerText()).includes('Non sei collegato'));
+  await g.click('.vs-ob-card [data-ob="signin"]'); await g.waitForTimeout(800);
+  ok('dal passo si apre l’accesso', await g.locator('#vsy-name').count() > 0);
+  let g2 = await page({ ...adult, vs_sync_v1: JSON.stringify({ url: 'http://x', token: 't', code: 'abc', linked: true, profile: 'Famiglia' }) });
+  await g2.click('[data-act="guide"]'); guard = 0; while (!(await g2.locator('.vs-ob-card h2').innerText()).includes('Ritrova') && guard++ < 8) { await g2.click('[data-ob="next"]'); await g2.waitForTimeout(150); }
+  ok('collegato: la guida dice «Sei collegato come «Famiglia»»', (await g2.locator('.vs-ob-card').innerText()).includes('Sei collegato come «Famiglia»'));
+  ok('nessun errore JS (guida)', g.errs.length === 0 && g2.errs.length === 0, g.errs.concat(g2.errs).join('|'));
   await b.close(); srv.close();
   const f = res.filter(x => !x).length; console.log(f ? 'FALLITI ' + f : 'TUTTI OK ' + res.length); process.exit(f ? 1 : 0);
 });
