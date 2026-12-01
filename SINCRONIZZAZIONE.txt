@@ -58,3 +58,8 @@ COLLEGARE I DISPOSITIVI — con codice (metodo precedente)
   Da quel momento: ogni modifica parte dopo pochi secondi; quando riapri l'app o torni su di essa si controlla da sola.
   Se arrivano dati nuovi compare "Dati aggiornati da un altro dispositivo" con il pulsante Aggiorna
   (se non tocchi nulla per 20 secondi, si aggiorna da sola).
+
+GESTIRE IL PROFILO (da v41.29, richiede worker.js 18.10)
+  Tutto -> Sincronizza dispositivi -> «Gestisci il profilo»: cambia nome o password, passa a un altro profilo, elimina il profilo dal server.
+  Dopo aver cambiato o eliminato un profilo, su ogni altro dispositivo fai «Scollega» e poi «Accedi» con le nuove credenziali.
+  Il comando «elimina» richiede il nuovo worker.js: incollalo in Cloudflare (Edit code) e premi Deploy.

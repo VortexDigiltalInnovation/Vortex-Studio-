@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.28';
+  window.AlgorShell.version = '41.29';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });

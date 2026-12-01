@@ -494,3 +494,14 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - wrangler.toml e SINCRONIZZAZIONE.txt: l'origine d'esempio ora è https://vortexdigiltalinnovation.github.io (era sbagliata).
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
+
+== 41.29 — Gestione account (worker.js 18.10) ==
+(sostituisci TUTTI i file; nuovi file di test: tests/e2e-account.js, tests/worker-delete.test.js)
+- Tutto → Sincronizza dispositivi → quando sei collegato con un profilo compare «Gestisci il profilo»:
+  · Cambia nome o password: chiede la password attuale; i dati si ricifrano e si spostano sotto il nuovo identificativo, poi il vecchio si elimina dal server. Nuova password vuota = si cambia solo il nome.
+  · Passa a un altro profilo: elenco dei nomi già usati su questo dispositivo (solo nomi, mai password). ATTENZIONE: le lezioni di questo dispositivo si UNISCONO a quelle del profilo scelto.
+  · Elimina il profilo dal server: chiede password + conferma; cancella i dati cifrati dal database D1. Le lezioni restano sul dispositivo, che viene scollegato. Non si può annullare.
+- Da scollegati, la schermata di accesso mostra i «Profili usati su questo dispositivo»: un tocco compila il nome.
+- IMPORTANTE: cambiare o eliminare un profilo NON aggiorna gli altri dispositivi: finché non fai «Scollega» e «Accedi» con le nuove credenziali, continuano a sincronizzare col vecchio profilo e lo ricreano sul server.
+- ALLINEA IL WORKER: «Cambia nome/password» funziona anche col Worker vecchio, ma il vecchio profilo non verrebbe eliminato; «Elimina» richiede il nuovo worker.js (18.10, comando DELETE). Incolla il nuovo worker.js in Cloudflare (Edit code) e premi Deploy.
+- Provato con un server simulato, NON con il tuo Worker reale.

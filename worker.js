@@ -7,6 +7,7 @@
  *   GET  /v1/diag             autenticato: stato di ogni provider (?ping=0 per non interrogarli)
  *   GET  /v1/sync/<id>        autenticato: scarica lo stato cifrato { rev, updatedAt, data } (404 se vuoto)
  *   PUT  /v1/sync/<id>        autenticato: { baseRev, data }; 409 se nel frattempo un altro dispositivo ha scritto
+ *   DELETE /v1/sync/<id>      autenticato (18.10): elimina i dati cifrati di quel profilo (usato da «Elimina profilo» e «Cambia nome/password»)
  *   Il server vede solo dati CIFRATI dal browser (AES-GCM): non conosce lezioni né preferenze. Serve il binding D1 "DB".
  *
  * Segreti (wrangler secret put ...)
@@ -22,7 +23,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.9";
+export const VERSION = "18.10";
 const KNOWN = ["gemini", "openai", "workersai"];
 const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
 
@@ -37,7 +38,7 @@ function corsHeaders(request, env) {
   const list = originsOf(env);
   return {
     "Access-Control-Allow-Origin": list.includes("*") ? "*" : (list.includes(normOrigin(origin)) ? origin : "null"),
-    "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Expose-Headers": "X-Vortex-Provider,X-Request-Id,Retry-After",
     "Vary": "Origin"
@@ -198,6 +199,15 @@ export async function syncGet(db, id) {
   return { rev: doc.rev, updatedAt: doc.updated, data: results.map(r => r.body).join("") };
 }
 
+// 18.10: elimina tutto ciò che il server conserva per quel profilo (testo cifrato). Idempotente: se non c'era nulla risponde comunque ok.
+export async function syncDelete(db, id) {
+  await ensureSchema(db);
+  const had = await db.prepare("SELECT rev FROM sync_doc WHERE id = ?").bind(id).first();
+  await db.prepare("DELETE FROM sync_chunk WHERE id = ?").bind(id).run();
+  await db.prepare("DELETE FROM sync_doc WHERE id = ?").bind(id).run();
+  return { ok: true, deleted: !!had };
+}
+
 // baseRev = revisione su cui il client ha costruito la modifica (0 = primo salvataggio). Se non coincide: conflitto.
 export async function syncPut(db, id, baseRev, data, now = Date.now()) {
   await ensureSchema(db);
@@ -234,7 +244,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") return reply({ ok: true, service: "Vortex Study AI", version: VERSION });
 
     const syncM = /^\/v1\/sync\/([^/]+)$/.exec(url.pathname);
-    const isSync = !!syncM && (request.method === "GET" || request.method === "PUT");
+    const isSync = !!syncM && (request.method === "GET" || request.method === "PUT" || request.method === "DELETE");
     const isChat = url.pathname === "/v1/chat/completions" && request.method === "POST";
     const isDiag = url.pathname === "/v1/diag" && request.method === "GET";
     if (!isChat && !isDiag && !isSync) return reply({ error: { message: "Endpoint non trovato" } }, 404);
@@ -252,6 +262,7 @@ export default {
       const sid = syncM[1];
       if (!validSyncId(sid)) return reply({ error: { message: "Codice di sincronizzazione non valido" } }, 400);
       try {
+        if (request.method === "DELETE") return reply(await syncDelete(env.DB, sid));
         if (request.method === "GET") {
           const doc = await syncGet(env.DB, sid);
           if (!doc) return reply({ error: { message: "Nessun dato salvato" } }, 404);

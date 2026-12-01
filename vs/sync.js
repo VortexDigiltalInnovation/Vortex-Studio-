@@ -335,16 +335,53 @@
         if (r.status !== 200 && r.status !== 404) throw new Error(errText(r));
         if (mode === 'create' && r.status === 200) throw new Error('Questo profilo esiste già: usa «Accedi» (o scegli un altro nome)');
         if (mode === 'login' && r.status === 404) throw new Error('Profilo non trovato: nome o password sbagliati, oppure non è ancora stato creato');
-        return enable(cfg);
+        return enable(cfg).then(function () { if (name) rememberProfile(name, url); });
       });
+    });
+  }
+  /* ===== 41.29 GESTIONE PROFILO ===== */
+  var KNOWN = 'vs_sync_profiles_v1';   // solo nomi e indirizzo, MAI password. Non fa parte dei dati sincronizzati.
+  function profiles() { var a = parse(ls(KNOWN)); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.name === 'string'; }) : []; }
+  function rememberProfile(name, url) { name = String(name || '').trim(); if (!name) return; var a = profiles().filter(function (x) { return x.name.toLowerCase() !== name.toLowerCase(); }); a.unshift({ name: name, url: url || '' }); lsSet(KNOWN, JSON.stringify(a.slice(0, 8))); }
+  function forgetProfile(name) { lsSet(KNOWN, JSON.stringify(profiles().filter(function (x) { return x.name.toLowerCase() !== String(name || '').trim().toLowerCase(); }))); }
+  function ownCfg() { var c = loadCfg(); if (!c || !c.code || !c.profile) throw new Error('Questa gestione vale solo per i profili con nome e password'); return c; }
+  function checkPassword(c, password) { return profileCode(c.profile, password).then(function (code) { if (code !== c.code) throw new Error('La password attuale non è giusta'); return code; }); }
+  // Cambia nome e/o password: i dati vengono ricifrati con la nuova chiave e salvati sotto il nuovo identificativo; poi si elimina il vecchio.
+  function changeProfile(curPw, newName, newPw, newPw2) {
+    var c; try { c = ownCfg(); } catch (e) { return Promise.reject(e); }
+    newName = String(newName || '').trim(); var changePw = !!newPw; newPw = changePw ? String(newPw) : String(curPw);
+    if (newName.length < 3) return Promise.reject(new Error('Il nome del profilo deve avere almeno 3 caratteri'));
+    if (changePw && newPw.length < 8) return Promise.reject(new Error('La nuova password deve avere almeno 8 caratteri (meglio una frase)'));
+    if (changePw && newPw !== newPw2) return Promise.reject(new Error('Le due nuove password non coincidono'));
+    return checkPassword(c, curPw).then(function () { return profileCode(newName, newPw); }).then(function (newCode) {
+      if (newCode === c.code) throw new Error('Non è cambiato nulla');
+      var oldCfg = c, next = { url: c.url, token: c.token, code: newCode, profile: newName };
+      return deriveId(newCode).then(function (nid) { return http(next, nid, 'GET'); }).then(function (r) {
+        if (r.status === 200) throw new Error('Esiste già un profilo con questo nome e questa password: scegline un altro');
+        if (r.status === 401 || r.status === 403) throw new Error('Il server ha rifiutato il token');
+        if (r.status !== 404) throw new Error(errText(r));
+        return enable(next).catch(function (e) { saveCfg(oldCfg); throw e; });
+      }).then(function () {
+        rememberProfile(newName, c.url); if (newName.toLowerCase() !== c.profile.toLowerCase()) forgetProfile(c.profile);
+        return deriveId(oldCfg.code).then(function (oid) { return http(oldCfg, oid, 'DELETE'); }).then(function (r) { return { removedOld: r.status === 200 }; }, function () { return { removedOld: false }; });
+      });
+    });
+  }
+  // Elimina i dati cifrati dal server e scollega questo dispositivo. I dati sul dispositivo restano.
+  function deleteProfile(curPw) {
+    var c; try { c = ownCfg(); } catch (e) { return Promise.reject(e); }
+    return checkPassword(c, curPw).then(function () { return deriveId(c.code); }).then(function (id) { return http(c, id, 'DELETE').catch(function () { throw new Error('Non riesco a contattare il server per eliminare: se il Worker non è aggiornato alla versione 18.10, aggiornalo su Cloudflare; altrimenti controlla la rete'); }); }).then(function (r) {
+      if (r.status === 404 || r.status === 405) throw new Error('Il Worker non supporta ancora «elimina»: aggiorna worker.js (versione 18.10) su Cloudflare');
+      if (r.status !== 200) throw new Error(errText(r));
+      forgetProfile(c.profile); disconnect(); return true;
     });
   }
   function disconnect() { clearTimeout(timer); lsDel(CFG); lsDel(PENDING); state.status = 'off'; emit(); }
   function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, profile: c.profile || '', link: c.profile ? '' : makeLink(c) } : null; }
 
   var api = {
-    version: '41.6', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
-    config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
+    version: '41.29', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
+    profiles: profiles, forgetProfile: forgetProfile, changeProfile: changeProfile, deleteProfile: deleteProfile, config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
     onChange: function (f) { listeners.push(f); },
     hasBackup: function () { return !!ls(PRESYNC); }, hasPending: function () { return !!ls(PENDING); },
     reload: function () { try { sessionStorage.removeItem('vs_sync_rl'); } catch (e) { /* ok */ } reloadNow(); },
