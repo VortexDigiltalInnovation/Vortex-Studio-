@@ -390,7 +390,7 @@
     S.chat.forEach(function (m) {
       var wrapM = el('div', 'vs-tt-m vs-tt-m--' + m.who), p = el('p', '', m.text); p.setAttribute('data-msg', ''); p.setAttribute('data-who', m.who);
       wrapM.appendChild(p);
-      if (m.img && window.AlgorImages && window.AlgorImages.find) { var ib = el('div', 'vs-tt-img'); wrapM.appendChild(ib); try { window.AlgorImages.place(ib, 'prepend', m.img, 'vs-tt-fig', null, window.AlgorImages.mkCtx([m.img[0], 3], [m.text, 1]), true); } catch (e) { /* senza immagine */ } }
+      if (m.img && window.AlgorImages && window.AlgorImages.find) { var ib = el('div', 'vs-tt-img'); wrapM.appendChild(ib); try { window.AlgorImages.place(ib, 'prepend', m.img, 'vs-tt-fig', null, window.AlgorImages.looseCtx(), true); } catch (e) { /* senza immagine */ } }
       if (m.label) wrapM.appendChild(el('small', 'vs-mu', m.label));
       chat.appendChild(wrapM);
     });
@@ -574,6 +574,14 @@
     S.level = levelFor(concept());
     render();
   }
+  // 41.25: più ricerche da provare in ordine (prima il termine dell'AI, poi parole chiave della domanda e della risposta)
+  function imgList(aiQ, question, answer) {
+    var out = [], add = function (x) { x = String(x || '').trim(); if (x.length >= 3 && !out.some(function (o) { return o.toLowerCase() === x.toLowerCase(); })) out.push(x); };
+    add(aiQ);
+    if (!aiQ && !/\b(vedere|mostra|foto|immagine|disegn|com'era|come era|come erano|aspetto)\b/i.test(question)) return null;   // nessun termine dell'AI e la domanda non chiede di vedere: niente immagine
+    try { if (window.AlgorImages && window.AlgorImages.visualQueries) window.AlgorImages.visualQueries(question, null, answer).forEach(add); } catch (e) { /* ok */ }
+    return out.length ? out.slice(0, 5) : null;
+  }
   function ask(text, lessonId) {   // 41.24: lessonId opzionale → si può chiedere anche dal pannello del prof, senza aprire il percorso
     text = String(text == null ? '' : text).trim().slice(0, 300);
     var L = lessonId ? lessonOf(lessonId) : (S ? lessonOf(S.id) : (window.VSCore.current && window.VSCore.current()));
@@ -611,10 +619,10 @@
       t = t.slice(0, 900);
       if (!t) throw new Error('vuota');
       clearTimeout(timer); asking = false;
-      var imgs = imgQ.length >= 3 ? [imgQ] : null;
+      var imgs = imgList(imgQ, text, t);
       var label = inL === false ? 'Non è nella lezione: risposta dell\'AI (controlla sempre sul libro)' : (inL ? 'Risposta tratta dalla lezione' : '');
       if (S && S === mine) { S.thinking = false; pushMsg('tutor', t, label, imgs); render(); }
-      return { text: t, source: 'ai', outside: inL === false, image: imgQ };
+      return { text: t, source: 'ai', outside: inL === false, image: imgQ, images: imgs || [] };
     }).catch(function () { clearTimeout(timer); asking = false; return fromLesson(); });
   }
 

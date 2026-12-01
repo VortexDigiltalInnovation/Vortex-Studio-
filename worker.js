@@ -22,19 +22,21 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.8";
+export const VERSION = "18.9";
 const KNOWN = ["gemini", "openai", "workersai"];
 const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
-const originsOf = env => String(env.ALLOWED_ORIGIN || "*").split(",").map(s => s.trim()).filter(Boolean);
+// 18.9: tollerante agli errori di battitura più comuni: barra finale o percorso («https://x.github.io/») e maiuscole non fanno più fallire il confronto
+const normOrigin = s => { s = String(s).trim(); if (s === "*") return s; try { return new URL(s).origin.toLowerCase(); } catch (e) { return s.replace(/\/+$/, "").toLowerCase(); } };
+const originsOf = env => String(env.ALLOWED_ORIGIN || "*").split(",").map(normOrigin).filter(Boolean);
 const isOpen = env => originsOf(env).includes("*");
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const list = originsOf(env);
   return {
-    "Access-Control-Allow-Origin": list.includes("*") ? "*" : (list.includes(origin) ? origin : "null"),
+    "Access-Control-Allow-Origin": list.includes("*") ? "*" : (list.includes(normOrigin(origin)) ? origin : "null"),
     "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Expose-Headers": "X-Vortex-Provider,X-Request-Id,Retry-After",
@@ -226,7 +228,7 @@ export default {
     const reply = (obj, status = 200, extra = {}) => Response.json(obj, { status, headers: { ...headers, ...extra } });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const origin = request.headers.get("Origin") || "";
-    if (origin && !isOpen(env) && !originsOf(env).includes(origin)) return reply({ error: { message: "Origine non autorizzata" } }, 403);
+    if (origin && !isOpen(env) && !originsOf(env).includes(normOrigin(origin))) return reply({ error: { message: "Origine non autorizzata" } }, 403);
     const url = new URL(request.url);
 
     if (url.pathname === "/health" && request.method === "GET") return reply({ ok: true, service: "Vortex Study AI", version: VERSION });

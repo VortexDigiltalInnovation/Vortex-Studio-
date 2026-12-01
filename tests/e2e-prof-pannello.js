@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await c.route(/upload\.wikimedia\.org/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
   await c.route(/commons\.wikimedia\.org/, r => { const t = (new URL(r.request().url()).searchParams.get('titles') || '').split('|').filter(Boolean); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: t.map(x => ({ title: x, categories: [], imageinfo: [{ extmetadata: {} }] })) } }) }); });
   await c.route(/it\.wikipedia\.org\/w\/api\.php/, r => { const u = new URL(r.request().url()), t = u.searchParams.get('titles'), s = u.searchParams.get('gsrsearch'); let pages = [];
-    if (t) pages = [PAGES[t] ? { ...PAGES[t] } : { title: t, missing: true }]; else if (s) pages = Object.values(PAGES).filter(p => p.title.toLowerCase().includes(s.toLowerCase().split(' ')[0])).map((p, i) => ({ ...p, index: i + 1 }));
+    if (t) pages = [PAGES[t] ? { ...PAGES[t] } : { title: t, missing: true }]; else if (s) pages = Object.values(PAGES).map((p, i) => ({ ...p, index: i + 1 }));
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages } }) }); });
   const pg = await c.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.addInitScript(() => { if (localStorage.getItem('seeded')) return; localStorage.setItem('seeded', '1'); localStorage.setItem('vs_onboard_v1', '1'); localStorage.setItem('algormind_kids_v1', JSON.stringify({ enabled: false, onboarded: true }));
@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       sections: [{ title: 'La città', content: 'Sparta si trovava nel Peloponneso. I giovani spartani venivano educati alla disciplina fin da bambini.' }],
       keyTerms: [{ term: 'Sparta', definition: 'Città della Grecia antica' }], quiz: [] }])); });
   await pg.goto(base); await pg.waitForTimeout(1500);
-  await pg.evaluate(() => { AlgorAI.generate = async req => /armature|opliti/i.test(req.prompt.split('Domanda dello studente:')[1] || '') ? '{"inLesson":false,"answer":"Gli opliti portavano elmo di bronzo, corazza, schinieri e scudo rotondo.","image":"Oplita"}' : '{"inLesson":true,"answer":"Sparta era nel Peloponneso.","image":""}'; });
+  await pg.evaluate(() => { AlgorAI.generate = async req => /armature|opliti/i.test(req.prompt.split('Domanda dello studente:')[1] || '') ? '{"inLesson":false,"answer":"Gli opliti portavano elmo di bronzo, corazza, schinieri e scudo rotondo.","image":"Armatura completa"}' : '{"inLesson":true,"answer":"Sparta era nel Peloponneso.","image":""}'; });
   await pg.click('#vs-tutorbar [data-act], #vs-tutorbar button >> nth=0').catch(() => { });
   await pg.evaluate(() => { const fab = document.querySelector('#vs-ai-fab, .vs-ai-fab'); if (fab) fab.click(); else { const b = [...document.querySelectorAll('#vs-tutorbar button')].find(x => /Chiedi|Tutor|Cosa studio|aiuto/i.test(x.textContent)); b && b.click(); } });
   await pg.waitForTimeout(500);

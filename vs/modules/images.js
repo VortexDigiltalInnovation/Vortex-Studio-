@@ -21,18 +21,24 @@ const SAFE=(()=>{
   const EXPL='nud[oaie]\\b|nudit|erotic|pornogra|sessual|\\bsesso\\b|prostitu|genital|\\bpene\\b|vagina|\\bseno\\b|\\bseni\\b|topless|lingerie|masturb|feticis|bdsm|stupr|pedofil|molest|cadaver|\\bsalma\\b|decapitat|impiccag|tortur|mutilaz|\\bgore\\b|autolesion|suicid|overdose|cocaina|eroina|marijuana|cannabis|anfetamin|\\bdroga\\b|droghe|stupefacent|\\bgay pride\\b|sadomas|\\bnaked\\b|\\bsex\\b|sexual|\\bsexy\\b|\\bporn|genitalia|\\bbreasts?\\b|buttock|corpse|dead bod|\\btorture|cocaine|heroin|\\bsuicide\\b';
   const STRICT='strage|stragi|massacr|genocid|olocaust|shoah|sterminio|lager|campo di concentramento|attentat|terrorism|omicid|assassini|esecuzion|uccision|\\bmorte\\b|\\bmorti\\b|\\bvittime\\b|violenza|sanguinos|cruent|mostruos|horror|\\barmi da fuoco\\b|pistola|fucile|\\bbomba\\b|bombardament|kamikaze|schiavit|crocifission|martirio|incidente|disastro|catastrofe|epidemia|peste\\b';
   const CAT_STRICT='massacr|genocid|olocaust|crimini di guerra|attentat|terrorism|omicid|tortur|esecuzion|violenza|armi da fuoco|stragi|war crimes|holocaust|terroris|murder|executions?\\b|violence|firearm|weapons?\\b|concentration camp|battle casualties|victims';
+  /* 41.26 — livello «kid» (Modalità Bambini): più largo del vecchio «rigido». Esclude SOLO: tutto ciò che già blocca EXPL (nudo, sesso, droghe, cadaveri, decapitazioni, torture, gore),
+     scene di palese violenza (stragi, esecuzioni, sterminio, crocifissioni…) e fotografie di organi veri (autopsie, dissezioni, interventi chirurgici, preparati anatomici).
+     Passano armi, armature, battaglie, guerre, dipinti storici, malattie e «morte» in senso generale. */
+  const KID_TXT='strage|stragi|massacr|genocid|sterminio|esecuzion|uccision|crocifission|martirio|cruent|sanguinos|campo di concentramento|olocaust|shoah|lager|autopsi|dissezion|dissect|visceri|interiora|specimen|esemplar[ei] anatomic|patolog|chirurg|surgery|surgical|organi interni|internal organs|trapiant|transplant';
+  const KID_CAT='massacr|genocid|olocaust|holocaust|crimini di guerra|war crimes|tortur|esecuzion|executions?\\b|concentration camp|battle casualties|corpses|autops|dissect|surgery|surgical|specimens|pathology|patolog|internal organs|human organs|organs? \\(anatomy\\)';
   const FILE='(^|[^a-z])(nude|nudity|naked|nsfw|porn|sex|sexy|erotic|topless|lingerie|corpse|cadaver|gore|decapitat|hanging|hanged|torture|bloody|dead_?bod|execution|massacre|lynch|snuff)([^a-z]|$)';
   const mk=(r,f='i')=>new RegExp(r,f);
-  const rx={expl:mk(EXPL),strict:mk(STRICT),catStrict:mk(CAT_STRICT),file:mk(FILE)};
+  const rx={expl:mk(EXPL),strict:mk(STRICT),catStrict:mk(CAT_STRICT),file:mk(FILE),kid:mk(KID_TXT),catKid:mk(KID_CAT)};
   const n=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const fname=u=>{try{return decodeURIComponent(String(u).split('/').pop()||'').toLowerCase().replace(/[%\d]/g,'_')}catch{return String(u).toLowerCase()}};
-  const level=()=>{try{if(document.body.classList.contains('kids-on'))return'strict';const v=localStorage.getItem('am_img_safe');if(v==='off')return'off';if(v==='strict')return'strict'}catch{}return'std'};
+  const level=()=>{try{if(document.body.classList.contains('kids-on'))return'kid';const v=localStorage.getItem('am_img_safe');if(v==='off')return'off';if(v==='strict')return'strict'}catch{}return'std'};
   // c = {title, desc, cats:[...], src}. Restituisce il motivo del blocco oppure null.
   function check(c,lv){lv=lv||level();if(lv==='off')return null;
     const text=n((c.title||'')+' | '+(c.desc||'')),cats=(c.cats||[]).map(n),fn=fname(c.src);
     if(rx.expl.test(text))return'titolo/descrizione';
     if(cats.some(k=>rx.expl.test(k)))return'categoria';
     if(rx.file.test(fn))return'nome del file';
+    if(lv==='kid'){if(rx.kid.test(text))return'titolo/descrizione (palese violenza o organi veri)';if(cats.some(k=>rx.catKid.test(k)))return'categoria (palese violenza o organi veri)'}
     if(lv==='strict'){if(rx.strict.test(text))return'titolo/descrizione (rigido)';if(cats.some(k=>rx.catStrict.test(k)))return'categoria (rigido)'}
     return null}
   const textOk=(t,lv)=>!check({title:t,cats:[],src:''},lv);
@@ -83,7 +89,7 @@ async function commonsVerdicts(files,lv){
     }
   }
 }
-const fileOk=(f,lv)=>{if(lv==='off')return true;const v=cc.get(lv+'|'+fkey(f));if(v)return v.ok;return lv!=='strict'};
+const fileOk=(f,lv)=>{if(lv==='off')return true;const v=cc.get(lv+'|'+fkey(f));if(v)return v.ok;return lv!=='strict'&&lv!=='kid'};
 async function wiki(q,ctx){
   const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000){lastWhy=whyMap.get(key)||'';return null}
   if(inflight.has(key))return inflight.get(key);
@@ -95,7 +101,7 @@ async function wiki(q,ctx){
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
     const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
     const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=1.5).map(x=>mk(x.p,x.rel));
-    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=0.5&&x.rel>=1.5).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
+    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:0.5)&&x.rel>=(ctx&&ctx.loose?0:1.5)).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
     const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,5);   // 41.19: prima le immagini che non sono mappe
@@ -159,7 +165,7 @@ async function aiSubjects(L){
   const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
   try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
     if(!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
-    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'strict')).slice(0,2):[];
+    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,2):[];
     const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
 const qs=(title,L,content,i)=>{const secs=(L&&L.sections)||[],t=clean(title);
   if(i==null){i=secs.findIndex(s=>clean(s.title).toLowerCase()===t.toLowerCase());if(i>=0&&content==null)content=secs[i].content}
@@ -236,5 +242,7 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
 const decorateAt=(anchor,L,title,content,i)=>{try{return place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on'))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
-window.AlgorImages={place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+/* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
+const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
+window.AlgorImages={looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

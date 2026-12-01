@@ -467,3 +467,30 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - Bug vero (era quello della tua schermata, non il percorso Tutor della v41.23): la scheda del prof non aveva un'altezza massima effettiva, cresceva oltre lo schermo e il campo di scrittura finiva fuori vista, così «non scorreva giù». Ora ha un'altezza massima (anche con la barra del browser mobile) e il corpo scorre, portato in fondo a ogni messaggio.
 - Una domanda libera («Vorrei vedere le armature degli opliti spartani») prima chiudeva il pannello e apriva il Tutor, e la risposta restava altrove. Ora la risposta compare nel pannello: se è nella lezione la prende da lì, altrimenti la chiede all'AI (etichetta «Non è nella lezione…») e mostra l'immagine trovata su Wikipedia/Commons. C'è il pulsante «Apri la lezione con il Tutor».
 - Provato solo con AI e Wikipedia simulate e un viewport 390×700; il telefono vero è da verificare.
+
+== 41.25 — Immagini chieste al prof/Tutor: criteri di pertinenza molto più larghi ==
+(sostituisci TUTTI i file; nessun file nuovo, esteso tests/e2e-prof-pannello.js)
+- Causa di «Nessuna immagine»: anche per le immagini chieste a voce valeva il controllo pensato per le lezioni (il titolo della pagina doveva avere ≥50% delle parole cercate e il testo doveva parlare dello stesso argomento della lezione). Un termine come «Armatura completa» o «Opliti» non lo superava mai.
+- Ora per le immagini chieste al prof/Tutor questi due controlli sono spenti: si prende il primo risultato utile di Wikipedia. Si provano fino a 5 ricerche in ordine: il termine scelto dall'AI, poi parole chiave della domanda e della risposta. Le mappe restano in fondo alla lista.
+- IL FILTRO DI SICUREZZA NON È STATO ALLENTATO (nudità, violenza esplicita, ecc.) e ai Bambini resta rigido: lì un guerriero in armatura può ancora essere scartato. Per gli adulti il filtro si può cambiare nelle impostazioni delle immagini («Filtro foto»).
+- Provato solo con Wikipedia simulata.
+
+== 41.26 — Filtro foto Bambini più largo ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/e2e-sicurezza-bambini.js)
+- Ai Bambini il filtro «rigido» è sostituito da un livello «kid», come hai chiesto. Restano ESCLUSE: nudo, sesso, droghe, cadaveri, decapitazioni, torture, gore (come prima); scene di palese violenza (stragi, massacri, esecuzioni, sterminio, crocifissioni, campi di concentramento); fotografie di organi veri (autopsie, dissezioni, interventi chirurgici, preparati anatomici).
+- Ora PASSANO: armi, armature, spade, battaglie, guerre, dipinti storici, «morte» in senso generale, malattie, pistole giocattolo. Un disegno schematico di un organo (il cuore del libro) passa; la foto di un organo vero no.
+- Limite: il filtro si basa su titolo, descrizione e categorie di Wikipedia/Commons, non guarda l'immagine. Un'immagine senza etichette chiare può passare o essere scartata a caso. Se i controlli di Commons non rispondono (rete), ai Bambini l'immagine NON si mostra (scelta prudente, invariata).
+- Il filtro degli adulti non cambia (Impostazioni → Filtro foto).
+
+== 41.27 — Indirizzo del Worker già impostato ==
+(sostituisci TUTTI i file; nessun file nuovo)
+- vs/sync-config.js contiene ora l'indirizzo del tuo Worker (https://bitter-lab-755f.vortexdigitalinnovation.workers.dev). Su ogni dispositivo il campo «indirizzo» è già compilato.
+- Il token NON è nel file di proposito: il sito è pubblico (GitHub Pages) e chiunque potrebbe leggerlo e usarlo (consumare la tua chiave Gemini, scrivere sul tuo server). Si inserisce a mano una volta per dispositivo.
+- Controllo in Cloudflare: ALLOWED_ORIGIN deve essere ESATTAMENTE l'origine dell'app, senza barra finale e scritta giusta (digiTal, non digiLtal).
+- Correzione collegata: se l'indirizzo è preimpostato ma il token no, il riquadro «Server di sincronizzazione» si apre da solo per chiedere il token, e quello che scrivi nei campi ha la precedenza sul file.
+
+== 41.28 — Origine corretta e Worker più tollerante (worker.js 18.9) ==
+(sostituisci TUTTI i file; nuovo file solo di test: tests/worker-origin.test.js)
+- wrangler.toml e SINCRONIZZAZIONE.txt: l'origine d'esempio ora è https://vortexdigiltalinnovation.github.io (era sbagliata).
+- worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
+- ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.

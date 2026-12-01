@@ -4,7 +4,7 @@ compatibility_date = "2026-11-22"
 
 [vars]
 # Origine HTTPS esatta dell'app (più origini separate da virgola). NON lasciare "*" in produzione.
-ALLOWED_ORIGIN = "https://digiltalinnovation.github.io"
+ALLOWED_ORIGIN = "https://vortexdigiltalinnovation.github.io"
 # Ordine di preferenza: si usano solo i provider configurati; se uno fallisce si passa al successivo.
 PROVIDERS = "gemini,openai,workersai"
 # GEMINI_MODEL = "gemini-2.5-flash"

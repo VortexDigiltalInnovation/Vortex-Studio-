@@ -29,7 +29,7 @@ PREPARAZIONE DEL WORKER (una volta sola)
        -> copia il "database_id" che stampa
     4. In wrangler.toml decommenta il blocco [[d1_databases]] e incolla il database_id
     5. Controlla ALLOWED_ORIGIN in wrangler.toml: deve essere l'origine esatta dell'app, senza percorso
-       (es. https://digiltalinnovation.github.io)
+       (es. https://vortexdigiltalinnovation.github.io)
     6. wrangler secret put VORTEX_ACCESS_TOKEN      (scegli una frase lunga e casuale: è la tua "password" del Worker)
     7. wrangler deploy
        -> stampa l'indirizzo https://vortex-study-ai.<tuo-account>.workers.dev
@@ -39,7 +39,7 @@ PREPARAZIONE DEL WORKER (una volta sola)
     2. Crea un database D1 (sezione D1) chiamato vortex-sync
     3. Nel Worker: Settings -> Bindings -> aggiungi D1 con nome ESATTO  DB  e scegli vortex-sync
     4. Settings -> Variables: aggiungi il segreto VORTEX_ACCESS_TOKEN e la variabile ALLOWED_ORIGIN
-       (https://digiltalinnovation.github.io)
+       (https://vortexdigiltalinnovation.github.io)
 
   Verifica: apri  <indirizzo-worker>/health  nel browser: deve rispondere {"ok":true,...}
 

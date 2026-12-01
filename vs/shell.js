@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.24';
+  window.AlgorShell.version = '41.28';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -606,7 +606,7 @@
     var L = aiLesson();
     var msgs = ai.messages.map(function (m) {
       var acts = (m.actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
-      return '<div class="vs-ai-msg vs-ai-msg--' + m.who + '">' + (m.img ? '<div class="vs-ai-img" data-q="' + esc(m.img[0]) + '" data-t="' + esc(String(m.text).slice(0, 300)) + '"></div>' : '') + '<p>' + esc(m.text) + '</p>' + (m.label ? '<small class="vs-mu">' + esc(m.label) + '</small>' : '') + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div>';
+      return '<div class="vs-ai-msg vs-ai-msg--' + m.who + '">' + (m.img ? '<div class="vs-ai-img" data-q="' + esc(JSON.stringify(m.img)) + '"></div>' : '') + '<p>' + esc(m.text) + '</p>' + (m.label ? '<small class="vs-mu">' + esc(m.label) + '</small>' : '') + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div>';
     }).join('');
     var chips = aiSuggestions().map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
     var lessons = [];
@@ -624,7 +624,7 @@
       '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">' + ic('x') + '</button></div>' +
       '<div class="vs-ai-body">' + (msgs || '') + (ai.showLessons ? picker : '') + (ai.showChars ? chars : '') + '<div class="vs-ai-chips">' + chips + '</div></div>' +
       '<form class="vs-ai-form" data-ai-form><input id="vs-ai-input" type="text" placeholder="Chiedi al prof o scegli una lezione…" autocomplete="off">' + mic + '<button type="submit" class="vs-btn vs-btn--primary">Invia</button></form></div>';
-    el.querySelectorAll('.vs-ai-img').forEach(function (b) { try { if (window.AlgorImages && window.AlgorImages.place) window.AlgorImages.place(b, 'prepend', [b.getAttribute('data-q')], 'vs-tt-fig', function () { var bd = el.querySelector('.vs-ai-body'); if (bd) bd.scrollTop = bd.scrollHeight; }, window.AlgorImages.mkCtx([b.getAttribute('data-q'), 3], [b.getAttribute('data-t') || '', 1]), true); } catch (e) { } });
+    el.querySelectorAll('.vs-ai-img').forEach(function (b) { try { if (window.AlgorImages && window.AlgorImages.place) window.AlgorImages.place(b, 'prepend', JSON.parse(b.getAttribute('data-q')), 'vs-tt-fig', function () { var bd = el.querySelector('.vs-ai-body'); if (bd) bd.scrollTop = bd.scrollHeight; }, window.AlgorImages.looseCtx(), true); } catch (e) { } });
     var body = el.querySelector('.vs-ai-body'); if (body) body.scrollTop = body.scrollHeight;
   }
   function openAI() {
@@ -710,7 +710,7 @@
       Promise.resolve(window.VSTutor.ask(q, L.id)).then(function (r) {
         ph.tmp = false; ph.text = (r && r.text) || 'Non ho trovato una risposta.';
         ph.label = r && r.outside ? 'Non è nella lezione: risposta dell\'AI (controlla sempre sul libro)' : (r && r.source === 'ai' ? 'Risposta tratta dalla lezione' : '');
-        if (r && r.image) ph.img = [r.image];
+        if (r && r.images && r.images.length) ph.img = r.images;
         ph.actions = [{ label: 'Apri la lezione con il Tutor', act: 'explain' }];
         ai.messages = ai.messages.filter(function (m) { return m === ph || !(m.who === 'ai' && m.actions && m.actions.length); });
         saveAI(); renderAI();

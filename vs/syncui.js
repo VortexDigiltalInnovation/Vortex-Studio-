@@ -21,7 +21,7 @@
         '<label style="font-weight:600" for="vsy-name">Nome del profilo</label><input id="vsy-name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" style="' + INP + '" value="' + esc(draft.name) + '">' +
         '<label style="font-weight:600" for="vsy-pw">Password (almeno 8 caratteri)</label><input id="vsy-pw" type="password" autocomplete="' + (mode === 'create' ? 'new-password' : 'current-password') + '" style="' + INP + '">' +
         (mode === 'create' ? '<label style="font-weight:600" for="vsy-pw2">Ripeti la password</label><input id="vsy-pw2" type="password" autocomplete="new-password" style="' + INP + '"><p style="margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:#fef3c7;color:#78350f;font-size:14px"><b>Non c\'è recupero:</b> se dimentichi la password i dati sul server non si possono più leggere (restano quelli sui dispositivi già collegati).</p>' : '') +
-        (hasDef ? '' : '<details' + (draft.url || !url ? ' open' : '') + ' style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600">Server di sincronizzazione (una volta sola)</summary>' +
+        (hasDef ? '' : '<details' + (draft.url || !url || !tok ? ' open' : '') + ' style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600">Server di sincronizzazione (una volta sola)</summary>' +
           '<label style="font-weight:600" for="vsy-url">Indirizzo del tuo Worker (https://…)</label><input id="vsy-url" type="url" inputmode="url" autocomplete="off" style="' + INP + '" value="' + esc(draft.url || url) + '">' +
           '<label style="font-weight:600" for="vsy-tok">Token di accesso</label><input id="vsy-tok" type="password" autocomplete="off" style="' + INP + '" value="' + esc(draft.token || tok) + '"></details>') +
         '<button type="button" data-a="' + mode + '" style="' + PRI + 'width:100%"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Un momento…' : mode === 'create' ? 'Crea il profilo e collega' : 'Accedi') + '</button>' +
@@ -72,7 +72,7 @@
       var p;
       var val = function (id) { var e = ov.querySelector(id); return e ? e.value : ''; };
       var df = window.VS_SYNC_DEFAULT || {}, pw = val('#vsy-pw');
-      if (a === 'login' || a === 'create') { rememberDraft(); p = S.signIn(a, val('#vsy-name'), pw, df.url || val('#vsy-url'), df.token || val('#vsy-tok'), val('#vsy-pw2')); }
+      if (a === 'login' || a === 'create') { rememberDraft(); p = S.signIn(a, val('#vsy-name'), pw, val('#vsy-url') || df.url, val('#vsy-tok') || df.token, val('#vsy-pw2')); }
       else if (a === 'create-code') p = S.createNew(ov.querySelector('details:last-of-type #vsy-url').value, ov.querySelector('details:last-of-type #vsy-tok').value);
       else if (a === 'connect') p = S.connect(ov.querySelector('#vsy-link').value);
       else if (a === 'now') p = S.syncNow();
