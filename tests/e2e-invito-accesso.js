@@ -57,6 +57,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await g2.click('[data-act="guide"]'); guard = 0; while (!(await g2.locator('.vs-ob-card h2').innerText()).includes('Ritrova') && guard++ < 8) { await g2.click('[data-ob="next"]'); await g2.waitForTimeout(150); }
   ok('collegato: la guida dice «Sei collegato come «Famiglia»»', (await g2.locator('.vs-ob-card').innerText()).includes('Sei collegato come «Famiglia»'));
   ok('nessun errore JS (guida)', g.errs.length === 0 && g2.errs.length === 0, g.errs.concat(g2.errs).join('|'));
+  // 41.32: gesto «indietro» chiude la guida; il compagno Gatto ha la sua frase
+  let h = await page({ ...adult }); await h.click('[data-act="guide"]'); await h.waitForTimeout(400);
+  await h.evaluate(() => history.back()); await h.waitForTimeout(600);
+  ok('gesto indietro: la guida si chiude (e l’app resta aperta)', await h.evaluate(() => !document.getElementById('vs-onboard').classList.contains('open')) && await h.locator('#vs-home').isVisible());
+  await k.evaluate(() => AlgorKids.go('buddy')); await k.waitForTimeout(400);
+  const bl = await k.locator('#k-buddy-line').innerText().catch(() => '');
+  ok('compagno: frase visibile sotto la galleria', bl.length > 10, bl);
+  await k.evaluate(() => { const g = document.querySelector('[data-b="gatto"]'); g && g.click(); }); await k.waitForTimeout(400);
+  ok('scelto il Gatto: frase del gatto', /Miao/.test(await k.locator('#k-buddy-line').innerText().catch(() => '')));
   await b.close(); srv.close();
   const f = res.filter(x => !x).length; console.log(f ? 'FALLITI ' + f : 'TUTTI OK ' + res.length); process.exit(f ? 1 : 0);
 });

@@ -24,7 +24,7 @@
   function visible(el) { return !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
 
   // ---- finestre aperte, nell'ordine in cui sono state aperte
-  var SEL = '.modal-backdrop.open, #tutor-widget.open, .sh-ov.open, #vs-ai.open, #scan-cam, #am-lightbox';
+  var SEL = '.modal-backdrop.open, #tutor-widget.open, .sh-ov.open, #vs-ai.open, #vs-onboard.open, #scan-cam, #am-lightbox';
   function trackOpened() {
     var now = Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(function (e) { return e.id === 'am-lightbox' ? visible(e) : true; });
     opened = opened.filter(function (e) { return now.indexOf(e) >= 0; });
@@ -41,6 +41,7 @@
     if (el.id === 'scan-cam') return click($('[data-c="cancel"]', el));
     if (el.id === 'am-lightbox') return click(el);
     if (el.id === 'vs-ai') return click($('.vs-ai-close', el));
+    if (el.id === 'vs-onboard') { try { window.VSShell.closeGuide(); return true; } catch (e) { el.classList.remove('open'); return true; } }
     if (el.id === 'tutor-widget') return click($('#btn-close-tutor', el)) || (el.classList.remove('open'), true);
     if (el.classList.contains('sh-ov')) { x = $('[data-a="close"]', el) || $('[data-close]', el); if (x) return click(x); el.classList.remove('open'); return true; }
     x = $('[data-close="' + el.id + '"]', el) || $('[data-close]', el);

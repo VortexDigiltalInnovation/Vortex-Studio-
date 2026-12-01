@@ -495,6 +495,12 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.32 — Gatto visibile, frase del compagno, «indietro» nella guida ==
+- Il Gatto (compagno 3D) era grigio chiaro con orecchie lunghe da coniglio: quasi invisibile sul fondo chiaro. Ora è un gatto tigrato arancione con orecchie corte a punta.
+- «Il mio compagno»: sotto la galleria c'è ora il fumetto con la frase del compagno scelto (prima c'era solo quello del Tutor). Il Gatto dice «Miao! …».
+- Il gesto «indietro» di Android (swipe dal bordo / tasto indietro) ora chiude anche la guida passo passo. Già funzionavano: finestre, schede, Tutor, schermate Bambini, scheda Sincronizza. Dalla Home: «Scorri ancora per uscire».
+- Test: tests/e2e-invito-accesso.js (22 controlli).
+
 == 41.31 — Guida richiamabile + invito in alto ==
 - Home: pulsante «? Guida» in alto: riapre la guida passo passo quando vuoi (prima compariva solo al primo avvio).
 - Nuovo passo «Ritrova le lezioni ovunque»: dice se sei collegato (e come) oppure no, con il pulsante per accedere/creare il profilo.

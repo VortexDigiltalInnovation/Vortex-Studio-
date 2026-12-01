@@ -60,7 +60,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const gc = await pg.evaluate(() => ({ cards: document.querySelectorAll('.k-gcard').length, sel: document.querySelectorAll('.k-gcard.sel').length, scroll: (() => { const g = document.querySelector('.k-gal'); return g.scrollWidth > g.clientWidth; })(), over: document.documentElement.scrollWidth <= innerWidth + 1 }));
   ok('Galleria: 6 compagni + 6 Tutor, uno scelto per riga, scorrevole, nessuno scroll orizzontale della pagina', gc.cards === 12 && gc.sel === 2 && gc.scroll && gc.over, JSON.stringify(gc));
   const bub = await pg.evaluate(() => { const t = [...document.querySelectorAll('[data-tchar]')].find(x => !x.classList.contains('sel')); t.click(); return null; }); await pg.waitForTimeout(300);
-  ok('Il fumetto del Tutor mostra la sua frase', /“.+”/.test(await pg.locator('.k-bubble').innerText()));
+  ok('Il fumetto del Tutor mostra la sua frase', /“.+”/.test(await pg.locator('.k-bubble:not(#k-buddy-line)').innerText()));
+  ok('Il fumetto del compagno mostra la sua frase', /“.+”/.test(await pg.locator('#k-buddy-line').innerText()));
   await pg.click('#k-reset-spend'); ok('Azzera: il primo tocco chiede conferma e non azzera', /Sicuro/.test(await pg.locator('#k-reset-spend').innerText()) && (await pg.evaluate(() => JSON.parse(localStorage.getItem('algormind_kids_v1')).stars)) > 0);
   await pg.click('#k-reset-spend'); await pg.waitForTimeout(300);
   let k = await pg.evaluate(() => JSON.parse(localStorage.getItem('algormind_kids_v1'))); ok('«Azzera da spendere»: stelle 0, crescita intatta', k.stars === 0 && k.totalStars > 0, k.stars + '/' + k.totalStars);

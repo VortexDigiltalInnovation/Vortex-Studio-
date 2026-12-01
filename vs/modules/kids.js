@@ -18,6 +18,8 @@
         drago: { e: '🐲', n: 'Drago', a: 'il tuo' }, volpe: { e: '🦊', n: 'Volpe', a: 'la tua' }, panda: { e: '🐼', n: 'Panda', a: 'il tuo' },
         robot: { e: '🤖', n: 'Robot', a: 'il tuo' }, unicorno: { e: '🦄', n: 'Unicorno', a: 'il tuo' }, gatto: { e: '🐱', n: 'Gatto', a: 'il tuo' }
       };
+      // 41.32: ogni compagno ha la sua frase (prima c'era solo quella del Tutor)
+      const BUD_LINE = { drago: 'Io sono il Drago! Insieme siamo imbattibili.', volpe: 'Sono la Volpe: furba, ti aiuto a trovare la risposta.', panda: 'Sono il Panda: con calma si impara tutto.', robot: 'Bip bip! Sono il Robot, preciso come un orologio.', unicorno: 'Sono l\'Unicorno: con te lo studio diventa magia!', gatto: 'Miao! Sono il Gatto: ti faccio le fusa mentre studi.' };
       const COLORS = ['#6c5ce7', '#12b886', '#ff922b', '#4dabf7', '#f06595', '#e8590c', '#2f9e44', '#1c7ed6'];
       const STAGES = [
         { min: 0, n: 'Uovo', acc: '' },
@@ -459,7 +461,8 @@
           <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
           <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
             <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Scorri e tocca per sceglierne un altro. Stelle e livello restano tuoi.</p>
-            ${gallery('b', Object.entries(BUDDIES).map(([k, b]) => ({ id: k, e: b.e, n: b.n, t: GAL_B[k][1], h: GAL_B[k][0], line: b.n + ' sarà con te in ogni lezione!' })), K.buddy)}</div>
+            ${gallery('b', Object.entries(BUDDIES).map(([k, b]) => ({ id: k, e: b.e, n: b.n, t: GAL_B[k][1], h: GAL_B[k][0], line: BUD_LINE[k] || (b.n + ' sarà con te in ogni lezione!') })), K.buddy)}
+            <div class="k-bubble" id="k-buddy-line">“${esc(BUD_LINE[K.buddy] || '')}”</div></div>
           ${tutorChars()}
           <div class="k-card k-reset"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Stelline</h3>
             <p class="k-sub" style="margin:0 0 10px;font-size:.85em;">Ora ne hai <b>${K.stars}</b> da spendere e <b>${K.totalStars}</b> in tutto (fanno crescere il compagno).</p>
