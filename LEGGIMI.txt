@@ -495,6 +495,11 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.33 — Bambini sempre visibile, gatto grande, flashcard su tablet ==
+  - Barra in alto (adulti): «Bambini» non esce più dallo schermo; «? Guida» diventa solo «?» sotto 480 px e il titolo si nasconde sotto 400 px.
+  - Gatto/compagno nella barra dei Bambini: 72 px (60 px su telefono), prima 46/40.
+  - Flashcard: la risposta non si legge più in trasparenza su tablet (la faccia nascosta ora è anche visibility:hidden).
+
 == 41.32 — Gatto visibile, frase del compagno, «indietro» nella guida ==
 - Il Gatto (compagno 3D) era grigio chiaro con orecchie lunghe da coniglio: quasi invisibile sul fondo chiaro. Ora è un gatto tigrato arancione con orecchie corte a punta.
 - «Il mio compagno»: sotto la galleria c'è ora il fumetto con la frase del compagno scelto (prima c'era solo quello del Tutor). Il Gatto dice «Miao! …».

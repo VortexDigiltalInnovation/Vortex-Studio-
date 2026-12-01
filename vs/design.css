@@ -259,3 +259,16 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 
 /* 41.22 — immagine nella risposta del Tutor */
 .vs-tt-img{margin:0 0 8px}.vs-tt-img .am-fig{margin:0}.vs-tt-img .am-fig img{max-height:220px;width:100%;object-fit:contain;border-radius:12px}
+
+/* 41.33 — barra in alto: «Bambini» sempre visibile (prima su telefono finiva fuori schermo) */
+.vs-top{flex-wrap:nowrap;min-width:0}
+.vs-top b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-top .vs-kidbtn{flex:none}
+.vs-top .vs-vtag{flex:none}
+@media (max-width:480px){
+  .vs-top{gap:6px}
+  .vs-top .vs-kidbtn{padding:0 12px;gap:6px}
+  .vs-top .vs-kidbtn[data-act="guide"] .vs-gl{display:none}
+  .vs-top .vs-kidbtn[data-act="guide"]{padding:0;width:44px;justify-content:center}
+}
+@media (max-width:400px){.vs-top b{display:none}}

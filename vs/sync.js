@@ -339,7 +339,7 @@
       });
     });
   }
-  /* ===== 41.32 GESTIONE PROFILO ===== */
+  /* ===== 41.33 GESTIONE PROFILO ===== */
   var KNOWN = 'vs_sync_profiles_v1';   // solo nomi e indirizzo, MAI password. Non fa parte dei dati sincronizzati.
   function profiles() { var a = parse(ls(KNOWN)); return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.name === 'string'; }) : []; }
   function rememberProfile(name, url) { name = String(name || '').trim(); if (!name) return; var a = profiles().filter(function (x) { return x.name.toLowerCase() !== name.toLowerCase(); }); a.unshift({ name: name, url: url || '' }); lsSet(KNOWN, JSON.stringify(a.slice(0, 8))); }
@@ -380,7 +380,7 @@
   function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, profile: c.profile || '', link: c.profile ? '' : makeLink(c) } : null; }
 
   var api = {
-    version: '41.32', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
+    version: '41.33', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
     profiles: profiles, forgetProfile: forgetProfile, changeProfile: changeProfile, deleteProfile: deleteProfile, config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
     onChange: function (f) { listeners.push(f); },
     hasBackup: function () { return !!ls(PRESYNC); }, hasPending: function () { return !!ls(PENDING); },

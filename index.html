@@ -1440,6 +1440,10 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
     }
     .flip-front { background: linear-gradient(135deg, #eef2ff, #fdf2f8); border: 1px solid #c7d2fe; }
     .flip-back { background: #fff; border: 1px solid var(--border); transform: rotateY(180deg); }
+    /* 41.33: su tablet (overflow + 3D) la faccia nascosta restava leggibile: la nascondo anche con visibility, a metà rotazione */
+    .flip-front, .flip-back { transition: visibility 0s linear .25s; }
+    .flip-card:not(.flipped) .flip-back { visibility: hidden; }
+    .flip-card.flipped .flip-front { visibility: hidden; }
     .flip-face .ff-tag { font-size: 11px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: .06em; }
     .flip-face .ff-text { font-size: 19px; font-weight: 600; color: var(--text-main); line-height: 1.4; }
     .flip-back .ff-text { font-size: 16px; font-weight: 500; }
@@ -1567,7 +1571,7 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
     #kids-app button { font-family: inherit; }
 
     .k-top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--k-card); border-bottom: 2px solid var(--k-line); flex-shrink: 0; }
-    .k-top-buddy { width: 46px; height: 46px; border-radius: 14px; background: var(--k-accent-soft); display: grid; place-items: center; font-size: 28px; flex-shrink: 0; cursor: pointer; border: none; }
+    .k-top-buddy { width: 72px; height: 72px; border-radius: 18px; background: var(--k-accent-soft); display: grid; place-items: center; font-size: 28px; flex-shrink: 0; cursor: pointer; border: none; }
     .k-top-hello { flex: 1; min-width: 0; font-weight: 700; font-size: 1.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .k-top-hello small { display: block; font-weight: 500; font-size: .72em; color: var(--k-muted); }
     .k-stars { display: flex; align-items: center; gap: 6px; background: #fff9db; border: 2px solid #ffe066; color: #7c5e00; font-weight: 800; padding: 6px 12px; border-radius: 999px; font-size: 1.05em; font-variant-numeric: tabular-nums; }
@@ -1808,7 +1812,7 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
       .k-ft-arrow { transform: rotate(90deg); }
       .k-top { padding: 8px 10px; gap: 8px; }
       .k-top-hello small { display: none; }
-      .k-top-buddy { width: 40px; height: 40px; font-size: 24px; border-radius: 12px; }
+      .k-top-buddy { width: 60px; height: 60px; font-size: 24px; border-radius: 16px; }
       .k-top .k-icon-btn { width: 38px; height: 38px; font-size: 17px; border-radius: 12px; }
       .k-top .k-calm-btn { padding: 0; width: 38px; }
       .k-stars { padding: 5px 9px; font-size: .95em; }
