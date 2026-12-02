@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.37';
+  window.AlgorShell.version = '41.38';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -78,7 +78,7 @@
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
   }
-  // 41.37: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
+  // 41.38: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
   var NUDGE_KEY = 'vs_sync_nudge_v1';
   function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
   function nudgeShown() {
@@ -130,7 +130,7 @@
 
   /* ---------- Tutto ---------- */
   function hasBackup() { try { return !!localStorage.getItem('vs_backup_pre14'); } catch (e) { return false; } }
-  // 41.37: voci di «Altro» che esistevano già in un altro punto visibile. La funzione NON viene tolta: resta dove si usa davvero.
+  // 41.38: voci di «Altro» che esistevano già in un altro punto visibile. La funzione NON viene tolta: resta dove si usa davvero.
   //   «Compito a mano» → penna nella schermata Studio + passo «Fissa» del percorso (Home/Tutor)
   //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
   //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home

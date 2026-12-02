@@ -1336,6 +1336,7 @@ ${text.slice(0, 12000)}`;
           lesson.unit = unit || (prev && prev.unit) || '';
           if (prev) lesson.pages = (prev.pages || 1) + 1;
           saveLesson(lesson, !prev);
+          try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch { }   // 41.38: pagine per «Figure dalla pagina»
           if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');
           window.dispatchEvent(new CustomEvent('am:lesson', { detail: lesson }));
           $('modal-scan').classList.remove('open');

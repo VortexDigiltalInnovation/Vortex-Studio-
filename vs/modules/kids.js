@@ -1057,9 +1057,28 @@
           <div class="k-card"><h3>Stelle per giorno</h3><div class="k-mini-bars">${ds.map(d => { const v = (K.days[d.k] || {}).stars || 0; return `<div><span>${v}</span><i style="height:${Math.round(v / max * 70)}px"></i>${d.l}</div>`; }).join('')}</div></div>
           <div class="k-card"><h3>Umore e autoregolazione</h3>${moodRows || '<p style="color:var(--k-muted)">Nessun dato ancora.</p>'}</div>
           <div class="k-card"><h3>Scheda giornaliera</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Un foglio da stampare con obiettivi, stelle e spazio per le note dell'insegnante, per condividere i progressi tra casa e scuola.</p>
-            <button class="k-btn small" id="pp-print">🖨️ Stampa la scheda di oggi</button></div>`;
+            <button class="k-btn small" id="pp-print">🖨️ Stampa la scheda di oggi</button></div>
+          <div class="k-card"><h3>Riepilogo della settimana</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Un messaggio breve da mandare ai genitori o all'insegnante (WhatsApp, e-mail): solo numeri tuoi, nessun dato esce dal telefono finché non lo condividi tu.</p>
+            <button class="k-btn small good" id="pp-share">📤 Condividi il riepilogo</button></div>`;
       }
-      function wireReport() { $('pp-print').onclick = printDaily; }
+      function weeklyText() {
+        const { s } = stats7(); let cards = [], L = [];
+        try { cards = window.AlgorHub.state.cards || []; } catch { }
+        try { L = JSON.parse(localStorage.getItem('algormind_lessons_v1') || '[]'); } catch { }
+        const wk = Date.now() - 7 * 864e5, newL = L.filter(l => (l.createdAt || 0) >= wk).length;
+        const due = cards.filter(c => c.due <= Date.now()).length, weak = cards.filter(c => (c.missed || 0) > 0).sort((a, b) => b.missed - a.missed).slice(0, 3).map(c => '«' + String(c.front).replace(/^Spiega:\s*/, '').slice(0, 50) + '»');
+        const pct = s.tot ? Math.round(s.ok / s.tot * 100) + '% di risposte giuste al primo colpo (' + s.ok + '/' + s.tot + ')' : 'nessun quiz svolto';
+        return ['📚 Settimana di ' + (K.name || 'studio') + ' — Vortex Study', '• Studio: ' + s.min + ' minuti', '• Lezioni nuove: ' + newL + ' (finite in tutto: ' + K.lessonsDone + ')', '• Quiz: ' + pct,
+          '• Stelle: ' + s.stars + ' · missioni: ' + s.missions + ' · pause movimento: ' + s.moves, '• Da ripassare: ' + due + ' schede' + (weak.length ? ' (più difficili: ' + weak.join(', ') + ')' : '')].join('\n');
+      }
+      function wireReport() {
+        $('pp-print').onclick = printDaily;
+        $('pp-share').onclick = async () => {
+          const t = weeklyText();
+          try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+          try { await navigator.clipboard.writeText(t); VSApp.toast('Riepilogo copiato: incollalo dove vuoi'); } catch { prompt('Copia il riepilogo:', t); }
+        };
+      }
       function printDaily() {
         const d = day(), ms = missionsToday();
         const mood = todayMood(); const mm = mood && MOODS.find(x => x.k === mood.k);

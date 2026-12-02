@@ -191,5 +191,5 @@
     try { if (window.AlgorHub && window.AlgorHub.cardsFromLesson) { window.AlgorHub.cardsFromLesson(L); a[L.id] = 1; writeCore({ autoCards: a }); emit('lesson-changed', { id: L.id, reason: 'cards' }); } } catch (x) { /* nessuna carta creabile */ }
   });
 
-  window.VSCore = { version: '41.37', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '41.38', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

@@ -495,6 +495,12 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.38 — Figure dalla pagina, riepilogo settimanale, pulizia ==
+  - NUOVO vs/modules/pagefigs.js: le pagine fotografate restano (ridotte) sul telefono; nella lezione «✂️ Ritaglia una figura» ti fa trascinare un rettangolo sul disegno giusto e lo salva nella lezione. Niente va in rete.
+  - Area genitori (Bambini) → Report: «📤 Condividi il riepilogo» manda un messaggio breve (minuti, quiz, lezioni, schede difficili) con il menu di condivisione del telefono.
+  - Già presenti e quindi NON duplicati: «Spiega a voce» (Tutor → Interrogazione, microfono), errori del quiz → ripasso automatico, codice di collegamento VS1 (Profilo e sincronizzazione).
+  - Pulizia: tolti icons/premio-speciale.jpg (mai usata) e la cartella «undefined» (screenshot di un test). Su GitHub vanno cancellati A MANO (caricare lo zip non cancella): icons/premio-speciale.jpg e, se esiste, undefined/.
+
 == 41.37 — Intro «Chi studia oggi?» ==
   - All'avvio compare una schermata di benvenuto animata (vortice, saluto per ora del giorno, un consiglio di studio al giorno).
   - Riconoscere da soli se chi tiene il telefono è un bambino o un adulto non è possibile in modo affidabile: l'intro quindi fa scegliere con un tocco.
