@@ -495,6 +495,13 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.34 — Immagini pertinenti (molte di più) ==
+  - L'AI sceglie i soggetti da fotografare anche quando usi il Worker / AI libera (prima solo con chiave Gemini propria: col Worker restavano le euristiche sul testo, spesso astratte).
+  - Soggetti scelti dall'AI: stessa richiesta riusata da lezione, Tutor e Bambini; se arrivano in ritardo, le immagini della lezione si rifanno con quelli.
+  - Se la pagina di Wikipedia non ha un'immagine in testa, si cerca tra le foto di Wikimedia Commons (stesso filtro di sicurezza; scartati loghi, icone, mappe, scansioni, foto che non contengono i termini cercati).
+  - Titoli scelti dall'AI: soglia di pertinenza più morbida (la pagina esiste e non è fuori tema).
+  - Nuovo test: tests/e2e-immagini-commons.js (nel ciclo e2e). Wikipedia/Commons/AI simulate: la resa reale va vista sul telefono.
+
 == 41.33 — Bambini sempre visibile, gatto grande, flashcard su tablet ==
   - Barra in alto (adulti): «Bambini» non esce più dallo schermo; «? Guida» diventa solo «?» sotto 480 px e il titolo si nasconde sotto 400 px.
   - Gatto/compagno nella barra dei Bambini: 72 px (60 px su telefono), prima 46/40.

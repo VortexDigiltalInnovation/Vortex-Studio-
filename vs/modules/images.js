@@ -66,6 +66,31 @@ const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[
 const markBad=(ctx,t)=>{try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
 async function api(qs){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,{signal:ac.signal});if(!r.ok)throw 0;return((await r.json()).query||{}).pages||[]}finally{clearTimeout(to)}}
 const cc=new Map();
+/* 41.34 — Ripiego Wikimedia Commons: molte pagine di Wikipedia non hanno un'immagine in testa, ma su Commons ci sono migliaia di foto pertinenti.
+   Si cerca tra i FILE (ricerca testuale su nome, descrizione e categorie), si tengono solo le foto il cui testo contiene i termini cercati e si passano per lo stesso filtro di sicurezza. */
+const JUNK=/(^|[^a-z])(logo|icon|icona|stub|signature|firma|cover|copertina|poster|banner|screenshot|flag|bandiera|coat of arms|stemma|diagram|schema|chart|grafico|scan|pagina|page|manuscript|map|mappa|svg|pdf)([^a-z]|$)/i;
+async function commonsSearch(q,lv,ctx,trust){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+  try{
+    const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
+    const r=await fetch(url,{signal:ac.signal});if(!r.ok)return[];
+    const pages=((await r.json()).query||{}).pages||[];
+    const qt=ctxToks(q).map(stem);if(!qt.length)return[];
+    const out=[];
+    pages.slice().sort((a,b)=>(a.index||0)-(b.index||0)).forEach(p=>{
+      const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!ii.thumburl||!/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl))return;
+      if((ii.width||0)<500||(ii.height||0)<300)return;
+      const md=ii.extmetadata||{},file=fkey(String(p.title||'').replace(/^[^:]+:/,'')),base=file.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
+      const desc=strip((md.ImageDescription||{}).value).replace(/\s+/g,' ').trim(),cats=(p.categories||[]).map(c=>String(c.title).replace(/^[^:]+:/,'')).concat(String((md.Categories||{}).value||'').split('|'));
+      if(JUNK.test(base)||JUNK.test(desc.slice(0,80)))return;
+      const why=SAFE.check({title:(md.ObjectName||{}).value||base,desc,cats,src:file},lv);cc.set(lv+'|'+file,{ok:!why,why});if(why)return;
+      const hay=new Set(ctxToks(base+' '+desc.slice(0,200)+' '+cats.join(' ')).map(stem));
+      const hit=qt.filter(w=>hay.has(w)).length/qt.length;if(hit<(trust?0.5:(qt.length>1?0.6:1)))return;
+      if(!trust&&ctx&&ctx.w&&ctx.w.size){let sc=0;const qk=new Set(qt);ctx.w.forEach((wt,k)=>{if(hay.has(k)&&!qk.has(k))sc+=wt});if(sc<1.5)return}   // senza titolo scelto dall'AI, anche il testo della lezione deve comparire nel file/descrizione/categorie
+      out.push({src:ii.thumburl,title:base.slice(0,80),file,desc:desc.slice(0,90),rel:2+hit,commons:true});
+    });
+    return out.slice(0,4);
+  }catch{return[]}finally{clearTimeout(to)}}
 const strip=h=>String(h||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ');
 const fkey=f=>String(f||'').replace(/ /g,'_');
 async function commonsVerdicts(files,lv){
@@ -100,10 +125,12 @@ async function wiki(q,ctx){
     const thumbs=[...ex,...se].filter(p=>p&&p.thumbnail&&p.thumbnail.source);
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
     const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
-    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=1.5).map(x=>mk(x.p,x.rel));
+    const trust=trusted.has(q.toLowerCase());   // 41.34: titolo scelto dall'AI per questo capitolo: basta che la pagina esista e non sia fuori tema (musica, film…)
+    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=(trust?0.5:1.5)).map(x=>mk(x.p,x.rel));
     const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:0.5)&&x.rel>=(ctx&&ctx.loose?0:1.5)).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
+    if(cand.filter(x=>fileOk(x.file,lv)).length<2&&lv!=='off'||cand.length<2&&lv==='off'){const cm=await commonsSearch(q,lv,ctx,trust);cm.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)})}
     const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,5);   // 41.19: prima le immagini che non sono mappe
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
@@ -156,17 +183,20 @@ function visualQueries(title,L,content){
   const fr=new Map();txt.toLowerCase().replace(/[^a-zà-ÿ ]/g,' ').split(/\s+/).forEach(w=>{if(w.length>=5&&!STOP.has(w)&&!VERB.test(w))fr.set(w,(fr.get(w)||0)+1)});
   [...fr].filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).slice(0,2).forEach(x=>add(cap1(x[0])));
   return out.slice(0,6)}
-const aiCache={};
+const aiCache={},trusted=new Set();
 async function aiSubjects(L){
   if(!L||!L.id)return null;if(aiCache[L.id])return aiCache[L.id];
-  const ck='am_img_ai_'+L.id;try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){aiCache[L.id]=c;return c}}catch{}
-  let k=null;try{k=window.AlgorAI.effectiveKey();if(!k||window.AlgorAI.isFree(k))return null}catch{return null}
+  const ck='am_img_ai_'+L.id;try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){aiCache[L.id]=c;[...(c.intro||[]),...(c.chapters||[]).flat()].forEach(x=>trusted.add(String(x).toLowerCase()));return c}}catch{}
+  let k=null;try{k=window.AlgorAI.effectiveKey();if(!k)return null;if(window.AlgorAI.isFree(k)&&!['proxy','cloud','puter','ollama'].includes(window.AlgorAI.provider()))return null}catch{return null}   // 41.34: prima con il Worker/AI libera i soggetti NON venivano scelti dall'AI (restavano le euristiche sul testo)
   const secs=(L.sections||[]).filter(s=>!s.extra||true).map((s,i)=>(i+1)+') '+s.title+': '+String(s.content||'').slice(0,220)).join('\n');
-  const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
+  const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 o 3 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
   try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
     if(!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
-    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,2):[];
-    const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
+    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,3):[];
+    const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};[...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
+const aiP=new Map();
+const warm=L=>{if(!L||!L.id)return Promise.resolve(null);if(!aiP.has(L.id))aiP.set(L.id,aiSubjects(L).catch(()=>null).then(v=>{if(!v)setTimeout(()=>aiP.delete(L.id),60000);return v}));return aiP.get(L.id)};   // 41.34: una sola richiesta per lezione, riusata da lezione, Tutor e Bambini
+const wait=(L,ms)=>Promise.race([warm(L),new Promise(r=>setTimeout(()=>r(null),ms))]);
 const qs=(title,L,content,i)=>{const secs=(L&&L.sections)||[],t=clean(title);
   if(i==null){i=secs.findIndex(s=>clean(s.title).toLowerCase()===t.toLowerCase());if(i>=0&&content==null)content=secs[i].content}
   const ai=L&&aiCache[L.id],pre=ai?((i>=0?(ai.chapters||[])[i]:ai.intro)||[]):[];
@@ -175,7 +205,8 @@ const qs=(title,L,content,i)=>{const secs=(L&&L.sections)||[],t=clean(title);
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
-  await Promise.race([aiSubjects(L).catch(()=>null),new Promise(r=>setTimeout(r,4000))]);if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)],'',null,lctx(L,'',L.intro))}
+  {const had=!!aiCache[L.id];await wait(L,8000);if(!had&&!aiCache[L.id])warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L)decorate(L)})}   // 41.34: se i soggetti dell'AI arrivano in ritardo, le immagini si rifanno con quelli
+  if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)],'',null,lctx(L,'',L.intro))}
   pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,lctx(L,s.title,s.content))});
 }
 addEventListener('am:lesson-open',e=>decorate(e.detail));
@@ -190,8 +221,8 @@ if(km)new MutationObserver(()=>{
     let title,anchor,cls='';
     if(term){title=term.textContent;anchor=term;cls='am-word'}else if(qt){title=qt.textContent;anchor=qt}else{title=tx.split('·').pop().replace(/^[^\wÀ-ÿ]+/,'');anchor=tag}
     const L=lessonFor(title);if(!L)return;
-    const q=qs(title,L);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
-    place(anchor,'after',q,cls,null,lctx(L,title,card.textContent));
+    wait(L,6000).then(()=>{const q=qs(title,L);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
+    place(anchor,'after',q,cls,null,lctx(L,title,card.textContent))});
   });
 }).observe(km,{childList:true,subtree:true});
 // Flashcard (Studio): immagine sul retro
@@ -241,7 +272,7 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const sel=box.querySelector('select');try{sel.value=localStorage.getItem('am_img_safe')||'std'}catch{}
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
-const decorateAt=(anchor,L,title,content,i)=>{try{return place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on'))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
+const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
 const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
 window.AlgorImages={looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
