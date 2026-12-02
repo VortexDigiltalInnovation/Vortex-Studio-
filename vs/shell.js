@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.35';
+  window.AlgorShell.version = '41.37';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -39,9 +39,9 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
-  var NAV_ADULT = [['scan', 'Scansiona', 'scan', 'Nuova lezione / Scanner'], ['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Tutto', 'grid', 'Tutte le funzioni']];
+  var NAV_ADULT = [['scan', 'Scansiona', 'scan', 'Nuova lezione / Scanner'], ['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
   var NAV_KID = [
-    ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Tutto', 'grid']];
+    ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
 
   var current = 'home';
@@ -78,7 +78,7 @@
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
   }
-  // 41.35: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
+  // 41.37: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
   var NUDGE_KEY = 'vs_sync_nudge_v1';
   function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
   function nudgeShown() {
@@ -130,6 +130,12 @@
 
   /* ---------- Tutto ---------- */
   function hasBackup() { try { return !!localStorage.getItem('vs_backup_pre14'); } catch (e) { return false; } }
+  // 41.37: voci di «Altro» che esistevano già in un altro punto visibile. La funzione NON viene tolta: resta dove si usa davvero.
+  //   «Compito a mano» → penna nella schermata Studio + passo «Fissa» del percorso (Home/Tutor)
+  //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
+  //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home
+  //   «Scansiona» (Bambini) → «Crea un'altra lezione» nella Home dei Bambini
+  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };
   var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
   // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
@@ -167,6 +173,7 @@
       var h = '';
       g[1].forEach(function (m) {
         if (m[3].indexOf(who) < 0) return;
+        if (MENU_DUP[who] && MENU_DUP[who][m[0]]) return;
         if (m[0] === 'vs-xtoggle') { if (!window.VSGestures) return; }
         else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
@@ -181,7 +188,7 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });   // voci decise (anche «solo adulti»): non vanno in «Altro»
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<h3 class="vs-h3">Altro</h3><div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Tutto</h2>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro</h2>' + groups + '</div>';
   }
   function showAll() { renderAll(); document.body.classList.add('vs-all-on'); current = 'all'; markNav(); }
   function hideAll() { document.body.classList.remove('vs-all-on'); }

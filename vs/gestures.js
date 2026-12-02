@@ -90,7 +90,7 @@
     } catch (e) { }
     new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'], subtree: true, childList: true });
     schedule();
-    // X di chiusura: nascoste nell'app installata su Android (si chiude col gesto). Si possono rimettere da Tutto > Impostazioni.
+    // X di chiusura: nascoste nell'app installata su Android (si chiude col gesto). Si possono rimettere da Altro > Impostazioni.
     applyX();
     // iPhone/iPad installati: niente gesto di sistema → swipe dal bordo
     if (isIOS && standalone) {

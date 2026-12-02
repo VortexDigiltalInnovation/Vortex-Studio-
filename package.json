@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
-    "e2e": "for t in quiz tts nav e2e-scansione e2e-finestre-barra e2e-bambini-intestazione e2e-guscio e2e-tutorbar e2e-verifica e2e-tutor-pannello e2e-icone e2e-carte-immagini e2e-mappa e2e-rivaluta e2e-tutor-orale e2e-fotocamera e2e-profilo e2e-menu-tutto e2e-home-barra e2e-gesti e2e-studio e2e-percorso e2e-immagini-tutor e2e-bambini-barra e2e-bambini-home e2e-bambini-lezione e2e-bambini-immagini e2e-percorso-tornare e2e-bambini-voce e2e-tutor-oltre e2e-tutor-scroll e2e-prof-pannello e2e-sicurezza-bambini e2e-account e2e-invito-accesso e2e-immagini-commons e2e-lezione-fotocamera; do node tests/$t.js . /tmp || exit 1; done",
+    "e2e": "for t in quiz tts nav e2e-scansione e2e-finestre-barra e2e-bambini-intestazione e2e-guscio e2e-tutorbar e2e-verifica e2e-tutor-pannello e2e-icone e2e-carte-immagini e2e-mappa e2e-rivaluta e2e-tutor-orale e2e-fotocamera e2e-profilo e2e-menu-tutto e2e-home-barra e2e-gesti e2e-studio e2e-percorso e2e-immagini-tutor e2e-bambini-barra e2e-bambini-home e2e-bambini-lezione e2e-bambini-immagini e2e-percorso-tornare e2e-bambini-voce e2e-tutor-oltre e2e-tutor-scroll e2e-prof-pannello e2e-sicurezza-bambini e2e-account e2e-invito-accesso e2e-immagini-commons e2e-lezione-fotocamera e2e-intro; do node tests/$t.js . /tmp || exit 1; done",
     "e2e:sync": "node tests/e2e-sync.js . /tmp"
   }
 }

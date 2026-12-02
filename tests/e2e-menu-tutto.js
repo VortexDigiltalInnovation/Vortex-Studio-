@@ -19,12 +19,16 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(`[${lvl}] niente «Home» né «Vista Elenco» (già altrove)`, !caps.includes('vs-home') && !caps.includes('view-outline'));
     if (lvl === 'adult') ok('[adult] nessuna voce già presente nella barra in basso (Scansiona/Lezioni/Ripasso)', !['open-scan', 'open-lib', 'open-hub'].some(c => caps.includes(c)));
     if (lvl === 'kid') ok('[kid] niente «Modalità Bambini» né «Mappa con l\'AI» (cose da adulti); resta l\'Aiuto', !caps.includes('kids') && !caps.includes('open-ai') && caps.includes('help'));
-    if (lvl === 'adult') ok('[adult] Impostazioni: Motore AI, Modalità Bambini, Aiuto', ['aiengine', 'kids', 'help'].every(c => caps.includes(c)));
+    // 41.36: niente doppioni — queste funzioni restano dove si usano davvero (Home/percorso «Fissa», Tutor nella barra, «Crea un'altra lezione»)
+    if (lvl === 'kid') ok('[kid] niente Scansiona, Compito a mano, Narratore (già in Home e nella barra del Tutor)', !['open-scan', 'open-hand', 'toggle-tutor'].some(c => caps.includes(c)));
+    if (lvl === 'adult') ok('[adult] Impostazioni: resta il Motore AI', caps.includes('aiengine'));
+    if (lvl === 'adult') ok('[adult] niente doppioni: Compito a mano, Narratore, Aiuto, Modalità Bambini (stanno in Studio/percorso, Tutor, «? Guida», «Bambini» in Home)', !['open-hand', 'toggle-tutor', 'help', 'kids'].some(c => caps.includes(c)));
+    ok(`[${lvl}] la voce della barra si chiama «Altro»`, (await pg.evaluate(() => document.querySelector('#vs-nav [data-dest="all"]').textContent)).trim() === 'Altro');
     ok(`[${lvl}] ogni voce ha una descrizione`, await pg.evaluate(() => [...document.querySelectorAll('#vs-all .vs-cap')].every(e => (e.querySelector('small') || {}).textContent)));
     ok(`[${lvl}] «Altro» non compare (tutte le voci sono classificate)`, await pg.evaluate(() => ![...document.querySelectorAll('#vs-all h3')].some(h => /^Altro$/.test(h.textContent))));
-    // le voci funzionano: Compito a mano apre la sua finestra, poi si torna al menu
-    await pg.click('#vs-all [data-cap="open-hand"]'); await pg.waitForTimeout(600);
-    ok(`[${lvl}] «Compito a mano» si apre`, await pg.evaluate(() => document.querySelector('#modal-hand, [id*="hand"].open, .av-sheet, #vs-hand') !== null && !document.body.classList.contains('vs-all-on')));
+    // le voci funzionano: «Matematica e geometria» apre il laboratorio e chiude il menu
+    await pg.click('#vs-all [data-cap="open-mathlab"]'); await pg.waitForTimeout(700);
+    ok(`[${lvl}] «Matematica e geometria» si apre`, await pg.evaluate(() => !document.body.classList.contains('vs-all-on') && !!document.querySelector('.modal-backdrop.open')));
     ok(`[${lvl}] nessun errore JS`, errs.length === 0, errs.join('|'));
   }
   await b.close(); srv.close(); process.exit(res.every(Boolean) ? 0 : 1);

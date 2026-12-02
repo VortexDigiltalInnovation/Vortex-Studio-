@@ -495,6 +495,21 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.37 — Intro «Chi studia oggi?» ==
+  - All'avvio compare una schermata di benvenuto animata (vortice, saluto per ora del giorno, un consiglio di studio al giorno).
+  - Riconoscere da soli se chi tiene il telefono è un bambino o un adulto non è possibile in modo affidabile: l'intro quindi fa scegliere con un tocco.
+      · Prima installazione: «Sono un bambino» / «Sono un adulto» (ognuno parte dal proprio percorso; prima su un telefono nuovo partiva la modalità Bambini senza chiedere).
+      · Con il profilo Bambini già creato: scelta con la modalità dell'ultima volta già evidenziata e conto alla rovescia di 5 secondi: se non tocchi nulla si continua come l'ultima volta.
+      · Solo adulti: solo un saluto di circa 1,5 secondi.
+  - Compare una volta a ogni avvio dell'app. Non c'è PIN (resta disattivato): la scelta non protegge nulla, serve a partire dal posto giusto.
+  - Nei test automatici l'intro è spenta (navigator.webdriver) salvo ?intro=1. Nuovo test: tests/e2e-intro.js (nel ciclo e2e). File nuovo: vs/intro.js.
+
+== 41.36 — «Tutto» diventa «Altro»: via i doppioni ==
+  - Scelta: il Tutor resta onnipresente nella barra come GUIDA («cosa faccio adesso?»), le sezioni restano come LUOGHI (Scansiona, Lezioni, Studio, Ripasso). «Altro» contiene solo ciò che non ha un altro posto.
+  - Tolti da «Altro» (la funzione resta dove la usi): Compito a mano (penna in Studio + passo «Fissa»), Narratore della mappa (è il Tutor nella barra), Aiuto (adulti: «? Guida» in Home), Modalità Bambini (adulti: pulsante «Bambini» in Home), Scansiona (Bambini: «Crea un'altra lezione» in Home).
+  - Adulti: Mappa con l'AI, Mappa a memoria, Matematica e geometria · Profilo e sincronizzazione, Esporta e mappe salvate, Backup (se c'è) · Pulsanti X, Motore AI. Bambini: Mappa a memoria, Matematica, Tutte le lezioni, Progressi, Aiuto, Area adulti.
+  - La voce della barra si chiama «Altro» (prima «Tutto»).
+
 == 41.35 — Voce solo a richiesta, niente blocco dopo la scansione, nuovo design ==
   - La voce NON parte più da sola: né nel lettore dei Bambini, né nel Tutor. C'è il pulsante «🔊 Leggi» (nel Tutor sostituisce «Voce: sì/no»; nel lettore Bambini il vecchio «Voce» è tolto). «Lettura automatica» resta solo come scelta esplicita nelle impostazioni dei Bambini.
   - Dopo aver scattato le pagine, la schermata nera della fotocamera («N pagine scattate») si chiude da sola quando parte la lezione: prima restava sopra e si usciva solo col gesto indietro.
