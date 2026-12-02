@@ -2509,7 +2509,7 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
       <div class="lesson-footer">
         <button class="btn" id="lesson-edit">Modifica</button>
         <button class="btn" id="lesson-delete">Elimina</button>
-        <button class="btn" id="lesson-speak"><span id="lesson-speak-label">Ascolta</span></button>
+        <button class="btn" id="lesson-speak"><span id="lesson-speak-label">Leggi</span></button>
         <button class="btn" id="lesson-copy">Copia</button>
         <button class="btn" id="lesson-print">Stampa</button>
         <button class="btn" id="lesson-to-diary">Nel diario</button>
@@ -2905,7 +2905,7 @@ function kidCard(){const p=$('hpane-stats');if(!p)return;let c=p.querySelector('
     c.innerHTML=`<span class="am-buddy"></span><div style="flex:1;min-width:0"><b>Percorso Bambini · ${esc(st.n)}</b><small>⭐ ${s.totalStars} stelle${nx?` · ancora ${nx.min-s.totalStars} per “${esc(nx.n)}”`:' · livello massimo!'}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}catch{}window.AlgorBuddy3D&&window.AlgorBuddy3D.refresh()}
 const hb=$('btn-open-hub');hb&&hb.addEventListener('click',()=>setTimeout(kidCard,60));const mh=$('modal-hub');mh&&new MutationObserver(()=>mh.classList.contains('open')&&kidCard()).observe(mh,{attributes:true,attributeFilter:['class']});
 /* ---- Mappa su telefono: layout radiale (più leggibile in verticale) ---- */
-if(innerWidth<=640&&!kidsOn()&&!ls('am_layout_set')){addEventListener('load',()=>setTimeout(()=>{const r=$('btn-layout-radial');r&&r.click();setTimeout(()=>{const c=$('btn-center-map');c&&c.click()},120)},700))}
+if(innerWidth<=640&&!kidsOn()&&!ls('am_layout_set')){addEventListener('load',()=>setTimeout(()=>{const r=$('btn-layout-radial');window.__amAutoLayout=1;r&&r.click();window.__amAutoLayout=0;setTimeout(()=>{const c=$('btn-center-map');c&&c.click()},120)},700))}
 window.AlgorNext.enrich=enrich;
 })();
 </script>
@@ -3422,6 +3422,7 @@ body.kids-on .vs-ver{display:none}
 <link rel="stylesheet" href="vs/orbita-ext.css">
 <link rel="stylesheet" href="vs/tutorbar.css">
 <link rel="stylesheet" href="vs/polish.css">
+<link rel="stylesheet" href="vs/redesign.css">
 <script src="vs/shell.js"></script>
 <script src="vs/gestures.js"></script>
 <script src="vs/studio.js"></script>

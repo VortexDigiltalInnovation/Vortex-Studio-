@@ -1217,7 +1217,7 @@ ${text}`;
       applyAutoLayout('radial');
       centerCamera();
       renderMap();
-      showToast('Layout Radiale applicato');
+      if (!window.__amAutoLayout) showToast('Layout Radiale applicato');   // 41.35: non più a ogni avvio da telefono
     });
 
     document.getElementById('btn-center-map').addEventListener('click', centerCamera);

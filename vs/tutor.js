@@ -363,7 +363,7 @@
 
   /* ---------- aiuti rapidi, dialogo e voce ---------- */
   function kidOn() { return document.body.classList.contains('vs-kid'); }
-  function voiceOn() { return S && S.voice !== undefined ? S.voice : kidOn(); }
+  function voiceOn() { return false; }   // 41.35: la voce non parte più da sola, nemmeno ai Bambini: c'è il pulsante «Leggi»
   function stopSpeech() { try { var ss = window.speechSynthesis; if (ss && ss.cancel) ss.cancel(); } catch (e) { /* ok */ } }
   function say(text) {
     var ss = window.speechSynthesis;
@@ -384,7 +384,7 @@
     [['oral', 'Interrogazione'], ['help', 'Non ho capito'], ['example', 'Fammi un esempio'], ['repeat', 'Ripeti']].forEach(function (a) {
       var b = el('button', 'vs-btn vs-tt-quick', a[1]); b.type = 'button'; b.setAttribute('data-act', a[0]); row.appendChild(b);
     });
-    var sp = el('button', 'vs-btn vs-tt-quick', voiceOn() ? 'Voce: sì' : 'Voce: no'); sp.type = 'button'; sp.setAttribute('data-act', 'speak'); sp.setAttribute('aria-pressed', voiceOn() ? 'true' : 'false'); row.appendChild(sp);
+    var sp = el('button', 'vs-btn vs-tt-quick', '🔊 Leggi'); sp.type = 'button'; sp.setAttribute('data-act', 'speak'); row.appendChild(sp);
     box.appendChild(row);
     var chat = el('div', 'vs-tt-chat'); chat.setAttribute('data-chat', ''); chat.setAttribute('aria-live', 'polite');
     S.chat.forEach(function (m) {
@@ -413,7 +413,7 @@
       var L = lessonOf(S.id), ex = c.example || (L && Array.isArray(L.remember) && typeof L.remember[0] === 'string' ? L.remember[0] : '');
       pushMsg('tutor', ex || 'Non ho un esempio per questo punto');
     } else if (act === 'repeat') { pushMsg('tutor', S.cur || c.explain); S.spokeKey = ''; }
-    else if (act === 'speak') { S.voice = !voiceOn(); if (S.voice) say(S.cur); else stopSpeech(); }
+    else if (act === 'speak') { say(S.cur); }
     render();
   }
 

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.34';
+  window.AlgorShell.version = '41.35';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -78,7 +78,7 @@
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
   }
-  // 41.34: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
+  // 41.35: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
   var NUDGE_KEY = 'vs_sync_nudge_v1';
   function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
   function nudgeShown() {

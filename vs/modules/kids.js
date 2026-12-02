@@ -583,28 +583,28 @@
         hush();
         if (c.t !== 'end') { K.progress[L.id] = P.i; save(); }
         const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
-          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}<button class="k-speak" id="kp-voice" aria-pressed="${K.settings.lessonVoice}">${K.settings.lessonVoice ? '🔊 Voce: sì' : '🔇 Voce: no'}</button></div>`;
+          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;   // 41.35: via il pulsante «Voce»: la voce parte solo se tocchi «Leggi»
         let h = `<div class="k-wrap">${head}`;
         if (c.t === 'learn') {
           h += `<div class="k-card k-learn"><div class="l-tag">${c.ico} ${esc(c.tag)}${c.part ? `<span style="margin-left:auto;opacity:.7;font-size:.9em;">${c.part}</span>` : ''}</div><div class="l-text">${highlight(c.text, L)}</div>
-            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Ascolta</button><button class="k-speak" id="kp-slow">🐢 Più piano</button></div></div>
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button><button class="k-speak" id="kp-slow">🐢 Più piano</button></div></div>
             <div class="k-row"><button class="k-btn ghost" id="kp-prev" ${P.i === 0 ? 'disabled' : ''}>← Indietro</button><button class="k-btn good" id="kp-next">Ho capito ⭐</button></div>`;
         } else if (c.t === 'map') {
           h += `<div class="k-card k-learn"><div class="l-tag">🗺️ La strada di oggi</div>
             <div class="k-q-text" style="font-size:1.3em;">${esc(L.topic)}</div>
             ${c.d.intro ? `<div class="l-text">${highlight(c.d.intro, L)}</div>` : ''}
             ${c.d.titles.length > 1 ? `<ol class="k-roadmap">${c.d.titles.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
-            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Ascolta</button></div></div>
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
             <div class="k-row"><button class="k-btn ghost" id="kp-prev" ${P.i === 0 ? 'disabled' : ''}>← Indietro</button><button class="k-btn good" id="kp-next">Partiamo ⭐</button></div>`;
         } else if (c.t === 'fun') {
           h += `<div class="k-card k-learn fun"><div class="l-tag" style="color:#d9480f;">${c.d.k === 'Aneddoto' ? '📜' : '✨'} ${esc(c.d.k)}</div>
             <div class="k-q-text" style="font-size:1.25em;">${esc(c.d.title)}</div><div class="l-text" style="font-size:1.2em;">${esc(c.d.text)}</div>
-            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Ascolta</button></div></div>
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
             <div class="k-row"><button class="k-btn ghost" id="kp-prev">← Indietro</button><button class="k-btn warm" id="kp-next">Wow, avanti ⭐</button></div>`;
         } else if (c.t === 'word') {
           h += `<div class="k-card k-learn word"><div class="l-tag" style="justify-content:center;color:#087f5b;">🪄 Parola magica</div>
             <div class="w-term">${esc(c.d.term)}</div><div class="l-text" style="font-size:1.2em;">${esc(c.d.definition)}</div>
-            <div class="k-row" style="gap:8px;justify-content:center;"><button class="k-speak" id="kp-say">🔊 Ascolta</button></div></div>
+            <div class="k-row" style="gap:8px;justify-content:center;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
             <div class="k-row"><button class="k-btn ghost" id="kp-prev">← Indietro</button><button class="k-btn good" id="kp-next">Me la ricordo ⭐</button></div>`;
         } else if (c.t === 'quiz') {
           h += quizHtml(c.d);
@@ -656,7 +656,7 @@
         if (c.t === 'move') wireMove(() => { P.i++; renderChunk(); });
         if ($('kp-summary')) $('kp-summary').onclick = () => window.AlgorSummary && window.AlgorSummary.open(L);
         if ($('kp-hand')) $('kp-hand').onclick = () => window.AlgorHand && window.AlgorHand.open({ lessonId: L.id });
-        if ((K.settings.lessonVoice || K.settings.autoRead) && txt) setTimeout(() => say(txt), 300);   // 41.20: la lezione dei Bambini legge da sola (come il Tutor); si spegne con «Voce»
+        if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);   // 41.35: la voce NON parte più da sola (solo se attivi «Lettura automatica» nelle impostazioni): si usa il pulsante «Leggi»
       }
 
       // ---------------------------------------------------------------
@@ -1174,6 +1174,7 @@
         setTimeout(() => {
           const ml = $('modal-lesson'); if (ml) ml.classList.remove('open');
           const ms = $('modal-scan'); if (ms) ms.classList.remove('open');
+          const sc = $('scan-cam'); if (sc) { const x = sc.querySelector('[data-c="cancel"]'); if (x) x.click(); else sc.remove(); }   // 41.35
           hush();
           P = null; go('player', e.detail);
         }, 0);

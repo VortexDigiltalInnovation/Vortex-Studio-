@@ -1318,6 +1318,7 @@ ${text.slice(0, 12000)}`;
         const subjectKey = sel.value;
         const topic = $('scan-topic').value.trim() || guessTopic(text);
         const btn = $('scan-make-lesson'), label = $('scan-make-label');
+        try { closeLiveCam(); } catch { }
         btn.disabled = true;
         label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> Preparo la lezione...`;
         let lesson = null;
@@ -1352,6 +1353,7 @@ ${text.slice(0, 12000)}`;
       // Rendering lezione
       // ------------------------------------------------------------------
       function openLesson(L) {
+        try { closeLiveCam(); } catch { }   // 41.35: la schermata nera «N pagine scattate» non deve restare sopra la lezione appena creata (si usciva solo col gesto indietro)
         scan.lesson = L;
         stopReading();
         const s = SUBJECTS[L.subject] || SUBJECTS.scienze;
@@ -1456,7 +1458,7 @@ ${text.slice(0, 12000)}`;
       function stopReading() {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         scan.speaking = false;
-        $('lesson-speak-label').textContent = 'Ascolta';
+        $('lesson-speak-label').textContent = 'Leggi';
       }
 
       function readLesson() {

@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Vortex Study 41.35 — RIPROGETTO DEL DESIGN (caricato per ultimo: ridefinisce, non toglie funzioni)
+   Idee: 1) un solo colore d'azione (indaco; ciano nel tema scuro) invece di 8 colori diversi;
+         2) pulsanti in tre soli stili — primario (pieno), secondario (bordo), morbido (tinta) — tutti alti almeno 48 px;
+         3) barra in basso calma: icone grigie, la voce attiva è una «pillola» colorata;
+         4) «Tutto» a riquadri su due colonne invece di una lunga lista;
+         5) Bambini: pulsanti grossi con contrasto leggibile (testo bianco su verde scuro, non nero).
+   ========================================================================== */
+:root{
+  --rd-pri:#3dd6f5; --rd-pri-2:#8b7cff; --rd-pri-fg:#06102e; --rd-pri-ink:#3dd6f5; --rd-tint:rgba(139,124,255,.20);
+  --rd-r:16px; --rd-shadow:0 1px 0 rgba(255,255,255,.05),0 12px 28px -16px rgba(0,0,0,.65);
+  --rd-btn-shadow:0 10px 22px -12px rgba(61,214,245,.7);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-vs-theme="dark"]){
+    --rd-pri:#5b47e6; --rd-pri-2:#7c5cff; --rd-pri-fg:#fff; --rd-pri-ink:#4a37d1; --rd-tint:rgba(91,71,230,.12);
+    --rd-shadow:0 1px 2px rgba(11,16,48,.06),0 14px 30px -18px rgba(11,16,48,.25);
+    --rd-btn-shadow:0 12px 24px -12px rgba(91,71,230,.7);
+  }
+}
+:root[data-vs-theme="light"]{
+  --rd-pri:#5b47e6; --rd-pri-2:#7c5cff; --rd-pri-fg:#fff; --rd-pri-ink:#4a37d1; --rd-tint:rgba(91,71,230,.12);
+  --rd-shadow:0 1px 2px rgba(11,16,48,.06),0 14px 30px -18px rgba(11,16,48,.25);
+  --rd-btn-shadow:0 12px 24px -12px rgba(91,71,230,.7);
+}
+
+/* ---------- Pulsanti (adulti) ---------- */
+.vs-btn{min-height:48px;padding:0 20px;border-radius:var(--rd-r);font-weight:700;letter-spacing:.005em;
+  background:var(--vs-surface);color:var(--vs-text);box-shadow:inset 0 0 0 1.5px var(--vs-line);
+  transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
+.vs-btn:hover{background:var(--vs-surface-2)}
+.vs-btn:active{transform:scale(.97)}
+.vs-btn--primary,.btn-primary{background:linear-gradient(135deg,var(--rd-pri),var(--rd-pri-2));color:var(--rd-pri-fg);box-shadow:var(--rd-btn-shadow)}
+.vs-btn--primary:hover,.btn-primary:hover{background:linear-gradient(135deg,var(--rd-pri),var(--rd-pri-2));filter:brightness(1.06)}
+.vs-btn--soft{background:var(--rd-tint);color:var(--rd-pri-ink);box-shadow:none}
+.vs-chip{border-radius:999px}
+
+/* Barra in alto: «?» e «Bambini» non sono più due bottoni arancioni che gridano */
+.vs-top .vs-kidbtn{background:var(--vs-surface);color:var(--vs-text);box-shadow:inset 0 0 0 1.5px var(--vs-line);font-weight:700}
+.vs-top .vs-kidbtn[data-act="kids"]{background:var(--rd-tint);color:var(--rd-pri-ink);box-shadow:none}
+.vs-top .vs-kidbtn .vs-ic{color:currentColor}
+
+/* ---------- Schede ---------- */
+.vs-panel{border-radius:20px;box-shadow:var(--rd-shadow)}
+
+/* ---------- Barra in basso: calma, una sola voce colorata ---------- */
+#vs-nav{background:color-mix(in srgb,var(--vs-surface) 90%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  border-top:1px solid var(--vs-line);box-shadow:none}
+#vs-nav .vs-tab,#vs-nav .vs-tab[data-tone]{color:var(--vs-muted)!important;font-weight:600;border-radius:16px;transition:background .15s,color .15s}
+#vs-nav .vs-tab[data-tone] .vs-ic,#vs-nav .vs-tab .vs-ic{color:inherit!important;filter:none!important;width:24px;height:24px}
+#vs-nav .vs-tab[data-tone="home"] .vs-ic{width:24px;height:24px}
+#vs-nav .vs-tab[aria-current="page"],#vs-nav .vs-tab[aria-current="page"][data-tone]{background:var(--rd-tint)!important;color:var(--rd-pri-ink)!important;font-weight:800}
+#vs-nav .vs-tab[aria-current="page"] .vs-ic .fl{fill-opacity:.28}
+
+/* ---------- «Tutto»: riquadri a due colonne ---------- */
+#vs-all .vs-h3{margin:22px 4px 10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--vs-muted);font-weight:800}
+#vs-all .vs-caps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:760px){#vs-all .vs-caps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1100px){#vs-all .vs-caps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#vs-all .vs-cap{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;min-height:112px;padding:14px;border-radius:20px;
+  transition:transform .12s ease,box-shadow .12s ease}
+#vs-all .vs-cap:active{transform:scale(.97)}
+#vs-all .vs-cap .vs-ic{box-sizing:content-box;width:22px;height:22px;padding:9px;border-radius:13px;background:var(--rd-tint);color:var(--rd-pri-ink)}
+#vs-all .vs-cap-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+#vs-all .vs-cap-t b{font-size:14.5px;line-height:1.2}
+#vs-all .vs-cap-t small{font-size:12px;line-height:1.3;font-weight:500;color:var(--vs-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- Bambini: pulsanti grossi e leggibili ---------- */
+.k-btn{border-radius:22px;min-height:60px;font-weight:800;letter-spacing:.005em;box-shadow:0 6px 0 rgba(31,37,68,.16)}
+.k-btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(31,37,68,.16)}
+.k-btn.good{background:linear-gradient(180deg,#14a37a,#0b7f5f);color:#fff!important}
+.k-btn.warm{background:linear-gradient(180deg,#ff9f43,#e8590c);color:#fff!important}
+.k-btn.calm{color:#fff!important}
+.k-btn.ghost{color:var(--k-ink)!important;background:var(--k-card)}
+.k-btn.small{min-height:48px;border-radius:16px}
+.k-speak{min-height:44px;padding:8px 14px;border-radius:999px;font-size:.92em;font-weight:800;box-shadow:0 3px 0 var(--k-line)}
+.k-speak:active{transform:translateY(2px);box-shadow:0 1px 0 var(--k-line)}
+body.kids-on #vs-nav .vs-tab{border-radius:18px}
+
+/* Pulsante del Tutor nella barra: stesso stile del primario */
+.vs-tb-go{background:linear-gradient(135deg,var(--rd-pri),var(--rd-pri-2))!important;color:var(--rd-pri-fg)!important;box-shadow:var(--rd-btn-shadow);font-weight:800}
+#vs-tutorbar{border-top:0;box-shadow:0 -10px 30px -20px rgba(11,16,48,.45)}
+#vs-nav .vs-ic,#vs-nav .vs-tab .vs-ic,#vs-nav .vs-home-btn .vs-ic{width:24px!important;height:24px!important}   /* tutte le icone della barra alte uguali (anche Home) */

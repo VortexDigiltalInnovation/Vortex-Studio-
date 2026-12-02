@@ -156,7 +156,8 @@ const sk=()=>{const f=document.createElement('figure');f.className='am-fig am-sk
 async function place(anchor,mode,queries,cls,after,ctx,note){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
-  const r=await find(queries,0,ctx);if(!s.isConnected)return;
+  // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
+  const r=await Promise.race([find(queries,0,ctx),new Promise(res=>setTimeout(()=>{find.why='la rete è lenta o non risponde';res(null)},14000))]);if(!s.isConnected)return;
   if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after();return}
   if(!note){s.remove();return}
   // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare

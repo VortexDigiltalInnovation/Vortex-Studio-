@@ -495,6 +495,14 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.35 — Voce solo a richiesta, niente blocco dopo la scansione, nuovo design ==
+  - La voce NON parte più da sola: né nel lettore dei Bambini, né nel Tutor. C'è il pulsante «🔊 Leggi» (nel Tutor sostituisce «Voce: sì/no»; nel lettore Bambini il vecchio «Voce» è tolto). «Lettura automatica» resta solo come scelta esplicita nelle impostazioni dei Bambini.
+  - Dopo aver scattato le pagine, la schermata nera della fotocamera («N pagine scattate») si chiude da sola quando parte la lezione: prima restava sopra e si usciva solo col gesto indietro.
+  - Immagini: se la rete è lenta o filtrata, dopo 14 secondi il riquadro dice perché e si può riprovare (prima restava grigio a caricare per minuti).
+  - Il messaggio «Layout Radiale applicato» non compare più a ogni avvio da telefono.
+  - Nuovo design (vs/redesign.css, caricato per ultimo, nessuna funzione tolta): pulsanti in tre stili (primario pieno, secondario con bordo, morbido), un solo colore d'azione, barra in basso calma con voce attiva evidenziata, «Tutto» a riquadri su due colonne, pulsanti Bambini con testo bianco leggibile.
+  - Nuovo test: tests/e2e-lezione-fotocamera.js (nel ciclo e2e); aggiornato tests/e2e-bambini-voce.js.
+
 == 41.34 — Immagini pertinenti (molte di più) ==
   - L'AI sceglie i soggetti da fotografare anche quando usi il Worker / AI libera (prima solo con chiave Gemini propria: col Worker restavano le euristiche sul testo, spesso astratte).
   - Soggetti scelti dall'AI: stessa richiesta riusata da lezione, Tutor e Bambini; se arrivano in ritardo, le immagini della lezione si rifanno con quelli.

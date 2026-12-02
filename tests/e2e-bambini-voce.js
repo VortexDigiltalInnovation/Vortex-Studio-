@@ -23,14 +23,14 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       sections: [{ title: 'Il cuore', content: 'Il cuore è un organo muscolare che pompa il sangue in tutto il corpo.' }], keyTerms: [], quiz: [] }])); });
   await pg.goto(base); await pg.waitForTimeout(1800);
   await pg.evaluate(() => AlgorKids.study('L1')); await pg.waitForTimeout(900);
-  ok('Utente esistente: la lezione legge da sola (una volta) e la Home non viene letta', (await pg.evaluate(() => window.__said.filter(t => /^Il cuore/.test(t)).length)) === 1, await pg.evaluate(() => JSON.stringify(window.__said)));
-  ok('Pulsante «Voce: sì» presente', /Voce: sì/.test(await pg.locator('#kp-voice').innerText()));
-  await pg.click('#kp-voice'); await pg.waitForTimeout(200);
-  const n0 = await pg.evaluate(() => window.__said.length);
+  // 41.35: la voce NON parte più da sola, nemmeno a chi la aveva attiva: si usa il pulsante «Leggi»
+  ok('La lezione non legge da sola', (await pg.evaluate(() => window.__said.length)) === 0, await pg.evaluate(() => JSON.stringify(window.__said)));
+  ok('Non esiste più il pulsante «Voce: sì/no»', (await pg.locator('#kp-voice').count()) === 0);
   await pg.click('#kp-next'); await pg.waitForTimeout(800);
-  ok('Con «Voce: no» non legge più da sola', /Voce: no/.test(await pg.locator('#kp-voice').innerText()) && (await pg.evaluate(() => window.__said.length)) === n0);
+  ok('Passando al pezzetto dopo non legge da sola', (await pg.evaluate(() => window.__said.length)) === 0);
+  ok('Il pulsante si chiama «Leggi»', /Leggi/.test(await pg.locator('#kp-say').innerText()));
   await pg.click('#kp-say'); await pg.waitForTimeout(400);
-  ok('Il pulsante 🔊 legge comunque quando lo tocchi', (await pg.evaluate(() => window.__said.length)) > n0);
+  ok('«Leggi» legge quando lo tocchi', (await pg.evaluate(() => window.__said.length)) >= 1);
   ok('Nessun errore JS', errs.length === 0, errs.join('|'));
   console.log('\n' + res.filter(Boolean).length + ' PASS, ' + res.filter(x => !x).length + ' FAIL');
   await b.close(); srv.close(); process.exit(res.every(Boolean) ? 0 : 1);
