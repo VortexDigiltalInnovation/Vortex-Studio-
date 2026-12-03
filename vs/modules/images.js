@@ -72,7 +72,7 @@ const JUNK=/(^|[^a-z])(logo|icon|icona|stub|signature|firma|cover|copertina|post
 async function commonsSearch(q,lv,ctx,trust){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
-    const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
+    const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
     const r=await fetch(url,{signal:ac.signal});if(!r.ok)return[];
     const pages=((await r.json()).query||{}).pages||[];
     const qt=ctxToks(q).map(stem);if(!qt.length)return[];
@@ -85,11 +85,11 @@ async function commonsSearch(q,lv,ctx,trust){
       if(JUNK.test(base)||JUNK.test(desc.slice(0,80)))return;
       const why=SAFE.check({title:(md.ObjectName||{}).value||base,desc,cats,src:file},lv);cc.set(lv+'|'+file,{ok:!why,why});if(why)return;
       const hay=new Set(ctxToks(base+' '+desc.slice(0,200)+' '+cats.join(' ')).map(stem));
-      const hit=qt.filter(w=>hay.has(w)).length/qt.length;if(hit<(trust?0.5:(qt.length>1?0.6:1)))return;
-      if(!trust&&ctx&&ctx.w&&ctx.w.size){let sc=0;const qk=new Set(qt);ctx.w.forEach((wt,k)=>{if(hay.has(k)&&!qk.has(k))sc+=wt});if(sc<1.5)return}   // senza titolo scelto dall'AI, anche il testo della lezione deve comparire nel file/descrizione/categorie
+      const hit=qt.filter(w=>hay.has(w)).length/qt.length;if(hit<(trust?0.34:(qt.length>1?0.5:1)))return;
+      if(!trust&&ctx&&ctx.w&&ctx.w.size&&!ctx.loose&&qt.length<2){let sc=0;const qk=new Set(qt);ctx.w.forEach((wt,k)=>{if(hay.has(k)&&!qk.has(k))sc+=wt});if(sc<0.5)return}   // senza titolo scelto dall'AI, anche il testo della lezione deve comparire nel file/descrizione/categorie
       out.push({src:ii.thumburl,title:base.slice(0,80),file,desc:desc.slice(0,90),rel:2+hit,commons:true});
     });
-    return out.slice(0,4);
+    return out.slice(0,5);
   }catch{return[]}finally{clearTimeout(to)}}
 const strip=h=>String(h||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ');
 const fkey=f=>String(f||'').replace(/ /g,'_');
@@ -126,19 +126,25 @@ async function wiki(q,ctx){
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
     const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
     const trust=trusted.has(q.toLowerCase());   // 41.34: titolo scelto dall'AI per questo capitolo: basta che la pagina esista e non sia fuori tema (musica, film…)
-    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=(trust?0.5:1.5)).map(x=>mk(x.p,x.rel));
-    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:0.5)&&x.rel>=(ctx&&ctx.loose?0:1.5)).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
+    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=(trust?0:0.5)).map(x=>mk(x.p,x.rel));   // 41.40: «le voglio tutte» — resta fuori solo ciò che è palesemente di un altro argomento (rel -1) e ciò che blocca il filtro di sicurezza
+    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:(trust?0.34:0.5))&&x.rel>=(ctx&&ctx.loose?0:(trust?0:0.5))).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
-    if(cand.filter(x=>fileOk(x.file,lv)).length<2&&lv!=='off'||cand.length<2&&lv==='off'){const cm=await commonsSearch(q,lv,ctx,trust);cm.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)})}
-    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,5);   // 41.19: prima le immagini che non sono mappe
+    if(cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length<3){const cm=await commonsSearch(q,lv,ctx,trust);cm.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)})}
+    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,6);   // 41.19: prima le immagini che non sono mappe
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
     const v={list,i:0};cache[key]=v;saveCache();return v;
   }catch{miss.set(key,Date.now()-570000);whyMap.set(key,'errore di rete');lastWhy='errore di rete';return null}finally{inflight.delete(key)}})();
   inflight.set(key,p);return p;
 }
-async function find(list,from=0,ctx){const rs=[];let fb=null;for(let k=from;k<list.length;k++){const c=clean(list[k]);if(c.length<3)continue;lastWhy='';const r=await wiki(c,ctx);if(r){if(!isMap(r.list[Math.min(r.i,r.list.length-1)]))return{entry:r,qi:k};if(!fb)fb={entry:r,qi:k};if(k-from>=3)break}else if(lastWhy)rs.push(lastWhy)}
+async function find(list,from=0,ctx){
+  /* 41.40: le ricerche partono TRE alla volta (prima una dopo l'altra: con la rete del telefono finiva il tempo prima di trovare una foto). Si sceglie la prima, nell'ordine, che non sia una mappa; la mappa è solo il ripiego. */
+  const rs=[];let fb=null;const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
+  for(let b=0;b<todo.length;b+=3){
+    const out=await Promise.all(todo.slice(b,b+3).map(async([k,c])=>{const r=await wiki(c,ctx);return{k,r,why:r?'':lastWhy}}));
+    for(const o of out){if(o.r){if(!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(!fb)fb={entry:o.r,qi:o.k}}else if(o.why)rs.push(o.why)}
+    if(fb&&b>=3)break}
   if(fb)return fb;   // c'è solo una mappa: meglio quella di niente
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
@@ -157,7 +163,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
-  const r=await Promise.race([find(queries,0,ctx),new Promise(res=>setTimeout(()=>{find.why='la rete è lenta o non risponde';res(null)},14000))]);if(!s.isConnected)return;
+  const r=await Promise.race([find(queries,0,ctx),new Promise(res=>setTimeout(()=>{find.why='la rete è lenta o non risponde';res(null)},22000))]);if(!s.isConnected)return;
   if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after();return}
   if(!note){s.remove();return}
   // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare

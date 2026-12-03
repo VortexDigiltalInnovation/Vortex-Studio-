@@ -495,6 +495,12 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.40 — Blocco dopo «Lezione arricchita», foto per tutti ==
+  - Blocco: 4 secondi dopo la creazione (con una chiave Gemini) partiva un «arricchimento» automatico che aggiungeva aneddoti presi da fuori (non c'entravano con la pagina) e poi RIAPRIVA la lezione mentre la leggevi («✨ Lezione arricchita: +3 capitoli…»): da lì non si andava più avanti. Tolto l'avvio automatico. Il pulsante «Curiosità extra» resta, solo a richiesta.
+  - Foto: restavano solo le mappe perché le foto venivano scartate per una pertinenza troppo severa (la pagina doveva avere parole in comune con la lezione per un punteggio di 1,5). Ora passano tutte le foto di pagine non fuori tema (musica, film…) e che superano il filtro di sicurezza; i soggetti scelti dall'AI passano sempre. Commons si interroga quando le FOTO (mappe escluse) sono meno di 3, con soglie più larghe e 25 risultati. Le ricerche partono tre alla volta e il limite d'attesa sale a 22 s. La mappa resta solo come ripiego, dopo le foto.
+  - Il filtro di sicurezza per minori NON è stato toccato (standard, rigido, Bambini).
+  - Nuovo test tests/e2e-immagini-tutte.js (nel ciclo e2e).
+
 == 41.39 — La lezione nasce dalla fusione di DUE AI; mappa valutata come mappa; «La mia mappa» si apre ==
   - Lezione: due motori (o lo stesso con due «ruoli»: precisione e didattica) scrivono ognuno la propria lezione dallo stesso testo, IN PARALLELO. Poi il codice le fonde: base = la più fedele e completa; dall'altra entrano solo le frasi che portano concetti del libro mancanti, i termini, le domande migliori e i soggetti per le foto. La lezione si mostra SOLO a fusione finita (sul pulsante si legge «… preparano la lezione… / Fondo le due risposte…»). Se una AI non risponde si usa l'altra; se non risponde nessuna, motore locale come prima.
   - Con l'AI gratuita online le due richieste sono messe in coda dal servizio (circa 46 s l'una): la preparazione dura di più, ma è il prezzo della fusione. Con una chiave Gemini o il Worker configurato le due AI sono diverse e partono insieme.

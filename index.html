@@ -2885,7 +2885,7 @@ Restituisci SOLO JSON valido: {"sections":[{"title":"...","content":"paragrafo d
     const have2=new Set((L.keyTerms||[]).map(t=>t.term.toLowerCase()));L.keyTerms=[...(L.keyTerms||[]),...te.filter(t=>!have2.has(t.term.toLowerCase()))];
     try{window.AlgorScanner.dedupeLesson(L)}catch{}
     L.enriched=Date.now();try{window.AlgorScanner.saveLesson(L)}catch{}
-    if(!kidsOn()&&$('modal-lesson').classList.contains('open')&&lastL&&lastL.id===L.id)window.AlgorScanner.openLesson(L);
+    if(manual&&!kidsOn()&&$('modal-lesson').classList.contains('open')&&lastL&&lastL.id===L.id)window.AlgorScanner.openLesson(L);
     toast(`✨ Lezione arricchita: +${sec.length} capitoli, +${an.length+cu.length+fu.length} curiosità`);return true;
   }catch(e){manual&&toast('Non sono riuscito ad arricchire la lezione. Riprova più tardi.');return false}
   finally{pending.delete(L.id)}
@@ -2893,7 +2893,7 @@ Restituisci SOLO JSON valido: {"sections":[{"title":"...","content":"paragrafo d
 let lastL=null,lastAt=0;addEventListener('am:lesson-open',e=>{lastL=e.detail;lastAt=Date.now();
   setTimeout(()=>{const pane=$('pane-lesson');if(!pane)return;const first=[...pane.querySelectorAll('.lesson-section')].find(s=>/🔎/.test((s.querySelector('h3')||{}).textContent||''));
     if(first&&!pane.querySelector('.am-extra-note'))first.insertAdjacentHTML('beforebegin','<div class="am-extra-note">🔎 Da qui in poi: informazioni in più, oltre al tuo libro (generate dall’AI). Se hai un dubbio, chiedi alla maestra.</div>')},60)});
-addEventListener('am:lesson',e=>{const L=e.detail;const k=key();/* in automatico solo con chiave Gemini: l'AI gratuita ha una coda lunga e non va saturata */if(k&&!window.AlgorAI.isFree(k))setTimeout(()=>enrich(L,false),4000)});
+/* 41.40: niente arricchimento AUTOMATICO. Partiva 4 s dopo la creazione, aggiungeva aneddoti presi da fuori (non c'entravano con la pagina) e poi RIAPRIVA la lezione mentre la si stava leggendo: era il blocco dopo «Lezione arricchita». La lezione nasce già completa dalla fusione delle due AI; «Curiosità extra» resta, solo a richiesta. */
 const ft=document.querySelector('.lesson-footer');
 if(ft){const b=document.createElement('button');b.className='btn';b.id='lesson-enrich';b.type='button';b.textContent='Curiosità extra';b.onclick=()=>{const L=lastL;if(L)enrich(L,true)};ft.insertBefore(b,ft.firstChild)}
 /* ---- Passaggio libero tra le due versioni (nessun codice) ---- */
