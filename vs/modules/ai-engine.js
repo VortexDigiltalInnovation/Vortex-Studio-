@@ -37,7 +37,7 @@
         const p = cfg.provider;
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter', 'proxy'].includes(p)) return p;
         if (p !== 'auto') return '';
-        if (cfg.puterOn) return 'puter';
+        if (cfg.puterOn && !puterBad()) return 'puter';
         if (cfg.ollamaOk) return 'ollama';
         if (cfg.cloudOk !== false && navigator.onLine !== false) return 'cloud';
         if (chromeState === 'available') return 'chrome';
@@ -297,21 +297,50 @@
         if (Array.isArray(c)) return c.map(x => x.text || '').join('');
         return r?.text || String(r || '');
       }
+      // 41.43 — Puter «collegato» ma che non risponde mai: Puter NON rifiuta con un Error ma con un oggetto semplice ({success:false, error:{code,message}}),
+      // quindi l'app mostrava «undefined» e non capiva perché; inoltre l'account temporaneo ha crediti gratuiti minimi e, finiti, la chiamata può restare appesa.
+      // Ora: errore tradotto in italiano, tempo massimo, e se Puter non risponde viene SALTATO per qualche minuto (si passa al motore successivo).
+      let puterBadUntil = 0, puterBadMsg = '';
+      const puterBad = () => Date.now() < puterBadUntil;
+      function puterErrMsg(e) {
+        const x = (e && typeof e === 'object' && e.error) ? e.error : e;
+        const code = typeof x === 'string' ? x : String((x && (x.code || x.error_code || x.name)) || '');
+        const msg = typeof x === 'string' ? '' : String((x && (x.message || x.msg)) || (e && e.message) || '');
+        const all = (code + ' ' + msg).toLowerCase();
+        if (/timeout/.test(all)) return { t: 'Puter non ha risposto in tempo', min: 3 };
+        if (/insufficient|usage|limit|quota|credit|fund|payment|too_many|rate|balance/.test(all)) return { t: 'Puter: i crediti gratuiti di questo account sono finiti (quelli temporanei sono pochissimi). Crea un account Puter vero su puter.com e ricollegalo, oppure usa un altro motore', min: 30 };
+        if (/auth|token|sign|login|unauthor|forbidden|permission|401|403/.test(all)) return { t: 'Puter: la sessione non è più valida, scollegalo e ricollegalo', min: 30 };
+        return { t: 'Puter ha dato un errore' + (code || msg ? ': ' + [code, msg].filter(Boolean).join(' — ').slice(0, 160) : ' senza spiegazioni'), min: 5 };
+      }
+      const puterWithTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
       async function runPuter(req) {
-        const P = await loadPuter();
-        if (P.auth && P.auth.isSignedIn && !P.auth.isSignedIn()) throw new Error('Collega Puter dal pannello Motore AI');
-        const sys = 'Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo.' : '');
-        const opts = { temperature: req.temperature ?? 0.4 };
-        if (!req.images.length) return puterText(await P.ai.chat(sys + '\n\n' + req.prompt, false, opts));
-        // Una foto alla volta (più affidabile), poi unisco i testi
-        const parts = [];
-        for (let i = 0; i < req.images.length; i++) {
-          const im = req.images[i];
-          const blob = await b64ToBlob(im.data, im.mime);
-          const file = new File([blob], `pagina-${i + 1}.jpg`, { type: im.mime });
-          parts.push(puterText(await P.ai.chat(sys + '\n\n' + req.prompt, file, false, opts)));
+        try {
+          const P = await puterWithTimeout(loadPuter(), 15000);
+          if (P.auth && P.auth.isSignedIn && !P.auth.isSignedIn()) throw { code: 'auth_required' };
+          const sys = 'Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo.' : '');
+          const opts = { temperature: req.temperature ?? 0.4 };
+          let out;
+          if (!req.images.length) out = puterText(await puterWithTimeout(P.ai.chat(sys + '\n\n' + req.prompt, false, opts), 60000));
+          else {
+            // Una foto alla volta (più affidabile), poi unisco i testi
+            const parts = [];
+            for (let i = 0; i < req.images.length; i++) {
+              const im = req.images[i];
+              const blob = await b64ToBlob(im.data, im.mime);
+              const file = new File([blob], `pagina-${i + 1}.jpg`, { type: im.mime });
+              parts.push(puterText(await puterWithTimeout(P.ai.chat(sys + '\n\n' + req.prompt, file, false, opts), 90000)));
+            }
+            out = parts.join('\n\n');
+          }
+          if (!String(out || '').trim() || /^\[object Object\]$/.test(String(out).trim())) throw { code: 'empty_response', message: 'risposta vuota' };
+          puterBadUntil = 0; puterBadMsg = '';
+          return out;
+        } catch (e) {
+          const m = puterErrMsg(e);
+          puterBadMsg = m.t; puterBadUntil = Date.now() + m.min * 60000;
+          try { console.warn('Puter:', e); } catch { }
+          throw new Error(m.t);
         }
-        return parts.join('\n\n');
       }
       // Il popup di accesso si apre solo se signIn() parte DIRETTAMENTE dal tocco: niente "await" prima.
       function puterSignIn() {
@@ -320,6 +349,12 @@
         const done = () => { cfg.puterOn = true; if (cfg.provider !== 'auto') cfg.provider = 'puter'; save(); };
         try { if (P.auth.isSignedIn && P.auth.isSignedIn()) { done(); return Promise.resolve(); } } catch { }
         return Promise.resolve(P.auth.signIn({ attempt_temp_user_creation: true })).then(done);
+      }
+      // 41.43 — «Collegato» voleva dire solo «l'accesso è andato a buon fine»: ora si prova una domanda vera e si dice com'è andata
+      async function puterProbe() {
+        puterBadUntil = 0;
+        try { const t = await runPuter({ prompt: 'Rispondi solo con la parola: ok', temperature: 0, images: [] }); return { ok: true, text: String(t).trim().slice(0, 40) }; }
+        catch (e) { return { ok: false, msg: e.message }; }
       }
       function puterErrorText(e) {
         const c = e && (e.error || e.code);
@@ -421,7 +456,7 @@
         if (k === 'gemini') return realKey() ? ['ok', 'Chiave salvata'] : ['off', 'Nessuna chiave'];
         if (k === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? ['ok', 'Backend configurato'] : ['warn', 'Richiede configurazione server'];
         if (k === 'cloud') return navigator.onLine === false ? ['off', 'Serve internet'] : cfg.cloudOk === false ? ['off', 'Disattivata in automatico'] : ['ok', 'Pronta, senza configurazione'];
-        if (k === 'puter') return cfg.puterOn ? ['ok', 'Account collegato'] : ['warn', 'Da collegare (un clic)'];
+        if (k === 'puter') return cfg.puterOn ? (puterBad() ? ['warn', 'Collegato ma NON risponde'] : ['ok', 'Account collegato']) : ['warn', 'Da collegare (un clic)'];
         return ['ok', 'Sempre disponibile'];
       }
       function render() {
@@ -451,8 +486,8 @@
             <p class="hint-text">Installa Ollama, scarica un modello (es. <code>ollama pull llama3.2</code>, o <code>gemma3</code> per leggere anche le foto) e avvialo permettendo l'accesso dal browser: <code>OLLAMA_ORIGINS=* ollama serve</code>.</p></div>`;
         }
         if (p === 'puter' || p === 'auto') {
-          h += `<div class="aieng-box"><b>Puter AI ${cfg.puterOn ? '· collegato' : ''}</b>
-            <p class="hint-text">${cfg.puterOn ? 'Le foto vengono lette da un grande modello AI e le lezioni sono scritte da lui. Puoi scollegarlo quando vuoi.' : 'Per la lettura migliore delle foto: si apre una finestra Puter, scegli "continua" e viene creato un account gratuito temporaneo. Nessuna chiave da copiare.'}</p>
+          h += `<div class="aieng-box"><b>Puter AI ${cfg.puterOn ? (puterBad() ? '· collegato, ma non risponde' : '· collegato') : ''}</b>
+            <p class="hint-text">${cfg.puterOn && puterBad() ? '<b style="color:var(--vs-danger,#c0392b)">' + esc(puterBadMsg) + '.</b> Intanto l’app usa il motore successivo. ' : ''}${cfg.puterOn ? 'Le foto vengono lette da un grande modello AI e le lezioni sono scritte da lui. Puoi scollegarlo quando vuoi.' : 'Per la lettura migliore delle foto: si apre una finestra Puter, scegli "continua" e viene creato un account gratuito temporaneo. Nessuna chiave da copiare.'}</p>
             ${cfg.puterOn ? `<button class="btn" id="aieng-puter-off">Scollega Puter</button>` : `<button class="btn btn-primary" id="aieng-puter-on">Collega Puter (gratis)</button>`}</div>`;
         }
         if (p === 'cloud' || p === 'auto') {
@@ -506,7 +541,7 @@
               return;
             }
             showProg(0.3, 'Apro Puter…');
-            puterSignIn().then(() => { showProg(1, 'Puter collegato'); render(); })
+            puterSignIn().then(async () => { showProg(0.6, 'Controllo che Puter risponda davvero…'); const r = await puterProbe(); showProg(r.ok ? 1 : 0, r.ok ? 'Puter collegato e funzionante' : 'Collegato, ma NON risponde: ' + r.msg); if (!r.ok) { try { VSApp.toast(r.msg); } catch { } } render(); })
               .catch(e => { const m = puterErrorText(e); showProg(0, m); try { VSApp.toast(m); } catch { } });
           };
         }
@@ -596,6 +631,7 @@
         if (realKey()) add('warn', 'Chiave Gemini nel browser', cfg.provider === 'proxy' ? 'Salvata ma non usata in modalità server protetto. Resta leggibile da chi usa questo dispositivo: cancellala.' : 'È salvata in questo browser: chi usa il dispositivo può leggerla. Per un uso condiviso scegli il server protetto.');
         if (blockedDirect) add('warn', 'Chiamate dirette bloccate', `${blockedDirect} chiamata/e a Gemini con chiave del browser bloccate in modalità protetta (per esempio la voce Gemini): l’app ha usato l’alternativa locale.`);
         if (lastProxy) add(lastProxy.ok ? 'ok' : 'warn', 'Ultima richiesta al server', lastProxy.ok ? `Risposta da ${lastProxy.provider}${lastProxy.fallback ? ` dopo ${lastProxy.fallback} tentativo/i falliti` : ''}.` : `Fallita (${lastProxy.status}).`);
+        if (cfg.puterOn) { const r = await puterProbe(); add(r.ok ? 'ok' : 'fail', 'Puter · risposta reale', r.ok ? 'Risponde (' + r.text + ').' : r.msg); }
         add(chromeState === 'available' ? 'ok' : 'off', 'AI di Chrome (sul dispositivo)', chromeState === 'available' ? 'Pronta.' : 'Non disponibile o da scaricare.');
         add(cfg.webllmReady ? 'ok' : 'off', 'WebLLM (sul dispositivo)', cfg.webllmReady ? 'Modello scaricato.' : 'Non scaricato.');
         add(cfg.ollamaOk ? 'ok' : 'off', 'Ollama (sul computer)', cfg.ollamaOk ? 'Collegato.' : 'Non collegato.');
@@ -649,7 +685,7 @@
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter'].includes(p)) return [p];
         if (realKey()) out.push('gemini');
         if (cfg.proxyUrl && cfg.proxyToken) out.push('proxy');
-        if (cfg.puterOn) out.push('puter');
+        if (cfg.puterOn && !puterBad()) out.push('puter');
         if (cfg.ollamaOk) out.push('ollama');
         if (cfg.cloudOk !== false && navigator.onLine !== false) out.push('cloud');
         if (chromeState === 'available') out.push('chrome');

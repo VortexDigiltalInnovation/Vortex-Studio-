@@ -1,7 +1,7 @@
 /* Vortex Study v25 — modulo: Immagini nelle lezioni con filtro per minori */
 /* Immagini nelle lezioni (v2): Wikipedia it, cache, "cambia immagine", zoom, flashcard, stampa. */
 (()=>{
-const KEY='am_img_v7',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
+const KEY='am_img_v8',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
@@ -100,6 +100,69 @@ async function commonsSearch(q,lv,ctx,trust){
     });
     return out.slice(0,5);
   }catch{return[]}finally{clearTimeout(to)}}
+
+/* 41.43 — PIÙ FONTI. Prima: solo la foto di testa della pagina di Wikipedia + una ricerca su Commons per nome di file. Una pagina come «Porto di Genova» ha decine di foto nell'articolo,
+   ma ne veniva guardata una sola (spesso una mappa o niente). Ora, quando le foto buone sono meno di 3:
+     1) TUTTE le immagini dell'articolo su Wikipedia italiana e, tramite il collegamento alle lingue, su quella inglese (di solito molto più ricca);
+     2) la ricerca su Wikimedia Commons (già c'era);
+     3) se ne servono ancora: Openverse (foto e opere d'arte con licenza libera da Flickr, musei, ecc.), che si può spegnere nelle Impostazioni.
+   Tutto passa dal filtro di sicurezza. Wikipedia e Commons sono curati; Openverse no (vedi sotto): in Modalità Bambini resta spento finché non lo si accende. */
+const OKSRC=/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//;
+const srcLabel=v=>v&&v.label?v.label:(v&&v.commons?'Wikimedia Commons':'Wikipedia');
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch{return d}};
+const ovOn=()=>document.body.classList.contains('kids-on')?lsGet('am_img_extra_kids','0')==='1':lsGet('am_img_extra','1')!=='0';
+const UIJUNK=/(^|[^a-z])(commons-logo|wikisource|wikiquote|wikipedia-logo|wikimedia-logo|question[_ ]book|ambox|padlock|increase|decrease|symbol|disambig|nuvola|crystal|folder|cscr|ooui|portal|searchtool|loupe|rating|speaker|sound|commons-emblem|sister|gonfalone|blank|placeholder|no[_ ]image|image[_ ]needed|replace[_ ]this)([^a-z]|$)/i;
+async function wmApi(host,qs,ms){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||8000);try{const r=await fetch('https://'+host+'/w/api.php?action=query&format=json&formatversion=2&origin=*&'+qs,{signal:ac.signal});if(!r.ok)return[];return((await r.json()).query||{}).pages||[]}catch{return[]}finally{clearTimeout(to)}}
+const pgMemo=new Map(),ovMemo=new Map();
+/* 1) Le immagini dell'articolo (it + en) -> informazioni su Commons -> filtro di sicurezza */
+function pageGallery(q,lv,trust){const k=lv+'|'+q.toLowerCase()+'|'+(trust?1:0);if(!pgMemo.has(k))pgMemo.set(k,pageGallery_(q,lv,trust).catch(()=>[]));return pgMemo.get(k)}
+async function pageGallery_(q,lv,trust){
+  const qe=encodeURIComponent(q),props='&prop=images|langlinks|description&imlimit=max&lllang=en&lllimit=max';
+  const [ex,se]=await Promise.all([wmApi('it.wikipedia.org','redirects=1&titles='+qe+props),wmApi('it.wikipedia.org','generator=search&gsrnamespace=0&gsrlimit=3&gsrsearch='+qe+props)]);
+  const pages=[...ex.filter(p=>p&&!p.missing),...se.filter(p=>p&&rank(q,p)>=(trust?0.2:0.34)).sort((a,b)=>(a.index||0)-(b.index||0))]
+    .filter(p=>!BADDESC.test(p.description||'')&&!BADTITLE.test(p.title||'')&&(trust||!OFF_HARD.test(p.description||'')))
+    .filter((p,i,a)=>a.findIndex(x=>x.title===p.title)===i).slice(0,3);
+  if(!pages.length)return[];
+  const en=[...new Set(pages.map(p=>((p.langlinks||[]).find(l=>l.lang==='en')||{}).title).filter(Boolean))].slice(0,2);
+  const enPages=en.length?await wmApi('en.wikipedia.org','redirects=1&titles='+en.map(encodeURIComponent).join('%7C')+'&prop=images&imlimit=max'):[];
+  const names=[];const seen=new Set();
+  const take=(list)=>(list||[]).forEach(im=>{const t=String(im.title||'').replace(/^[^:]+:/,'');if(!/\.(jpe?g|png|webp)$/i.test(t))return;const base=t.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
+    if(JUNK.test(base)||UIJUNK.test(base)||seen.has(fkey(t)))return;seen.add(fkey(t));names.push(t)});
+  pages.forEach(p=>take((p.images||[]).slice(0,14)));enPages.forEach(p=>take((p.images||[]).slice(0,14)));
+  if(!names.length)return[];
+  const info=await wmApi('commons.wikimedia.org','prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden&titles='+names.slice(0,40).map(n=>encodeURIComponent('File:'+n)).join('%7C'),10000);
+  const order=new Map(names.map((n,i)=>[fkey(n),i])),out=[];
+  info.forEach(p=>{const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!ii.thumburl||!/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl))return;
+    const w=ii.width||0,h=ii.height||0;if(w<400||h<250||w/h>3||h/w>2.2)return;
+    const md=ii.extmetadata||{},file=fkey(String(p.title||'').replace(/^[^:]+:/,'')),base=file.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
+    const desc=strip((md.ImageDescription||{}).value).replace(/\s+/g,' ').trim(),cats=(p.categories||[]).map(c=>String(c.title).replace(/^[^:]+:/,'')).concat(String((md.Categories||{}).value||'').split('|'));
+    if(JUNK.test(desc.slice(0,80)))return;
+    const why=SAFE.check({title:(md.ObjectName||{}).value||base,desc,cats,src:file},lv);cc.set(lv+'|'+file,{ok:!why,why});if(why)return;
+    out.push({src:ii.thumburl,title:base.slice(0,80),file,desc:desc.slice(0,90),rel:2,commons:true,o:order.has(file)?order.get(file):99})});
+  return out.sort((a,b)=>a.o-b.o).slice(0,8)}
+/* 3) Openverse. Limiti da conoscere: senza chiave le richieste sono poche (alcune decine al giorno) e a ogni 429 si smette per un'ora; i file arrivano da Flickr e musei,
+   dove nessuno controlla le categorie come su Wikipedia: restano il titolo, le etichette e il segnale «mature» di Openverse, che NON guarda l'immagine. */
+function openverse(q,lv,trust){const k=lv+'|'+q.toLowerCase();if(!ovMemo.has(k))ovMemo.set(k,openverse_(q,lv,trust).catch(()=>[]));return ovMemo.get(k)}
+async function openverse_(q,lv,trust){
+  if(!ovOn())return[];
+  if(Date.now()<+lsGet('am_ov_cool','0'))return[];
+  const qt=ctxToks(q).map(stem);if(!qt.length)return[];
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
+  try{
+    const r=await fetch('https://api.openverse.org/v1/images/?q='+encodeURIComponent(q)+'&page_size=20&mature=false&category=photograph,digitized_artwork',{signal:ac.signal});
+    if(r.status===429||r.status===401||r.status===403){try{localStorage.setItem('am_ov_cool',String(Date.now()+3600000))}catch{}return[]}
+    if(!r.ok)return[];
+    const res=(await r.json()).results||[],out=[];
+    res.forEach(x=>{if(!x||x.mature||!x.thumbnail||!OKSRC.test(x.thumbnail)||(x.width||999)<400||(x.height||999)<250)return;
+      const tags=(x.tags||[]).map(t=>t&&t.name).filter(Boolean),title=String(x.title||'').trim();
+      if(JUNK.test(title)||UIJUNK.test(title))return;
+      const why=SAFE.check({title,desc:tags.join(' '),cats:[],src:x.url||''},lv);if(why)return;
+      const hay=new Set(ctxToks(title+' '+tags.join(' ')).map(stem));
+      const hit=qt.filter(w=>hay.has(w)).length/qt.length;if(hit<(qt.length>1?0.67:0.5))return;
+      const file='ov_'+String(x.id||title).replace(/[^a-z0-9]/gi,'').slice(0,40);cc.set(lv+'|'+file,{ok:true});
+      out.push({src:x.thumbnail,title:(title||q).slice(0,80),file,desc:'',rel:1.5+hit,label:'Openverse'+(x.source?' · '+x.source:'')+(x.license?' · CC '+String(x.license).toUpperCase():''),commons:false,ov:true,h:hit})});
+    return out.sort((a,b)=>b.h-a.h).slice(0,5);
+  }catch{return[]}finally{clearTimeout(to)}}
 const strip=h=>String(h||'').replace(/<[^>]*>/g,' ').replace(/&[a-z#0-9]+;/gi,' ');
 const fkey=f=>String(f||'').replace(/ /g,'_');
 async function commonsVerdicts(files,lv){
@@ -139,7 +202,9 @@ async function wiki(q,ctx){
     const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:(trust?0.2:0.34))&&x.rel>=0).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
-    if(cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length<3){const cm=await commonsSearch(q,lv,ctx,trust);cm.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)})}
+    const good=()=>cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length,add=a=>a.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)});
+    if(good()<3){const [pg,cm]=await Promise.all([pageGallery(q,lv,trust),commonsSearch(q,lv,ctx,trust)]);add(pg);add(cm)}   // 41.43: prima le foto dell'articolo, poi la ricerca su Commons
+    if(good()<2){add(await openverse(q,lv,trust))}
     const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,6);   // 41.19: prima le immagini che non sono mappe
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
@@ -165,7 +230,7 @@ async function find(list,from=0,ctx){
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
 function fig(res,queries,cls='',ctx){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
-  const draw=()=>{const v=cur(entry);if(!/^https:\/\/upload\.wikimedia\.org\//.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');f.innerHTML=`<img loading="lazy" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · Wikipedia</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
+  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');f.innerHTML=`<img loading="lazy" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
   let busy=false;
   async function swap(auto){if(busy)return;busy=true;
     if(entry.list.length>1){entry.i=(entry.i+1)%entry.list.length;saveCache();draw()}
@@ -288,7 +353,7 @@ async function forPrint(L){
   if(!on())return null;const out={topic:null,sec:[]};const get=async(qq,cx)=>{const r=await find(qq,0,cx);return r?cur(r.entry):null};
   const jobs=[get([L.topic],lctx(L,'',L.intro)).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>get(qs(s.title,L,s.content,i),lctx(L,s.title,s.content)).then(v=>{out.sec[i]=v}))];
   await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,6500))]);return out}
-const pfig=v=>v&&/^https:\/\/upload\.wikimedia\.org\//.test(v.src)?`<figure><img src="${esc(v.src)}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · Wikipedia</figcaption></figure>`:'';
+const pfig=v=>v&&OKSRC.test(v.src)?`<figure><img src="${esc(v.src)}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · ${esc(srcLabel(v))}</figcaption></figure>`:'';
 async function waitImgs(root){const im=[...root.querySelectorAll('img')];await Promise.race([Promise.all(im.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))])}
 // Zoom
 const lb=document.createElement('div');lb.id='am-lightbox';lb.innerHTML='<img alt="">';document.body.appendChild(lb);
@@ -302,9 +367,12 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   cl.before(b)}
 (function(){const exb=document.querySelector('#modal-export .modal-body');if(!exb)return;
   const box=document.createElement('div');box.className='form-group';box.style.cssText='background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
-  box.innerHTML='<label style="color:#065f46;" for="am-img-safe">Filtro immagini per minori</label><select id="am-img-safe" class="form-control"><option value="std">Standard: niente nudità, violenza esplicita, droghe (consigliato)</option><option value="strict">Rigido: toglie anche guerre, stragi, armi, incidenti</option><option value="off">Disattivato (solo per adulti)</option></select><p class="hint-text" style="margin:8px 0 0">Ogni immagine viene controllata prima di mostrarla: titolo, descrizione e categorie su Wikipedia e su Wikimedia Commons. In Modalità Bambini il filtro è sempre rigido.</p>';
+  box.innerHTML='<label style="color:#065f46;" for="am-img-safe">Filtro immagini per minori</label><select id="am-img-safe" class="form-control"><option value="std">Standard: niente nudità, violenza esplicita, droghe (consigliato)</option><option value="strict">Rigido: toglie anche guerre, stragi, armi, incidenti</option><option value="off">Disattivato (solo per adulti)</option></select><p class="hint-text" style="margin:8px 0 0">Ogni immagine viene controllata prima di mostrarla: titolo, descrizione e categorie su Wikipedia e su Wikimedia Commons. In Modalità Bambini il filtro è sempre rigido.</p><label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Attenzione: su Openverse nessuno controlla le categorie come su Wikipedia, il filtro legge solo titolo ed etichette. Spenta di default.</span></label>';
   exb.insertBefore(box,exb.children[3]||null);
   const sel=box.querySelector('select');try{sel.value=localStorage.getItem('am_img_safe')||'std'}catch{}
+  const ex1=box.querySelector('#am-img-extra'),ex2=box.querySelector('#am-img-extra-kids');ex1.checked=lsGet('am_img_extra','1')!=='0';ex2.checked=lsGet('am_img_extra_kids','0')==='1';
+  const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch{}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
+  ex1.addEventListener('change',exChange);ex2.addEventListener('change',exChange);
   sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i,true),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)

@@ -596,3 +596,14 @@ Decisione: l'accesso obbligatorio all'avvio NON c'è (offline, Bambini e chi non
 - IMPORTANTE: cambiare o eliminare un profilo NON aggiorna gli altri dispositivi: finché non fai «Scollega» e «Accedi» con le nuove credenziali, continuano a sincronizzare col vecchio profilo e lo ricreano sul server.
 - ALLINEA IL WORKER: «Cambia nome/password» funziona anche col Worker vecchio, ma il vecchio profilo non verrebbe eliminato; «Elimina» richiede il nuovo worker.js (18.10, comando DELETE). Incolla il nuovo worker.js in Cloudflare (Edit code) e premi Deploy.
 - Provato con un server simulato, NON con il tuo Worker reale.
+
+
+AGGIORNAMENTO VORTEX STUDY 41.43 — PIÙ FONTI PER LE IMMAGINI, PUTER ONESTO, QUIZ
+  - Immagini: oltre alla foto di testa di Wikipedia e alla ricerca su Commons, ora si guardano TUTTE le immagini dell'articolo (italiano e, tramite il
+    collegamento alle lingue, inglese) e, se servono ancora, Openverse. Tutto passa dal filtro di sicurezza. Didascalia con la fonte vera.
+  - Openverse: acceso di default, spento in Modalità Bambini (Impostazioni > filtro immagini). Senza chiave ha pochi accessi al giorno: se risponde 429 si ferma un'ora.
+  - La cache delle immagini è stata azzerata (am_img_v8): le lezioni già viste vengono cercate di nuovo con le nuove fonti.
+  - Puter: gli errori arrivano come oggetti semplici e prima si leggeva «undefined». Ora sono tradotti, c'è un tempo massimo, dopo l'errore Puter viene saltato per
+    qualche minuto e il pannello dice «collegato ma NON risponde». «Collega Puter» e «Diagnostica» fanno una domanda vera di prova.
+  - Quiz a completamento: i distrattori di un nome proprio sono solo altri nomi propri veri (maiuscoli anche a metà frase), non più titoli di capitolo come «Popolazione».
+  - Non fatto: ritaglio automatico di foto e grafici dal libro (esiste solo il ritaglio a mano «✂️ Figure dalla pagina»).

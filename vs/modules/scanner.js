@@ -912,6 +912,14 @@
         const quiz = [];
         const kwWords = keywords.map(k => k.word).filter(w => w.length >= 4);
         const used = new Set();
+        // 41.43 — «Popolazione, Genova, Riviera, Nazionale»: le parole con la maiuscola erano considerate tutte nomi propri, anche quelle maiuscole solo perché iniziano una frase o un titolo.
+        // Un nome proprio vero è maiuscolo anche IN MEZZO alla frase; i distrattori di un nome proprio sono solo altri nomi propri veri, e mai la parte di un nome composto («Parco Nazionale»).
+        const midCaps = new Set(), partOfName = new Set();
+        String(text || sentences.join(' ')).split(/(?<=[.!?:])\s+|\n+/).forEach(sn => {
+          const ws = sn.split(/\s+/).map(w => w.replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, ''));
+          ws.forEach((w, i) => { if (i > 0 && /^[A-ZÀ-Ú][a-zà-ÿ]{3,}$/.test(w)) { midCaps.add(w); if (/^[A-ZÀ-Ú]/.test(ws[i - 1] || '') && i > 1) partOfName.add(w); if (/^[A-ZÀ-Ú]/.test(ws[i + 1] || '')) partOfName.add(w); } });
+        });
+        const properOk = w => midCaps.has(w) && !partOfName.has(w);
 
         // 1) Domande su date/anni
         sentences.forEach(s => {
@@ -932,9 +940,10 @@
           if (used.has(s)) return;
           const present = kwWords.filter(w => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s));
           if (!present.length) return;
-          const target = present[0];
+          const target = present.find(w => isProper(w) ? properOk(w) : true);
+          if (!target) return;
           const stem = target.toLowerCase().slice(0, 4);
-          const distract = shuffle(kwWords.filter(w => compatible(target, w) && w.toLowerCase().slice(0, 4) !== stem && !new RegExp('\\b' + w + '\\b', 'i').test(s)))
+          const distract = shuffle(kwWords.filter(w => compatible(target, w) && (!isProper(w) || properOk(w)) && w.toLowerCase().slice(0, 4) !== stem && !new RegExp('\\b' + w + '\\b', 'i').test(s)))
             .filter((w, i, arr) => arr.findIndex(z => z.toLowerCase().slice(0, 4) === w.toLowerCase().slice(0, 4)) === i).slice(0, 3);
           if (distract.length < 3) return;
           const q = s.replace(new RegExp('\\b' + target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), '_____');
