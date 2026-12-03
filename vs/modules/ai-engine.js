@@ -313,6 +313,24 @@
         return { t: 'Puter ha dato un errore' + (code || msg ? ': ' + [code, msg].filter(Boolean).join(' — ').slice(0, 160) : ' senza spiegazioni'), min: 5 };
       }
       const puterWithTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
+      // 41.47 — «Model not found: undefined»: chiamando chat() con solo {temperature}, Puter non applica più il modello predefinito e cerca un modello «undefined».
+      // Ora il modello è SEMPRE esplicito; se uno non esiste si passa al successivo e si ricorda quello che ha funzionato.
+      const PUTER_MODELS = ['gpt-5.4-nano', 'gemini-3.5-flash-lite', 'gpt-6-luna'];
+      const puterModelErr = e => { const x = (e && typeof e === 'object' && e.error) ? e.error : e; const t = (typeof x === 'string' ? x : String((x && (x.code || '') + ' ' + (x && (x.message || x.msg) || '')) || '')).toLowerCase(); return /model/.test(t) && /not.?found|unknown|invalid|unavailable|unsupported|no longer/.test(t); };
+      async function puterChat(P, prompt, file, baseOpts, ms) {
+        let saved = ''; try { saved = localStorage.getItem('am_puter_model') || ''; } catch { }
+        const chain = PUTER_MODELS.includes(saved) ? [saved, ...PUTER_MODELS.filter(m => m !== saved)] : PUTER_MODELS;
+        let lastErr;
+        for (const model of chain) {
+          const opts = Object.assign({}, baseOpts, { model });
+          try {
+            const r = file ? await puterWithTimeout(P.ai.chat(prompt, file, false, opts), ms) : await puterWithTimeout(P.ai.chat(prompt, false, opts), ms);
+            try { localStorage.setItem('am_puter_model', model); } catch { }
+            return r;
+          } catch (e) { if (puterModelErr(e)) { lastErr = e; continue; } throw e; }
+        }
+        throw lastErr;
+      }
       async function runPuter(req) {
         try {
           const P = await puterWithTimeout(loadPuter(), 15000);
@@ -320,7 +338,7 @@
           const sys = 'Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido, senza testo prima o dopo.' : '');
           const opts = { temperature: req.temperature ?? 0.4 };
           let out;
-          if (!req.images.length) out = puterText(await puterWithTimeout(P.ai.chat(sys + '\n\n' + req.prompt, false, opts), 60000));
+          if (!req.images.length) out = puterText(await puterChat(P, sys + '\n\n' + req.prompt, null, opts, 60000));
           else {
             // Una foto alla volta (più affidabile), poi unisco i testi
             const parts = [];
@@ -328,7 +346,7 @@
               const im = req.images[i];
               const blob = await b64ToBlob(im.data, im.mime);
               const file = new File([blob], `pagina-${i + 1}.jpg`, { type: im.mime });
-              parts.push(puterText(await puterWithTimeout(P.ai.chat(sys + '\n\n' + req.prompt, file, false, opts), 90000)));
+              parts.push(puterText(await puterChat(P, sys + '\n\n' + req.prompt, file, opts, 90000)));
             }
             out = parts.join('\n\n');
           }
@@ -698,7 +716,7 @@
         if (prov === 'gemini') {
           const key = realKey();
           if (!key) throw new Error('Manca la chiave Gemini');
-          const res = await nativeFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          const res = await window.fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: o.temperature ?? 0.2 }, o.json ? { responseMimeType: 'application/json' } : {}) })
           });

@@ -94,7 +94,7 @@ const partsOf = c => Array.isArray(c) ? c : [{ type: "text", text: String(c ?? "
 const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
 
 async function callGemini(req, env) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = env.GEMINI_MODEL || "gemini-3.8-flash";
   const sys = req.messages.filter(m => m.role === "system").map(m => textOf(m.content)).join("\n\n");
   const contents = req.messages.filter(m => m.role !== "system").map(m => ({
     role: m.role === "assistant" ? "model" : "user",

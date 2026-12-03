@@ -626,3 +626,8 @@ AGGIORNAMENTO 41.46 — FOTO
   - Se non trova nulla compare sempre «Riprova» e «🔎 Cerca io» (scrivi tu che cosa vuoi vedere).
   - «Prova le fonti di foto» dice per ogni fonte se risponde dal tuo telefono (✅/❌ e perché).
   - L'avviso «AI non disponibile» ora riporta il motivo vero.
+
+AGGIORNAMENTO 41.47 — ERRORI AI (Gemini e Puter)
+- Gemini: i modelli 2.5 non sono più disponibili ai nuovi utenti (errore «no longer available to new users»). La catena di modelli ora parte da gemini-3.8-flash e ripiega su 3.6-flash, 3.5-flash-lite, 3.1-flash-lite, poi i 2.5. Una chiamata (AlgorAI.ask) la aggirava: corretto.
+- Puter: «Model not found: undefined» → il modello ora è sempre esplicito (gpt-5.4-nano, poi gemini-3.5-flash-lite, poi gpt-6-luna) e si ricorda quello che funziona.
+- Nuovo test: tests/e2e-ai-modelli.js (rete simulata).

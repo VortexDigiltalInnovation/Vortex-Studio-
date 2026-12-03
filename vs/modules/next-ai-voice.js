@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return l
 const kidsOn=()=>document.body.classList.contains('kids-on');
 const realKey=()=>{try{const k=window.AlgorAI.effectiveKey();return k&&!window.AlgorAI.isFree(k)?k:null}catch{return null}};
 /* ---------- 1. AI: modelli aggiornati, ripetizioni, ripiego, regole di qualità ---------- */
-const MODELS=['gemini-2.5-flash','gemini-3.5-flash-lite','gemini-3.8-flash','gemini-2.5-flash-lite'],TTS=['gemini-3.1-flash-tts-preview'];   // v40.1: ID riportato nella documentazione Google (ai.google.dev, «speech generation», interactions); 'gemini-3.8-flash-tts' non risulta documentato. Se Google cambia nome, la voce ripiega sul telefono.
+const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'],TTS=['gemini-3.1-flash-tts-preview'];   // v40.1: ID riportato nella documentazione Google (ai.google.dev, «speech generation», interactions); 'gemini-3.8-flash-tts' non risulta documentato. Se Google cambia nome, la voce ripiega sul telefono.
 const BASE='[Regole di qualità] Scrivi in italiano corretto e naturale. Sii accurato: non inventare date, nomi o fatti; se non sei certo di un dato, resta generico. Rispetta esattamente il formato di output richiesto.';
 const KIDS='[Stile] Chi studia è un bambino di 8-11 anni, anche con difficoltà di attenzione: frasi brevi, parole semplici, un solo concetto alla volta, esempi concreti della vita di ogni giorno, tono caldo e incoraggiante, mai colpevolizzante.';
 function augment(j){
