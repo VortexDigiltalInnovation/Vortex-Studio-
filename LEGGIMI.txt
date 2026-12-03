@@ -495,6 +495,13 @@ NUOVO FILE: vs/studio.js  (sostituisci TUTTI i file)
 - worker.js 18.9: ALLOWED_ORIGIN ora tollera la barra finale, il percorso e le maiuscole («https://x.github.io/» prima faceva fallire tutto con «Failed to fetch»). Resta il controllo dell'origine: un sito diverso viene rifiutato.
 - ATTENZIONE: il Worker su Cloudflare NON si aggiorna da solo. Se vuoi la tolleranza, incolla il nuovo worker.js nell'editor del Worker (Edit code) e premi Deploy. Altrimenti basta togliere la «/» finale da ALLOWED_ORIGIN.
 
+== 41.42 — Filtri sulle foto allargati ==
+- Su richiesta: la pertinenza non scarta più le pagine (resta escluso solo l'intrattenimento: album, gruppi, film...).
+- Soglie di ricerca abbassate (Wikipedia e Commons), più risultati per ricerca.
+- Nelle pagine di Bambini/Tutor la ricerca parte dal testo della pagina stessa (es. «Macchia mediterranea»).
+- I filtri di sicurezza (std/strict/kid) NON sono stati toccati.
+- Non provato su telefono reale: in test le immagini sono simulate.
+
 == 41.41 — Foto nelle lezioni di geografia e storia (causa vera) ==
   - Causa: il filtro «fuori tema» scartava ogni pagina il cui riassunto dice «comune italiano», «frazione», «politico», «personaggio»… cioè Genova, Portofino, Sanremo, Garibaldi: in una lezione sulla Liguria restavano solo regione e mappa, e spesso niente. Ora per le pagine scelte dall'AI e per le lezioni di geografia, storia, arte, italiano, cittadinanza e religione il filtro scarta solo spettacolo e musica (film, album, cantanti, videogiochi, serie…).
   - Ultimo tentativo: se la ricerca «con pertinenza» non trova nessuna foto, si rifà la ricerca (prima i soggetti dell'AI) senza confronto col testo della lezione; resta il filtro di sicurezza. La mappa compare solo se non c'è nessuna foto.

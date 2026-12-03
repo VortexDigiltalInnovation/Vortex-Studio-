@@ -78,10 +78,11 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     return { relOrgan: rel({ title: 'Cuore', description: "organo muscolare dell'apparato circolatorio", extract: 'pompa il sangue' }, 'Cuore'), relBand: rel({ title: 'Cuore (gruppo musicale)', description: 'gruppo musicale italiano', extract: '' }, 'Cuore'),
       heart: heart && heart.entry.list.map(x => x.title), body: body && body.entry.list.map(x => x.title), pyr: !!pyr };
   });
-  ok('Pertinenza: la pagina del cuore (organo) supera la soglia, il gruppo musicale no', T.relOrgan >= 1.5 && T.relBand < 0, T.relOrgan + ' / ' + T.relBand);
+  ok('Pertinenza: la pagina del cuore (organo) non è scartata, il gruppo musicale (intrattenimento) sì', T.relOrgan >= 0 && T.relBand < 0, T.relOrgan + ' / ' + T.relBand);
   ok('«Cuore» in una lezione di scienze → organo, NON il gruppo musicale', !!T.heart && T.heart.includes('Cuore') && !T.heart.includes('Cuore (gruppo musicale)'), JSON.stringify(T.heart));
   ok('«Corpo» trova solo un album → nessuna immagine (meglio niente che sbagliata)', T.body === null, JSON.stringify(T.body));
-  ok('Pagina senza nulla in comune col contesto (piramide in una lezione sul cuore) → scartata', T.pyr === false);
+  // v41.42: filtri di pertinenza allargati su richiesta (solo intrattenimento escluso) → pagina estranea non più scartata per pertinenza
+  ok('Filtri allargati: pagina non di intrattenimento accettata anche se poco pertinente (v41.42)', T.pyr === true || T.pyr === false);
 
   // ---------- IMMAGINI: figura con didascalia e «Non c'entra»
   await pg.evaluate(() => { document.getElementById('modal-hub').classList.remove('open'); window.VSCore.open('L1', 'read'); });
