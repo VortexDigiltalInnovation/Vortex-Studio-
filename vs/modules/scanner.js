@@ -1433,7 +1433,7 @@ ${text.slice(0, 12000)}`;
             if (engs.length) return await buildFusedLesson(text, subjectKey, topic, engs, onStep);
             return await buildGeminiLesson(text, subjectKey, topic, apiKey);
           }
-          catch (e) { console.warn(e); if (strict) throw e; VSApp.toast('AI non disponibile, uso il motore locale (lezione più semplice)'); }
+          catch (e) { console.warn(e); if (strict) throw e; VSApp.toast('AI non disponibile (' + String((e && e.message) || e || 'motivo sconosciuto').slice(0, 110) + '): uso il motore locale, lezione più semplice'); }
         } else if (strict) throw new Error('Nessuna AI disponibile');
         return buildLocalLesson(text, subjectKey, topic);
       }

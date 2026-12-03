@@ -617,3 +617,12 @@ AGGIORNAMENTO 41.45
     Le carte «Completa la frase» già presenti nel ripasso restano finché non le elimini.
   - Immagini: tolti l'interruttore «Filtro immagini per minori» e i livelli rigido/bambini. Resta un solo blocco fisso (nudo, sesso, droghe, cadaveri, torture) in vs/modules/images.js, costante EXPL.
     Nelle Impostazioni resta solo la scelta delle fonti (Openverse).
+
+AGGIORNAMENTO 41.46 — FOTO
+  - Figure del libro AUTOMATICHE: quando fotografi le pagine, foto/grafici/disegni vengono ritagliati da soli (analisi a blocchi sul telefono, senza AI né rete) e compaiono nella lezione
+    in «Figure dalla tua pagina». Per le lezioni già create: «✨ Trova le figure da sola». Euristica: ogni figura ha la ✕ per toglierla, e resta il ritaglio a mano.
+  - Nuova fonte: la CATEGORIA di Wikimedia Commons con lo stesso nome della voce (decine di foto vere per luogo/animale/monumento).
+  - Pixabay (chiave gratuita facoltativa) in Impostazioni > Fonti delle immagini: foto per parola chiave in italiano, con safesearch.
+  - Se non trova nulla compare sempre «Riprova» e «🔎 Cerca io» (scrivi tu che cosa vuoi vedere).
+  - «Prova le fonti di foto» dice per ogni fonte se risponde dal tuo telefono (✅/❌ e perché).
+  - L'avviso «AI non disponibile» ora riporta il motivo vero.

@@ -15,7 +15,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     if (t === 'Porto di Genova') return r.fulfill(J({ query: { pages: [{ title: t, description: 'porto marittimo', images: [{ title: 'File:Porto di Genova gru.jpg' }, { title: 'File:Porto di Genova nudo.jpg' }, { title: 'File:Commons-logo.svg' }, { title: 'File:Porto antico Genova.jpg' }, { title: 'File:Flag of Italy.svg' }], langlinks: [{ lang: 'en', title: 'Port of Genoa' }] }] } }));
     r.fulfill(J({ query: { pages: t ? [{ title: t, missing: true }] : [] } })); });
   await c.route(/en\.wikipedia\.org\/w\/api\.php/, r => { calls.en++; r.fulfill(J({ query: { pages: [{ title: 'Port of Genoa', images: [{ title: 'File:Genoa harbour container.jpg' }, { title: 'File:Porto di Genova mappa.jpg' }] }] } })); });
-  await c.route(/commons\.wikimedia\.org\/w\/api\.php/, r => { const u = new URL(r.request().url()); if (u.searchParams.get('generator') === 'search') return r.fulfill(J({ query: { pages: [] } }));
+  await c.route(/commons\.wikimedia\.org\/w\/api\.php/, r => { const u = new URL(r.request().url()); if (u.searchParams.get('generator') === 'categorymembers') { calls.cat = (calls.cat || 0) + 1; return r.fulfill(J({ query: { pages: u.searchParams.get('gcmtitle') === 'Category:Port of Genoa' ? [{ title: 'File:Porto di Genova veduta dalla Lanterna.jpg', categories: [], imageinfo: [{ thumburl: U('Veduta_Lanterna.jpg'), width: 1600, height: 900, extmetadata: { ImageDescription: { value: 'Veduta del porto di Genova' } } }] }] : [] } })); }
+    if (u.searchParams.get('generator') === 'search') return r.fulfill(J({ query: { pages: [] } }));
     const t = (u.searchParams.get('titles') || '').split('|').filter(Boolean).map(x => x.replace(/^File:/, ''));
     r.fulfill(J({ query: { pages: t.filter(x => info[x]).map(x => ({ title: 'File:' + x, categories: x.includes('nudo') ? [{ title: 'Category:Nudity' }] : [], imageinfo: [{ thumburl: U(x.replace(/ /g, '_')), width: 1200, height: 800, extmetadata: { ImageDescription: { value: info[x] } } }] })) } })); });
   await c.route(/api\.openverse\.org\/v1\/images\/\?/, r => { calls.ov++; r.fulfill(J({ results: [{ id: 'abc123', title: 'Porto di Genova al tramonto', tags: [{ name: 'genova' }, { name: 'porto' }], thumbnail: 'https://api.openverse.org/v1/images/abc123/thumb/', width: 1600, height: 1000, source: 'flickr', license: 'by', mature: false, url: 'https://live.staticflickr.com/x.jpg' }, { id: 'def', title: 'Porto di Genova', tags: [], thumbnail: 'https://api.openverse.org/v1/images/def/thumb/', mature: true, url: 'x.jpg' }] })); });
@@ -28,11 +29,17 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   ok('Foto dall\'articolo inglese (via collegamento lingue)', l.some(x => /Genoa harbour/.test(x)) && calls.en >= 1);
   ok('Scartati: nudo, logo, bandiera', l.every(x => !/nudo|logo|Flag/i.test(x)));
   ok('La mappa arriva dopo le foto', !/mappa/.test(l[0]));
+  ok('Foto dalla categoria di Commons (Category:Port of Genoa)', l.some(x => /Lanterna/.test(x)) && calls.cat >= 1, l.join(' ; '));
   ok('Openverse non serve se Wikipedia basta', calls.ov === 0, 'chiamate ' + calls.ov);
   // Openverse: la ricerca «Genova al tramonto» non ha pagina su Wikipedia -> ripiego
   await pg.evaluate(() => localStorage.clear()); 
   const l2 = await pg.evaluate(async () => { const r = await AlgorImages.find(['Porto di Genova al tramonto'], 0, AlgorImages.looseCtx()); return r ? r.entry.list.map(x => x.title + '|' + (x.label || '')) : []; });
   ok('Ripiego su Openverse, con fonte e licenza in didascalia, scartando i «mature»', l2.length === 1 && /Openverse · flickr · CC BY/.test(l2[0]), l2.join(' ; ') + ' chiamate ' + calls.ov);
+  await c.route(/pixabay\.com\/api\//, r => r.fulfill(J({ hits: [{ id: 77, tags: 'terrazzamenti, vigneti, collina', webformatURL: 'https://pixabay.com/get/terrazzi.jpg', webformatWidth: 640, user: 'mario', pageURL: 'https://pixabay.com/p/77' }, { id: 78, tags: 'cane', webformatURL: 'https://pixabay.com/get/cane.jpg', webformatWidth: 640, pageURL: 'x' }] })));
+  await c.route(/pixabay\.com\/get\//, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  await pg.evaluate(() => localStorage.setItem('am_pixabay_key', 'KEY'));
+  const l4 = await pg.evaluate(async () => { const r = await AlgorImages.find(['Terrazzamenti'], 0, AlgorImages.looseCtx()); return r ? r.entry.list.map(x => x.title + '|' + (x.label || '')) : []; });
+  ok('Pixabay con chiave: trova per parola chiave, scarta le foto fuori tema', l4.length >= 1 && /Pixabay · mario/.test(l4[0]) && l4.every(x => !/cane/.test(x)), l4.join(' ; '));
   // Modalità Bambini: Openverse spento di default
   calls.ov = 0;
   await pg.evaluate(() => { document.body.classList.add('kids-on'); });

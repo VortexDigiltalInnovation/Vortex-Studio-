@@ -33,7 +33,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await pg.evaluate(() => { document.getElementById('pane-lesson').innerHTML = '<div class="lesson-intro">Intro</div>'; window.dispatchEvent(new CustomEvent('am:lesson-open', { detail: { id: 'LTEST', topic: 'T' } })); });
   await pg.waitForSelector('#lesson-figs .pf-fig', { timeout: 4000 }).catch(() => { });
   ok('la figura resta dopo il riavvio dell\'app', await pg.$('#lesson-figs .pf-fig') !== null);
-  await pg.evaluate(() => document.querySelector('.pf-del').click()); await pg.waitForTimeout(600);
+  for (let i = 0; i < 6 && await pg.$('.pf-del'); i++) { await pg.evaluate(() => document.querySelector('.pf-del').click()); await pg.waitForTimeout(500); }   // 41.46: le figure trovate da sole si aggiungono a quella ritagliata
   ok('si può eliminare la figura', await pg.$('#lesson-figs .pf-fig') === null);
   ok('nessun errore di pagina', errs.length === 0, errs.join(' | '));
   await b.close(); srv.close(); process.exit(res.every(Boolean) ? 0 : 1);
