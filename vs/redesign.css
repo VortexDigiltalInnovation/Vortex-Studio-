@@ -125,3 +125,8 @@ body.kids-on #vs-nav .vs-tab{border-radius:18px}
 .pf-stage{position:relative;flex:1;overflow:auto;display:grid;place-items:start center;touch-action:none;padding:8px}
 .pf-stage img{max-width:100%;height:auto;user-select:none;-webkit-user-select:none;touch-action:none}
 .pf-sel{position:absolute;border:2px solid #3dd6f5;background:rgba(61,214,245,.18);pointer-events:none}
+
+/* 41.39 — «La mia mappa concettuale» dal Tutor: la finestra del compito a mano restava SOTTO il Tutor (50 contro 53) e sembrava che non si aprisse.
+   Le finestre aperte da sopra il Tutor o da un altro livello (compito a mano, laboratorio) devono stare davanti a tutti i livelli (Tutor 53, tutti i riquadri 55, barra 58, navigazione 60). */
+body #modal-hand.modal-backdrop.open,
+body #modal-mathlab.modal-backdrop.open { z-index: 70; }

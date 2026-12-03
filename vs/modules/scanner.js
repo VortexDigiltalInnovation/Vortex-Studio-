@@ -1061,7 +1061,7 @@
         const preferred = [...pool.filter(isRel), ...pool.filter(a => !a.k)];
         // Solo aneddoti legati davvero all'argomento (niente storie a caso)
         const relevant = pool.filter(isRel), generic = pool.filter(a => !a.k);
-        const bank = relevant.length ? relevant : generic.slice(0, 1);
+        const bank = relevant;   // 41.39: mai un aneddoto «generico» della materia: se non c'è nulla di legato a questo testo, niente aneddoto
         const anecdotes = bank.slice(0, 3).map(a => ({ title: a.t, text: a.x }));
         const numFacts = sentences.filter(s => !ordered.includes(s)).filter(s => /\b\d+([.,]\d+)?\s?(%|km|metri|anni|milioni|miliardi|°|kg|abitanti|secoli|a\.\s?C)|\b1[0-9]{3}\b/.test(s)).slice(0, 2)
           .map(s => ({ title: 'Dal tuo libro', text: s, fromText: true }));
@@ -1082,23 +1082,184 @@
       // ------------------------------------------------------------------
       // Motore lezione GEMINI
       // ------------------------------------------------------------------
-      async function buildGeminiLesson(text, subjectKey, topic, apiKey) {
+      // 41.39 — LA LEZIONE NASCE DALLA FUSIONE DI DUE AI.
+      // Due motori (o lo stesso motore con due «ruoli» se ce n'è uno solo) scrivono ognuno la propria lezione dallo stesso testo; poi il codice le fonde:
+      // base = la più fedele e completa; dall'altra si prendono solo le frasi che aggiungono concetti del libro mancanti, i termini, le domande migliori,
+      // i fatti curiosi confermati dal testo (o da entrambe) e i soggetti per le immagini. La lezione si mostra SOLO dopo la fusione.
+      const ROLES = {
+        fedele: 'IL TUO RUOLO: precisione. Segui il filo del libro, nello stesso ordine, e non perdere nessun concetto importante.',
+        didattico: 'IL TUO RUOLO: chiarezza didattica. Spiega i collegamenti causa-effetto e gli esempi che il libro contiene, in modo vivo e semplice, e prepara domande che controllano la comprensione.'
+      };
+      function lessonPrompt(text, subjectKey, topic, role) {
         const subjectName = SUBJECTS[subjectKey].name;
-        const prompt = `Sei un insegnante italiano attento e preciso. Ti do il testo fotografato da un libro scolastico (può contenere piccoli errori di lettura: correggili mentalmente).
+        return `Sei un insegnante italiano attento e preciso. Ti do il testo fotografato da un libro scolastico (può contenere piccoli errori di lettura: correggili mentalmente).
+${ROLES[role] || ROLES.fedele}
 Materia probabile: ${subjectName}. Argomento probabile: ${topic}.
 REGOLA PRINCIPALE: la lezione deve dire le STESSE cose del libro, nello stesso ordine, con le stesse parole chiave del libro. Puoi solo spiegarle con frasi più semplici e più brevi. È VIETATO aggiungere informazioni che nel testo non ci sono: niente date, numeri, nomi di persone, luoghi o eventi nuovi. Se una cosa non è scritta nel testo, non scriverla.
 1) Conferma o correggi la materia scegliendo UNA chiave tra: ${Object.keys(SUBJECTS).join(', ')}. Come titolo usa il titolo o l'argomento del libro.
 2) Scrivi UNA lezione unitaria che segue il filo del libro, in italiano semplice per un bambino. L'introduzione (2 frasi) dice di cosa parla la pagina. Poi 2 o 3 capitoli al massimo: ognuno è un paragrafo unico di 4-8 frasi collegate con connettivi (perché, quindi, infatti, poi) che riprende una parte del libro in ordine. Copri TUTTI i concetti importanti del testo, senza saltarne e senza inventarne.
 3) "keyTerms": le parole importanti che compaiono nel testo, con il significato preso dal testo.
-4) "anecdotes" e "curiosities": prima di tutto scegli fatti interessanti che sono DENTRO il testo e raccontali in modo curioso (scrivi "fromText": true). Puoi aggiungere al massimo 1 fatto esterno solo se è famosissimo e sicuro al 100%, senza date o numeri. Se non sei sicuro, non aggiungerlo.
-5) QUIZ di 8 domande a scelta multipla (4 opzioni, una sola corretta): la risposta corretta deve essere scritta nel testo del libro; nella spiegazione riporta la frase del libro che contiene la risposta.
+4) "anecdotes" e "curiosities": SOLO fatti interessanti che sono DENTRO il testo (scrivi "fromText": true), raccontati in modo curioso e legati all'argomento di questa pagina. Niente storie generiche sulla materia, niente fatti presi da fuori: se nel testo non c'è nulla di curioso, lascia l'elenco vuoto.
+5) QUIZ di 8 domande a scelta multipla (4 opzioni, una sola corretta). NON ricopiare le frasi della lezione togliendo una parola: la verifica deve controllare se il bambino ha CAPITO. Varia il tipo: perché…, che cosa succede se…, qual è la differenza…, a cosa serve…, quale collegamento c'è tra…, e al massimo 1 vero/falso. Usa parole diverse da quelle dei capitoli. La risposta giusta deve comunque potersi ricavare dal testo; i 3 distrattori devono essere plausibili (stesso argomento, stessa lunghezza), mai assurdi. Nella spiegazione riporta la frase del libro che contiene la risposta. Cambia la posizione della risposta giusta da una domanda all'altra.
 5b) NIENTE RIPETIZIONI: ogni informazione compare UNA SOLA volta in tutta la lezione. Capitoli, aneddoti, curiosità e termini non devono dire due volte la stessa cosa; il riassunto è fatto di poche idee chiave scritte con parole diverse, non di frasi copiate dai capitoli. Contenuti sempre adatti ai minori.
 6) Se il testo contiene esercizi o un compito, aggiungi in "homeworkTips" consigli su come svolgerli (senza dare semplicemente le soluzioni).
+7) "visuals": per l'introduzione e per OGNI capitolo (nello stesso ordine dei capitoli) 2 o 3 soggetti concreti e fotografabili che compaiono nel testo (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Fotosintesi clorofilliana"). Niente concetti astratti, niente parole generiche, niente nudo, violenza, armi o immagini che spaventano.
 Restituisci SOLO JSON valido con questa struttura:
-{"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"..."}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi"}
+{"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"...","fromText":true}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi","visuals":{"intro":["soggetto"],"chapters":[["soggetto","soggetto"]]}}
 
 TESTO DEL LIBRO:
 ${text.slice(0, 12000)}`;
+      }
+      // Valida la risposta di UN'AI (senza ancora togliere i doppioni: lo si fa dopo la fusione)
+      function parseAiLesson(raw, text, subjectKey, topic) {
+        const L = JSON.parse(raw);
+        if (!L || !Array.isArray(L.sections)) throw new Error('Lezione non valida');
+        L.subject = SUBJECTS[L.subject] ? L.subject : subjectKey;
+        L.topic = L.topic || topic;
+        L.quiz = (L.quiz || []).map(q => ({ ...q, answer: typeof q.answer === 'string' && Array.isArray(q.options) ? (/^\d+$/.test(q.answer) ? +q.answer : q.options.indexOf(q.answer)) : q.answer }))
+          .filter(q => q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length).map(q => ({ ...q, type: 'Scelta multipla' }));
+        const subj = a => (Array.isArray(a) ? a : []).map(x => String(x || '').replace(/[«»"“”]/g, '').trim()).filter(x => x.length >= 3 && x.length < 60).slice(0, 3);
+        const vr = L.visuals && typeof L.visuals === 'object' ? L.visuals : {};
+        const rawSecs = L.sections.map((x, i) => (x && x.content) ? { title: x.title || 'Approfondimento', content: String(x.content), subj: subj((vr.chapters || [])[i]) } : null).filter(Boolean);
+        L._vis = { intro: subj(vr.intro), items: rawSecs.map(s => ({ text: s.title + ' ' + s.content, subj: s.subj })) };
+        delete L.visuals;
+        L.sections = rawSecs.map(s => ({ title: s.title, content: s.content }));
+        if (!L.sections.length || L.quiz.length < 3) throw new Error('Lezione AI incompleta');
+        L.sections = unifySections(L.sections);
+        groundLesson(L, text);
+        L.anecdotes = L.anecdotes || []; L.curiosities = L.curiosities || []; L.keyTerms = L.keyTerms || []; L.remember = L.remember || [];
+        return L;
+      }
+      // Fine lavoro comune: soggetti delle immagini allineati ai capitoli finali, doppioni tolti, risposte giuste distribuite
+      function finishAiLesson(L, text, extraVis) {
+        const items = [].concat((L._vis && L._vis.items) || [], extraVis || []);
+        const vis = { intro: [], chapters: L.sections.map(() => []) };
+        const vote = new Map();   // soggetto → in quanti elenchi compare
+        const add = (arr, subj, w) => { subj.forEach(s => { const k = s.toLowerCase(); if (!arr.some(a => a.toLowerCase() === k)) arr.push(s); vote.set(k, (vote.get(k) || 0) + w); }); };
+        const secK = L.sections.map(s => dToks(s.title + ' ' + s.content));
+        items.forEach(it => {
+          const k = dToks(it.text); let best = 0, bj = -1;
+          secK.forEach((sk, j) => { const sim = dSim(k, sk, 2); if (sim > best) { best = sim; bj = j; } });
+          if (bj >= 0 && best > 0.15) add(vis.chapters[bj], it.subj, 1);
+        });
+        add(vis.intro, (L._vis && L._vis.intro) || [], 1);
+        vis.chapters = vis.chapters.map(a => a.sort((x, y) => (vote.get(y.toLowerCase()) || 0) - (vote.get(x.toLowerCase()) || 0)).slice(0, 3));
+        vis.intro = vis.intro.slice(0, 3);
+        L.visuals = (vis.intro.length || vis.chapters.some(a => a.length)) ? vis : undefined;
+        delete L._vis;
+        dedupeLesson(L);
+        balanceQuiz(L, true);
+        if (!L.summary) L.summary = (L.remember || []).slice(0, 3).join('. ') || L.intro || '';
+        return L;
+      }
+      // La fusione. cands = [{L, engine}] già validate. Restituisce la lezione finale.
+      function fuseLessons(cands, text) {
+        const kw = extractKeywords(text, 20).map(k => [...dToks(k.word)][0]).filter(Boolean);
+        const srcK = dToks(text);
+        const secText = L => L.sections.map(s => s.content).join(' ');
+        const covers = L => { const t = dToks(secText(L)); return kw.filter(k => t.has(k)); };
+        const score = L => (covers(L).length / Math.max(1, kw.length)) * 0.65 + Math.min(1, (L.faithful || 0) / 100) * 0.35;
+        const ranked = cands.map(c => ({ ...c, score: score(c.L) })).sort((a, b) => b.score - a.score);
+        const base = ranked[0].L, others = ranked.slice(1);
+        const info = { engines: ranked.map(r => r.engine), baseEngine: ranked[0].engine, scores: ranked.map(r => Math.round(r.score * 100)), added: 0, facts: 0, questions: 0, terms: 0 };
+        // 1) capitoli: si parte dalla lezione migliore e si aggiungono, dall'altra, le frasi che portano concetti del libro che mancano
+        let uncovered = kw.filter(k => !new Set(covers(base)).has(k));
+        const basePool = [base.intro, ...base.sections.map(s => s.content)].flatMap(dSplit).map(dToks);
+        const perSec = base.sections.map(() => 0);
+        others.forEach(o => o.L.sections.forEach(sec => dSplit(sec.content).forEach(sent => {
+          if (info.added >= 4 || !uncovered.length) return;
+          const st = dToks(sent), hit = uncovered.filter(k => st.has(k));
+          if (!hit.length || dSame(sent, basePool, 0.7)) return;
+          let bj = 0, best = -1; base.sections.forEach((b, j) => { const sim = dSim(st, dToks(b.content), 2); if (sim > best) { best = sim; bj = j; } });
+          if (perSec[bj] >= 2) return;
+          base.sections[bj].content = (base.sections[bj].content + ' ' + sent).trim(); perSec[bj]++; info.added++; basePool.push(st);
+          uncovered = uncovered.filter(k => !hit.includes(k));
+        })));
+        if (!base.intro) base.intro = (others.find(o => o.L.intro) || { L: {} }).L.intro || '';
+        if (!base.summary) base.summary = (others.find(o => o.L.summary) || { L: {} }).L.summary || '';
+        // 2) termini, da ricordare, compiti: unione senza doppioni
+        const seenT = new Set(), terms = [];
+        [base, ...others.map(o => o.L)].forEach(L => (L.keyTerms || []).forEach(k => { const key = normW(k.term).trim(); if (key && !seenT.has(key)) { seenT.add(key); terms.push(k); } }));
+        info.terms = Math.max(0, terms.length - (base.keyTerms || []).length); base.keyTerms = terms.slice(0, 12);
+        const seenR = new Set();
+        base.remember = [base, ...others.map(o => o.L)].flatMap(L => L.remember || []).filter(r => { const k = normW(r).trim().slice(0, 6); if (!k || seenR.has(k)) return false; seenR.add(k); return true; }).slice(0, 8);
+        base.homeworkTips = [base, ...others.map(o => o.L)].flatMap(L => L.homeworkTips || []).filter((h, i, a) => h && h.task && a.findIndex(x => normW(x.task) === normW(h.task)) === i).slice(0, 8);
+        // 3) verifica: le domande che controllano la comprensione passano avanti a quelle che ricopiano una frase della lezione
+        const lessonSents = [base.intro, ...base.sections.map(s => s.content)].flatMap(dSplit).map(dToks);
+        const isCopy = q => { const k = dToks(String(q.question || '').replace(/_{3,}/g, ' ')); return k.size >= 4 && lessonSents.some(p => { let i = 0; k.forEach(x => { if (p.has(x)) i++; }); return i / k.size >= 0.8; }); };
+        const isTF = q => (q.options || []).length === 2;
+        const lists = [base.quiz || [], ...others.map(o => o.L.quiz || [])], mixed = [];
+        for (let i = 0; mixed.length < lists.reduce((a, l) => a + l.length, 0); i++) lists.forEach(l => { if (l[i]) mixed.push(l[i]); });
+        const keptQ = [], keptK = [];
+        [false, true].forEach(allowCopy => mixed.forEach(q => {
+          if (keptQ.length >= 10 || keptQ.includes(q) || (!allowCopy && isCopy(q))) return;
+          if (isTF(q) && keptQ.filter(isTF).length >= 2) return;
+          const k = dToks(String(q.question || '').replace(/_{3,}/g, (q.options && q.options[q.answer]) || ' ') + ' ' + ((q.options && q.options[q.answer]) || ''));
+          if (keptK.some(p => dSim(k, p, 3) >= 0.6)) return;
+          keptQ.push(q); keptK.push(k);
+        }));
+        info.questions = keptQ.filter(q => !(base.quiz || []).includes(q)).length;
+        base.quiz = keptQ;
+        // 4) aneddoti e curiosità: restano solo quelli legati davvero a QUESTO testo (parole del libro + almeno una parola chiave); un fatto esterno solo se lo confermano entrambe le AI
+        const relOf = f => { const t = dToks(f.text); let i = 0; t.forEach(x => { if (srcK.has(x)) i++; }); return t.size ? i / t.size : 0; };
+        const kwHit = f => { const t = dToks((f.title || '') + ' ' + (f.text || '')); return kw.filter(k => t.has(k)).length; };
+        const usedF = [];   // un fatto non compare due volte, nemmeno una volta come aneddoto e una come curiosità
+        const pick = key => {
+          const mine = [], all = cands.map((c, ci) => (c.L[key] || []).map(f => ({ ...f, _from: ci })));
+          const flat = all.flat();
+          flat.forEach(f => {
+            if (!f || !f.text || !kwHit(f)) return;
+            const inText = relOf(f) >= 0.55;
+            const agreed = flat.some(g => g._from !== f._from && dSim(dToks(f.text), dToks(g.text), 3) >= 0.5);
+            if (!inText && !agreed) return;
+            if (!inText && mine.filter(x => !x.fromText).length >= 1) return;
+            const fk = dToks(f.text); if (usedF.some(p => dSim(fk, p, 3) >= 0.5)) return;
+            usedF.push(fk); mine.push({ title: f.title, text: f.text, fromText: inText });
+          });
+          return mine.slice(0, 3);
+        };
+        const an = pick('anecdotes'), cu = pick('curiosities');
+        info.facts = an.length + cu.length; base.anecdotes = an; base.curiosities = cu;
+        // 5) immagini: i soggetti proposti da entrambe (quelli in comune prima)
+        const extra = others.flatMap(o => (o.L._vis && o.L._vis.items) || []);
+        base._vis = base._vis || { intro: [], items: [] };
+        base._vis.intro = [...(base._vis.intro || []), ...others.flatMap(o => (o.L._vis && o.L._vis.intro) || [])];
+        finishAiLesson(base, text, extra);
+        base.fusion = info;
+        return base;
+      }
+      async function buildFusedLesson(text, subjectKey, topic, engs, onStep) {
+        const AI = window.AlgorAI;
+        const pair = engs.length >= 2 ? [engs[0], engs[1]] : [engs[0], engs[0]];
+        const roles = ['fedele', 'didattico'];
+        const names = [...new Set(pair)].map(p => AI.nameOf(p));
+        onStep && onStep(pair[0] === pair[1] ? names[0] + ': preparo due versioni della lezione…' : names.join(' e ') + ' preparano la lezione…');
+        const one = (p, i) => AI.ask(lessonPrompt(text, subjectKey, topic, roles[i]), { provider: p, json: true, temperature: 0.2 })
+          .then(raw => ({ ok: true, L: parseAiLesson(raw, text, subjectKey, topic), engine: p }))
+          .catch(e => { console.warn('AI ' + p + ':', e); return { ok: false, error: e, engine: p }; });
+        const seq = pair[0] === pair[1] && ['chrome', 'webllm', 'ollama'].includes(pair[0]);
+        let res;
+        if (seq) { res = [await one(pair[0], 0)]; onStep && onStep('Seconda versione…'); res.push(await one(pair[1], 1)); }
+        else if (pair[0] === pair[1]) {   // stesso motore due volte (es. AI gratuita in coda): se la prima richiesta fallisce non si aspetta la seconda
+          res = [await one(pair[0], 0)];
+          if (res[0].ok) { onStep && onStep('Seconda versione della lezione…'); res.push(await one(pair[1], 1)); }
+        }
+        else res = await Promise.all(pair.map(one));
+        const good = res.filter(r => r.ok);
+        if (!good.length) throw res[0].error || new Error('Nessuna AI ha risposto');
+        onStep && onStep(good.length > 1 ? 'Fondo le due risposte in un’unica lezione…' : 'Rifinisco la lezione…');
+        let L;
+        if (good.length > 1) L = fuseLessons(good, text);
+        else {
+          try { VSApp.toast('Una delle due AI non ha risposto: uso l’altra'); } catch { }
+          L = finishAiLesson(good[0].L, text); L.fusion = { engines: [good[0].engine], baseEngine: good[0].engine, scores: [], added: 0, facts: 0, questions: 0, terms: 0, single: true };
+        }
+        L.engine = good.length > 1 ? (names.length > 1 ? names.join(' + ') : names[0] + ' · 2 versioni') + ' (fuse)' : AI.nameOf(good[0].engine);
+        return L;
+      }
+      // Percorso con un solo motore «forzato» (riscrittura delle lezioni dall'editor) o senza elenco di motori: una sola AI
+      async function buildGeminiLesson(text, subjectKey, topic, apiKey) {
+        const prompt = lessonPrompt(text, subjectKey, topic, 'fedele');
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
@@ -1106,19 +1267,7 @@ ${text.slice(0, 12000)}`;
         if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
         const data = await res.json();
         const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const L = JSON.parse(raw);
-        if (!L || !Array.isArray(L.sections)) throw new Error('Lezione non valida');
-        L.subject = SUBJECTS[L.subject] ? L.subject : subjectKey;
-        L.topic = L.topic || topic;
-        L.quiz = (L.quiz || []).map(q => ({ ...q, answer: typeof q.answer === 'string' && Array.isArray(q.options) ? (/^\d+$/.test(q.answer) ? +q.answer : q.options.indexOf(q.answer)) : q.answer }))
-          .filter(q => q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length).map(q => ({ ...q, type: 'Scelta multipla' }));
-        L.sections = L.sections.filter(x => x && x.content).map(x => ({ title: x.title || 'Approfondimento', content: String(x.content) }));
-        if (!L.sections.length || L.quiz.length < 3) throw new Error('Lezione AI incompleta');
-        L.sections = unifySections(L.sections);
-        groundLesson(L, text);
-        dedupeLesson(L);
-        if (!L.summary) L.summary = (L.remember || []).slice(0, 3).join('. ') || L.intro || '';
-        L.anecdotes = L.anecdotes || []; L.curiosities = L.curiosities || []; L.keyTerms = L.keyTerms || []; L.remember = L.remember || [];
+        const L = finishAiLesson(parseAiLesson(raw, text, subjectKey, topic), text);
         L.engine = window.AlgorAI.label();
         return L;
       }
@@ -1156,7 +1305,7 @@ ${text.slice(0, 12000)}`;
         L.anecdotes = facts(L.anecdotes); L.curiosities = facts(L.curiosities);
         L.keyTerms = (L.keyTerms || []).filter(k => k && k.term && overlap(k.term) >= 0.5);
         (L.quiz || []).forEach(q => { q.options = q.options.map(o => String(o).replace(/^\s*[a-dA-D1-4][).:]\s+/, '').trim()); });
-        const goodQ = (L.quiz || []).filter(q => { const a = q.options[q.answer]; return numsOk(q.question + ' ' + a) && overlap(a) >= 0.5; });
+        const goodQ = (L.quiz || []).filter(q => { const a = q.options[q.answer]; return numsOk(q.question + ' ' + a) && overlap(a) >= 0.4; });
         if (goodQ.length >= 3) L.quiz = goodQ;
         L.faithful = Math.round(overlap(L.sections.map(x => x.content).join(' ')) * 100);
         return L;
@@ -1295,10 +1444,15 @@ ${text.slice(0, 12000)}`;
         return out;
       }
       // strict = true: niente ripiego sul motore locale (serve per riscrivere le lezioni)
-      async function buildLesson(text, subjectKey, topic, strict = false) {
+      async function buildLesson(text, subjectKey, topic, strict = false, onStep) {
         const apiKey = getApiKey();
         if (apiKey) {
-          try { return await buildGeminiLesson(text, subjectKey, topic, apiKey); }
+          try {
+            let engs = []; try { engs = window.AlgorAI.engines ? window.AlgorAI.engines() : []; } catch { }
+            // 41.39: con almeno un motore disponibile la lezione nasce dalla fusione di due risposte; la lezione viene mostrata solo a fusione finita
+            if (engs.length) return await buildFusedLesson(text, subjectKey, topic, engs, onStep);
+            return await buildGeminiLesson(text, subjectKey, topic, apiKey);
+          }
           catch (e) { console.warn(e); if (strict) throw e; VSApp.toast('AI non disponibile, uso il motore locale (lezione più semplice)'); }
         } else if (strict) throw new Error('Nessuna AI disponibile');
         return buildLocalLesson(text, subjectKey, topic);
@@ -1327,7 +1481,7 @@ ${text.slice(0, 12000)}`;
         const fullText = dedupeSource(prev ? (prev.sourceText || '') + '\n\n' + text : text);
         const topicFinal = prev && !$('scan-topic').dataset.touched ? prev.topic : topic;
         try {
-          lesson = await buildLesson(fullText, prev ? prev.subject : subjectKey, topicFinal);
+          lesson = await buildLesson(fullText, prev ? prev.subject : subjectKey, topicFinal, false, step => { label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> ${esc(step)}`; });
           lesson.sourceText = fullText;
           lesson.ocrEngine = scan.ocrEngine || 'Testo inserito';
           lesson.createdAt = prev ? prev.createdAt : Date.now();
@@ -1670,5 +1824,5 @@ ${text.slice(0, 12000)}`;
       } catch { }
       // Esposto per test
       window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
-      window.AlgorScanner = { balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
+      window.AlgorScanner = { fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
     })();

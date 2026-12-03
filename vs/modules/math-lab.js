@@ -1034,7 +1034,56 @@ PROBLEMA: """${text.slice(0, 1500)}"""`;
     return { target, lo: Math.round(target * 0.75), hi: Math.round(target * 1.3), terms, branches };
   }
 
+  /* 41.39 — Una MAPPA non è un riassunto: si guardano concetti chiave, gerarchia/collegamenti e parole chiave brevi (non lunghezza, frasi o «parole tue»). */
+  function localEvalMap(L, text, structure) {
+    const st = structure && (structure.rami || []).length ? structure : null;
+    const nodes = st
+      ? [st.centro, ...st.rami.flatMap(r => [r.titolo, ...(r.figli || [])])].map(x => String(x || '').trim()).filter(Boolean)
+      : String(text).split(/\n|;|•|·/).map(x => x.trim()).filter(x => x.length > 1);
+    const stems = new Set(toks(text + ' ' + (st ? nodes.join(' ') + ' ' + st.rami.map(r => r.collegamento || '').join(' ') : '')).map(stem));
+    const refs = [], seen = new Set();
+    const addRef = (t, cov, thr) => { const k = norm(t).trim(); if (!k || seen.has(k)) return; seen.add(k); refs.push({ t, cov, thr }); };
+    (L.sections || []).forEach(s => {
+      const kw = [...new Set(toks(s.title + ' ' + s.content))].filter(w => w.length > 4).slice(0, 10).map(stem);
+      const hit = kw.filter(k => stems.has(k)).length;
+      addRef(s.title, kw.length ? Math.min(1, hit / Math.max(2, kw.length * 0.3)) : 0, 0.5);
+    });
+    (L.keyTerms || []).forEach(k => addRef(k.term, coverageOf(k.term, stems), 0.6));
+    const found = refs.filter(r => r.cov >= r.thr), missing = refs.filter(r => r.cov < r.thr);
+    const cov = refs.length ? refs.reduce((a, r) => a + Math.min(1, r.cov), 0) / refs.length : 0;
+    const content = Math.min(10, 1 + 9 * Math.min(1, cov * 1.15));
+    // centro, rami, figli, scritte sulle frecce
+    const centerTxt = st ? String(st.centro || '') : (nodes[0] || '');
+    const centerOk = coverageOf(L.topic, new Set(toks(centerTxt).map(stem))) >= 0.5 || coverageOf(L.topic, stems) >= 0.8;
+    const A = assignmentFor(L, 'map'), expected = Math.max(3, A.branches);
+    const branchN = st ? st.rami.length : Math.max(0, Math.round((nodes.length - 1) / 2));
+    const childN = st ? st.rami.reduce((a, r) => a + (r.figli || []).length, 0) : 0;
+    const linkRatio = st ? st.rami.filter(r => r.collegamento).length / Math.max(1, st.rami.length) : 0;
+    const struct = Math.min(10, (centerOk ? 2.5 : 0.5) + Math.min(3.5, branchN / expected * 3.5) + (st ? Math.min(2, childN * 0.5) + Math.min(2, linkRatio * 2) : Math.min(2, nodes.length * 0.2)));
+    const wpn = nodes.length ? nodes.map(wordCount) : [0], avg = wpn.reduce((a, b) => a + b, 0) / wpn.length;
+    const longShare = nodes.length ? nodes.filter(n => wordCount(n) > 8).length / nodes.length : 0;
+    const brief = Math.max(2, Math.min(10, 10 - Math.max(0, avg - 4) * 1.6 - longShare * 3));
+    const crit = [
+      { nome: 'Concetti chiave', punti: content, nota: cov >= 0.6 ? 'Ci sono le idee e le parole chiave della lezione.' : 'Mancano alcune idee o parole chiave della lezione.' },
+      { nome: 'Correttezza dei collegamenti', punti: null, nota: st ? 'Senza AI controllo le parole chiave, non se ogni freccia dice una cosa vera.' : 'Senza AI non vedo le frecce: controllo solo le parole chiave.' },
+      { nome: 'Gerarchia e struttura', punti: struct, nota: !centerOk ? 'Metti l’argomento al centro in un riquadro.' : branchN < expected - 1 ? 'Prova ad aggiungere altri rami per le idee principali.' : st && linkRatio < 0.5 ? 'Scrivi sulle frecce il tipo di legame (per esempio «serve a», «causa»).' : 'Centro e rami ben distribuiti.' + (st ? '' : ' (stimato dai riquadri letti)') },
+      { nome: 'Parole chiave brevi', punti: brief, nota: longShare > 0.4 || avg > 8 ? 'Sembrano frasi, come in un riassunto: in una mappa dentro i riquadri vanno parole chiave brevi.' : 'Riquadri brevi e chiari.' }
+    ];
+    const w = [0.45, 0, 0.35, 0.2];
+    const sum = crit.reduce((a, c, i) => a + (c.punti != null ? c.punti * w[i] : 0), 0) / crit.reduce((a, c, i) => a + (c.punti != null ? w[i] : 0), 0);
+    let v = sum * (0.25 + 0.75 * Math.min(1, cov * 2));
+    if (nodes.length < 3) v = Math.min(v, 4);
+    const miss = missing.map(r => r.t).slice(0, 6);
+    return finalize({
+      voto: Math.max(1, Math.min(10, Math.round(v * 2) / 2)), criteri: crit.map(c => ({ ...c, punti: c.punti == null ? null : Math.round(c.punti * 10) / 10 })),
+      presi: found.map(r => r.t).slice(0, 8), mancanti: miss, errori: [], dadubitare: [],
+      consiglio: miss.length ? 'Aggiungi un riquadro o un ramo per: ' + miss.slice(0, 3).join(', ') + '. Collegali con frecce e scrivi sopra il legame.' : (st && linkRatio < 0.5 ? 'Scrivi su ogni freccia il legame tra le idee (per esempio «serve a», «causa»).' : 'Prova a ridisegnarla a memoria, senza guardare la lezione.'),
+      engine: 'Valutazione sul dispositivo', approx: true
+    });
+  }
+
   function localEval(L, kind, text, structure) {
+    if (kind === 'map') return localEvalMap(L, text, structure);
     const stems = new Set(toks(text).map(stem));
     const secs = (L.sections || []).map(s => {
       const kw = [...new Set(toks(s.title + ' ' + s.content))].filter(w => w.length > 4).slice(0, 10).map(stem);
@@ -1110,8 +1159,8 @@ PROBLEMA: """${text.slice(0, 1500)}"""`;
   async function aiEval(L, kind, text, structure, imgs) {
     const k = kids(), sections = (L.sections || []).map((s, i) => `${i + 1}. ${s.title}: ${s.content}`).join('\n').slice(0, 6500);
     const terms = (L.keyTerms || []).map(t => `${t.term}: ${t.definition}`).join('\n').slice(0, 1500);
-    const names = kind === 'summary' ? ['Contenuto', 'Correttezza', 'Parole tue e chiarezza', 'Ordine e forma'] : ['Idee principali', 'Correttezza', 'Struttura e collegamenti', 'Chiarezza'];
-    const prompt = `Sei un tutor di scuola italiana. Valuti ${kind === 'summary' ? 'un RIASSUNTO' : 'una MAPPA CONCETTUALE'} scritto/a A MANO da ${k ? 'un bambino della scuola primaria' : 'uno studente'} sull'argomento "${L.topic}".
+    const names = kind === 'summary' ? ['Contenuto', 'Correttezza', 'Parole tue e chiarezza', 'Ordine e forma'] : ['Concetti chiave', 'Correttezza dei collegamenti', 'Gerarchia e struttura', 'Parole chiave brevi'];
+    const promptSummary = `Sei un tutor di scuola italiana. Valuti ${kind === 'summary' ? 'un RIASSUNTO' : 'una MAPPA CONCETTUALE'} scritto/a A MANO da ${k ? 'un bambino della scuola primaria' : 'uno studente'} sull'argomento "${L.topic}".
 Come riferimento di ciò che è corretto usa SOLO la lezione qui sotto.
 Il testo è stato letto da una foto di scrittura a mano e può contenere errori di lettura: NON segnare come errori le parole storpiate che sembrano un errore di lettura, mettile in "dadubitare".
 Sii gentile ma onesto: non dare voti alti se mancano idee importanti. ${kind === 'summary' ? 'Un buon riassunto usa parole proprie e non copia la lezione.' : 'Una buona mappa ha un centro, rami per le idee principali, parole chiave brevi e collegamenti sensati.'}
@@ -1130,6 +1179,32 @@ ${structure ? 'STRUTTURA DELLA MAPPA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stri
 Rispondi SOLO con JSON valido:
 {"voto":numero da 1 a 10 (anche .5),"commento":"2-4 frasi: prima ciò che è riuscito","criteri":[${names.map(n => `{"nome":"${n}","punti":0-10,"nota":"max 15 parole"}`).join(',')}],"presi":["concetti della lezione presenti (max 8)"],"mancanti":["concetti importanti assenti (max 6)"],"errori":[{"testo":"frase dell'alunno","correzione":"come è corretto","motivo":"perché, in breve"}],"dadubitare":["parole poco leggibili"],"consiglio":"una frase con il prossimo passo"}
 In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5); se non ce ne sono, array vuoto.`;
+    // 41.39: una MAPPA si valuta come mappa (concetti, gerarchia, collegamenti, parole chiave brevi), mai come un riassunto
+    const nodesTxt = text.slice(0, 3500);
+    const promptMap = `Sei un tutor di scuola italiana. Valuti una MAPPA CONCETTUALE disegnata A MANO da ${k ? 'un bambino della scuola primaria' : 'uno studente'} sull'argomento "${L.topic}".
+ATTENZIONE: NON è un riassunto. Non giudicare lunghezza, periodi, ortografia delle frasi né «parole proprie»: giudica come si giudica una mappa.
+Criteri (dai un punteggio da 0 a 10 a ciascuno, nell'ordine dato):
+1) ${names[0]}: ci sono le idee principali e le parole chiave della lezione? Quali mancano?
+2) ${names[1]}: ogni freccia o legame dice una cosa VERA secondo la lezione (per esempio «Nilo → fertilità» sì, «Nilo → deserto freddo» no)? Se la scritta su un legame è assente o generica, dillo.
+3) ${names[2]}: argomento al centro, dalle idee generali ai dettagli, rami distinti, nessun riquadro isolato o ripetuto.
+4) ${names[3]}: dentro i riquadri parole chiave brevi (1-4 parole); sulle frecce un verbo o un legame. Frasi lunghe = difetto.
+Come riferimento di ciò che è corretto usa SOLO la lezione qui sotto. Il testo viene da una foto e può contenere errori di lettura: le parole storpiate mettile in "dadubitare", non tra gli errori. Se la struttura (chi è collegato a chi) non è nota, NON inventare collegamenti e NON penalizzarla: dillo nel commento.
+Sii gentile ma onesto: voti alti solo se le idee importanti ci sono e i collegamenti sono giusti. ${k ? 'Parla direttamente al bambino con "tu", frasi brevi e incoraggianti.' : 'Tono rispettoso e chiaro.'}
+LEZIONE
+Argomento: ${L.topic}
+${L.intro || ''}
+${sections}
+Parole chiave:
+${terms}
+MAPPA DI RIFERIMENTO (idee principali): centro «${L.topic}»; rami: ${(L.sections || []).map(s => s.title).join(' | ')}; parole chiave: ${(L.keyTerms || []).map(t => t.term).join(', ')}.${imgs && imgs.length ? '\nHai anche la FOTO della mappa: guarda la disposizione, le frecce e le scritte sui collegamenti.' : ''}
+RIQUADRI E SCRITTE DELLA MAPPA DELL'ALUNNO (${text.split(/\n/).filter(x => x.trim()).length} righe):
+"""${nodesTxt}"""
+${structure ? 'STRUTTURA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 2500) : ''}
+
+Rispondi SOLO con JSON valido:
+{"voto":numero da 1 a 10 (anche .5),"commento":"2-4 frasi sulla MAPPA: prima ciò che è riuscito","criteri":[${names.map(n => `{"nome":"${n}","punti":0-10,"nota":"max 15 parole"}`).join(',')}],"presi":["concetti della lezione presenti (max 8)"],"mancanti":["concetti importanti assenti (max 6)"],"errori":[{"testo":"collegamento o riquadro sbagliato, per esempio «Nilo → deserto freddo»","correzione":"come dovrebbe essere","motivo":"perché, in breve"}],"dadubitare":["parole poco leggibili"],"consiglio":"una frase con il prossimo passo per migliorare la mappa"}
+In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (massimo 5); se non ce ne sono, array vuoto.`;
+    const prompt = kind === 'map' ? promptMap : promptSummary;
     const j = parseJSON(await aiText(prompt, Object.assign({ json: true, temperature: 0.2 }, imgs && imgs.length ? { images: imgs } : {})));
     const r = {
       voto: Number(j.voto), commento: String(j.commento || ''),
@@ -1304,7 +1379,7 @@ In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5);
       ${r.errori.length ? `<div><div class="av-label" style="margin-bottom:6px">🔎 Da correggere</div><div style="display:flex;flex-direction:column;gap:8px">${r.errori.map(e => `<div class="hw-err"><s>${esc(e.testo)}</s><br><b>${esc(e.correzione)}</b>${e.motivo ? `<br><span class="av-note">${esc(e.motivo)}</span>` : ''}</div>`).join('')}</div></div>` : ''}
       ${r.dadubitare && r.dadubitare.length ? `<p class="av-note">Parole che potrei aver letto male e che non ho contato come errori: ${r.dadubitare.map(esc).join(', ')}.</p>` : ''}
       ${r.consiglio ? `<div class="av-box tint"><b>Prossimo passo:</b> ${esc(r.consiglio)}</div>` : ''}
-      ${r.approx ? `<div class="av-box warn">${r.note ? esc(r.note) + ' ' : ''}Valutazione di base calcolata sul dispositivo (parole chiave, lunghezza, parole proprie). Con un motore AI attivo il Tutor controlla anche la correttezza di ogni frase.</div>` : `<p class="av-note">Valutazione: ${esc(r.engine)}. Il Tutor può sbagliare: se qualcosa non ti torna, chiedi a un adulto.</p>`}
+      ${r.approx ? `<div class="av-box warn">${r.note ? esc(r.note) + ' ' : ''}Valutazione di base calcolata sul dispositivo (${rec.kind === 'map' ? 'concetti chiave, struttura, riquadri brevi' : 'parole chiave, lunghezza, parole proprie'}). Con un motore AI attivo il Tutor controlla anche la correttezza di ${rec.kind === 'map' ? 'ogni collegamento' : 'ogni frase'}.</div>` : `<p class="av-note">Valutazione: ${esc(r.engine)}. Il Tutor può sbagliare: se qualcosa non ti torna, chiedi a un adulto.</p>`}
       ${rec.thumb ? `<details><summary class="av-label" style="cursor:pointer">Il tuo foglio e il testo letto</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px"><img class="hw-thumb am-zoomable" src="${rec.thumb}" alt="Foto del tuo foglio"><div class="av-box" style="white-space:pre-wrap;font-size:14px">${esc(rec.text)}</div></div></details>` : `<details><summary class="av-label" style="cursor:pointer">Il testo letto</summary><div class="av-box" style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(rec.text)}</div></details>`}
       <p class="av-note">📎 Salvato nell’argomento <b>${esc(rec.topic)}</b>: lo ritrovi nella lezione, scheda “✋ A mano”.</p>
       ${fixBox(rec)}

@@ -185,8 +185,17 @@ function visualQueries(title,L,content){
   [...fr].filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).slice(0,2).forEach(x=>add(cap1(x[0])));
   return out.slice(0,6)}
 const aiCache={},trusted=new Set();
+/* 41.39 — i soggetti delle foto arrivano GIÀ dentro la lezione (L.visuals): le due AI li propongono mentre scrivono la lezione, che si mostra solo a fusione finita.
+   Prima serviva una richiesta in più (in coda 46 s con l'AI gratuita): scadeva e restavano solo le ricerche generiche, che trovano quasi solo mappe. */
+function visFrom(L){
+  if(!L||!L.id||!L.visuals||typeof L.visuals!=='object')return null;if(aiCache[L.id])return aiCache[L.id];
+  const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,3):[];
+  const res={intro:ok(L.visuals.intro),chapters:(L.visuals.chapters||[]).map(ok)};
+  if(!res.intro.length&&!res.chapters.some(c=>c.length))return null;
+  [...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;return res}
 async function aiSubjects(L){
   if(!L||!L.id)return null;if(aiCache[L.id])return aiCache[L.id];
+  {const v=visFrom(L);if(v)return v}
   const ck='am_img_ai_'+L.id;try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){aiCache[L.id]=c;[...(c.intro||[]),...(c.chapters||[]).flat()].forEach(x=>trusted.add(String(x).toLowerCase()));return c}}catch{}
   let k=null;try{k=window.AlgorAI.effectiveKey();if(!k)return null;if(window.AlgorAI.isFree(k)&&!['proxy','cloud','puter','ollama'].includes(window.AlgorAI.provider()))return null}catch{return null}   // 41.34: prima con il Worker/AI libera i soggetti NON venivano scelti dall'AI (restavano le euristiche sul testo)
   const secs=(L.sections||[]).filter(s=>!s.extra||true).map((s,i)=>(i+1)+') '+s.title+': '+String(s.content||'').slice(0,220)).join('\n');
@@ -200,7 +209,7 @@ const warm=L=>{if(!L||!L.id)return Promise.resolve(null);if(!aiP.has(L.id))aiP.s
 const wait=(L,ms)=>Promise.race([warm(L),new Promise(r=>setTimeout(()=>r(null),ms))]);
 const qs=(title,L,content,i)=>{const secs=(L&&L.sections)||[],t=clean(title);
   if(i==null){i=secs.findIndex(s=>clean(s.title).toLowerCase()===t.toLowerCase());if(i>=0&&content==null)content=secs[i].content}
-  const ai=L&&aiCache[L.id],pre=ai?((i>=0?(ai.chapters||[])[i]:ai.intro)||[]):[];
+  const ai=L&&(aiCache[L.id]||visFrom(L)),pre=ai?((i>=0?(ai.chapters||[])[i]:ai.intro)||[]):[];
   return [...pre,...visualQueries(GEN.test(t)?'':t,L,content),clean(L&&L.topic)].filter((x,idx,a)=>x&&a.indexOf(x)===idx)}
 // Lezione normale
 async function decorate(L){

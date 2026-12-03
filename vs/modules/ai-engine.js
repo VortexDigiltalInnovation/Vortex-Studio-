@@ -261,7 +261,8 @@
           let res;
           for (let attempt = 0; attempt < 3; attempt++) {
             cloudLast = Date.now();
-            res = await nativeFetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            // 41.39: se la richiesta non parte nemmeno (niente rete) non c'è nulla da «far riposare»: la coda non deve aspettare 46 s per fallire anch'essa
+            try { res = await nativeFetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { cloudLast = 0; throw e; }
             if (res.ok) break;
             if (res.status === 400 && body.response_format) { delete body.response_format; continue; }
             if (res.status === 429 || res.status === 402) { await new Promise(r => setTimeout(r, CLOUD_GAP)); continue; }
@@ -635,7 +636,46 @@
         document.getElementById('btn-open-export').addEventListener('click', () => { $('aieng-ex-status').textContent = 'In uso: ' + (effectiveKey() ? label() : 'motore offline') + '. Puoi usare un\'AI gratuita senza chiave.'; });
       }
 
-      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, get config() { return cfg; }, chromeCheck };
+      // ---------------------------------------------------------------
+      // 41.39 — Più motori insieme: la lezione si costruisce interrogandone DUE e fondendo le risposte.
+      // engines() dice quali motori sono davvero utilizzabili adesso; ask() chiama un motore preciso SENZA toccare il flag globale
+      // «forced» (due richieste in parallelo con withProvider si sarebbero disturbate a vicenda).
+      // ---------------------------------------------------------------
+      function engines() {
+        const p = cfg.provider, out = [];
+        if (p === 'local') return out;
+        if (p === 'gemini') return realKey() ? ['gemini'] : [];
+        if (p === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? ['proxy'] : [];
+        if (['chrome', 'webllm', 'ollama', 'cloud', 'puter'].includes(p)) return [p];
+        if (realKey()) out.push('gemini');
+        if (cfg.proxyUrl && cfg.proxyToken) out.push('proxy');
+        if (cfg.puterOn) out.push('puter');
+        if (cfg.ollamaOk) out.push('ollama');
+        if (cfg.cloudOk !== false && navigator.onLine !== false) out.push('cloud');
+        if (chromeState === 'available') out.push('chrome');
+        if (cfg.webllmReady) out.push('webllm');
+        return out;
+      }
+      async function ask(prompt, o = {}) {
+        const prov = o.provider || engines()[0];
+        if (!prov) throw new Error('Nessun motore AI pronto');
+        if (prov === 'gemini') {
+          const key = realKey();
+          if (!key) throw new Error('Manca la chiave Gemini');
+          const res = await nativeFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: o.temperature ?? 0.2 }, o.json ? { responseMimeType: 'application/json' } : {}) })
+          });
+          if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
+          const d = await res.json();
+          const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          return o.json ? await cleanJson(raw) : String(raw).trim();
+        }
+        return generate({ prompt, images: [], json: !!o.json, temperature: o.temperature }, prov);
+      }
+      const nameOf = pv => pv === 'gemini' ? 'Gemini AI' : (NAMES[pv] || pv);
+
+      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck };
       // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
       if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch { } }).catch(() => { });
       chromeCheck();
