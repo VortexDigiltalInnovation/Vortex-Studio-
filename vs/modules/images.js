@@ -54,10 +54,16 @@ function mkCtx(){ // parts: [[testo,peso],...]; il primo testo è l'argomento
   const w=new Map(),all=[];
   [...arguments].forEach(([t,wt])=>{t=String(t||'');if(!t)return;all.push(t);const seen=new Set();ctxToks(t).forEach(x=>{const k=stem(x);if(seen.has(k))return;seen.add(k);w.set(k,Math.max(w.get(k)||0,wt))})});
   return{w,text:all.join(' ').toLowerCase(),key:norm(String(arguments[0]&&arguments[0][0]||'')).slice(0,40)+'#'+all.join(' ').length%997}}
+/* 41.41 — PERCHÉ NON COMPARIVA NESSUNA FOTO nelle lezioni di geografia e storia: il filtro «fuori tema» scartava ogni pagina il cui riassunto dice «comune italiano», «frazione», «politico»,
+   «personaggio»… cioè Genova, Portofino, Sanremo, Cavour, Garibaldi. Restavano solo le pagine di regione/mappa. Per le pagine scelte dall'AI e per le lezioni di geografia, storia, arte e italiano
+   il filtro scarta solo lo spettacolo e la musica (film, album, cantanti, videogiochi…). */
+const OFF_HARD=/gruppo musicale|\bband\b|album|singolo|canzone|\bbrano\b|\bfilm\b|serie televisiva|programma televisivo|videogioc|calciator|cantante|\battore\b|\battrice\b|cestista|pallavolist|tennista|romanzo|fumett|\bmanga\b|\banime\b|etichetta discografica|disambigua/i;
 function relevance(p,q,ctx){
   if(!ctx||!ctx.w.size)return 99;
+  if(ctx.soft){const h=String(p.description||'')+' '+String(p.extract||'').slice(0,150);return OFF_HARD.test(h)?-1:1}
   const qk=new Set(ctxToks(q).map(stem)),head=String(p.description||'')+' '+String(p.extract||'').slice(0,150);
-  if(OFF.test(head)&&!OFF.test(ctx.text))return -1;      // «gruppo musicale», «film»… in una lezione che non parla di musica o cinema
+  const offRx=(trusted.has(String(q).toLowerCase())||/geograf|storia|\barte\b|italiano|cittadinanza|religione/.test(ctx.text))?OFF_HARD:OFF;
+  if(offRx.test(head)&&!offRx.test(ctx.text))return -1;      // «gruppo musicale», «film»… in una lezione che non parla di musica o cinema
   const pw=new Set(ctxToks(String(p.description||'')+' '+String(p.extract||'')+' '+String(p.title||'')).map(stem));
   let sc=0;ctx.w.forEach((wt,k)=>{if(pw.has(k)&&!qk.has(k))sc+=wt});
   if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=1.5;   // titolo specifico a più parole che coincide con la ricerca E le cui parole stanno nel testo della lezione («Piramide di Giza» in una lezione sugli Egizi che la nomina)
@@ -124,10 +130,10 @@ async function wiki(q,ctx){
     const fail=(why,net)=>{whyMap.set(key,why);lastWhy=why;miss.set(key,Date.now()-(net?570000:0));return null};   // la rete che non risponde si riprova dopo 30 secondi, non dopo 10 minuti
     const thumbs=[...ex,...se].filter(p=>p&&p.thumbnail&&p.thumbnail.source);
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
-    const okCtx=p=>!bad.has((ctx?ctx.key:'')+'|'+p.title);
+    const okCtx=p=>!bad.has((ctx?(ctx.badKey||ctx.key):'')+'|'+p.title);
     const trust=trusted.has(q.toLowerCase());   // 41.34: titolo scelto dall'AI per questo capitolo: basta che la pagina esista e non sia fuori tema (musica, film…)
-    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=(trust?0:0.5)).map(x=>mk(x.p,x.rel));   // 41.40: «le voglio tutte» — resta fuori solo ciò che è palesemente di un altro argomento (rel -1) e ciò che blocca il filtro di sicurezza
-    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:(trust?0.34:0.5))&&x.rel>=(ctx&&ctx.loose?0:(trust?0:0.5))).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
+    const exact=ex.filter(p=>!p.missing&&okImg(p)&&okCtx(p)).map(p=>({p,rel:relevance(p,q,ctx)})).filter(x=>x.rel>=((trust||(ctx&&ctx.soft))?0:0.5)).map(x=>mk(x.p,x.rel));   // 41.40: «le voglio tutte» — resta fuori solo ciò che è palesemente di un altro argomento (rel -1) e ciò che blocca il filtro di sicurezza
+    const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:(trust?0.34:0.5))&&x.rel>=(ctx&&(ctx.loose||ctx.soft)?0:(trust?0:0.5))).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
     if(cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length<3){const cm=await commonsSearch(q,lv,ctx,trust);cm.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)})}
@@ -138,6 +144,7 @@ async function wiki(q,ctx){
   }catch{miss.set(key,Date.now()-570000);whyMap.set(key,'errore di rete');lastWhy='errore di rete';return null}finally{inflight.delete(key)}})();
   inflight.set(key,p);return p;
 }
+const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
 async function find(list,from=0,ctx){
   /* 41.40: le ricerche partono TRE alla volta (prima una dopo l'altra: con la rete del telefono finiva il tempo prima di trovare una foto). Si sceglie la prima, nell'ordine, che non sia una mappa; la mappa è solo il ripiego. */
   const rs=[];let fb=null;const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
@@ -145,6 +152,11 @@ async function find(list,from=0,ctx){
     const out=await Promise.all(todo.slice(b,b+3).map(async([k,c])=>{const r=await wiki(c,ctx);return{k,r,why:r?'':lastWhy}}));
     for(const o of out){if(o.r){if(!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(!fb)fb={entry:o.r,qi:o.k}}else if(o.why)rs.push(o.why)}
     if(fb&&b>=3)break}
+  /* 41.41 — ultimo tentativo prima di ripiegare su una mappa o su niente: SOLO per i soggetti scelti dall'AI per questo capitolo (le ricerche «indovinate» restano severe),
+     senza confronto con le parole della lezione. Restano il filtro di sicurezza, lo scarto di musica/film/album e la lista «Non c'entra». */
+  if(ctx&&!ctx.loose&&!ctx.soft){const sc={w:new Map([['\u0000',0.01]]),text:ctx.text||'',key:(ctx.key||'')+'~s',badKey:ctx.key||'',soft:true},tr=todo.filter(x=>trusted.has(x[1].toLowerCase())).slice(0,4);
+    const out=await Promise.all(tr.map(async([k,c])=>{const r=await wiki(c,sc);return{k,r}}));
+    for(const o of out){if(o.r&&!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(o.r&&!fb)fb={entry:o.r,qi:o.k}}}
   if(fb)return fb;   // c'è solo una mappa: meglio quella di niente
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
@@ -290,6 +302,5 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
     const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
-const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
 window.AlgorImages={looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

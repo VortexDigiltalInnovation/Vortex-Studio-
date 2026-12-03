@@ -14,6 +14,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const PAGES = {
     'Fotosintesi': { title: 'Fotosintesi', description: 'processo biologico', extract: 'Processo con cui i vegetali producono zuccheri.', pageimage: 'Foglia_verde.jpg', thumbnail: { source: U('Foglia_verde.jpg'), width: 640 } },
     'Clorofilla': { title: 'Clorofilla', description: 'molecola delle piante', extract: 'Pigmento.', pageimage: 'Clorofilla.jpg', thumbnail: { source: U('Clorofilla.jpg'), width: 640 } },
+    'Genova': { title: 'Genova', description: 'comune italiano, capoluogo della Liguria', extract: 'Genova è un comune italiano di 560 000 abitanti.', pageimage: 'Genova_porto.jpg', thumbnail: { source: U('Genova_porto.jpg'), width: 640 } },
+    'Portofino': { title: 'Portofino', description: 'frazione di Santa Margherita', extract: 'Borgo marinaro.', pageimage: 'Portofino_baia.jpg', thumbnail: { source: U('Portofino_baia.jpg'), width: 640 } },
     'Stoma': { title: 'Stoma', description: 'apertura microscopica', extract: 'Piccolo foro delle foglie.', pageimage: 'Stoma.jpg', thumbnail: { source: U('Stoma.jpg'), width: 640 } }
   };
   const MAP = { index: 1, title: 'Mappa della fotosintesi', description: 'mappa', pageimage: 'Mappa_mondo.png', thumbnail: { source: U('Mappa_mondo.png'), width: 640 } };
@@ -36,6 +38,16 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const figs = await pg.evaluate(() => [...document.querySelectorAll('#pane-lesson .am-fig:not(.am-sk) img')].map(i => i.src));
   ok('Nella lezione compaiono FOTO (non solo mappe): introduzione e capitolo', figs.length >= 2 && figs.every(s => !/Mappa/.test(s)), figs.map(s => s.split('/').pop()).join(', '));
   ok('Il capitolo ha la foto del primo soggetto scelto dall\'AI (Clorofilla)', figs.some(s => /Clorofilla/.test(s)));
+  // lezione di GEOGRAFIA (come la Liguria): «comune italiano», «frazione»… non sono più «fuori tema»
+  const geo = await pg.evaluate(async () => {
+    const L2 = { id: 'L2', createdAt: 2, topic: 'La Liguria', subject: 'geografia', intro: 'Com\'è fatta la Liguria.', keyTerms: [], quiz: [], visuals: { intro: ['Genova'], chapters: [['Portofino']] }, sections: [{ title: 'Il territorio', content: 'La Liguria è una regione stretta tra mare e montagna con molte città sulla costa.' }] };
+    AlgorScanner.saveLesson(L2); AlgorScanner.openLesson(L2); await new Promise(r => setTimeout(r, 3500));
+    return [...document.querySelectorAll('#pane-lesson .am-fig:not(.am-sk) img')].map(i => i.src.split('/').pop());
+  });
+  ok('Geografia: compaiono Genova («comune italiano») e Portofino («frazione»), non solo la mappa', geo.some(x => /Genova/.test(x)) && geo.some(x => /Portofino/.test(x)) && !geo.some(x => /Mappa/.test(x)), geo.join());
+  // ultimo tentativo: ricerca senza confronto con il testo quando quella severa non trova nulla
+  const loose = await pg.evaluate(async () => { const ctx = AlgorImages.mkCtx(['Argomento lontanissimo senza parole comuni', 3], ['altro testo qualsiasi', 1]); const r = await AlgorImages.find(['Stoma'], 0, ctx); return r ? r.entry.list.map(x => x.file) : []; });
+  ok('Se la ricerca severa non trova nulla, il tentativo largo trova comunque la foto (non la mappa)', loose.includes('Stoma.jpg'), loose.join());
   // senza soggetti dell'AI: una pagina con poche parole in comune con la lezione ora passa (prima serviva un punteggio di 1,5)
   const weak = await pg.evaluate(async () => { const ctx = AlgorImages.mkCtx(['La fotosintesi', 3], ['Le piante verdi producono il loro cibo.', 0.5]); const r = await AlgorImages.find(['Clorofilla'], 0, ctx); return r ? r.entry.list.map(x => x.file) : []; });
   ok('Senza soggetti dell\'AI: pagina con poche parole in comune passa comunque', weak.includes('Clorofilla.jpg'), weak.join());
