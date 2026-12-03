@@ -31,7 +31,8 @@ const SAFE=(()=>{
   const rx={expl:mk(EXPL),strict:mk(STRICT),catStrict:mk(CAT_STRICT),file:mk(FILE),kid:mk(KID_TXT),catKid:mk(KID_CAT)};
   const n=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const fname=u=>{try{return decodeURIComponent(String(u).split('/').pop()||'').toLowerCase().replace(/[%\d]/g,'_')}catch{return String(u).toLowerCase()}};
-  const level=()=>{try{if(document.body.classList.contains('kids-on'))return'kid';const v=localStorage.getItem('am_img_safe');if(v==='off')return'off';if(v==='strict')return'strict'}catch{}return'std'};
+  /* 41.45 — i livelli «rigido» e «bambini» e l'interruttore nelle Impostazioni sono stati tolti su richiesta: resta UN solo controllo fisso, il blocco di nudo, sesso, droghe, cadaveri e torture (vedi EXPL). */
+  const level=()=>'std';
   // c = {title, desc, cats:[...], src}. Restituisce il motivo del blocco oppure null.
   function check(c,lv){lv=lv||level();if(lv==='off')return null;
     const text=n((c.title||'')+' | '+(c.desc||'')),cats=(c.cats||[]).map(n),fn=fname(c.src);
@@ -278,7 +279,7 @@ const aiCache={},trusted=new Set();
    Prima serviva una richiesta in più (in coda 46 s con l'AI gratuita): scadeva e restavano solo le ricerche generiche, che trovano quasi solo mappe. */
 function visFrom(L){
   if(!L||!L.id||!L.visuals||typeof L.visuals!=='object')return null;if(aiCache[L.id])return aiCache[L.id];
-  const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,3):[];
+  const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'std')).slice(0,3):[];
   const res={intro:ok(L.visuals.intro),chapters:(L.visuals.chapters||[]).map(ok)};
   if(!res.intro.length&&!res.chapters.some(c=>c.length))return null;
   [...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;return res}
@@ -291,7 +292,7 @@ async function aiSubjects(L){
   const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 o 3 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
   try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
     if(!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
-    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'kid')).slice(0,3):[];
+    const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'std')).slice(0,3):[];
     const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};[...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
 const aiP=new Map();
 const warm=L=>{if(!L||!L.id)return Promise.resolve(null);if(!aiP.has(L.id))aiP.set(L.id,aiSubjects(L).catch(()=>null).then(v=>{if(!v)setTimeout(()=>aiP.delete(L.id),60000);return v}));return aiP.get(L.id)};   // 41.34: una sola richiesta per lezione, riusata da lezione, Tutor e Bambini
@@ -367,14 +368,12 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   cl.before(b)}
 (function(){const exb=document.querySelector('#modal-export .modal-body');if(!exb)return;
   const box=document.createElement('div');box.className='form-group';box.style.cssText='background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
-  box.innerHTML='<label style="color:#065f46;" for="am-img-safe">Filtro immagini per minori</label><select id="am-img-safe" class="form-control"><option value="std">Standard: niente nudità, violenza esplicita, droghe (consigliato)</option><option value="strict">Rigido: toglie anche guerre, stragi, armi, incidenti</option><option value="off">Disattivato (solo per adulti)</option></select><p class="hint-text" style="margin:8px 0 0">Ogni immagine viene controllata prima di mostrarla: titolo, descrizione e categorie su Wikipedia e su Wikimedia Commons. In Modalità Bambini il filtro è sempre rigido.</p><label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Attenzione: su Openverse nessuno controlla le categorie come su Wikipedia, il filtro legge solo titolo ed etichette. Spenta di default.</span></label>';
+  box.innerHTML='<label style="color:#065f46;">Fonti delle immagini</label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Su Openverse nessuno controlla le categorie come su Wikipedia. Spenta di default.</span></label>';
   exb.insertBefore(box,exb.children[3]||null);
-  const sel=box.querySelector('select');try{sel.value=localStorage.getItem('am_img_safe')||'std'}catch{}
   const ex1=box.querySelector('#am-img-extra'),ex2=box.querySelector('#am-img-extra-kids');ex1.checked=lsGet('am_img_extra','1')!=='0';ex2.checked=lsGet('am_img_extra_kids','0')==='1';
   const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch{}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
   ex1.addEventListener('change',exChange);ex2.addEventListener('change',exChange);
-  sel.addEventListener('change',()=>{try{localStorage.setItem('am_img_safe',sel.value)}catch{}document.querySelectorAll('.am-fig').forEach(x=>x.remove());
-    const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)})})();
+})();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i,true),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
 window.AlgorImages={looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};

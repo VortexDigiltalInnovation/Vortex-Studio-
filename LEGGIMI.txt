@@ -611,3 +611,9 @@ AGGIORNAMENTO VORTEX STUDY 41.43 — PIÙ FONTI PER LE IMMAGINI, PUTER ONESTO, Q
 AGGIORNAMENTO 41.44
   - Corretto l'avviso «La grafica non è aggiornata (app 41.42, moduli 41.43)»: nella 41.43 avevo cambiato la versione in 4 file su 5. Ora c'è un test (tests/versione.test.js) che fallisce se le versioni non coincidono.
   - Nuova icona ufficiale in tutta l'app: icone PWA, maskable, Apple, favicon, logo nell'intestazione, nel Tutor e nell'introduzione. L'originale è 160x160: per le versioni grandi è ingrandita (leggermente morbida).
+
+AGGIORNAMENTO 41.45
+  - Tolto «Completa la frase» (domande con il vuoto, sia sulle date sia sulle parole): non viene più generato, sparisce dalle lezioni già salvate e non crea più carte di ripasso.
+    Le carte «Completa la frase» già presenti nel ripasso restano finché non le elimini.
+  - Immagini: tolti l'interruttore «Filtro immagini per minori» e i livelli rigido/bambini. Resta un solo blocco fisso (nudo, sesso, droghe, cadaveri, torture) in vs/modules/images.js, costante EXPL.
+    Nelle Impostazioni resta solo la scelta delle fonti (Openverse).

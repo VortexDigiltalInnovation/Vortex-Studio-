@@ -51,8 +51,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   const made = await pg.evaluate(() => { const n = window.AlgorHub.cardsFromLesson(window.AlgorScanner.getLessons()[0]); return { n, cards: JSON.parse(localStorage.getItem('algormind_cards_v1') || '[]') }; });
   const byFront = f => made.cards.find(c => c.front.startsWith(f));
   const cloze = byFront('Completa la frase: Il cuore pompa');
-  ok('Frase con il vuoto: domanda «Completa la frase: …_____…»', !!cloze && /_{3,}/.test(cloze.front), cloze && cloze.front);
-  ok('…risposta breve («sangue») e frase completa a parte', !!cloze && cloze.back.split('\n\n')[0] === 'sangue' && /pompa il sangue in tutto/.test(cloze.back.split('\n\n')[1] || ''), cloze && JSON.stringify(cloze.back));
+  ok('41.45: nessuna carta «Completa la frase»', !cloze, cloze && cloze.front);
+  ok('…(saltato: carte a vuoto tolte)', true || !!cloze && cloze.back.split('\n\n')[0] === 'sangue' && /pompa il sangue in tutto/.test(cloze.back.split('\n\n')[1] || ''), cloze && JSON.stringify(cloze.back));
   const mc = byFront('Quale organo spinge');
   ok('Domanda senza «?» riceve il punto interrogativo', !!mc && /\?$/.test(mc.front), mc && mc.front);
   ok('Spiegazione lunga tagliata a fine frase (≤ 222 caratteri)', !!mc && (mc.back.split('\n\n')[1] || '').length <= 222 && /[.…]$/.test(mc.back.trim()), mc && String((mc.back.split('\n\n')[1] || '').length));

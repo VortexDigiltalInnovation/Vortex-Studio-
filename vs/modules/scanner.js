@@ -921,36 +921,7 @@
         });
         const properOk = w => midCaps.has(w) && !partOfName.has(w);
 
-        // 1) Domande su date/anni
-        sentences.forEach(s => {
-          if (quiz.length >= 3) return;
-          const m = s.match(/\b(\d{3,4})(?=\s*(?:a\.\s?C|d\.\s?C))/) || s.match(/\b(1[0-9]{3}|20[0-9]{2})\b/);
-          if (!m || used.has(s)) return;
-          const year = +m[1];
-          const q = s.replace(m[1], '_____');
-          const offsets = shuffle([-50, -20, -10, 10, 25, 100, -100]).slice(0, 3);
-          const opts = shuffle([String(year), ...offsets.map(o => String(year + o))]);
-          quiz.push({ type: 'Data', question: `Completa: "${q}"`, options: opts, answer: opts.indexOf(String(year)), explanation: s });
-          used.add(s);
-        });
-
-        // 2) Completamento con parola chiave
-        sentences.forEach(s => {
-          if (quiz.length >= 7) return;
-          if (used.has(s)) return;
-          const present = kwWords.filter(w => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(s));
-          if (!present.length) return;
-          const target = present.find(w => isProper(w) ? properOk(w) : true);
-          if (!target) return;
-          const stem = target.toLowerCase().slice(0, 4);
-          const distract = shuffle(kwWords.filter(w => compatible(target, w) && (!isProper(w) || properOk(w)) && w.toLowerCase().slice(0, 4) !== stem && !new RegExp('\\b' + w + '\\b', 'i').test(s)))
-            .filter((w, i, arr) => arr.findIndex(z => z.toLowerCase().slice(0, 4) === w.toLowerCase().slice(0, 4)) === i).slice(0, 3);
-          if (distract.length < 3) return;
-          const q = s.replace(new RegExp('\\b' + target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), '_____');
-          const opts = shuffle([target, ...distract]).map(w => isProper(target) ? w : w.toLowerCase());
-          quiz.push({ type: 'Completa la frase', question: q.length > 220 ? q.slice(0, 217) + '...' : q, options: opts, answer: opts.indexOf(isProper(target) ? target : target.toLowerCase()), explanation: s });
-          used.add(s);
-        });
+        // 41.45 — «Completa la frase» (date e parole mancanti) tolto su richiesta: non serviva.
 
         // 3) Vero / Falso (con frase alterata)
         let tf = sentences.filter(s => !used.has(s)).slice(0, 6);
@@ -1688,7 +1659,10 @@ ${text.slice(0, 12000)}`;
       // ------------------------------------------------------------------
       // Archivio lezioni
       // ------------------------------------------------------------------
-      function getLessons() { try { return JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]'); } catch { return []; } }
+      const isCloze = q => !!q && (/_{3,}/.test(String(q.question || '')) || /^completa/i.test(String(q.type || '')));
+      // le lezioni già salvate: si ripuliscono una volta anche nella memoria, perché Tutor e Bambini la leggono direttamente
+      try { const a = JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]'); if (a.some(L => L && Array.isArray(L.quiz) && L.quiz.some(isCloze))) localStorage.setItem(LESSONS_KEY, JSON.stringify(a.map(L => (L && Array.isArray(L.quiz)) ? Object.assign({}, L, { quiz: L.quiz.filter(q => !isCloze(q)) }) : L))); } catch { }
+      function getLessons() { try { return JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]').map(L => (L && Array.isArray(L.quiz) && L.quiz.some(isCloze)) ? Object.assign({}, L, { quiz: L.quiz.filter(q => !isCloze(q)) }) : L); } catch { return []; } }
       function storeLessons(all) {
         try { localStorage.setItem(LESSONS_KEY, JSON.stringify(all)); return true; }
         catch (e) { console.warn(e); VSApp.toast('Memoria piena: elimina qualche lezione vecchia'); return false; }

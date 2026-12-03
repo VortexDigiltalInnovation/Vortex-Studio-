@@ -198,6 +198,7 @@
       }
       function cardFromQuestion(q) {
         if (!q || !Array.isArray(q.options) || q.options.length < 2) return null;
+        if (/_{3,}/.test(String(q.question || ''))) return null;   // 41.45: niente carte «Completa la frase»
         const ans = squash(q.options[q.answer]); if (!ans) return null;
         const raw = squash(q.question).replace(/^Completa:\s*/i, '').replace(/^["“«]\s*|\s*["”»]$/g, '');
         const expl = squash(q.explanation);

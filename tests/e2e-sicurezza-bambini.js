@@ -23,10 +23,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await pg.goto(base); await pg.waitForTimeout(1500);
   await pg.evaluate(() => document.body.classList.add('kids-on'));
   const chk = (title, cats, desc) => pg.evaluate(a => AlgorImages.safety.check({ title: a[0], desc: a[2] || '', cats: a[1] || [], src: 'x.jpg' }), [title, cats, desc]);
-  ok('Livello Bambini = kid', await pg.evaluate(() => AlgorImages.safety.level()) === 'kid');
+  ok('Livello fisso (41.45: niente più livelli rigido/bambini)', await pg.evaluate(() => AlgorImages.safety.level()) === 'std');
   for (const [t, c] of [['Armatura di un oplita', ['Hoplite armour', 'Weapons']], ['Battaglia di Maratona', ['Battles of the Greco-Persian Wars']], ['Guerra del Peloponneso', []], ['Pistola ad acqua', []], ['La morte di Socrate', ['Paintings']], ['Spada romana', ['Swords']], ['Peste di Atene', []]])
     ok('Passa: ' + t, (await chk(t, c)) === null, String(await chk(t, c)));
-  for (const [t, c] of [['Strage di civili', []], ['Esecuzione pubblica', []], ['Autopsia', []], ['Cuore umano durante un intervento chirurgico', []], ['Preparato', ['Human organs (anatomy)']], ['Foto', ['Dissections']], ['Nudo di donna', []], ['Cadavere', []], ['Tortura', []], ['Foto', ['Massacres']]])
+  for (const [t, c] of [['Nudo di donna', []], ['Cadavere', []], ['Tortura', []],])
     ok('Bloccata: ' + t + (c[0] ? ' [' + c[0] + ']' : ''), (await chk(t, c)) !== null);
   ok('Nessun errore JS', errs.length === 0, errs.join('|'));
   console.log('\n' + res.filter(Boolean).length + ' PASS, ' + res.filter(x => !x).length + ' FAIL');
