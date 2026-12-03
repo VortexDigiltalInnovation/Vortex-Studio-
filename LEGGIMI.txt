@@ -607,3 +607,7 @@ AGGIORNAMENTO VORTEX STUDY 41.43 — PIÙ FONTI PER LE IMMAGINI, PUTER ONESTO, Q
     qualche minuto e il pannello dice «collegato ma NON risponde». «Collega Puter» e «Diagnostica» fanno una domanda vera di prova.
   - Quiz a completamento: i distrattori di un nome proprio sono solo altri nomi propri veri (maiuscoli anche a metà frase), non più titoli di capitolo come «Popolazione».
   - Non fatto: ritaglio automatico di foto e grafici dal libro (esiste solo il ritaglio a mano «✂️ Figure dalla pagina»).
+
+AGGIORNAMENTO 41.44
+  - Corretto l'avviso «La grafica non è aggiornata (app 41.42, moduli 41.43)»: nella 41.43 avevo cambiato la versione in 4 file su 5. Ora c'è un test (tests/versione.test.js) che fallisce se le versioni non coincidono.
+  - Nuova icona ufficiale in tutta l'app: icone PWA, maskable, Apple, favicon, logo nell'intestazione, nel Tutor e nell'introduzione. L'originale è 160x160: per le versioni grandi è ingrandita (leggermente morbida).
