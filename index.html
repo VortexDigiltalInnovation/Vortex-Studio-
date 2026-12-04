@@ -2458,6 +2458,11 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
             <label for="scan-topic">Argomento della lezione</label>
             <input type="text" id="scan-topic" class="form-control" placeholder="Es. La civiltà egizia" />
           </div>
+          <div id="scan-curriculum-box" class="form-group" style="display:none;">
+            <label style="margin-bottom:6px;">Suggerimenti dal curriculum scolastico</label>
+            <div id="scan-curriculum-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+            <div class="hint-text" style="margin-top:6px;">Scegli un argomento ufficiale: la lezione userà i nuclei concettuali del programma. Il testo delle tue pagine resta la fonte principale.</div>
+          </div>
           <div class="scan-unit-row">
             <div class="form-group">
               <label for="scan-unit">Unità del libro <small style="font-weight:400;color:var(--text-light);">(facoltativa)</small></label>
@@ -2721,7 +2726,7 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
   <div id="toast-container"></div>
 
   <script src="vs/modules/map-core.js"></script>
-
+  <script src="vs/modules/curriculum.js"></script>
   <script src="vs/modules/scanner.js"></script>
 
   <script src="vs/modules/hub.js"></script>

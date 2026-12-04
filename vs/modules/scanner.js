@@ -797,6 +797,112 @@
         };
       }
 
+
+      /** Riconosce livello scolastico dal testo: primaria / media / superiori (+ classe se possibile) */
+      function detectLevel(text, subjectKey) {
+        const t = ' ' + String(text || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ') + ' ';
+        const words = Math.max(1, t.split(/\s+/).length);
+        const avgWord = t.split(/\s+/).filter(Boolean).reduce((s, w) => s + w.length, 0) / Math.max(1, t.split(/\s+/).filter(Boolean).length);
+        const sentences = String(text || '').split(/[.!?]+/).filter(s => s.trim().length > 15);
+        const avgSent = sentences.length ? sentences.reduce((s, x) => s + x.trim().split(/\s+/).length, 0) / sentences.length : 10;
+
+        let score = { primaria: 0, media: 0, superiori: 0 };
+
+        // --- Indizi lessicali primaria ---
+        const primKw = ['bambini', 'bambino', 'maestra', 'maestro', 'compito', 'scheda', 'colorare', 'disegna', 'completa', 'incolla', 'ritaglia',
+          'la mia famiglia', 'i miei nonni', 'la mia scuola', 'il mio corpo', 'i cinque sensi', 'le stagioni', 'il calendario',
+          'tabellina', 'tabelline', 'unità e decine', 'le lettere', 'l\'alfabeto', 'stampatello', 'corsivo', 'sillaba', 'sillabe',
+          'prima elementare', 'seconda elementare', 'terza elementare', 'quarta elementare', 'quinta elementare',
+          'classe prima', 'classe seconda', 'classe terza', 'classe quarta', 'classe quinta'];
+        primKw.forEach(k => { if (t.includes(k)) score.primaria += k.length > 12 ? 3 : 2; });
+
+        // --- Indizi media ---
+        const mediaKw = ['scuola media', 'prima media', 'seconda media', 'terza media', 'classe prima media',
+          'teorema di pitagora', 'frazioni equivalenti', 'numeri relativi', 'equazioni di primo',
+          'apparato digerente', 'apparato respiratorio', 'catena alimentare', 'ecosistema',
+          'rivoluzione francese', 'risorgimento', 'impero romano', 'medioevo', 'feudalesimo',
+          'regioni italiane', 'unione europea', 'costituzione italiana'];
+        mediaKw.forEach(k => { if (t.includes(k)) score.media += k.length > 14 ? 3 : 2; });
+
+        // --- Indizi superiori ---
+        const supKw = ['liceo', 'istituto tecnico', 'biennio', 'triennio', 'maturità',
+          'derivata', 'integrale', 'limite', 'funzione esponenziale', 'logaritmo', 'trigonometria',
+          'discriminante', 'parabola', 'coefficiente angolare', 'sistema lineare',
+          'struttura atomica', 'tavola periodica', 'legame covalente', 'stechiometria',
+          'campo elettrico', 'principio di newton', 'energia cinetica',
+          'illuminismo', 'romanticismo', 'verismo', 'decadentismo', 'pirandello', 'svevo',
+          'prima guerra mondiale', 'seconda guerra mondiale', 'guerra fredda', 'totalitarismo'];
+        supKw.forEach(k => { if (t.includes(k)) score.superiori += k.length > 14 ? 3 : 2; });
+
+        // Complessità linguistica
+        if (avgWord < 5.2 && avgSent < 12) score.primaria += 4;
+        else if (avgWord < 6.0 && avgSent < 16) score.media += 3;
+        else if (avgWord >= 6.2 || avgSent >= 18) score.superiori += 4;
+
+        // Simboli matematici avanzati
+        if (/[∫∑√π≤≥≠±]|dx\b|lim\s|sen\s|cos\s|tan\s|log\s/i.test(text)) score.superiori += 5;
+        if (/\b\d+\s*\/\s*\d+\b|×|÷|frazione/.test(t) && score.superiori < 3) score.media += 2;
+
+        // Date storiche dense → media/superiori
+        const years = (t.match(/\b(1[0-9]{3}|[2-9][0-9]{2})\b/g) || []).length;
+        if (years >= 4) score.superiori += 2;
+        else if (years >= 2) score.media += 2;
+
+        // Vocabolario scientifico denso
+        const sciHard = (t.match(/\b(mitocondri|cloroplast|fotosintesi|meiosi|mitosi|cromosom|allele|enzima|proteina|dna|rna)\b/g) || []).length;
+        if (sciHard >= 3) score.superiori += 3;
+        else if (sciHard >= 1) score.media += 2;
+
+        // Boost da curriculum se disponibile
+        if (window.VSCurriculum && subjectKey) {
+          try {
+            const matches = VSCurriculum.findBestTopics(subjectKey, text, 6);
+            matches.forEach(m => {
+              if (m.level === 'primaria') score.primaria += 2 + Math.min(3, m.score / 3);
+              else if (m.level === 'media') score.media += 2 + Math.min(3, m.score / 3);
+              else if (m.level === 'superiori') score.superiori += 2 + Math.min(3, m.score / 3);
+            });
+          } catch (e) {}
+        }
+
+        const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+        const [best, bestSc] = ranked[0];
+        const secondSc = ranked[1][1];
+        const conf = bestSc === 0 ? 0 : Math.min(0.95, (bestSc / (bestSc + secondSc + 1)) * 0.7 + Math.min(bestSc, 12) / 20);
+
+        // Classe approssimativa per primaria
+        let yearHint = null;
+        if (best === 'primaria') {
+          if (/quinta|classe 5|classe quinta|4-5|numeri decimali|percentuali|perimetro e area/.test(t)) yearHint = '4-5';
+          else if (/terza elementare|classe 3|classe terza|tabellina|moltiplicazione e divisione/.test(t)) yearHint = '3';
+          else if (/prima elementare|seconda elementare|classe 1|classe 2|classi 1-2|alfabeto|unità e decine/.test(t)) yearHint = '1-2';
+          else yearHint = avgWord < 4.8 ? '1-2' : '3';
+        } else if (best === 'media') {
+          if (/terza media|classe 3 media|numeri relativi|equazioni di primo|novecento|prima guerra/.test(t)) yearHint = '3';
+          else if (/seconda media|classe 2 media|pitagora|percentuali|aree delle figure/.test(t)) yearHint = '2';
+          else yearHint = '1';
+        } else if (best === 'superiori') {
+          if (/derivata|integrale|limite|triennio|maturità/.test(t)) yearHint = '3-5';
+          else yearHint = '1-2';
+        }
+
+        const labels = {
+          primaria: { '1-2': 'Primaria · classi 1-2', '3': 'Primaria · classe 3', '4-5': 'Primaria · classi 4-5' },
+          media: { '1': 'Media · prima', '2': 'Media · seconda', '3': 'Media · terza' },
+          superiori: { '1-2': 'Superiori · biennio', '3-5': 'Superiori · triennio' }
+        };
+        const label = (labels[best] && labels[best][yearHint]) || (best === 'primaria' ? 'Scuola primaria' : best === 'media' ? 'Scuola media' : 'Scuola superiore');
+
+        return {
+          level: best,
+          year: yearHint,
+          label,
+          confidence: conf,
+          scores: score,
+          ranking: ranked.map(([k, v]) => ({ key: k, score: v }))
+        };
+      }
+
       function guessTopic(text) {
         const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
         // Un titolo: riga breve, senza punto finale, spesso maiuscola, nelle prime righe
@@ -814,16 +920,67 @@
         return topic.slice(0, 80);
       }
 
+      function showCurriculumSuggestions(subjectKey, text) {
+        const box = $('scan-curriculum-box');
+        const list = $('scan-curriculum-list');
+        if (!box || !list || !window.VSCurriculum) { if (box) box.style.display = 'none'; return; }
+        let matches = VSCurriculum.findBestTopics(subjectKey, text, 8);
+        const levelDet = scan.levelDet || detectLevel(text, subjectKey);
+        scan.levelDet = levelDet;
+        // Preferisci argomenti del livello riconosciuto
+        if (levelDet && levelDet.level && matches.length) {
+          const preferred = matches.filter(m => m.level === levelDet.level);
+          const others = matches.filter(m => m.level !== levelDet.level);
+          matches = (preferred.length ? preferred.concat(others) : matches).slice(0, 4);
+        } else {
+          matches = matches.slice(0, 4);
+        }
+        if (!matches.length) { box.style.display = 'none'; list.innerHTML = ''; scan.curriculumPick = null; return; }
+        box.style.display = '';
+        const levelBadge = levelDet && levelDet.confidence > 0.25
+          ? `<div style="font-size:12.5px;margin-bottom:8px;padding:6px 10px;border-radius:8px;background:rgba(79,70,229,.08);border:1px solid rgba(79,70,229,.18);">
+              <b>Livello riconosciuto:</b> ${esc(levelDet.label)}
+              <span style="opacity:.7;"> · affidabilità ${levelDet.confidence > 0.55 ? 'alta' : levelDet.confidence > 0.35 ? 'media' : 'bassa'}</span>
+            </div>`
+          : '';
+        const levelLabel = (lv) => lv === 'primaria' ? 'Primaria' : lv === 'media' ? 'Media' : lv === 'superiori' ? 'Superiori' : lv;
+        list.innerHTML = levelBadge + matches.map((m, i) => {
+          const nuclei = (m.nuclei || []).slice(0, 3).join(' · ');
+          const sameLevel = levelDet && m.level === levelDet.level;
+          return `<button type="button" class="btn scan-curr-item" data-idx="${i}" style="text-align:left;justify-content:flex-start;padding:10px 12px;white-space:normal;height:auto;line-height:1.35;${sameLevel ? 'border-color:rgba(79,70,229,.45);' : ''}">
+            <span style="font-weight:600;">${esc(m.topicTitle)}</span>
+            <span style="display:block;font-size:12px;opacity:.75;margin-top:2px;">${esc(m.unitTitle)} · ${esc(levelLabel(m.level))}${sameLevel ? ' · consigliato' : ''}</span>
+            ${nuclei ? `<span style="display:block;font-size:11.5px;opacity:.65;margin-top:3px;">${esc(nuclei)}</span>` : ''}
+          </button>`;
+        }).join('');
+        scan.curriculumMatches = matches;
+        scan.curriculumPick = null;
+        list.querySelectorAll('.scan-curr-item').forEach(btn => {
+          btn.addEventListener('click', () => {
+            list.querySelectorAll('.scan-curr-item').forEach(b => b.style.outline = '');
+            btn.style.outline = '2px solid var(--accent, #4f46e5)';
+            const m = matches[+btn.dataset.idx];
+            scan.curriculumPick = m;
+            $('scan-topic').value = m.topicTitle;
+            $('scan-topic').dataset.touched = '1';
+            if (m.unitTitle && !$('scan-unit').value) $('scan-unit').value = m.unitTitle;
+            VSApp.toast('Argomento del curriculum selezionato: ' + m.topicTitle);
+          });
+        });
+      }
+
       function showReview(text) {
         scan.text = text;
         const det = detectSubject(text);
         scan.subjectKey = det.key;
         scan.ranking = det.ranking;
+        scan.levelDet = detectLevel(text, det.key);
         $('scan-ocr-text').value = text;
         $('scan-topic').value = guessTopic(text);
         sel.value = det.key;
         renderSubjectBadge(det.key, det.confidence, det.ranking);
         updateQuality(text);
+        showCurriculumSuggestions(det.key, text);
         goStep(2);
       }
 
@@ -1030,8 +1187,24 @@
         if (!sections.length) sections.push({ title: 'Il testo', content: text.slice(0, 900) });
         const unified = unifySections(sections); sections.length = 0; sections.push(...unified);
 
-        const keyTerms = extractDefinitions(sentences).map(d => ({ term: d.term, definition: d.def }));
-        const remember = keywords.slice(0, 8).map(k => cap(k.word));
+        // 41.50: se c'è un argomento del curriculum, usa i nuclei come titoli di sezione e arricchisci termini
+        const curr = (typeof scan !== 'undefined' && scan.curriculumPick) ? scan.curriculumPick : null;
+        if (curr && (curr.nuclei || []).length) {
+          const byN = curr.nuclei.map(n => {
+            const nl = n.toLowerCase();
+            const hit = ordered.filter(s => nl.split(/\s+/).filter(w => w.length > 3).some(w => s.toLowerCase().includes(w)));
+            return { title: n, content: (hit.length ? hit : ordered.slice(0, 2)).join(' ') };
+          }).filter(s => s.content);
+          if (byN.length >= 2) { sections.length = 0; sections.push(...byN); }
+        }
+
+        let keyTerms = extractDefinitions(sentences).map(d => ({ term: d.term, definition: d.def }));
+        if (curr && (curr.terms || []).length) {
+          const have = new Set(keyTerms.map(k => k.term.toLowerCase()));
+          curr.terms.forEach(t => { if (!have.has(t.toLowerCase())) keyTerms.push({ term: t, definition: '' }); });
+          keyTerms = keyTerms.slice(0, 14);
+        }
+        const remember = (curr && curr.nuclei && curr.nuclei.length) ? curr.nuclei.slice(0, 6) : keywords.slice(0, 8).map(k => cap(k.word));
 
         // Aneddoti e curiosità
         const lowText = (text + ' ' + topic).toLowerCase();
@@ -1468,6 +1641,37 @@ ${text.slice(0, 12000)}`;
           lesson.updatedAt = Date.now();
           lesson.id = prev ? prev.id : 'L' + lesson.createdAt;
           lesson.unit = unit || (prev && prev.unit) || '';
+          if (scan.levelDet) {
+            lesson.detectedLevel = {
+              level: scan.levelDet.level,
+              year: scan.levelDet.year,
+              label: scan.levelDet.label,
+              confidence: scan.levelDet.confidence
+            };
+          }
+          if (scan.curriculumPick) {
+            lesson.curriculum = {
+              level: scan.curriculumPick.level,
+              year: scan.curriculumPick.year,
+              unitId: scan.curriculumPick.unitId,
+              topicId: scan.curriculumPick.topicId,
+              nuclei: scan.curriculumPick.nuclei || [],
+              terms: scan.curriculumPick.terms || []
+            };
+            if (!lesson.unit && scan.curriculumPick.unitTitle) lesson.unit = scan.curriculumPick.unitTitle;
+            // Se il motore locale ha prodotto poche sezioni, arricchisci con i nuclei del curriculum
+            if ((!lesson.sections || lesson.sections.length < 2) && (scan.curriculumPick.nuclei || []).length) {
+              lesson.sections = (scan.curriculumPick.nuclei || []).map(n => ({ title: n, content: (lesson.sections && lesson.sections[0] && lesson.sections[0].content) || '' }));
+            }
+            if ((!lesson.keyTerms || lesson.keyTerms.length < 2) && (scan.curriculumPick.terms || []).length) {
+              const existing = new Set((lesson.keyTerms || []).map(k => (k.term || '').toLowerCase()));
+              const extra = scan.curriculumPick.terms.filter(t => !existing.has(t.toLowerCase())).map(t => ({ term: t, definition: '' }));
+              lesson.keyTerms = (lesson.keyTerms || []).concat(extra).slice(0, 12);
+            }
+            if ((!lesson.remember || lesson.remember.length < 2) && (scan.curriculumPick.nuclei || []).length) {
+              lesson.remember = scan.curriculumPick.nuclei.slice(0, 5);
+            }
+          }
           if (prev) lesson.pages = (prev.pages || 1) + 1;
           saveLesson(lesson, !prev);
           try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch { }   // 41.38: pagine per «Figure dalla pagina»
@@ -1766,7 +1970,11 @@ ${text.slice(0, 12000)}`;
           if (!$('scan-topic').value.trim()) $('scan-topic').value = guessTopic(t);
         }, 600);
       });
-      sel.addEventListener('change', () => { renderSubjectBadge(sel.value, null, scan.ranking); fillUnitPickers(sel.value); });
+      sel.addEventListener('change', () => {
+        renderSubjectBadge(sel.value, null, scan.ranking);
+        fillUnitPickers(sel.value);
+        showCurriculumSuggestions(sel.value, $('scan-ocr-text').value || scan.text || '');
+      });
       $('scan-topic').addEventListener('input', () => { $('scan-topic').dataset.touched = '1'; });
       $('scan-attach').addEventListener('change', () => {
         const L = getLessons().find(x => x.id === $('scan-attach').value);
