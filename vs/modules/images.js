@@ -251,24 +251,69 @@ async function wiki(q,ctx){
   inflight.set(key,p);return p;
 }
 const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
-async function find(list,from=0,ctx){
-  /* 41.40: le ricerche partono TRE alla volta (prima una dopo l'altra: con la rete del telefono finiva il tempo prima di trovare una foto). Si sceglie la prima, nell'ordine, che non sia una mappa; la mappa è solo il ripiego. */
-  const rs=[];let fb=null;const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
+/* 41.62 — prima la foto del riassunto Wikipedia (una richiesta, circa un secondo).
+   La ricerca lunga (Commons, Openverse, Pixabay) parte solo se in 0,7 s non c'è ancora nulla. */
+const restMemo=new Map();
+let restOn=0;const restQ=[];
+function restGate(fn){return new Promise((res,rej)=>{const run=()=>{restOn++;fn().then(res,rej).finally(()=>{restOn--;const n=restQ.shift();if(n)n()})};if(restOn<4)run();else restQ.push(run)})}
+async function restThumb(q){
+  const title=String(q||'').trim().replace(/\s+/g,' ');
+  if(title.length<3)return null;
+  const k=title.toLowerCase();
+  if(restMemo.has(k))return restMemo.get(k);
+  const p=(async()=>{
+    const one=host=>restGate(async()=>{
+      try{
+        const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
+        const r=await fetch('https://'+host+'/api/rest_v1/page/summary/'+encodeURIComponent(title.replace(/ /g,'_')),{signal:ac.signal});
+        clearTimeout(to);
+        if(!r.ok)return null;
+        const j=await r.json();
+        let src=(j.thumbnail&&j.thumbnail.source)||'';
+        if(src&&/\/\d+px-/.test(src))src=src.replace(/\/\d+px-/,'/640px-');
+        if(!src)src=(j.originalimage&&j.originalimage.source)||'';
+        if(!src||!/^https:\/\/upload\.wikimedia\.org\//.test(src))return null;
+        const label=(j.title||title)+' '+(j.description||'');
+        if(SAFE&&SAFE.textOk&&!SAFE.textOk(label,'std'))return null;
+        return {list:[{src,title:j.title||title,file:'',desc:String(j.description||'').slice(0,90)}],i:0};
+      }catch(e){return null}
+    });
+    const out=await Promise.all(['it.wikipedia.org','en.wikipedia.org'].map(one));
+    return out[0]||out[1]||null;
+  })();
+  restMemo.set(k,p);return p;
+}
+async function restBatch(pairs){
+  const out=await Promise.all(pairs.map(async pair=>{const rt=await restThumb(pair[1]);return rt?{entry:rt,qi:pair[0]}:null}));
+  return out.find(Boolean)||null;
+}
+async function findHeavy(todo,ctx){
+  const rs=[];let fb=null;
   for(let b=0;b<todo.length;b+=3){
     const out=await Promise.all(todo.slice(b,b+3).map(async([k,c])=>{const r=await wiki(c,ctx);return{k,r,why:r?'':lastWhy}}));
     for(const o of out){if(o.r){if(!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(!fb)fb={entry:o.r,qi:o.k}}else if(o.why)rs.push(o.why)}
     if(fb&&b>=3)break}
-  /* 41.41 — ultimo tentativo prima di ripiegare su una mappa o su niente: SOLO per i soggetti scelti dall'AI per questo capitolo (le ricerche «indovinate» restano severe),
-     senza confronto con le parole della lezione. Restano il filtro di sicurezza, lo scarto di musica/film/album e la lista «Non c'entra». */
   if(ctx&&!ctx.loose&&!ctx.soft){const sc={w:new Map([['\u0000',0.01]]),text:ctx.text||'',key:(ctx.key||'')+'~s',badKey:ctx.key||'',soft:true},tr=todo.slice(0,4);
     const out=await Promise.all(tr.map(async([k,c])=>{const r=await wiki(c,sc);return{k,r}}));
     for(const o of out){if(o.r&&!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(o.r&&!fb)fb={entry:o.r,qi:o.k}}}
-  if(fb)return fb;   // c'è solo una mappa: meglio quella di niente
+  if(fb)return fb;
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
+async function find(list,from=0,ctx){
+  const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
+  if(!todo.length){find.why='nessuna immagine pertinente';return null}
+  const fastP=restBatch(todo.slice(0,2));
+  let slowP=null;
+  const quick=await Promise.race([fastP,new Promise(r=>setTimeout(()=>r(null),650))]);
+  if(quick)return quick;
+  slowP=findHeavy(todo,ctx);
+  const slow=await Promise.race([slowP,fastP.then(v=>v||null)]);
+  if(slow)return slow;
+  return (await fastP)||(await slowP);
+}
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
 function fig(res,queries,cls='',ctx){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
-  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');f.innerHTML=`<img loading="lazy" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
+  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');const eager=!document.querySelector('#pane-lesson .am-fig img');f.innerHTML=`<img ${eager?'fetchpriority="high" loading="eager"':'loading="lazy"'} decoding="async" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
   let busy=false;
   async function swap(auto){if(busy)return;busy=true;
     if(entry.list.length>1){entry.i=(entry.i+1)%entry.list.length;saveCache();draw()}
@@ -282,7 +327,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
   const fp=find(queries,0,ctx);let late=false;
-  const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},30000))]);if(!s.isConnected)return;
+  const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},12000))]);if(!s.isConnected)return;
   if(r){
     s.replaceWith(fig(r,queries,cls,ctx));after&&after();
     // 41.58: la prima foto buona dell'intro diventa anche la copertina della scheda
@@ -362,7 +407,8 @@ const qs=(title,L,content,i,pageFirst)=>{const secs=(L&&L.sections)||[],t=clean(
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
-  {const had=!!aiCache[L.id];await wait(L,8000);if(!had&&!aiCache[L.id])warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L)decorate(L)})}   // 41.34: se i soggetti dell'AI arrivano in ritardo, le immagini si rifanno con quelli
+  const had=!!(aiCache[L.id]||visFrom(L));
+  if(!had)warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L&&!pane.querySelector('.am-fig img'))decorate(L)});
   if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)],'',null,lctx(L,'',L.intro),true)}
   pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,lctx(L,s.title,s.content),true)});
 }
