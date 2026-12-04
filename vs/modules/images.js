@@ -1,7 +1,7 @@
 /* Vortex Study v25 — modulo: Immagini nelle lezioni con filtro per minori */
 /* Immagini nelle lezioni (v2): Wikipedia it, cache, "cambia immagine", zoom, flashcard, stampa. */
 (()=>{
-const KEY='am_img_v8',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
+const KEY='am_img_v9',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
@@ -74,7 +74,22 @@ function relevance(p,q,ctx){
   return sc}
 const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]'))}catch{return new Set()}};
 const markBad=(ctx,t)=>{try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
-async function api(qs){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,{signal:ac.signal});if(!r.ok)throw 0;return((await r.json()).query||{}).pages||[]}finally{clearTimeout(to)}}
+/* 41.48 — PERCHÉ LE FOTO COMPARIVANO SOLO UNA VOLTA E POI «CARICA E NIENTE»: ogni foto lanciava decine di richieste a Wikipedia/Commons TUTTE INSIEME (3 ricerche in parallelo x ~10 richieste ciascuna).
+   Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
+   per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
+let _act=0,netFails=0;const _q=[];
+const slot=()=>new Promise(res=>{const go=()=>{_act++;res()};_act<4?go():_q.push(go)});
+const slotFree=()=>{_act--;const n=_q.shift();n&&n()};
+async function gf(url,ms){await slot();try{
+  for(let a=0;a<2;a++){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||8000);
+    try{const r=await fetch(url,{signal:ac.signal});
+      if(r.status===429||r.status>=500){if(a===0){await new Promise(z=>setTimeout(z,900));continue}netFails++;return null}
+      if(!r.ok){netFails++;return null}
+      return r}
+    catch{if(a===1){netFails++;return null}}
+    finally{clearTimeout(to)}}
+  return null}finally{slotFree()}}
+async function api(qs){const r=await gf('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,7000);if(!r)throw 0;try{return((await r.json()).query||{}).pages||[]}catch{throw 0}}
 const cc=new Map();
 /* 41.34 — Ripiego Wikimedia Commons: molte pagine di Wikipedia non hanno un'immagine in testa, ma su Commons ci sono migliaia di foto pertinenti.
    Si cerca tra i FILE (ricerca testuale su nome, descrizione e categorie), si tengono solo le foto il cui testo contiene i termini cercati e si passano per lo stesso filtro di sicurezza. */
@@ -83,7 +98,7 @@ async function commonsSearch(q,lv,ctx,trust){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
     const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
-    const r=await fetch(url,{signal:ac.signal});if(!r.ok)return[];
+    const r=await gf(url,8000);if(!r)return[];
     const pages=((await r.json()).query||{}).pages||[];
     const qt=ctxToks(q).map(stem);if(!qt.length)return[];
     const out=[];
@@ -113,10 +128,10 @@ const srcLabel=v=>v&&v.label?v.label:(v&&v.commons?'Wikimedia Commons':'Wikipedi
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch{return d}};
 const ovOn=()=>document.body.classList.contains('kids-on')?lsGet('am_img_extra_kids','0')==='1':lsGet('am_img_extra','1')!=='0';
 const UIJUNK=/(^|[^a-z])(commons-logo|wikisource|wikiquote|wikipedia-logo|wikimedia-logo|question[_ ]book|ambox|padlock|increase|decrease|symbol|disambig|nuvola|crystal|folder|cscr|ooui|portal|searchtool|loupe|rating|speaker|sound|commons-emblem|sister|gonfalone|blank|placeholder|no[_ ]image|image[_ ]needed|replace[_ ]this)([^a-z]|$)/i;
-async function wmApi(host,qs,ms){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||8000);try{const r=await fetch('https://'+host+'/w/api.php?action=query&format=json&formatversion=2&origin=*&'+qs,{signal:ac.signal});if(!r.ok)return[];return((await r.json()).query||{}).pages||[]}catch{return[]}finally{clearTimeout(to)}}
+async function wmApi(host,qs,ms){const r=await gf('https://'+host+'/w/api.php?action=query&format=json&formatversion=2&origin=*&'+qs,ms||8000);if(!r)return[];try{return((await r.json()).query||{}).pages||[]}catch{return[]}}
 const pgMemo=new Map(),ovMemo=new Map();
 /* 1) Le immagini dell'articolo (it + en) -> informazioni su Commons -> filtro di sicurezza */
-function pageGallery(q,lv,trust){const k=lv+'|'+q.toLowerCase()+'|'+(trust?1:0);if(!pgMemo.has(k))pgMemo.set(k,pageGallery_(q,lv,trust).catch(()=>[]));return pgMemo.get(k)}
+function pageGallery(q,lv,trust){const k=lv+'|'+q.toLowerCase()+'|'+(trust?1:0);if(!pgMemo.has(k)){const f0=netFails;pgMemo.set(k,pageGallery_(q,lv,trust).catch(()=>[]).then(v=>{if(!v.length&&netFails>f0)pgMemo.delete(k);return v}))}return pgMemo.get(k)}
 async function pageGallery_(q,lv,trust){
   const qe=encodeURIComponent(q),props='&prop=images|langlinks|description&imlimit=max&lllang=en&lllimit=max';
   const [ex,se]=await Promise.all([wmApi('it.wikipedia.org','redirects=1&titles='+qe+props),wmApi('it.wikipedia.org','generator=search&gsrnamespace=0&gsrlimit=3&gsrsearch='+qe+props)]);
@@ -193,11 +208,11 @@ async function commonsVerdicts(files,lv){
   const need=[...new Set(files.filter(Boolean).map(fkey))].filter(f=>!cc.has(lv+'|'+f));
   for(let k=0;k<need.length;k+=20){
     const batch=need.slice(k,k+20);
-    for(let att=0;att<2;att++){          // 41.18: un secondo tentativo (la rete del telefono a volte perde la prima richiesta)
+    for(let att=0;att<1;att++){          // 41.18: un secondo tentativo (la rete del telefono a volte perde la prima richiesta)
     const ac=new AbortController(),to=setTimeout(()=>ac.abort(),att?10000:7000);
     try{
       const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=categories|imageinfo&cllimit=max&iiprop=extmetadata&iiextmetadatafilter=ImageDescription|ObjectName|Categories&titles='+batch.map(f=>encodeURIComponent('File:'+f)).join('%7C');
-      const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw 0;
+      const r=await gf(url,att?10000:7000);if(!r)throw 0;
       ((await r.json()).query||{}).pages.forEach(p=>{
         const key=fkey(String(p.title||'').replace(/^[^:]+:/,'')),md=(p.imageinfo&&p.imageinfo[0]&&p.imageinfo[0].extmetadata)||{};
         const cats=(p.categories||[]).map(c=>String(c.title).replace(/^[^:]+:/,'')).concat(String((md.Categories||{}).value||'').split('|'));
@@ -214,9 +229,9 @@ async function wiki(q,ctx){
   const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000){lastWhy=whyMap.get(key)||'';return null}
   if(inflight.has(key))return inflight.get(key);
   const p=(async()=>{try{
-    let fails=0;const A=x=>api(x).catch(()=>{fails++;return[]});
+    let fails=0;const f0=netFails;const A=x=>api(x).catch(()=>{fails++;return[]});
     const [ex,se]=await Promise.all([A('redirects=1&titles='+encodeURIComponent(q)),A('generator=search&gsrnamespace=0&gsrlimit=10&pilimit=10&gsrsearch='+encodeURIComponent(q))]);
-    const fail=(why,net)=>{whyMap.set(key,why);lastWhy=why;miss.set(key,Date.now()-(net?570000:0));return null};   // la rete che non risponde si riprova dopo 30 secondi, non dopo 10 minuti
+    const fail=(why,net)=>{if(netFails>f0){net=true;if(/^nessuna/.test(why))why='Wikipedia non ha risposto bene (riprovo)'}whyMap.set(key,why);lastWhy=why;miss.set(key,Date.now()-(net?570000:0));return null};   // la rete che non risponde si riprova dopo 30 secondi, non dopo 10 minuti
     const thumbs=[...ex,...se].filter(p=>p&&p.thumbnail&&p.thumbnail.source);
     const bad=badSet(),mk=(p,rel)=>({src:p.thumbnail.source,title:p.title,file:p.pageimage,desc:String(p.description||'').slice(0,90),rel});
     const okCtx=p=>!bad.has((ctx?(ctx.badKey||ctx.key):'')+'|'+p.title);
@@ -266,16 +281,18 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
-  const r=await Promise.race([find(queries,0,ctx),new Promise(res=>setTimeout(()=>{find.why='la rete è lenta o non risponde';res(null)},22000))]);if(!s.isConnected)return;
+  const fp=find(queries,0,ctx);let late=false;
+  const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},30000))]);if(!s.isConnected)return;
   if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after();return}
   if(!note){s.remove();return}
   // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare
   const n=document.createElement('p');n.className='am-none';n.append('🖼️ Nessuna immagine: '+(find.why||'non trovata')+' ');
   const b=document.createElement('button');b.type='button';b.textContent='Riprova';
-  b.onclick=()=>{n.remove();delete anchor.dataset.amImg;miss.clear();ovMemo.clear();place(anchor,mode,queries,cls,after,ctx,note)};
+  b.onclick=()=>{n.remove();delete anchor.dataset.amImg;miss.clear();ovMemo.clear();pgMemo.clear();place(anchor,mode,queries,cls,after,ctx,note)};
   const m=document.createElement('button');m.type='button';m.textContent='🔎 Cerca io';m.style.marginLeft='8px';   // 41.46: se non trova nulla, scrivi tu che cosa vuoi vedere
-  m.onclick=()=>{const w=(prompt('Che cosa vuoi vedere? (una o due parole, es. «porto Genova»)')||'').trim();if(w.length<3)return;n.remove();delete anchor.dataset.amImg;miss.clear();place(anchor,mode,[w,...queries],cls,after,looseCtx(),note)};
+  m.onclick=()=>{const w=(prompt('Che cosa vuoi vedere? (una o due parole, es. «porto Genova»)')||'').trim();if(w.length<3)return;n.remove();delete anchor.dataset.amImg;miss.clear();pgMemo.clear();place(anchor,mode,[w,...queries],cls,after,looseCtx(),note)};
   n.append(b,m);s.replaceWith(n);
+  if(late)fp.then(v=>{if(v&&n.isConnected){n.replaceWith(fig(v,queries,cls,ctx));after&&after()}}).catch(()=>{});   // 41.48: «carica e poi niente» — se la foto arriva dopo il tempo massimo, compare comunque
 }
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
@@ -346,7 +363,7 @@ if(km)new MutationObserver(()=>{
     let title,anchor,cls='';
     if(term){title=term.textContent;anchor=term;cls='am-word'}else if(qt){title=qt.textContent;anchor=qt}else{title=tx.split('·').pop().replace(/^[^\wÀ-ÿ]+/,'');anchor=tag}
     const L=lessonFor(title);if(!L)return;
-    wait(L,6000).then(()=>{const q=qs(title,L);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
+    wait(L,6000).then(()=>{const body=qt&&(card.querySelector('.l-text')||{}).textContent,q=qs(title,L,body||undefined,undefined,!!qt);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
     place(anchor,'after',q,cls,null,lctx(L,title,card.textContent))});
   });
 }).observe(km,{childList:true,subtree:true});
