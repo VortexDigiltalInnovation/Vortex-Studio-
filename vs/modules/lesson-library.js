@@ -133,6 +133,7 @@
               ${nu ? '' : `<button class="lib-ico-btn" data-rename title="Rinomina unità" aria-label="Rinomina unità">✏️</button>`}</div>
               ${list.map(l => `<div class="lib-row" data-id="${l.id}">
                 ${list.length > 1 ? `<input type="checkbox" data-chk ${lib.checked.has(l.id) ? 'checked' : ''} aria-label="Seleziona per unire" />` : ''}
+                <span class="vs-cover vs-cover--sm" data-cover="${l.id}"></span>
                 <div class="lr-main" data-open role="button" tabindex="0"><b>${esc(l.topic)}</b><small>${window.vsDate(l.updatedAt || l.createdAt || l.at) ? window.vsDate(l.updatedAt || l.createdAt || l.at) + ' · ' : ''}${(l.sections || []).length} ${(l.sections || []).length === 1 ? 'capitolo' : 'capitoli'} · ${(l.quiz || []).length} domande${l.pages > 1 ? ' · ' + l.pages + ' pagine' : ''}</small></div>
                 <button class="lib-ico-btn" data-edit title="Modifica" aria-label="Modifica">✏️</button>
                 <button class="lib-ico-btn" data-move title="Sposta in un'unità" aria-label="Sposta in un'unità">📁</button>
@@ -142,6 +143,8 @@
           h += `</div>`;
         });
         $('lib-list').innerHTML = h;
+        // 41.58: dipinge le copertine sulle schede dell'archivio
+        try { if (window.AlgorCover) window.AlgorCover.paintAll($('lib-list')); } catch (e) { /* ok */ }
       }
       $('lib-search').addEventListener('input', render);
       $('lib-subject').addEventListener('change', render);

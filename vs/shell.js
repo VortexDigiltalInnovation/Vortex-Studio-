@@ -100,7 +100,8 @@
     if (nudgeShown()) html += nudgeHtml();
     // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
     if (cur) {
-      html += '<section class="vs-panel" data-continue><div class="vs-row"><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3></div><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div>' +
+      // 41.58: copertina sulla scheda «Continua»
+      html += '<section class="vs-panel vs-panel--cover" data-continue><div class="vs-row vs-row--cover"><div class="vs-cover" data-cover="' + esc(cur.id) + '"></div><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div></div>' +
         '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeGo(cur.id) + '</section>';
     } else {
       html += '<section class="vs-panel" data-empty><h3 class="vs-h">Nessuna lezione per ora</h3><p class="vs-mu" style="margin:8px 0 14px">Fotografa una pagina del libro e la trasformo in lezione, mappa e flashcard.</p><button type="button" class="vs-btn vs-btn--primary" data-act="scan">Scansiona il primo compito</button></section>';
@@ -112,12 +113,15 @@
     if (others.length) {
       html += '<section class="vs-panel"><p class="vs-mu" style="margin:0 0 2px;font-weight:700">Altre lezioni</p>';
       others.slice(0, 3).forEach(function (L) {
-        html += '<button type="button" class="vs-item vs-item--open" data-act="lesson" data-id="' + esc(L.id) + '" data-lesson-row="' + esc(L.id) + '"><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span></button>';
+        // 41.58: miniatura a sinistra di ogni scheda lezione
+        html += '<button type="button" class="vs-item vs-item--open vs-item--cover" data-act="lesson" data-id="' + esc(L.id) + '" data-lesson-row="' + esc(L.id) + '"><span class="vs-cover vs-cover--sm" data-cover="' + esc(L.id) + '"></span><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span></button>';
       });
       html += '</section>';
     }
     html += '</div>';
     home.innerHTML = html;
+    // 41.58: dipinge le copertine (foto o fallback emoji)
+    try { if (window.AlgorCover) window.AlgorCover.paintAll(home); } catch (e) { /* ok */ }
   }
   function showHome() {
     // 41.16: ai Bambini «Home» è la Home dei Bambini (prima apriva la Home adulti SOPRA l'app Bambini: le altre voci della barra restavano coperte e «Bambini» non faceva nulla)

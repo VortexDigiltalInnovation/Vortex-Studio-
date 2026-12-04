@@ -283,7 +283,18 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
   const fp=find(queries,0,ctx);let late=false;
   const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},30000))]);if(!s.isConnected)return;
-  if(r){s.replaceWith(fig(r,queries,cls,ctx));after&&after();return}
+  if(r){
+    s.replaceWith(fig(r,queries,cls,ctx));after&&after();
+    // 41.58: la prima foto buona dell'intro diventa anche la copertina della scheda
+    try{
+      const src=r.entry&&r.entry.list&&r.entry.list[r.entry.i||0]&&r.entry.list[r.entry.i||0].src;
+      if(src&&ctx&&ctx.L&&ctx.L.id&&window.AlgorCover&&!ctx._coverSaved){
+        ctx._coverSaved=1;
+        window.AlgorCover.set(ctx.L.id,src,true);
+      }
+    }catch(e){}
+    return;
+  }
   if(!note){s.remove();return}
   // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare
   const n=document.createElement('p');n.className='am-none';n.append('🖼️ Nessuna immagine: '+(find.why||'non trovata')+' ');
@@ -301,7 +312,10 @@ const currBoost=l=>{try{if(window.VSCurriculum&&l){const b=VSCurriculum.getConte
 const STOP=new Set('il lo la i gli le un uno una di del dello della dei degli delle a al allo alla ai agli alle da dal dallo dalla dai dagli dalle in nel nello nella nei negli nelle con su sul sullo sulla sui sugli sulle per tra fra e ed o ma che chi cui non si come quando dove anche più molto era erano fu furono è sono hanno ha aveva avevano essere stato stata stati state questo questa questi queste quello quella loro suo sua suoi sue ogni tutti tutte tutto dopo prima durante molti molte alcuni alcune così poi quale quali fatto fatti parte parti modo anni anno cosa cose chiamato chiamata grande grandi piccolo nuovo nuova primo prima dentro fuori sotto sopra vicino lungo oggi allora ancora sempre mai'.split(' '));
 const STOPN=new Set([...STOP].map(norm));
 const lctx=(L,title,content)=>{if(!L)return null;const t=clean(title),ct=String(content||''),hay=(ct+' '+t).toLowerCase();
-  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]}}catch(e){}return[]})();return mkCtx([L.topic,3],[t&&!GEN.test(t)?t:'',2.5],[ct,1],[subj(L),1],[(L.keyTerms||[]).map(k=>k&&k.term).filter(k=>k&&hay.includes(String(k).toLowerCase())).join(' '),2],[L.intro,0.5],...cb)};
+  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]}}catch(e){}return[]})();
+  const ctx=mkCtx([L.topic,3],[t&&!GEN.test(t)?t:'',2.5],[ct,1],[subj(L),1],[(L.keyTerms||[]).map(k=>k&&k.term).filter(k=>k&&hay.includes(String(k).toLowerCase())).join(' '),2],[L.intro,0.5],...cb);
+  if(ctx)ctx.L=L; // 41.58: serve per salvare la copertina della scheda
+  return ctx};
 const VERB=/(are|ere|ire|ato|ata|ati|ate|ito|ita|iti|ite|uto|uta|uti|ono|ano|ava|avano|eva|evano|iva|ivano|arono|erono|irono|endo|ando|mente|issimo|zione)$/;
 const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function visualQueries(title,L,content){

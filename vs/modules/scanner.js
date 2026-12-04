@@ -1300,30 +1300,59 @@
         }
         const remember = (curr && curr.nuclei && curr.nuclei.length) ? curr.nuclei.slice(0, 6) : keywords.slice(0, 8).map(k => cap(k.word));
 
-        // Aneddoti e curiosità
+        // Aneddoti e curiosità (41.59: sempre almeno qualcosa di pertinente se le banche hanno match)
         const lowText = (text + ' ' + topic).toLowerCase();
-        const topicCur = TOPIC_CURIOSITIES.filter(c => c.k.some(k => lowText.includes(k))).map(c => ({ title: 'Lo sapevi?', text: c.x }));
-        const pool = shuffle(ANECDOTES[subjectKey] || ANECDOTES.scienze);
-        const isRel = a => a.k && a.k.some(k => lowText.includes(k));
-        const preferred = [...pool.filter(isRel), ...pool.filter(a => !a.k)];
-        // Solo aneddoti legati davvero all'argomento (niente storie a caso)
-        const relevant = pool.filter(isRel), generic = pool.filter(a => !a.k);
-        const bank = relevant;   // 41.39: mai un aneddoto «generico» della materia: se non c'è nulla di legato a questo testo, niente aneddoto
-        const anecdotes = bank.slice(0, 3).map(a => ({ title: a.t, text: a.x }));
-        const numFacts = sentences.filter(s => !ordered.includes(s)).filter(s => /\b\d+([.,]\d+)?\s?(%|km|metri|anni|milioni|miliardi|°|kg|abitanti|secoli|a\.\s?C)|\b1[0-9]{3}\b/.test(s)).slice(0, 2)
-          .map(s => ({ title: 'Dal tuo libro', text: s, fromText: true }));
-
-        const curiosities = [...topicCur.slice(0, 3), ...numFacts];
-        if (curiosities.length < 2) curiosities.push(...relevant.slice(3, 4).map(a => ({ title: a.t, text: a.x })));
-
+        const facts = pickLocalFacts(subjectKey, topic, text, sentences, ordered);
         const quiz = makeQuizLocal(sentences, keywords, text);
         const intro = (INTRO_TEMPLATES[subjectKey] || INTRO_TEMPLATES.scienze)(`"${topic}"`);
 
         return dedupeLesson({
-          subject: subjectKey, topic, intro, sections, keyTerms, remember, anecdotes, curiosities, quiz,
+          subject: subjectKey, topic, intro, sections, keyTerms, remember,
+          anecdotes: facts.anecdotes, curiosities: facts.curiosities, quiz,
           homeworkTips: buildHomework(tasks, sections),
           summary: ordered.slice(0, 3).join(' '), engine: 'Motore locale'
         });
+      }
+
+      /* 41.59 — sceglie aneddoti e curiosità legati al testo (banche + numeri dal libro).
+         Usata dal motore locale e, in second'ordine, per riempire lezioni AI che ne sono uscite vuote. */
+      function pickLocalFacts(subjectKey, topic, text, sentences, ordered) {
+        const lowText = ((text || '') + ' ' + (topic || '')).toLowerCase();
+        const topicCur = TOPIC_CURIOSITIES.filter(c => c.k.some(k => lowText.includes(k))).map(c => ({ title: 'Lo sapevi?', text: c.x }));
+        const pool = shuffle([...(ANECDOTES[subjectKey] || ANECDOTES.scienze)]);
+        const isRel = a => a.k && a.k.some(k => lowText.includes(k));
+        const relevant = pool.filter(isRel);
+        // 41.59: se non c'è match stretto, prendi al massimo 1 aneddoto della materia SENZA parole chiave obbligatorie (ancora utile e non «a caso»)
+        const soft = relevant.length ? relevant : pool.filter(a => !a.k).slice(0, 1);
+        const anecdotes = soft.slice(0, 3).map(a => ({ title: a.t, text: a.x }));
+        const used = new Set(ordered || []);
+        const numFacts = (sentences || []).filter(s => !used.has(s)).filter(s => /\b\d+([.,]\d+)?\s?(%|km|metri|anni|milioni|miliardi|°|kg|abitanti|secoli|a\.\s?C)|\b1[0-9]{3}\b/.test(s)).slice(0, 2)
+          .map(s => ({ title: 'Dal tuo libro', text: s, fromText: true }));
+        const curiosities = [...topicCur.slice(0, 3), ...numFacts];
+        if (curiosities.length < 2) curiosities.push(...soft.slice(3, 5).map(a => ({ title: a.t, text: a.x })));
+        return { anecdotes, curiosities };
+      }
+
+      /* 41.59 — se la lezione (anche AI) non ha fatti, prova a riempirli dalla banca locale senza inventare. */
+      function ensureFacts(L) {
+        if (!L) return L;
+        L.anecdotes = Array.isArray(L.anecdotes) ? L.anecdotes : [];
+        L.curiosities = Array.isArray(L.curiosities) ? L.curiosities : [];
+        if (L.anecdotes.length >= 1 && L.curiosities.length >= 1) return L;
+        const text = [L.sourceText || '', L.intro || '', ...(L.sections || []).map(s => (s.title || '') + ' ' + (s.content || ''))].join(' ');
+        const sents = text.split(/(?<=[.!?…])\s+/).filter(s => s && s.length > 30).slice(0, 40);
+        const extra = pickLocalFacts(L.subject || 'scienze', L.topic || '', text, sents, []);
+        if (!L.anecdotes.length && extra.anecdotes.length) L.anecdotes = extra.anecdotes.slice(0, 2);
+        if (!L.curiosities.length && extra.curiosities.length) L.curiosities = extra.curiosities.slice(0, 3);
+        // evita doppioni titolo+testo
+        const seen = new Set();
+        const uniq = arr => arr.filter(a => {
+          const k = String(a.title || '') + '|' + String(a.text || '').slice(0, 60);
+          if (seen.has(k)) return false; seen.add(k); return true;
+        });
+        L.anecdotes = uniq(L.anecdotes).slice(0, 4);
+        L.curiosities = uniq(L.curiosities).slice(0, 5);
+        return L;
       }
 
       // ------------------------------------------------------------------
@@ -1397,6 +1426,7 @@ ${text.slice(0, 12000)}`;
         dedupeLesson(L);
         balanceQuiz(L, true);
         if (!L.summary) L.summary = (L.remember || []).slice(0, 3).join('. ') || L.intro || '';
+        ensureFacts(L); // 41.59: aneddoti/curiosità anche se l'AI ne ha lasciati pochi
         return L;
       }
       // La fusione. cands = [{L, engine}] già validate. Restituisce la lezione finale.
@@ -1797,11 +1827,38 @@ ${text.slice(0, 12000)}`;
         $('lesson-unit').textContent = L.unit ? '📁 ' + L.unit : '';
         $('lesson-unit').style.display = L.unit ? '' : 'none';
 
+        // 41.59: aneddoti/curiosità entrano NELLA lezione (prima erano solo in una scheda nascosta)
+        try {
+          const beforeA = (L.anecdotes || []).length, beforeC = (L.curiosities || []).length;
+          ensureFacts(L);
+          if ((L.anecdotes || []).length > beforeA || (L.curiosities || []).length > beforeC) {
+            try { saveLesson(L, false); } catch (e2) { /* ok */ }
+          }
+        } catch (e) { /* ok */ }
         // Lezione
         let h = `<div class="lesson-intro">${esc(L.intro)}</div>`;
         L.sections.forEach((sec, i) => {
           h += `<div class="lesson-section"><h3><span class="num">${i + 1}</span>${esc(sec.title)}</h3><p>${esc(sec.content)}</p></div>`;
+          // inserisce una curiosità legata tra un capitolo e l'altro, se c'è
+          const cu = (L.curiosities || [])[i];
+          if (cu && cu.text) {
+            h += `<div class="fact-card ${cu.fromText ? 'fromtext' : 'curio'} fact-card--inline"><div class="fc-ico">${cu.fromText ? '🔎' : '✨'}</div><div><h4>${esc(cu.title || 'Lo sapevi?')}</h4><p>${esc(cu.text)}</p></div></div>`;
+          }
         });
+        // aneddoti e curiosità rimanenti in blocco dedicato
+        const usedCu = Math.min((L.sections || []).length, (L.curiosities || []).length);
+        const restCu = (L.curiosities || []).slice(usedCu);
+        const an = L.anecdotes || [];
+        if (an.length || restCu.length) {
+          h += `<div class="pane-title" id="lesson-facts-title">Aneddoti e curiosità</div><div class="lesson-facts">`;
+          an.forEach(a => {
+            h += `<div class="fact-card ${a.fromText ? 'fromtext' : 'anec'}"><div class="fc-ico">${a.fromText ? '🔎' : '📜'}</div><div><h4>${esc(a.title)}</h4><p>${esc(a.text)}</p></div></div>`;
+          });
+          restCu.forEach(c => {
+            h += `<div class="fact-card ${c.fromText ? 'fromtext' : 'curio'}"><div class="fc-ico">${c.fromText ? '🔎' : '✨'}</div><div><h4>${esc(c.title || 'Lo sapevi?')}</h4><p>${esc(c.text)}</p></div></div>`;
+          });
+          h += `</div>`;
+        }
         if (L.keyTerms?.length) {
           h += `<div class="pane-title">Parole chiave</div><div class="glossary">` +
             L.keyTerms.map(k => `<div class="glossary-item"><strong>${esc(k.term)}</strong><span>${esc(k.definition)}</span></div>`).join('') + `</div>`;
@@ -1814,7 +1871,7 @@ ${text.slice(0, 12000)}`;
         }
         $('pane-lesson').innerHTML = h;
 
-        // Aneddoti e curiosità
+        // Aneddoti e curiosità (pane legacy, resta popolato per compatibilità)
         let f = '';
         if (L.anecdotes?.length) {
           f += `<div class="pane-title">Aneddoti</div>` + L.anecdotes.map(a => `<div class="fact-card ${a.fromText ? 'fromtext' : 'anec'}"><div class="fc-ico">${a.fromText ? '🔎' : '📜'}</div><div><h4>${esc(a.title)}</h4><p>${esc(a.text)}</p></div></div>`).join('');

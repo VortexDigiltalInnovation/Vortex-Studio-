@@ -1,22 +1,33 @@
-/* Vortex Study 41.38 — FIGURE DALLA PAGINA
+/* Vortex Study 41.58 — FIGURE DALLA PAGINA + COPERTINE SCHEDE
    Perché: le immagini cercate in rete sono spesso poco pertinenti; la figura giusta è già sulla pagina del libro che hai fotografato.
    Come: quando crei una lezione le pagine fotografate vengono tenute (ridotte) sul telefono, in IndexedDB. Nella lezione, «✂️ Figure dalla pagina»
-   apre le pagine: trascini un rettangolo, «Ritaglia» salva la figura, che resta nella lezione. Tutto resta sul dispositivo, niente va in rete. */
+   apre le pagine: trascini un rettangolo, «Ritaglia» salva la figura, che resta nella lezione. Tutto resta sul dispositivo, niente va in rete.
+   41.58: ogni lezione ha una COPERTINA (thumbnail) usata nelle schede di Home e Archivio. Priorità:
+     1) prima figura ritagliata / auto-rilevata dalla pagina
+     2) prima pagina fotografata (ridotta a 320px)
+     3) URL Wikimedia salvato da AlgorImages su L.cover
+     4) fallback colore+emoji della materia (sempre disponibile, anche offline) */
 (function () {
   'use strict';
-  var DB = 'vs_pagefigs_v1', MAXW = 1400, FIGW = 900;
+  var DB = 'vs_pagefigs_v1', MAXW = 1400, FIGW = 900, COVERW = 320;
   var cur = null;   // lezione aperta
 
   function db() {
     return new Promise(function (res, rej) {
       if (!window.indexedDB) return rej(new Error('no-idb'));
-      var r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore('pages'); r.result.createObjectStore('figs'); };
+      var r = indexedDB.open(DB, 2);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains('pages')) d.createObjectStore('pages');
+        if (!d.objectStoreNames.contains('figs')) d.createObjectStore('figs');
+        if (!d.objectStoreNames.contains('covers')) d.createObjectStore('covers');
+      };
       r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
     });
   }
   function get(store, k) { return db().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction(store).objectStore(store).get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }).catch(function () { return undefined; }); }
   function put(store, k, v) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(store, 'readwrite'); t.objectStore(store).put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }).catch(function () { /* senza spazio: la funzione resta spenta */ }); }
+  function del(store, k) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(store, 'readwrite'); t.objectStore(store).delete(k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }).catch(function () { }); }
 
   function load(url) { return new Promise(function (res, rej) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = rej; i.src = url; }); }
   function shrink(img, rot, maxw, q) {
@@ -24,6 +35,16 @@
     var c = document.createElement('canvas'); c.width = Math.round(W0 * k); c.height = Math.round(H0 * k);
     var x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180); x.scale(k, k); x.drawImage(img, -img.width / 2, -img.height / 2);
     return c.toDataURL('image/jpeg', q);
+  }
+  /* riduce un dataURL/URL a thumbnail di copertina */
+  function toCover(src) {
+    return load(src).then(function (img) {
+      var side = Math.max(img.width, img.height), k = Math.min(1, COVERW / side);
+      var w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', 0.72);
+    });
   }
 
 
@@ -77,6 +98,7 @@
   }
 
   // 1) le pagine fotografate -> IndexedDB (evento mandato da scanner.makeLesson)
+  //    41.58: salva anche una COPERTINA (prima figura auto o prima pagina) per le schede
   window.addEventListener('am:pages', function (e) {
     var d = e.detail || {}; if (!d.lessonId || !d.images || !d.images.length) return;
     Promise.all(d.images.map(function (im) { return load(im.url).then(function (i) { return shrink(i, im.rot || 0, MAXW, .82); }).catch(function () { return null; }); }))
@@ -84,7 +106,24 @@
         list = list.filter(Boolean); if (!list.length) return;
         return get('pages', d.lessonId).then(function (old) { return put('pages', d.lessonId, (d.append && old ? old : []).concat(list)); })
           .then(function () { return Promise.all([get('figs', d.lessonId), autoFigs(list)]); })
-          .then(function (r) { var have = r[0] || [], add = r[1].filter(function (f) { return have.indexOf(f) < 0; }); if (add.length) return put('figs', d.lessonId, have.concat(add)).then(function () { if (cur && cur.id === d.lessonId) render(cur); }); });
+          .then(function (r) {
+            var have = r[0] || [], add = r[1].filter(function (f) { return have.indexOf(f) < 0; });
+            var allFigs = have.concat(add);
+            var chain = add.length ? put('figs', d.lessonId, allFigs) : Promise.resolve();
+            return chain.then(function () {
+              // copertina: preferisci la prima figura rilevata, altrimenti la prima pagina
+              var src = (allFigs[0] || list[0]);
+              if (!src) return;
+              return get('covers', d.lessonId).then(function (existing) {
+                if (existing && !d.append) return; // non sovrascrivere una copertina già buona se è un'append
+                return toCover(src).then(function (thumb) {
+                  return put('covers', d.lessonId, thumb).then(function () {
+                    window.dispatchEvent(new CustomEvent('am:cover-ready', { detail: { id: d.lessonId, src: thumb } }));
+                  });
+                });
+              });
+            }).then(function () { if (cur && cur.id === d.lessonId) render(cur); });
+          });
       });
   });
 
@@ -147,10 +186,130 @@
         c.width = Math.max(1, Math.round(sel.w * nw * k)); c.height = Math.max(1, Math.round(sel.h * nh * k));
         c.getContext('2d').drawImage(img, sel.x * nw, sel.y * nh, sel.w * nw, sel.h * nh, 0, 0, c.width, c.height);
         var data = c.toDataURL('image/jpeg', .85);
-        get('figs', L.id).then(function (fs) { fs = fs || []; fs.push(data); return put('figs', L.id, fs); }).then(function () { if (window.VSApp && VSApp.toast) VSApp.toast('Figura salvata nella lezione'); close(); });
+        get('figs', L.id).then(function (fs) { fs = fs || []; fs.push(data); return put('figs', L.id, fs); })
+          .then(function () {
+            // 41.58: se non c'è ancora una copertina, usa questa figura
+            return get('covers', L.id).then(function (ex) {
+              if (ex) return;
+              return toCover(data).then(function (thumb) {
+                return put('covers', L.id, thumb).then(function () {
+                  window.dispatchEvent(new CustomEvent('am:cover-ready', { detail: { id: L.id, src: thumb } }));
+                });
+              });
+            });
+          })
+          .then(function () { if (window.VSApp && VSApp.toast) VSApp.toast('Figura salvata nella lezione'); close(); });
       }
     });
     var dm = document.getElementById('pf-modal'); if (dm && dm !== m) dm.remove();
   }
+
+  /* ---------- 41.58 COPERTINE PER LE SCHEDE ----------
+     getCover(L) → Promise<string|null>  dataURL o URL remoto
+     setCover(id, src) → Promise        salva in IndexedDB (e opzionalmente L.cover se è un URL corto)
+     paint(el, L) → mette <img> o fallback emoji nella scheda
+  */
+  var SUBJECT_FALLBACK = {
+    storia: { bg: '#fef3c7', fg: '#92400e', emoji: '🏛️' },
+    geografia: { bg: '#dbeafe', fg: '#1e40af', emoji: '🌍' },
+    scienze: { bg: '#d1fae5', fg: '#065f46', emoji: '🧬' },
+    matematica: { bg: '#ede9fe', fg: '#5b21b6', emoji: '🔢' },
+    italiano: { bg: '#fce7f3', fg: '#9d174d', emoji: '📖' },
+    inglese: { bg: '#e0e7ff', fg: '#3730a3', emoji: '🔤' },
+    fisica: { bg: '#cffafe', fg: '#155e75', emoji: '⚛️' },
+    chimica: { bg: '#fef9c3', fg: '#854d0e', emoji: '⚗️' },
+    arte: { bg: '#fce7f3', fg: '#be185d', emoji: '🎨' },
+    musica: { bg: '#f3e8ff', fg: '#6b21a8', emoji: '🎵' },
+    civica: { bg: '#ecfccb', fg: '#3f6212', emoji: '⚖️' },
+    letteratura: { bg: '#fce7f3', fg: '#9d174d', emoji: '📚' },
+    altro: { bg: '#f1f5f9', fg: '#334155', emoji: '📘' }
+  };
+  function fallbackMeta(L) {
+    var key = (L && L.subject) || 'altro';
+    return SUBJECT_FALLBACK[key] || SUBJECT_FALLBACK.altro;
+  }
+  function getCover(L) {
+    if (!L || !L.id) return Promise.resolve(null);
+    // 1) IndexedDB (foto dalla pagina)
+    return get('covers', L.id).then(function (c) {
+      if (c) return c;
+      // 2) URL corto salvato sulla lezione (Wikimedia)
+      if (L.cover && typeof L.cover === 'string' && /^https?:\/\//.test(L.cover)) return L.cover;
+      // 3) prova a costruire da una figura o pagina già in DB
+      return Promise.all([get('figs', L.id), get('pages', L.id)]).then(function (r) {
+        var src = (r[0] && r[0][0]) || (r[1] && r[1][0]);
+        if (!src) return null;
+        return toCover(src).then(function (thumb) {
+          put('covers', L.id, thumb);
+          return thumb;
+        }).catch(function () { return null; });
+      });
+    });
+  }
+  function setCover(id, src, alsoLesson) {
+    if (!id || !src) return Promise.resolve();
+    var isRemote = /^https?:\/\//.test(src) && src.length < 500;
+    var chain = isRemote
+      ? put('covers', id, src) // URL remoto: lo teniamo così com'è
+      : toCover(src).then(function (thumb) { return put('covers', id, thumb); });
+    return chain.then(function () {
+      if (alsoLesson && isRemote && window.AlgorScanner) {
+        try {
+          var all = window.AlgorScanner.getLessons();
+          var L = all.find(function (x) { return x.id === id; });
+          if (L && L.cover !== src) {
+            L.cover = src;
+            window.AlgorScanner.saveLesson(L, false);
+          }
+        } catch (e) { /* ok */ }
+      }
+      window.dispatchEvent(new CustomEvent('am:cover-ready', { detail: { id: id, src: src } }));
+    });
+  }
+  function paint(el, L) {
+    if (!el || !L) return;
+    el.classList.add('vs-cover');
+    el.setAttribute('aria-hidden', 'true');
+    // fallback immediato (niente flash vuoto)
+    var fb = fallbackMeta(L);
+    el.innerHTML = '<span class="vs-cover-fb" style="background:' + fb.bg + ';color:' + fb.fg + '">' + fb.emoji + '</span>';
+    getCover(L).then(function (src) {
+      if (!src || !el.isConnected) return;
+      var img = document.createElement('img');
+      img.className = 'vs-cover-img';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = src;
+      img.onerror = function () { /* resta il fallback emoji */ };
+      img.onload = function () {
+        el.innerHTML = '';
+        el.appendChild(img);
+      };
+    });
+  }
+  function paintAll(root) {
+    root = root || document;
+    root.querySelectorAll('[data-cover]').forEach(function (el) {
+      var id = el.getAttribute('data-cover');
+      if (!id) return;
+      var L = null;
+      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch (e) { }
+      if (L) paint(el, L);
+    });
+  }
+  // quando arriva una copertina, aggiorna le schede visibili
+  window.addEventListener('am:cover-ready', function (e) {
+    var id = e.detail && e.detail.id;
+    if (!id) return;
+    document.querySelectorAll('[data-cover="' + id + '"]').forEach(function (el) {
+      var L = null;
+      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch (err) { }
+      if (L) paint(el, L);
+    });
+  });
+  // quando si aprono Home o Archivio, ridipinge
+  window.addEventListener('am:lessons-changed', function () { setTimeout(function () { paintAll(); }, 50); });
+
   window.VSPageFigs = { _get: get, _put: put, detect: detectFigures, auto: autoFigs };
+  window.AlgorCover = { get: getCover, set: setCover, paint: paint, paintAll: paintAll, fallback: fallbackMeta };
 })();
