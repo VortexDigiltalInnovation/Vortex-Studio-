@@ -479,13 +479,26 @@
   var CHAR_KEY = 'vs_tutor_character_v1';
   var CHAR_NAME_KEY = 'vs_tutor_char_name_v1';
   var CHARS = [
-    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.' },
-    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.' },
-    { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.' },
-    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.' },
-    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.' },
-    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.' }
+    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.', img: 'vs/chars/gufo.jpg' },
+    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.', img: 'vs/chars/robot.jpg' },
+    { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.', img: 'vs/chars/gatto.jpg' },
+    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.jpg' },
+    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.jpg' },
+    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/prof-leo.jpg' }
   ];
+  var CHAR_IMG = {
+    gufo: 'vs/chars/gufo.jpg', roby: 'vs/chars/robot.jpg', micio: 'vs/chars/gatto.jpg',
+    dino: 'vs/chars/drago.jpg', astro: 'vs/chars/robot.jpg', luna: 'vs/chars/prof-leo.jpg',
+    'prof-leo': 'vs/chars/prof-leo.jpg',
+    drago: 'vs/chars/drago.jpg', volpe: 'vs/chars/volpe.jpg', panda: 'vs/chars/panda.jpg',
+    robot: 'vs/chars/robot.jpg', unicorno: 'vs/chars/unicorno.jpg', gatto: 'vs/chars/gatto.jpg'
+  };
+  function charImg(id) { return CHAR_IMG[id] || (char().img) || null; }
+  function charFaceHtml(id, cls) {
+    var src = charImg(id || charId());
+    if (src) return '<span class="vs-card-frame ' + (cls || '') + '"><img src="' + src + '" alt="" loading="lazy"></span>';
+    return char().emoji;
+  }
   function charId() { try { return localStorage.getItem(CHAR_KEY) || 'gufo'; } catch (e) { return 'gufo'; } }
   function char() { var id = charId(); return CHARS.filter(function (c) { return c.id === id; })[0] || CHARS[0]; }
   function charEmoji() { return char().emoji; }
@@ -499,7 +512,8 @@
     try { if (n) localStorage.setItem(CHAR_NAME_KEY, n); else localStorage.removeItem(CHAR_NAME_KEY); } catch (e) { }
     updateFab(); renderAI(); renderHome();
   }
-  window.VSTutorChar = { get emoji() { return charEmoji(); }, get name() { return charName(); }, get tone() { return char().tone; }, line: charLine, set: setChar, rename: renameChar, list: CHARS };
+  window.VSTutorChar = { get emoji() { return charEmoji(); }, get name() { return charName(); }, get tone() { return char().tone; }, line: charLine, set: setChar, rename: renameChar, list: CHARS, img: function (id) { return charImg(id); }, faceHtml: charFaceHtml };
+  window.VSCharArt = CHAR_IMG;
 
   var STEPS = [
     { t: 'Scegli il tuo prof', d: 'Sarà il tuo Tutor: ti seguirà nelle lezioni, nelle mappe, nei quiz e nel ripasso.', chars: true },
@@ -517,7 +531,8 @@
     var body = '';
     if (s.chars) {
       body = '<div class="vs-ob-chars">' + CHARS.map(function (c) {
-        return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
+        var face = c.img ? '<span class="vs-card-frame"><img src="' + c.img + '" alt=""></span>' : '<span>' + c.emoji + '</span>';
+        return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '">' + face + '<b>' + c.name + '</b><small>' + c.tone + '</small></button>';
       }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>' +
         (level() === 'adult' && !syncConnected() ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="vs-link" data-ob="signin">Ho già un profilo: accedi</button></p>' : '');
     } else if (s.acct) {
@@ -598,14 +613,25 @@
     var bar = document.getElementById('vs-tutorbar'); if (!bar) return;
     var m = momentSuggest(); barMove = m;
     var av = bar.querySelector('.vs-tb-av'), nm = bar.querySelector('.vs-tb-tx b'), hi = bar.querySelector('.vs-tb-tx small'), go_ = bar.querySelector('.vs-tb-go');
-    if (av) av.textContent = charEmoji();
+    if (av) {
+      var src = charImg(charId());
+      if (src) { av.classList.add('has-card'); av.innerHTML = '<img src="' + src + '" alt="">'; }
+      else { av.classList.remove('has-card'); av.textContent = charEmoji(); }
+    }
     if (nm) nm.textContent = level() === 'kid' ? 'Tutor' : 'Chiedi al Tutor';   // 41.15: bambini, telefono stretto: il titolo lungo finiva sotto la pillola
     if (hi && hi.textContent !== m.hint) hi.textContent = m.hint;
     if (go_ && go_.textContent !== m.label) go_.textContent = m.label;
   }
   function updateFab() {
     var fab = document.getElementById('vs-fab'); if (!fab) return;
-    fab.textContent = charEmoji();
+    var src = charImg(charId());
+    if (src) {
+      fab.classList.add('vs-card-fab');
+      fab.innerHTML = '<img src="' + src + '" alt="">';
+    } else {
+      fab.classList.remove('vs-card-fab');
+      fab.textContent = charEmoji();
+    }
     fab.title = charName() + ' · ' + engineName();
     fab.setAttribute('aria-label', 'Apri il prof ' + charName());
   }
@@ -653,11 +679,13 @@
     var picker = '<div class="vs-ai-picker"><input id="vs-ai-search" type="search" placeholder="Cerca una lezione…" value="' + esc(ai.filter) + '">' +
       (list.length ? list.map(function (x) { return '<button type="button" data-ai-lesson="' + esc(x.id) + '"><b>' + esc(x.topic) + '</b><small>' + esc(x.subject || '') + '</small></button>'; }).join('') : '<p class="vs-mu">Nessuna lezione trovata. Scansiona un compito per crearne una.</p>') + '</div>';
     var chars = '<div class="vs-ai-picker vs-ob-chars">' + CHARS.map(function (c) {
-      return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '"><span>' + c.emoji + '</span><b>' + c.name + '</b><small>' + c.tone + '</small></button>';
+      var face = c.img ? '<span class="vs-card-frame"><img src="' + c.img + '" alt=""></span>' : '<span>' + c.emoji + '</span>';
+      return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '">' + face + '<b>' + c.name + '</b><small>' + c.tone + '</small></button>';
     }).join('') + '</div>';
     var mic = ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) ? '<button type="button" class="vs-ai-mic" data-ai-act="mic" aria-label="Detta il messaggio">' + '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0012 0M12 17v3"/></svg>' + '</button>' : '';
+    var headFace = charImg(charId()) ? '<img src="' + charImg(charId()) + '" alt="">' : charEmoji();
     el.innerHTML = '<div class="vs-ai-card" role="dialog" aria-label="Prof virtuale">' +
-      '<div class="vs-ai-head"><span class="vs-ai-avatar">' + charEmoji() + '</span><div class="vs-grow"><b>' + esc(charName()) + '</b><small>' + esc(engineName()) + (L ? ' · ' + esc(L.topic) : '') + '</small></div>' +
+      '<div class="vs-ai-head"><span class="vs-ai-avatar">' + headFace + '</span><div class="vs-grow"><b>' + esc(charName()) + '</b><small>' + esc(engineName()) + (L ? ' · ' + esc(L.topic) : '') + '</small></div>' +
       '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">' + ic('x') + '</button></div>' +
       '<div class="vs-ai-body">' + (msgs || '') + (ai.showLessons ? picker : '') + (ai.showChars ? chars : '') + '<div class="vs-ai-chips">' + chips + '</div></div>' +
       '<form class="vs-ai-form" data-ai-form><input id="vs-ai-input" type="text" placeholder="Chiedi al prof o scegli una lezione…" autocomplete="off">' + mic + '<button type="submit" class="vs-btn vs-btn--primary">Invia</button></form></div>';
@@ -763,7 +791,8 @@
     var el = document.getElementById('vs-buddy'); if (!el) return;
     if (document.querySelector('.modal-backdrop.open')) return;   // v40.1: il fumetto non copre i comandi di una finestra aperta (es. «Crea lezione» nello scanner)
     var acts = (actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
-    el.innerHTML = '<div class="vs-buddy-card"><div class="vs-buddy-avatar">' + charEmoji() + '</div><div class="vs-grow"><b>' + esc(charName()) + '</b><p>' + esc(text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div><button type="button" class="vs-buddy-close" data-buddy-close aria-label="Chiudi">✕</button></div>';
+    var face = charImg(charId()) ? '<img src="' + charImg(charId()) + '" alt="">' : charEmoji();
+    el.innerHTML = '<div class="vs-buddy-card"><div class="vs-buddy-avatar">' + face + '</div><div class="vs-grow"><b>' + esc(charName()) + '</b><p>' + esc(text) + '</p>' + (acts ? '<div class="vs-ai-actions">' + acts + '</div>' : '') + '</div><button type="button" class="vs-buddy-close" data-buddy-close aria-label="Chiudi">✕</button></div>';
     el.classList.add('open');
     clearTimeout(buddyTimer);
     buddyTimer = setTimeout(function () { el.classList.remove('open'); }, 12000);

@@ -1029,9 +1029,21 @@ PROBLEMA: """${text.slice(0, 1500)}"""`;
   function assignmentFor(L, kind) {
     const words = wordCount(lessonText(L));
     const target = Math.max(40, Math.min(kids() ? 90 : 170, Math.round(words * 0.18)));
-    const terms = (L.keyTerms || []).slice(0, 4).map(k => k.term);
-    const branches = Math.max(3, Math.min((L.sections || []).length || 3, 5));
-    return { target, lo: Math.round(target * 0.75), hi: Math.round(target * 1.3), terms, branches };
+    // Rami principali = titoli dei capitoli (idee primarie). Se pochi, completa con termini chiave.
+    const secTitles = (L.sections || []).map(s => (s.title || '').trim()).filter(t => t && t.length > 2 && t.toLowerCase() !== (L.topic || '').toLowerCase());
+    const branches = Math.max(3, Math.min(secTitles.length || 3, 5));
+    // Termini utili: prima i titoli dei rami, poi keyTerms brevi e distinti (evita frasi lunghe descrittive)
+    const seen = new Set(secTitles.map(t => norm(t)));
+    const shortTerms = (L.keyTerms || [])
+      .map(k => (k.term || '').trim())
+      .filter(t => t && t.split(/\s+/).length <= 5 && !seen.has(norm(t)))
+      .slice(0, 8);
+    const terms = [...secTitles.slice(0, branches), ...shortTerms].slice(0, 8);
+    // Geografia: segnala se servono confini / posizione
+    const isGeo = /geograf|territorio|regione|confini|cartina|mappa|rilievo|clima|popolazione|idrografia/.test(
+      [(L.subject || ''), (L.topic || ''), ...(L.sections || []).map(s => s.title || '')].join(' ').toLowerCase()
+    );
+    return { target, lo: Math.round(target * 0.75), hi: Math.round(target * 1.3), terms, branches, primary: secTitles.slice(0, branches), secondary: shortTerms.slice(0, 6), isGeo };
   }
 
   /* 41.39 — Una MAPPA non è un riassunto: si guardano concetti chiave, gerarchia/collegamenti e parole chiave brevi (non lunghezza, frasi o «parole tue»). */
@@ -1326,6 +1338,41 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     else b.innerHTML = viewStep4();
     b.scrollTop = 0;
     tryDo(() => window.AlgorBuddy3D && window.AlgorBuddy3D.refresh && window.AlgorBuddy3D.refresh());
+    if (H.step === 1 && H.kind === 'map') tryDo(loadHwRefImg);
+    // 41.50 — trading card del tutor nei fumetti del compito a mano
+    tryDo(() => {
+      const art = (window.VSCharArt && (window.VSCharArt['prof-leo'] || window.VSCharArt.gufo)) || 'vs/chars/prof-leo.jpg';
+      document.querySelectorAll('.hw-tutor .am-buddy').forEach(el => {
+        if (el.querySelector('img')) return;
+        el.classList.add('has-card');
+        el.innerHTML = '<img src="' + art + '" alt="Tutor">';
+      });
+    });
+  }
+
+  /* 41.49 — nella consegna della mappa a mano mostra una cartina/foto di riferimento (soprattutto geografia: confini). */
+  async function loadHwRefImg() {
+    const slot = document.getElementById('hw-ref-img');
+    if (!slot || !window.AlgorImages || !window.AlgorImages.find) return;
+    const topic = slot.dataset.topic || '';
+    const subject = (slot.dataset.subject || '').toLowerCase();
+    if (!topic || topic.length < 2) return;
+    const isGeo = /geograf|territorio|regione|confini|cartina|mappa/.test(subject + ' ' + topic.toLowerCase());
+    try {
+      const queries = isGeo
+        ? [topic + ' mappa', topic + ' cartina geografica', topic, 'confini ' + topic]
+        : [topic];
+      const ctx = window.AlgorImages.mkCtx
+        ? window.AlgorImages.mkCtx([topic, 3], [subject, 1.5])
+        : { w: new Map(), text: topic + ' ' + subject, soft: true };
+      if (ctx) ctx.soft = true;
+      const res = await window.AlgorImages.find(queries, 0, ctx);
+      if (!res || !res.entry || !res.entry.list || !res.entry.list.length) return;
+      const img = res.entry.list[Math.min(res.entry.i || 0, res.entry.list.length - 1)];
+      if (!img || !img.src) return;
+      slot.hidden = false;
+      slot.innerHTML = `<div class="hw-ref-card"><img src="${esc(img.src)}" alt="Riferimento: ${esc(topic)}" loading="lazy"><div class="hw-ref-cap">${isGeo ? 'Cartina di riferimento — osserva confini e posizione' : 'Immagine di riferimento'} · ${esc(img.title || topic)}</div></div>`;
+    } catch (e) { /* silenzioso: la consegna funziona anche senza foto */ }
   }
   function viewStep1() {
     const lessons = lessonsList();
@@ -1333,17 +1380,37 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     const L = lessonById(H.lessonId) || lessons[0]; H.lessonId = L.id;
     const A = assignmentFor(L, H.kind), k = kids();
     const terms = A.terms.length ? A.terms.map(t => `<b>${esc(t)}</b>`).join(', ') : '';
-    const msg = H.kind === 'summary'
-      ? `${k ? 'Ciao! ' : ''}Ti propongo di scrivere <b>a mano</b> un riassunto di <b>«${esc(L.topic)}»</b>: circa <b>${A.target} parole</b> (${Math.max(4, Math.round(A.target / 9))} righe), con parole tue.${terms ? `<br>Prova a usare: ${terms}.` : ''}`
-      : `${k ? 'Ciao! ' : ''}Ti propongo di disegnare a mano una <b>mappa concettuale</b> di <b>«${esc(L.topic)}»</b>: l’argomento al centro e almeno <b>${A.branches} rami</b> con le idee principali, parole chiave brevi e frecce che le collegano.${terms ? `<br>Parole utili: ${terms}.` : ''}`;
-    const list = H.kind === 'summary'
-      ? ['Titolo in alto e scrittura chiara', 'Parole tue, non copiate dal libro', 'Righe distanziate: così la foto si legge bene']
-      : ['Argomento al centro in un riquadro', 'Parole chiave brevi dentro riquadri o bolle', 'Frecce o linee tra le idee, con una scritta sul collegamento'];
+    let msg, list, extra = '';
+    if (H.kind === 'summary') {
+      msg = `${k ? 'Ciao! ' : ''}Ti propongo di scrivere <b>a mano</b> un riassunto di <b>«${esc(L.topic)}»</b>: circa <b>${A.target} parole</b> (${Math.max(4, Math.round(A.target / 9))} righe), con parole tue.${terms ? `<br>Prova a usare: ${terms}.` : ''}`;
+      list = ['Titolo in alto e scrittura chiara', 'Parole tue, non copiate dal libro', 'Righe distanziate: così la foto si legge bene'];
+    } else {
+      // Mappa: mostra la gerarchia (primari → secondari) invece di 4 termini casuali
+      const prim = (A.primary && A.primary.length) ? A.primary : A.terms.slice(0, A.branches);
+      const sec = (A.secondary && A.secondary.length) ? A.secondary : [];
+      const primHtml = prim.length ? `<div class="hw-map-hint"><div class="hw-map-label">Rami principali (idee chiave)</div><div class="hw-map-chips">${prim.map(t => `<span class="hw-chip primary">${esc(t)}</span>`).join('')}</div></div>` : '';
+      const secHtml = sec.length ? `<div class="hw-map-hint"><div class="hw-map-label">Collegamenti secondari / parole chiave</div><div class="hw-map-chips">${sec.map(t => `<span class="hw-chip">${esc(t)}</span>`).join('')}</div></div>` : '';
+      const geoTip = A.isGeo
+        ? `<div class="hw-geo-tip">🗺️ <b>Geografia:</b> nella mappa metti anche <b>posizione</b> e <b>confini</b> (con chi confina, mar, montagne). Se puoi, guarda la cartina della lezione prima di disegnare.</div>`
+        : '';
+      msg = `${k ? 'Ciao! ' : ''}Disegna a mano una <b>mappa concettuale</b> di <b>«${esc(L.topic)}»</b>.
+        Metti l’argomento <b>al centro</b>, poi almeno <b>${A.branches} rami</b> con le idee principali. Dai rami principali collegati i concetti secondari con frecce e una parola sul collegamento.`;
+      list = [
+        'Centro: argomento in un riquadro grande',
+        'Rami principali = idee più importanti della lezione',
+        'Secondari = dettagli collegati ai rami (non tutti allo stesso livello)',
+        'Frecce con scritta breve sul legame (es. «confina con», «include», «causa»)'
+      ];
+      extra = primHtml + secHtml + geoTip;
+    }
+    // Slot per eventuale cartina/immagine di riferimento (riempito dopo il render se disponibile)
+    const imgSlot = H.kind === 'map' ? `<div class="hw-ref-img" id="hw-ref-img" data-topic="${esc(L.topic)}" data-subject="${esc(L.subject || '')}" hidden></div>` : '';
     return `<div><label class="av-label" for="hw-lesson">Argomento</label><select class="av-select" id="hw-lesson">${lessonOptions()}</select></div>
       <div><div class="av-label" style="margin-bottom:6px">Cosa scrivi?</div><div class="hw-choice">
         <button class="hw-opt" data-kind="summary" aria-pressed="${H.kind === 'summary'}"><span class="ic">✍️</span><b>Riassunto</b><small>Poche righe con parole tue</small></button>
         <button class="hw-opt" data-kind="map" aria-pressed="${H.kind === 'map'}"><span class="ic">🗺️</span><b>Mappa concettuale</b><small>Riquadri e frecce disegnati a mano</small></button></div></div>
-      <div class="hw-tutor"><div class="am-buddy" aria-hidden="true"></div><div class="bub">${msg}<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
+      <div class="hw-tutor"><div class="am-buddy" aria-hidden="true"></div><div class="bub">${msg}${extra}<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
+      ${imgSlot}
       <label class="av-row" style="gap:8px"><input type="checkbox" id="hw-closed" ${H.closed ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Sfida:</b> lo scrivo senza guardare la lezione</span></label>
       <div class="av-row"><button class="av-btn ghost" data-say>🔊 Ascolta la consegna</button><button class="av-btn" data-go="2">Ho scritto: faccio la foto ▸</button></div>`;
   }

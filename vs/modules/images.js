@@ -61,16 +61,20 @@ function mkCtx(){ // parts: [[testo,peso],...]; il primo testo è l'argomento
 const OFF_HARD=/gruppo musicale|\bband\b|album|singolo|canzone|\bbrano\b|\bfilm\b|serie televisiva|programma televisivo|videogioc|calciator|cantante|\battore\b|\battrice\b|cestista|pallavolist|tennista|romanzo|fumett|\bmanga\b|\banime\b|etichetta discografica|disambigua/i;
 function relevance(p,q,ctx){
   if(!ctx||!ctx.w.size)return 99;
-  /* 41.42 — «togli o allarga di molto i filtri»: NESSUN confronto con le parole della lezione. La pagina deve solo esistere, avere una foto e passare il filtro di sicurezza;
-     si scarta soltanto spettacolo e musica (film, album, cantanti…) quando la lezione non ne parla. */
-  {const h=String(p.description||'')+' '+String(p.extract||'').slice(0,150);return OFF_HARD.test(h)&&!OFF_HARD.test(ctx.text||'')?-1:1}
-  if(ctx.soft){const h=String(p.description||'')+' '+String(p.extract||'').slice(0,150);return OFF_HARD.test(h)?-1:1}
-  const qk=new Set(ctxToks(q).map(stem)),head=String(p.description||'')+' '+String(p.extract||'').slice(0,150);
-  const offRx=(trusted.has(String(q).toLowerCase())||/geograf|storia|\barte\b|italiano|cittadinanza|religione/.test(ctx.text))?OFF_HARD:OFF;
-  if(offRx.test(head)&&!offRx.test(ctx.text))return -1;      // «gruppo musicale», «film»… in una lezione che non parla di musica o cinema
+  /* 41.42 / 41.49 — per geografia, storia, arte, italiano: filtri leggeri (OFF_HARD).
+     Per le altre materie: filtri più stretti (OFF). Nessun confronto pesante di parole:
+     basta che la pagina esista, abbia una foto e non sia spettacolo/musica fuori tema.
+     Il ranking vero lo fanno le query e isMap. */
+  const head=String(p.description||'')+' '+String(p.extract||'').slice(0,180);
+  const offRx=(trusted.has(String(q).toLowerCase())||/geograf|storia|\barte\b|italiano|cittadinanza|religione/.test(ctx.text||''))?OFF_HARD:OFF;
+  if(offRx.test(head)&&!offRx.test(ctx.text||''))return -1;
+  if(ctx.soft)return 1;
+  // lieve bonus di rilevanza se le parole del contesto compaiono nella pagina (aiuta a preferire la mappa di Liguria rispetto a una foto generica)
+  const qk=new Set(ctxToks(q).map(stem));
   const pw=new Set(ctxToks(String(p.description||'')+' '+String(p.extract||'')+' '+String(p.title||'')).map(stem));
-  let sc=0;ctx.w.forEach((wt,k)=>{if(pw.has(k)&&!qk.has(k))sc+=wt});
-  if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=1.5;   // titolo specifico a più parole che coincide con la ricerca E le cui parole stanno nel testo della lezione («Piramide di Giza» in una lezione sugli Egizi che la nomina)
+  let sc=1;
+  ctx.w.forEach((wt,k)=>{if(pw.has(k)&&!qk.has(k))sc+=wt*0.4});
+  if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=Math.max(sc,1.5);
   return sc}
 const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]'))}catch{return new Set()}};
 const markBad=(ctx,t)=>{try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
@@ -243,7 +247,10 @@ async function wiki(q,ctx){
     const good=()=>cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length,add=a=>a.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)});
     if(good()<3){const [pg,cm,px]=await Promise.all([pageGallery(q,lv,trust),commonsSearch(q,lv,ctx,trust),pixabay(q,lv)]);add(pg);add(cm);add(px)}   // 41.43: prima le foto dell'articolo, poi la ricerca su Commons
     if(good()<2){add(await openverse(q,lv,trust))}
-    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>isMap(a)-isMap(b)).slice(0,6);   // 41.19: prima le immagini che non sono mappe
+    // 41.49: in geografia (e lezioni di regione/confine) la mappa è l'immagine più utile → preferiscila.
+    // In storia/arte resta preferita la foto/dipinto (mappa solo come ripiego).
+    const preferMap=/geograf|regione|confini|territorio|cartina|mappa|liguria|piemonte|lombardia|veneto|toscana|sicilia|sardegna|lazio|campania|puglia|calabria|emilia|marche|umbria|abruzzo|basilicata|molise|friuli|trentino|valle d'aosta|provincia|comune di/.test((ctx&&ctx.text)||q||'');
+    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>preferMap?(isMap(b)-isMap(a)):(isMap(a)-isMap(b))).slice(0,6);
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
     const v={list,i:0};cache[key]=v;saveCache();return v;

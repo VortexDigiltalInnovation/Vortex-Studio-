@@ -131,6 +131,13 @@
       const buddyFace = () => K.totalStars < STAGES[1].min ? '🥚' : (BUDDIES[K.buddy] || BUDDIES.drago).e;
       const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
       const buddyArt = () => (BUDDIES[K.buddy] || BUDDIES.drago).a;
+      const buddyImg = (id) => { try { const m = window.VSCharArt || {}; return m[id || K.buddy] || null; } catch { return null; } };
+      const buddyFaceHtml = (id) => {
+        if (K.totalStars < STAGES[1].min && !id) return '🥚';
+        const src = buddyImg(id || K.buddy);
+        if (src) return '<img src="' + src + '" alt="">';
+        return (BUDDIES[id || K.buddy] || BUDDIES.drago).e;
+      };
       function addStars(n, fromEl) {
         if (!n) return;
         const before = stageOf();
@@ -206,8 +213,17 @@
         app.style.setProperty('--k-accent-soft', K.color + '1f');
       }
       function renderTop() {
-        $('k-top-buddy').textContent = buddyFace();
-        $('k-top-buddy').style.background = K.color + '1f';
+        const tb = $('k-top-buddy');
+        const src = buddyImg();
+        if (src && K.totalStars >= STAGES[1].min) {
+          tb.classList.add('has-card');
+          tb.innerHTML = '<img src="' + src + '" alt="">';
+          tb.style.background = 'transparent';
+        } else {
+          tb.classList.remove('has-card');
+          tb.textContent = buddyFace();
+          tb.style.background = K.color + '1f';
+        }
         const h = new Date().getHours();
         const hi = h < 12 ? 'Buongiorno' : h < 18 ? 'Ciao' : 'Buonasera';
         $('k-top-hello').innerHTML = `${hi}${K.name ? ', ' + esc(K.name) : ''}<small>${esc(stageOf().n)} · ${day().stars} stelle oggi</small>`;
@@ -257,7 +273,11 @@
             <button class="k-btn" id="ob-next">Avanti →</button>`;
         } else if (st === 1) {
           h += `<h2 class="k-title">Scegli il tuo compagno di avventura</h2><p class="k-sub">Crescerà insieme a te con le stelle che guadagni.</p>
-            <div class="k-buddies">${Object.entries(BUDDIES).map(([k, b]) => `<button class="k-buddy-pick ${K.buddy === k ? 'sel' : ''}" data-b="${k}"><span>${b.e}</span>${b.n}</button>`).join('')}</div>
+            <div class="k-buddies">${Object.entries(BUDDIES).map(([k, b]) => {
+              const src = buddyImg(k);
+              const face = src ? `<span class="k-pick-card"><img src="${src}" alt=""></span>` : `<span>${b.e}</span>`;
+              return `<button class="k-buddy-pick ${K.buddy === k ? 'sel' : ''}" data-b="${k}">${face}${b.n}</button>`;
+            }).join('')}</div>
             <button class="k-btn" id="ob-next">Avanti →</button>`;
         } else if (st === 2) {
           h += `<h2 class="k-title">Qual è il tuo colore preferito?</h2><p class="k-sub">Lo useremo per colorare la tua app.</p>
@@ -357,7 +377,7 @@
         let h = `<div class="k-wrap">
           ${pathCard()}
           <div class="k-card k-buddy-card">
-            <div class="k-buddy" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFace()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
+            <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
             <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">
               <div class="k-bubble" id="k-home-bubble">${bubble}</div>
               <div class="k-stage">${esc(st.n)}${ns ? ` · ancora ${ns.min - K.totalStars} ⭐ per diventare ${esc(ns.n)}` : ' · livello massimo'}</div>
@@ -435,9 +455,13 @@
       const GAL_B = { drago: [265, 'coraggioso'], volpe: [25, 'furba'], panda: [160, 'tranquillo'], robot: [205, 'preciso'], unicorno: [320, 'magico'], gatto: [45, 'coccolone'] };
       const GAL_T = { gufo: 35, roby: 205, micio: 45, dino: 140, astro: 250, luna: 330 };
       function gallery(kind, items, cur) {
-        return `<div class="k-gal" role="listbox">${items.map(x => `<button type="button" role="option" aria-selected="${x.id === cur}" class="k-gcard ${x.id === cur ? 'sel' : ''}" ${kind === 'b' ? 'data-b' : 'data-tchar'}="${x.id}" data-line="${esc(x.line)}" style="--h:${x.h}">
-          <i class="k-gaura"></i><i class="k-gspark s1">✦</i><i class="k-gspark s2">✦</i><span class="k-gface">${x.e}</span>
-          <b>${esc(x.n)}</b><small>${esc(x.t)}</small><em>${x.id === cur ? '✓ Scelto' : 'Scegli'}</em></button>`).join('')}</div>`;
+        return `<div class="k-gal" role="listbox">${items.map(x => {
+          const src = buddyImg(x.id) || (window.VSCharArt && window.VSCharArt[x.id]);
+          const face = src ? `<span class="k-gface has-card"><img src="${src}" alt=""></span>` : `<span class="k-gface">${x.e}</span>`;
+          return `<button type="button" role="option" aria-selected="${x.id === cur}" class="k-gcard ${x.id === cur ? 'sel' : ''}" ${kind === 'b' ? 'data-b' : 'data-tchar'}="${x.id}" data-line="${esc(x.line)}" style="--h:${x.h}">
+          <i class="k-gaura"></i><i class="k-gspark s1">✦</i><i class="k-gspark s2">✦</i>${face}
+          <b>${esc(x.n)}</b><small>${esc(x.t)}</small><em>${x.id === cur ? '✓ Scelto' : 'Scegli'}</em></button>`;
+        }).join('')}</div>`;
       }
       function tutorChars() {
         try {
@@ -453,7 +477,7 @@
         const st = stageOf();
         main.innerHTML = `<div class="k-wrap" data-read>${back()}
           <div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
-            <div class="k-buddy happy" style="width:160px;height:160px;font-size:90px;background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFace()}${st.acc ? `<span class="acc" style="font-size:44px;">${st.acc}</span>` : ''}</div>
+            <div class="k-buddy happy has-card" style="width:160px;height:160px;font-size:90px;background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%);overflow:hidden;border-radius:28px;box-shadow:0 10px 28px rgba(15,23,42,.2)">${buddyFaceHtml()}${st.acc ? `<span class="acc" style="font-size:44px;">${st.acc}</span>` : ''}</div>
             <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
