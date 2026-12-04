@@ -360,11 +360,11 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
 const subj=l=>{try{return window.AlgorScanner.SUBJECTS[l.subject].name}catch{return''}};
-const currBoost=l=>{try{if(window.VSCurriculum&&l){const b=VSCurriculum.getContextBoost(l.subject,l.topic||'');return[(b.terms||[]).join(' '),2.5],[(b.nuclei||[]).join(' '),1.5]}}catch(e){}return[]};
+const currBoost=l=>{try{if(window.VSCurriculum&&l){const b=VSCurriculum.getContextBoost(l.subject,l.topic||'');return[[(b.terms||[]).join(' '),2.5],[(b.nuclei||[]).join(' '),1.5]]}}catch(e){}return[]};
 const STOP=new Set('il lo la i gli le un uno una di del dello della dei degli delle a al allo alla ai agli alle da dal dallo dalla dai dagli dalle in nel nello nella nei negli nelle con su sul sullo sulla sui sugli sulle per tra fra e ed o ma che chi cui non si come quando dove anche più molto era erano fu furono è sono hanno ha aveva avevano essere stato stata stati state questo questa questi queste quello quella loro suo sua suoi sue ogni tutti tutte tutto dopo prima durante molti molte alcuni alcune così poi quale quali fatto fatti parte parti modo anni anno cosa cose chiamato chiamata grande grandi piccolo nuovo nuova primo prima dentro fuori sotto sopra vicino lungo oggi allora ancora sempre mai'.split(' '));
 const STOPN=new Set([...STOP].map(norm));
 const lctx=(L,title,content)=>{if(!L)return null;const t=clean(title),ct=String(content||''),hay=(ct+' '+t).toLowerCase();
-  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]}}catch(e){}return[]})();
+  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]]}}catch(e){}return[]})();
   const ctx=mkCtx([L.topic,3],[t&&!GEN.test(t)?t:'',2.5],[ct,1],[subj(L),1],[(L.keyTerms||[]).map(k=>k&&k.term).filter(k=>k&&hay.includes(String(k).toLowerCase())).join(' '),2],[L.intro,0.5],...cb);
   if(ctx)ctx.L=L; // 41.58: serve per salvare la copertina della scheda
   return ctx};
