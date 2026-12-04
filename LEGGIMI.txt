@@ -642,3 +642,9 @@ AGGIORNAMENTO 41.48 — FOTO CHE NON SPARISCONO PIÙ («carica e poi niente»)
   - La memoria delle foto è stata azzerata (am_img_v9): le lezioni già viste vengono cercate di nuovo.
   - Nuovo test: tests/e2e-immagini-rete.js (429, limite di 4 richieste, galleria dopo un errore di rete, scheda «Lo sapevi?»). Con la 41.47 fallisce 4 controlli su 7; con la 41.48 passano tutti.
   - NON provato con la rete reale di Wikimedia (qui non è raggiungibile): se dopo l'aggiornamento una foto manca ancora, «Impostazioni > Fonti delle immagini > Prova le fonti di foto» dice quale fonte non risponde.
+
+
+AGGIORNAMENTO VORTEX STUDY 41.65 — AVATAR
+  - Prof.ssa Luna ora ha un'immagine femminile (vs/chars/luna.jpg); nuovo Tutor uomo: Prof. Leo (vs/chars/prof-leo.jpg).
+  - Barra Tutor inferiore: la foto è ora contenuta nel tondino (prima non aveva limiti di dimensione).
+  - Emoticon sostituite da immagini: uovo (vs/chars/uovo.jpg), livelli del compagno, schede attività, riga del Tutor.

@@ -68,3 +68,22 @@ body.kids-on.vs-reading #k-main .k-wrap{padding-bottom:62px}   /* il gufo non co
 #vs-ai .vs-ai-body{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #vs-ai .vs-ai-form{flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .vs-ai-img{margin:0 0 6px}.vs-ai-img .am-fig{margin:0}.vs-ai-img .am-fig img{max-height:200px;width:100%;object-fit:contain;border-radius:12px}
+
+/* 41.65 — avatar e personaggi al posto delle emoticon */
+/* barra Tutor: la foto del Tutor riempie il tondino (prima non aveva limiti e occupava tutta la barra) */
+.vs-tb-av.has-card{background:none;overflow:hidden;font-size:0;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.28),0 0 0 2px rgba(255,255,255,.7)}
+.vs-tb-av img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;border-radius:inherit}
+#vs-fab.vs-card-fab img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.vs-tt-face{display:inline-block;width:30px;height:30px;border-radius:9px;overflow:hidden;vertical-align:middle;margin-right:8px;box-shadow:0 2px 6px rgba(15,23,42,.2)}
+.vs-tt-face img{display:block;width:100%;height:100%;object-fit:cover}
+/* Modalità Bambini: compagno, uovo, livelli */
+.k-egg{display:inline-block;width:120px;height:120px;border-radius:26px;overflow:hidden;box-shadow:0 8px 22px rgba(15,23,42,.2)}
+.k-egg img{display:block;width:100%;height:100%;object-fit:cover}
+.k-buddy.has-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.k-buddy.has-card{overflow:hidden}
+.k-tile .t-ico img{display:block;width:46px;height:46px;margin:0 auto;border-radius:12px;object-fit:cover;box-shadow:0 3px 8px rgba(15,23,42,.18)}
+.k-lesson-item .li-ico.li-img{flex:none;display:block;width:58px;height:58px;font-size:0;border-radius:14px;overflow:hidden;box-shadow:0 3px 10px rgba(15,23,42,.2)}
+.k-lesson-item .li-ico.li-img img{display:block;width:100%;height:100%;object-fit:cover}
+.li-state{flex:none;display:inline-block;width:30px;height:30px;border-radius:50%;background-repeat:no-repeat;background-position:center;background-size:58%}
+.li-state.on{background-color:#2f9e44;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.li-state.off{background-color:#adb5bd;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7 10V8a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zm2 0h6V8a3 3 0 00-6 0z'/%3E%3C/svg%3E")}

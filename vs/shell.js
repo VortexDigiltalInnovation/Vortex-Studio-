@@ -484,12 +484,13 @@
     { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.', img: 'vs/chars/gatto.jpg' },
     { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.jpg' },
     { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.jpg' },
-    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/prof-leo.jpg' }
+    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/luna.jpg' },
+    { id: 'leo', emoji: '👨‍🏫', name: 'Prof. Leo', tone: 'solare e motivante', hi: 'Ciao! Cominciamo: ce la facciamo insieme.', ok: 'Esatto: ottimo ragionamento.', ko: 'Niente paura: lo rivediamo passo passo.', img: 'vs/chars/prof-leo.jpg' }
   ];
   var CHAR_IMG = {
     gufo: 'vs/chars/gufo.jpg', roby: 'vs/chars/robot.jpg', micio: 'vs/chars/gatto.jpg',
-    dino: 'vs/chars/drago.jpg', astro: 'vs/chars/robot.jpg', luna: 'vs/chars/prof-leo.jpg',
-    'prof-leo': 'vs/chars/prof-leo.jpg',
+    dino: 'vs/chars/drago.jpg', astro: 'vs/chars/robot.jpg', luna: 'vs/chars/luna.jpg', leo: 'vs/chars/prof-leo.jpg',
+    'prof-leo': 'vs/chars/prof-leo.jpg', uovo: 'vs/chars/uovo.jpg',
     drago: 'vs/chars/drago.jpg', volpe: 'vs/chars/volpe.jpg', panda: 'vs/chars/panda.jpg',
     robot: 'vs/chars/robot.jpg', unicorno: 'vs/chars/unicorno.jpg', gatto: 'vs/chars/gatto.jpg'
   };
@@ -894,7 +895,7 @@
     aiPanel.addEventListener('click', function (e) {
       var act = e.target.closest('[data-ai-act]'); if (act) { aiAct(act.dataset.aiAct); return; }
       var les = e.target.closest('[data-ai-lesson]'); if (les) pickLesson(les.dataset.aiLesson);
-      var ch = e.target.closest('[data-char]'); if (ch) { setChar(ch.dataset.char); ai.showChars = false; aiPush('ai', 'Perfetto, ora sono ' + charName() + ' ' + charEmoji() + '. ' + charLine('hi')); }
+      var ch = e.target.closest('[data-char]'); if (ch) { setChar(ch.dataset.char); ai.showChars = false; aiPush('ai', 'Perfetto, ora sono ' + charName() + '. ' + charLine('hi')); }
     });
     aiPanel.addEventListener('input', function (e) { if (e.target.id === 'vs-ai-search') { ai.filter = e.target.value; var scroll = document.querySelector('.vs-ai-body'); var pos = scroll ? scroll.scrollTop : 0; renderAI(); var s2 = document.querySelector('.vs-ai-body'); if (s2) s2.scrollTop = pos; } });
     aiPanel.addEventListener('submit', function (e) {

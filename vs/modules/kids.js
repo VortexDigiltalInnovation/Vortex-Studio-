@@ -128,12 +128,13 @@
       // ---------------------------------------------------------------
       const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
       const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
-      const buddyFace = () => K.totalStars < STAGES[1].min ? '🥚' : (BUDDIES[K.buddy] || BUDDIES.drago).e;
+      const IMG_EGG = 'vs/chars/uovo.jpg';
+      const buddyFace = () => { const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg(); return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e; };
       const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
       const buddyArt = () => (BUDDIES[K.buddy] || BUDDIES.drago).a;
       const buddyImg = (id) => { try { const m = window.VSCharArt || {}; return m[id || K.buddy] || null; } catch { return null; } };
       const buddyFaceHtml = (id) => {
-        if (K.totalStars < STAGES[1].min && !id) return '🥚';
+        if (K.totalStars < STAGES[1].min && !id) return '<img src="' + IMG_EGG + '" alt="">';
         const src = buddyImg(id || K.buddy);
         if (src) return '<img src="' + src + '" alt="">';
         return (BUDDIES[id || K.buddy] || BUDDIES.drago).e;
@@ -178,14 +179,14 @@
       function celebrateStage(s) {
         sfx.done(); confetti(120);
         const isHatch = s.min === STAGES[1].min;
-        overlayMsg(`${(BUDDIES[K.buddy] || BUDDIES.drago).e}${s.acc ? ' ' + s.acc : ''}`,
+        overlayMsg(buddyImg() ? 'IMG:' + buddyImg() : (BUDDIES[K.buddy] || BUDDIES.drago).e,
           isHatch ? `L'uovo si è schiuso. Ecco ${buddyArt()} ${buddyName()}.` : `Nuovo livello per ${buddyArt()} ${buddyName()}: ${s.n}.`,
           'Grazie alle tue stelle sta crescendo. Continua così.');
       }
       function overlayMsg(ico, title, text, btn = 'Evviva') {
         const prev = main.innerHTML, prevScroll = main.scrollTop;
         main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;padding-top:30px;">
-          ${ico === 'PRIZE' ? '<div class="vs-prize vs-prize-big" role="img" aria-label="Premio speciale"></div>' : `<div class="k-buddy happy" style="width:150px;height:150px;font-size:80px;">${ico}</div>`}
+          ${ico === 'PRIZE' ? '<div class="vs-prize vs-prize-big" role="img" aria-label="Premio speciale"></div>' : ico.indexOf('IMG:') === 0 ? `<div class="k-buddy happy has-card" style="width:150px;height:150px;"><img src="${ico.slice(4)}" alt=""></div>` : `<div class="k-buddy happy" style="width:150px;height:150px;font-size:80px;">${ico}</div>`}
           <h2 class="k-title">${esc(title)}</h2><p class="k-sub" style="font-size:1.1em;">${esc(text)}</p>
           <button class="k-btn good" id="k-ov-ok" style="min-width:220px;">${esc(btn)}</button></div>`;
         say(title + '. ' + text);
@@ -215,15 +216,9 @@
       function renderTop() {
         const tb = $('k-top-buddy');
         const src = buddyImg();
-        if (src && K.totalStars >= STAGES[1].min) {
-          tb.classList.add('has-card');
-          tb.innerHTML = '<img src="' + src + '" alt="">';
-          tb.style.background = 'transparent';
-        } else {
-          tb.classList.remove('has-card');
-          tb.textContent = buddyFace();
-          tb.style.background = K.color + '1f';
-        }
+        tb.classList.add('has-card');
+        tb.innerHTML = K.totalStars >= STAGES[1].min && src ? '<img src="' + src + '" alt="">' : '<img src="' + IMG_EGG + '" alt="">';
+        tb.style.background = 'transparent';
         const h = new Date().getHours();
         const hi = h < 12 ? 'Buongiorno' : h < 18 ? 'Ciao' : 'Buonasera';
         $('k-top-hello').innerHTML = `${hi}${K.name ? ', ' + esc(K.name) : ''}<small>${esc(stageOf().n)} · ${day().stars} stelle oggi</small>`;
@@ -267,7 +262,7 @@
         const st = ob.step;
         let h = `<div class="k-wrap" data-read><div class="k-path" style="justify-content:center;">${[0, 1, 2, 3].map(i => `<span class="k-dot ${i < st ? 'done' : i === st ? 'now' : ''}"></span>`).join('')}</div>`;
         if (st === 0) {
-          h += `<div style="text-align:center;font-size:80px;">🥚</div><h2 class="k-title" style="text-align:center;">Ciao, benvenuto in Vortex Study</h2>
+          h += `<div style="text-align:center;"><span class="k-egg"><img src="vs/chars/uovo.jpg" alt=""></span></div><h2 class="k-title" style="text-align:center;">Ciao, benvenuto in Vortex Study</h2>
             <p class="k-sub" style="text-align:center;">Qui i compiti diventano missioni a pezzetti. Come ti chiami?</p>
             <input class="k-input" id="ob-name" maxlength="20" placeholder="Il tuo nome" value="${esc(K.name)}" autocomplete="off" />
             <button class="k-btn" id="ob-next">Avanti →</button>`;
@@ -453,7 +448,7 @@
       // ---------------------------------------------------------------
       // 41.21: galleria a carte (scorrevole, con aura animata e fumetto)
       const GAL_B = { drago: [265, 'coraggioso'], volpe: [25, 'furba'], panda: [160, 'tranquillo'], robot: [205, 'preciso'], unicorno: [320, 'magico'], gatto: [45, 'coccolone'] };
-      const GAL_T = { gufo: 35, roby: 205, micio: 45, dino: 140, astro: 250, luna: 330 };
+      const GAL_T = { gufo: 35, roby: 205, micio: 45, dino: 140, astro: 250, luna: 330, leo: 215 };
       function gallery(kind, items, cur) {
         return `<div class="k-gal" role="listbox">${items.map(x => {
           const src = buddyImg(x.id) || (window.VSCharArt && window.VSCharArt[x.id]);
@@ -481,7 +476,7 @@
             <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
-          <div class="k-card"><div class="k-lessons">${STAGES.map(s => `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico">${s.min === 0 ? '🥚' : (BUDDIES[K.buddy] || BUDDIES.drago).e}${s.acc}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b>${K.totalStars >= s.min ? '✅' : '🔒'}</div>`).join('')}</div></div>
+          <div class="k-card"><div class="k-lessons">${STAGES.map(s => `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico li-img">${s.min === 0 ? '<img src="vs/chars/uovo.jpg" alt="">' : (buddyImg() ? '<img src="' + buddyImg() + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e)}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b><span class="li-state ${K.totalStars >= s.min ? 'on' : 'off'}" role="img" aria-label="${K.totalStars >= s.min ? 'Raggiunto' : 'Da sbloccare'}"></span></div>`).join('')}</div></div>
           <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
           <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
             <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Scorri e tocca per sceglierne un altro. Stelle e livello restano tuoi.</p>
@@ -637,7 +632,7 @@
         } else {
           const min = Math.max(1, Math.round((Date.now() - P.start) / 60000));
           h += `<div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
-            <div class="k-buddy happy" style="width:140px;height:140px;font-size:78px;">${buddyFace()}</div>
+            <div class="k-buddy happy has-card" style="width:140px;height:140px;">${buddyFace()}</div>
             <h2 class="k-title">Lezione completata</h2>
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
@@ -756,7 +751,7 @@
         const head = `<div style="display:flex;justify-content:space-between;align-items:center;">${back()}<span class="k-sub" style="font-weight:700;">${R.i + 1} / ${R.items.length}</span></div>
           <div class="k-path">${R.items.map((x, j) => `<span class="k-dot ${j < R.i ? 'done' : j === R.i ? 'now' : ''}"></span>`).join('')}</div>`;
         if (!it) {
-          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;"><div class="k-buddy happy" style="width:140px;height:140px;font-size:78px;">${buddyFace()}</div>
+          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;"><div class="k-buddy happy has-card" style="width:140px;height:140px;">${buddyFace()}</div>
             <h2 class="k-title">Ripasso finito</h2><p class="k-sub" style="font-size:1.1em;">${esc(pick(PRAISE))} Hai raccolto ${R.stars} stelle.</p>
             <div class="k-row" style="width:100%;"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">Ancora</button></div></div>`;
           wire(); sfx.done(); confetti(100); addStars(2, $('k-stars')); return;
@@ -1154,7 +1149,7 @@
         const sel = (k, label, sub, opts) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><select data-sel="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
         return `<div class="k-card"><h3>Profilo</h3>
             <div class="k-set-row"><label>Nome del bambino</label><input type="text" id="pp-name" value="${esc(K.name)}" maxlength="20"/></div>
-            <div class="k-set-row"><label>Compagno</label><select id="pp-buddy">${Object.entries(BUDDIES).map(([k, b]) => `<option value="${k}" ${K.buddy === k ? 'selected' : ''}>${b.e} ${b.n}</option>`).join('')}</select></div>
+            <div class="k-set-row"><label>Compagno</label><select id="pp-buddy">${Object.entries(BUDDIES).map(([k, b]) => `<option value="${k}" ${K.buddy === k ? 'selected' : ''}>${b.n}</option>`).join('')}</select></div>
             <div class="k-set-row"><label>Nuovo codice<small>4 cifre</small></label><input type="text" id="pp-newpin" inputmode="numeric" maxlength="4" placeholder="••••" style="width:90px;"/></div></div>
           <div class="k-card"><h3>Lettura</h3>
             ${sel('font', 'Carattere', 'Lexend e Atkinson sono pensati per una lettura più facile', [['lexend', 'Lexend'], ['atkinson', 'Atkinson Hyperlegible'], ['inter', 'Standard']])}

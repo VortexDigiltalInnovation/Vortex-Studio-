@@ -344,7 +344,8 @@
     }
     var ch = window.VSTutorChar || {};
     var charLine = el('p', 'vs-tt-char');
-    charLine.innerHTML = '<span>' + (ch.emoji || '🤖') + '</span><b>' + (ch.name || 'Tutor') + '</b>';
+    var chImg = ch.img ? ch.img() : null;
+    charLine.innerHTML = (chImg ? '<span class="vs-tt-face"><img src="' + chImg + '" alt=""></span>' : '<span>' + (ch.emoji || '') + '</span>') + '<b>' + (ch.name || 'Tutor') + '</b>';
     wrap.insertBefore(charLine, wrap.firstChild);
     root.appendChild(wrap);
     if (focus) { try { focus.focus({ preventScroll: true }); } catch (e) { /* ok */ } }
