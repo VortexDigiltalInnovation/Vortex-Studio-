@@ -811,18 +811,30 @@
         // --- Indizi lessicali primaria ---
         const primKw = ['bambini', 'bambino', 'maestra', 'maestro', 'compito', 'scheda', 'colorare', 'disegna', 'completa', 'incolla', 'ritaglia',
           'la mia famiglia', 'i miei nonni', 'la mia scuola', 'il mio corpo', 'i cinque sensi', 'le stagioni', 'il calendario',
-          'tabellina', 'tabelline', 'unità e decine', 'le lettere', 'l\'alfabeto', 'stampatello', 'corsivo', 'sillaba', 'sillabe',
+          'tabellina', 'tabelline', 'unità e decine', 'le lettere', "l'alfabeto", 'stampatello', 'corsivo', 'sillaba', 'sillabe',
           'prima elementare', 'seconda elementare', 'terza elementare', 'quarta elementare', 'quinta elementare',
-          'classe prima', 'classe seconda', 'classe terza', 'classe quarta', 'classe quinta'];
-        primKw.forEach(k => { if (t.includes(k)) score.primaria += k.length > 12 ? 3 : 2; });
+          'classe prima', 'classe seconda', 'classe terza', 'classe quarta', 'classe quinta',
+          // pagine tipiche 4-5 primaria (regioni, schede didattiche)
+          'comprendo e imparo', 'strategie di studio', 'imparo con la carta', 'le regioni',
+          'capoluogo', 'superficie', 'densità', 'ab/km', 'abitanti',
+          'liguria', 'piemonte', 'lombardia', 'veneto', 'toscana', 'lazio', 'campania', 'puglia', 'sicilia', 'sardegna',
+          'riviera di', 'cinque terre', 'terrazzamenti', 'genova', 'firenze', 'napoli'];
+        primKw.forEach(k => { if (t.includes(k)) score.primaria += k.length > 12 ? 3.5 : 2.2; });
+        // Schema classico "pagina regione" primaria 4-5
+        if (/capoluogo/.test(t) && /(superficie|abitanti|densit)/.test(t)) score.primaria += 6;
+        if (/le regioni|regione italiana|regioni d.italia/.test(t)) score.primaria += 4;
+        if (/comprendo e imparo|strategie di studio|imparo con la carta/.test(t)) score.primaria += 5;
 
         // --- Indizi media ---
         const mediaKw = ['scuola media', 'prima media', 'seconda media', 'terza media', 'classe prima media',
           'teorema di pitagora', 'frazioni equivalenti', 'numeri relativi', 'equazioni di primo',
           'apparato digerente', 'apparato respiratorio', 'catena alimentare', 'ecosistema',
           'rivoluzione francese', 'risorgimento', 'impero romano', 'medioevo', 'feudalesimo',
-          'regioni italiane', 'unione europea', 'costituzione italiana'];
+          'unione europea', 'costituzione italiana', 'carta topografica', 'scala 1:'];
         mediaKw.forEach(k => { if (t.includes(k)) score.media += k.length > 14 ? 3 : 2; });
+        // "regioni italiane" da solo è più tipico della primaria 4-5; in media pesa meno se manca lessico da manuale superiore
+        if (/regioni italiane/.test(t) && !/unione europea|carta topografica|globalizzazione/.test(t)) score.primaria += 3;
+        else if (/regioni italiane/.test(t)) score.media += 2;
 
         // --- Indizi superiori ---
         const supKw = ['liceo', 'istituto tecnico', 'biennio', 'triennio', 'maturità',
@@ -873,10 +885,10 @@
         // Classe approssimativa per primaria
         let yearHint = null;
         if (best === 'primaria') {
-          if (/quinta|classe 5|classe quinta|4-5|numeri decimali|percentuali|perimetro e area/.test(t)) yearHint = '4-5';
+          if (/quinta|classe 5|classe quinta|4-5|numeri decimali|percentuali|perimetro e area|capoluogo|le regioni|liguria|lombardia|regioni d/.test(t)) yearHint = '4-5';
           else if (/terza elementare|classe 3|classe terza|tabellina|moltiplicazione e divisione/.test(t)) yearHint = '3';
           else if (/prima elementare|seconda elementare|classe 1|classe 2|classi 1-2|alfabeto|unità e decine/.test(t)) yearHint = '1-2';
-          else yearHint = avgWord < 4.8 ? '1-2' : '3';
+          else yearHint = avgWord < 4.8 ? '1-2' : (/capoluogo|superficie|regione/.test(t) ? '4-5' : '3');
         } else if (best === 'media') {
           if (/terza media|classe 3 media|numeri relativi|equazioni di primo|novecento|prima guerra/.test(t)) yearHint = '3';
           else if (/seconda media|classe 2 media|pitagora|percentuali|aree delle figure/.test(t)) yearHint = '2';
@@ -918,6 +930,87 @@
           topic = kws.length ? cap(kws.join(', ')) : 'Lezione dal libro';
         }
         return topic.slice(0, 80);
+      }
+
+
+      /** Rileva esercizi di analisi grammaticale / logica nel testo del libro */
+      function detectGrammarExercise(text) {
+        const t = ' ' + String(text || '').toLowerCase().replace(/[’`]/g, "'") + ' ';
+        let gram = 0, log = 0;
+        const gramP = [
+          'analisi grammaticale', 'analizza grammaticalmente', 'fai l\'analisi grammaticale',
+          'analisi morfologica', 'indica la categoria grammaticale', 'categoria grammaticale',
+          'riconosci le parti del discorso', 'parti del discorso',
+          'sottolinea i nomi', 'sottolinea i verbi', 'sottolinea gli aggettivi', 'sottolinea gli articoli',
+          'indica se è nome', 'nome o aggettivo', 'nome verbo aggettivo',
+          'coniuga i verbi', 'modo e tempo', 'persona e numero del verbo'
+        ];
+        const logP = [
+          'analisi logica', 'analizza logicamente', 'fai l\'analisi logica',
+          'individua il soggetto', 'trova il soggetto', 'soggetto e predicato',
+          'complemento oggetto', 'complementi indiretti', 'complemento di specificazione',
+          'complemento di termine', 'complemento di luogo', 'complemento di mezzo',
+          'sottolinea il soggetto', 'sottolinea il predicato', 'predicato verbale', 'predicato nominale',
+          'completa l\'analisi logica', 'segui l\'analisi logica'
+        ];
+        gramP.forEach(p => { if (t.includes(p)) gram += p.length > 20 ? 3 : 2; });
+        logP.forEach(p => { if (t.includes(p)) log += p.length > 20 ? 3 : 2; });
+        // indizi deboli
+        if (/analizza\s+(le\s+)?(seguenti\s+)?frasi/.test(t)) { gram += 1; log += 1; }
+        if (/sottolinea\s+con\s+due\s+colori/.test(t) && /soggetto|predicato/.test(t)) log += 2;
+        if (gram === 0 && log === 0) return null;
+        const mode = log >= gram ? 'log' : 'gram';
+        const conf = Math.min(0.95, (Math.max(gram, log)) / 6);
+        return {
+          mode,
+          label: mode === 'log' ? 'Analisi logica' : 'Analisi grammaticale',
+          both: gram > 0 && log > 0,
+          confidence: conf,
+          scores: { gram, log }
+        };
+      }
+
+      function showGrammarExerciseBanner(text) {
+        const host = $('scan-curriculum-box') || $('scan-pane-2');
+        let box = $('scan-grammar-ex-box');
+        if (!box && host) {
+          box = document.createElement('div');
+          box.id = 'scan-grammar-ex-box';
+          box.style.cssText = 'display:none;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(79,70,229,.08),rgba(124,92,255,.10));border:1.5px solid rgba(79,70,229,.28);';
+          // inserisci prima del curriculum o in cima al pane 2
+          if ($('scan-curriculum-box') && $('scan-curriculum-box').parentNode) {
+            $('scan-curriculum-box').parentNode.insertBefore(box, $('scan-curriculum-box'));
+          } else if (host) host.insertBefore(box, host.firstChild);
+        }
+        if (!box) return;
+        const det = detectGrammarExercise(text);
+        scan.grammarEx = det;
+        if (!det || det.confidence < 0.25) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        box.style.display = '';
+        const bothNote = det.both ? ' (nel testo compaiono anche indicazioni di analisi ' + (det.mode === 'log' ? 'grammaticale' : 'logica') + ')' : '';
+        box.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:14px;line-height:1.4;">
+              <b>✏️ Esercizio di ${det.label} riconosciuto</b>
+              <span style="opacity:.75;"> · affidabilità ${det.confidence > 0.5 ? 'alta' : 'media'}${bothNote}</span>
+              <div style="margin-top:4px;opacity:.8;font-size:13px;">Il testo chiede esplicitamente questo tipo di analisi. Puoi aprirlo subito nel laboratorio.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-primary" id="scan-open-grammar" style="min-height:44px;">Apri ${det.label}</button>
+              ${det.both ? '<button type="button" class="btn" id="scan-open-grammar-alt" style="min-height:44px;">Apri anche l\'altra analisi</button>' : ''}
+            </div>
+          </div>`;
+        const openLab = (mode) => {
+          if (window.VSGrammarLab && typeof VSGrammarLab.open === 'function') {
+            VSGrammarLab.open(text, { mode: mode || det.mode });
+          } else {
+            alert('Laboratorio analisi non caricato. Aggiorna l\'app (Ricarica pulita).');
+          }
+        };
+        const b1 = box.querySelector('#scan-open-grammar');
+        if (b1) b1.onclick = () => openLab(det.mode);
+        const b2 = box.querySelector('#scan-open-grammar-alt');
+        if (b2) b2.onclick = () => openLab(det.mode === 'log' ? 'gram' : 'log');
       }
 
       function showCurriculumSuggestions(subjectKey, text) {
@@ -981,6 +1074,7 @@
         renderSubjectBadge(det.key, det.confidence, det.ranking);
         updateQuality(text);
         showCurriculumSuggestions(det.key, text);
+        showGrammarExerciseBanner(text);
         goStep(2);
       }
 
@@ -1973,7 +2067,7 @@ ${text.slice(0, 12000)}`;
       sel.addEventListener('change', () => {
         renderSubjectBadge(sel.value, null, scan.ranking);
         fillUnitPickers(sel.value);
-        showCurriculumSuggestions(sel.value, $('scan-ocr-text').value || scan.text || '');
+        const _tx = $('scan-ocr-text').value || scan.text || ''; showCurriculumSuggestions(sel.value, _tx); showGrammarExerciseBanner(_tx);
       });
       $('scan-topic').addEventListener('input', () => { $('scan-topic').dataset.touched = '1'; });
       $('scan-attach').addEventListener('change', () => {
