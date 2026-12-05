@@ -24,7 +24,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.12";
+export const VERSION = "18.13";
 const KNOWN = ["gemini", "openai", "workersai"];
 // 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
 const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
@@ -128,7 +128,7 @@ async function callGemini(req, env) {
       throw last;
     }
     const text = (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
-    if (!text) throw new UpstreamError(502, `risposta vuota [${model}]`);
+    if (!text) { last = new UpstreamError(502, `risposta vuota [${model}]`); continue; }   // 18.13: risposta vuota (es. token esauriti dal ragionamento) → prova il modello successivo
     return { text, model };
   }
   throw last || new UpstreamError(502, "nessun modello Gemini disponibile");
@@ -331,7 +331,7 @@ export default {
         const row = { provider: p, configured: have[p], inOrder: order.includes(p), images: have[p] && supportsImages(p, env) };
         if (ping && have[p]) {
           const t0 = Date.now();
-          try { await CALL[p]({ messages: [{ role: "user", content: "Rispondi solo: ok" }], temperature: 0, maxTokens: 8, json: false, images: 0 }, env); row.ok = true; }
+          try { await CALL[p]({ messages: [{ role: "user", content: "Rispondi solo: ok" }], temperature: 0, maxTokens: 512, json: false, images: 0 }, env); row.ok = true; }
           catch (e) { row.ok = false; row.status = e.status || 500; row.error = redact(e.message, env); }
           row.ms = Date.now() - t0;
         }

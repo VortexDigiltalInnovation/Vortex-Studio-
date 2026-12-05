@@ -693,7 +693,8 @@
         scan.aiFixed = false;
         try {
           // Con la chiave Gemini: Gemini Vision legge direttamente la foto (il più preciso)
-          if (apiKey && (!free || prov === 'puter')) {
+          // 41.84: anche con il server personale (proxy) la foto viene letta dall'AI (Gemini Vision sul Worker), non solo da Tesseract
+          if (apiKey && (!free || prov === 'puter' || prov === 'proxy')) {
             try { text = await ocrWithGemini(apiKey); scan.ocrEngine = window.AlgorAI.label(true); }
             catch (e) { console.warn(e); VSApp.toast('AI non disponibile, uso OCR locale...'); }
           }
