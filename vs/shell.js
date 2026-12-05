@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.62';
+  window.AlgorShell.version = '41.86';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -200,11 +200,11 @@
       });
       if (h) groups += '<h3 class="vs-h3">' + g[0] + '</h3><div class="vs-caps">' + h + '</div>';
     });
-    // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque, sotto «Altro» (come prima)
+    // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque (41.86: senza secondo titolo «Altro», unificato nella stessa pagina)
     var rest = '';
-    var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });   // voci decise (anche «solo adulti»): non vanno in «Altro»
+    var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
-    if (rest) groups += '<h3 class="vs-h3">Altro</h3><div class="vs-caps">' + rest + '</div>';
+    if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
     el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro e impostazioni</h2><p class="vs-mu" style="margin:0 0 12px">Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.</p>' + groups + '</div>';
   }
   function showAll() {
@@ -479,11 +479,14 @@
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
     ].filter(Boolean);
-    // v41.1: la verifica dell'argomento mette insieme quiz, riassunto a mano e mappa a mano (questi li legge e li valuta il Tutor AI)
+    // v41.86: verifica = quiz + lavoro a mano unificato (riassunto O mappa, senza distinzione)
+    var bestHw = null;
+    if (p.hwSummary !== null && p.hwMap !== null) bestHw = Math.max(p.hwSummary, p.hwMap);
+    else if (p.hwSummary !== null) bestHw = p.hwSummary;
+    else if (p.hwMap !== null) bestHw = p.hwMap;
     var verify = [
       ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta'), p.quizBest, 70],
-      window.AlgorHand ? ['hand-summary', 'Riassunto a mano', 'pen', p.hwSummary !== null ? 'Voto ' + fmt10(p.hwSummary) + '/10 · rifallo' : 'Scrivi e scansiona', p.hwSummary === null ? null : p.hwSummary * 10, 70] : null,
-      window.AlgorHand ? ['hand-map', 'Mappa a mano', 'map', p.hwMap !== null ? 'Voto ' + fmt10(p.hwMap) + '/10 · rifalla' : 'Disegna e scansiona', p.hwMap === null ? null : p.hwMap * 10, 70] : null
+      window.AlgorHand ? ['hand', 'Fissa a mano', 'pen', bestHw !== null ? 'Voto ' + fmt10(bestHw) + '/10 · rifai' : 'Riassunto o mappa: scrivi e scansiona', bestHw === null ? null : bestHw * 10, 70] : null
     ].filter(Boolean);
     var rec = null; try { rec = window.VSCore.next(L.id); } catch (e) { }
     var recView = rec && rec.act !== 'none' ? (rec.act === 'mkcards' ? 'cards' : rec.act) : 'read';
@@ -504,7 +507,7 @@
       V.steps.filter(function (s) { return s.avail; }).forEach(function (s) { segs += '<span class="' + (s.score === null ? '' : (s.score >= 70 ? 'ok' : 'weak')) + '"></span>'; });
       html += '<section class="vs-verify" data-verdict="' + V.status + '" aria-label="Verifica dell\'argomento">' +
         '<div class="vs-vhead"><h3>Verifica l\'argomento</h3><span class="vs-vchip" data-status="' + V.status + '">' + STATUS[V.status] + '</span></div>' +
-        '<p class="vs-mu vs-vsub">Quiz, riassunto e mappa a mano: il Tutor AI legge i tuoi fogli e li valuta.</p>' +
+        '<p class="vs-mu vs-vsub">Quiz e lavoro a mano (riassunto o mappa): il Tutor AI legge i tuoi fogli e li valuta. Basta una delle due.</p>' +
         '<div class="vs-vbar" role="img" aria-label="' + V.done + ' prove su ' + V.total + '">' + segs + '</div>' +
         '<p class="vs-vsum">' + (V.done ? V.done + ' di ' + V.total + ' fatte' + (V.avg !== null ? ' · media ' + V.avg + '%' : '') + (V.summary ? ' — ' + esc(V.summary) : '') : 'Nessuna prova ancora: inizia da quella che preferisci.') + '</p>' +
         '<div class="vs-actions vs-actions--verify">';
@@ -682,7 +685,7 @@
     if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch (e) { } } else api.openLesson(id); return; }
     var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
     var act = st.act;
-    if (key === 'fix') { var p = core.parts(id); act = p.hwSummary === null ? 'hand-summary' : (p.hwMap === null ? 'hand-map' : 'hand-summary'); }
+    if (key === 'fix') act = 'hand';   // 41.86: Fissa unificato — riassunto o mappa senza distinzione
     runAct(id, act);
   }
   function runNext(id) {
