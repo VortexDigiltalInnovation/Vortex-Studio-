@@ -414,3 +414,43 @@ body.vs-shell header.topbar .map-title-input{
   padding:8px 12px;font:700 14px var(--vs-font);color:inherit;
 }
 body.vs-shell header.topbar .view-switcher{display:none!important}
+
+/* ===== 41.79 — impostazioni in topbar, meno sfarfallio ===== */
+.vs-top-set{
+  flex:none;display:inline-flex;align-items:center;gap:6px;
+  min-height:40px;padding:0 12px;margin-left:auto;
+  border:0;border-radius:14px;cursor:pointer;
+  background:var(--vs-surface-2,#e4e9ff);color:var(--vs-text,#0b1030);
+  font:700 13px var(--vs-font);box-shadow:0 1px 0 rgba(255,255,255,.4) inset;
+}
+.vs-top-set .vs-ic{width:18px;height:18px}
+body.vs-shell .vs-top-set{
+  background:rgba(99,102,241,.12);color:#3730a3;
+  border:1px solid rgba(99,102,241,.2);
+}
+@media (max-width:480px){
+  .vs-top-set span{display:none}
+  .vs-top-set{padding:0 10px;min-width:40px;justify-content:center}
+}
+
+/* meno sfarfallio tra sezioni: pannelli opachi stabili, niente ridisegno aurora aggressivo */
+#vs-home,#vs-all,#vs-lesson,#vs-tutor{
+  background:var(--vs-bg)!important;
+  transform:translateZ(0);
+  -webkit-backface-visibility:hidden;
+  backface-visibility:hidden;
+}
+body.vs-shell::before,
+body.kids-on #kids-app::before{
+  will-change:auto;
+  contain:strict;
+}
+/* quando un pannello shell è aperto, ferma l'animazione dello sfondo (causa flicker su mobile) */
+body.vs-home-on::before,
+body.vs-all-on::before,
+body.vs-lesson-on::before,
+body.vs-tutor-on::before,
+body.vs-modal-open::before{animation:none!important;opacity:.55}
+
+/* hide residual Bambini quick action in legacy topbar when shell on */
+body.vs-shell #quick-kids{display:none!important}

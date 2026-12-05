@@ -97,7 +97,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="settings" aria-label="Impostazioni e aggiornamenti">' + ic('grid') + '<span>Impostazioni</span></button></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -149,7 +149,7 @@
   //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
   //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home
   //   «Scansiona» (Bambini) → «Crea un'altra lezione» nella Home dei Bambini
-  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };
+  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };
   var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
   // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
@@ -208,12 +208,14 @@
     el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro e impostazioni</h2><p class="vs-mu" style="margin:0 0 12px">Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.</p>' + groups + '</div>';
   }
   function showAll() {
-    hideHome(); hideLesson(); closeModals();
-    try { document.body.classList.remove('vs-tutor-on'); } catch (e) { }
-    renderAll();
+    /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
+    current = 'all';
+    try { document.body.classList.remove('vs-tutor-on', 'vs-home-on', 'vs-lesson-on'); } catch (e) { }
     document.body.classList.add('vs-all-on');
-    current = 'all'; markNav();
-    try { var el = document.getElementById('vs-all'); if (el) { el.scrollTop = 0; el.style.display = 'block'; } } catch (e) { }
+    markNav();
+    try { renderAll(); } catch (err) { try { var el0 = document.getElementById('vs-all'); if (el0) el0.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro</h2><p class="vs-mu">Menu temporaneamente non disponibile.</p></div>'; } catch (e2) { } }
+    try { var el = document.getElementById('vs-all'); if (el) { el.scrollTop = 0; } } catch (e) { }
+    try { closeModals(); } catch (e) { }
   }
   function hideAll() { document.body.classList.remove('vs-all-on'); }
   function downloadBackup() {
@@ -364,7 +366,7 @@
     if (!closedAny) return;
     var stillOpen = now.size > 0 || document.body.classList.contains('vs-tutor-on') || document.body.classList.contains('vs-lesson-on') || document.body.classList.contains('vs-all-on');
     if (!stillOpen && level() === 'kid') { current = 'home'; markNav(); return; }   // 41.16: ai Bambini, chiusa una finestra si resta dove si era (prima compariva la Home adulti)
-    if (!stillOpen && current !== 'home' && current !== 'studio') showHome();   // 41.5: sulla mappa (Studio) chiudere una finestra (modifica nodo, Prof. Leo…) NON riporta alla home
+    if (!stillOpen && current !== 'home' && current !== 'studio' && current !== 'all') showHome();   // 41.5 + 41.79: né Studio né Altro vengono rubati dall'observer
   }
   try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
   document.addEventListener('click', function (e) {
@@ -395,7 +397,7 @@
       current = 'study'; markNav(); return;
     }
     if (dest === 'home') { showHome(); return; }
-    if (dest === 'all') { if (document.body.classList.contains('vs-all-on')) { hideAll(); current = 'home'; markNav(); } else showAll(); return; }
+    if (dest === 'all') { if (document.body.classList.contains('vs-all-on') && current === 'all') { hideAll(); showHome(); return; } showAll(); return; }
     if (dest.indexOf('kid-') === 0) { hideAll(); hideLesson(); hideHome(); current = 'home'; try { window.AlgorKids.go(dest.slice(4)); } catch (e) { /* schermata non disponibile */ } markNav(); return; }
     if (dest === 'tutor' && openStudyTutor()) return;
     if (DEST_CAP[dest]) openCapability(DEST_CAP[dest]);
@@ -560,6 +562,7 @@
     else if (act === 'tutor') go('tutor');
     else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
+    else if (act === 'settings') { openUpdatePanel(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
@@ -982,6 +985,20 @@
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
     b.appendChild(tbar); b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
     updateFab();
+    /* Impostazioni in barra superiore (shell) */
+    try {
+      var tb = document.querySelector('header.topbar');
+      if (tb && !document.getElementById('vs-top-settings')) {
+        var sb = document.createElement('button');
+        sb.id = 'vs-top-settings';
+        sb.type = 'button';
+        sb.className = 'vs-top-set';
+        sb.setAttribute('aria-label', 'Impostazioni');
+        sb.innerHTML = ic('grid') + '<span>Impostazioni</span>';
+        sb.addEventListener('click', function (e) { e.preventDefault(); openUpdatePanel(); });
+        tb.appendChild(sb);
+      }
+    } catch (e) { }
     /* FAB trascinabile + tap per aprire Tutor (evita click dopo drag) */
     (function wireFabDrag(el) {
       var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
