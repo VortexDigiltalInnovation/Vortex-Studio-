@@ -1,3 +1,4 @@
+# ATTENZIONE: il Worker pubblicato è UNICO (Vortex + Stylista) e si gestisce da ../cloudflare-worker/. Questo file resta solo per un Worker Vortex autonomo.
 name = "vortex-study-ai"
 main = "worker.js"
 compatibility_date = "2026-11-22"

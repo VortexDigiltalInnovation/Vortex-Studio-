@@ -1,0 +1,6 @@
+WORKER UNICO — Vortex Study + Stylista
+main.js      smista: richieste con header X-Stylista-Token -> stylista.js; tutte le altre -> vortex.js
+vortex.js    18.11  AI protetta (Gemini con modelli di riserva, poi OpenRouter) + sincronizzazione D1
+stylista.js  proxy AI di Stylista (Gemini, Groq, OpenRouter, immagini) con budget giornaliero per persona
+Per ripubblicare da terminale: cd cloudflare-worker && wrangler deploy   (segreti e variabili già sul Worker non cambiano)
+Per tornare indietro: dashboard Cloudflare -> Workers -> bitter-lab-755f -> Deployments (versione precedente) -> Rollback.

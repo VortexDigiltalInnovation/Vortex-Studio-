@@ -21,6 +21,9 @@
         { id: 'gemma-2-2b-it-q4f16_1-MLC', n: 'Gemma 2 · 2B', size: 'circa 1,5 GB', note: 'Modello aperto di Google' }
       ];
       const cfg = Object.assign({ provider: 'auto', proxyUrl: '', proxyToken: '', webllmModel: WEBLLM_MODELS[0].id, webllmReady: false, ollamaUrl: 'http://localhost:11434', ollamaModel: 'llama3.2', ollamaOk: false, cloudOk: true, puterOn: false }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; } })());
+      // 41.68: il Worker personale (lo stesso della sincronizzazione, vs/sync-config.js) è l'indirizzo predefinito del backend AI: resta da inserire solo il token.
+      const DEFAULT_PROXY = String((window.VS_SYNC_DEFAULT && window.VS_SYNC_DEFAULT.url) || '').trim().replace(/\/+$/, '');
+      if (!String(cfg.proxyUrl || '').trim() && DEFAULT_PROXY) cfg.proxyUrl = DEFAULT_PROXY;
       const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch { } };
       const realKey = () => { try { return (localStorage.getItem('algormind_gemini_key') || '').trim(); } catch { return ''; } };
       let chromeState = 'unknown';   // available | downloadable | downloading | unavailable | no
@@ -613,7 +616,7 @@
         const eff = provider();
         add(eff ? 'ok' : 'warn', 'Motore in uso adesso', eff ? (NAMES[eff] || eff) : 'Nessun motore AI: l’app usa solo funzioni locali (nessun errore, ma niente testi generati).');
         const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
-        if (cfg.provider === 'proxy' || base || cfg.proxyToken) {
+        if (cfg.provider === 'proxy' || cfg.proxyToken || (base && base !== DEFAULT_PROXY)) {
           if (!/^https:\/\//i.test(base)) add('fail', 'Server protetto · indirizzo', 'Serve un indirizzo HTTPS (es. https://vortex-study-ai.tuo-nome.workers.dev).');
           else if (!cfg.proxyToken) add('fail', 'Server protetto · token', 'Manca il token di accesso.');
           else {

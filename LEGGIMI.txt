@@ -656,3 +656,17 @@ AGGIORNAMENTO VORTEX STUDY 41.66 — FOTO NELLE LEZIONI
 
 AGGIORNAMENTO VORTEX STUDY 41.67 — LETTORE BAMBINI
   - Corretto: «Ho capito» e «Indietro» non rispondevano. Quando compare la prima foto la lezione viene salvata (copertina) e la sessione di lettura veniva azzerata; ora resta attiva (vs/modules/kids.js).
+
+
+AGGIORNAMENTO VORTEX STUDY 41.68 — WORKER UNICO (VORTEX + STYLISTA)
+  - Il Worker su Cloudflare (bitter-lab-755f) è UNO solo e serve entrambe le app: le richieste di Stylista (header X-Stylista-Token)
+    vanno a stylista.js, tutte le altre (Vortex: AI, sincronizzazione) a vortex.js. I sorgenti sono nella cartella cloudflare-worker/.
+  - worker 18.11: i modelli Gemini 2.5 non sono più disponibili ai nuovi utenti ("no longer available"), e il Worker online usava ancora
+    quello come predefinito: l'AI protetta di Vortex falliva con «Nessun provider ha risposto». Ora si prova GEMINI_MODEL (se impostato),
+    poi gemini-3.6-flash, gemini-flash-latest, gemini-3.1-flash-lite; si passa al successivo solo se il modello non esiste o la quota è finita.
+  - worker 18.11: se manca OPENAI_API_KEY ma c'è OPENROUTER_API_KEY (già presente sul tuo Worker, la usa Stylista), Vortex la usa come
+    seconda scelta dopo Gemini (modello OPENROUTER_MODEL, default openrouter/free; le foto vanno solo a Gemini).
+  - App: in Motore AI → «AI protetta · server personale» l'indirizzo del Worker è già compilato (è quello di vs/sync-config.js): manca solo il token.
+    La diagnostica non segnala il token mancante a chi non usa il server.
+  - Sostituisci TUTTI i file; il service worker v41.68 aggiorna la cache. Nessun altro file dell'app è cambiato.
+

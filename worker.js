@@ -14,16 +14,17 @@
  *   VORTEX_ACCESS_TOKEN   token dell'app; per ruotarlo metti due token separati da virgola, poi togli il vecchio
  *   GEMINI_API_KEY        (opzionale) provider "gemini"
  *   OPENAI_API_KEY        (opzionale) provider "openai": qualsiasi servizio compatibile OpenAI (OpenRouter, Groq, OpenAI, ...)
+ *   OPENROUTER_API_KEY    (opzionale, 18.11) se manca OPENAI_API_KEY il provider "openai" usa OpenRouter con questa chiave (modello OPENROUTER_MODEL, default openrouter/free)
  * Variabili (wrangler.toml)
  *   ALLOWED_ORIGIN        origine HTTPS esatta dell'app; più origini separate da virgola. Con "*" o vuota il backend è APERTO a ogni sito.
  *   PROVIDERS             ordine di preferenza, default "gemini,openai,workersai". Si usano solo quelli configurati.
- *   GEMINI_MODEL, OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_VISION ("1" se il modello legge immagini), WORKERS_AI_MODEL
+ *   GEMINI_MODEL (18.11: se non risponde si provano i modelli di riserva), OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_VISION ("1" se il modello legge immagini), WORKERS_AI_MODEL
  *   RATE_LIMIT_PER_MIN    richieste al minuto per token+IP (default 30; per isolate, quindi indicativo)
  *   MAX_BODY_BYTES (default 8000000), UPSTREAM_TIMEOUT_MS (default 25000)
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.10";
+export const VERSION = "18.11";
 const KNOWN = ["gemini", "openai", "workersai"];
 const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
 
@@ -72,13 +73,13 @@ export function rateLimit(key, limit, now = Date.now()) {
 }
 export const _resetRate = () => hits.clear();
 
-const secretsOf = env => [env.GEMINI_API_KEY, env.OPENAI_API_KEY, ...String(env.VORTEX_ACCESS_TOKEN || "").split(",")].map(s => String(s || "").trim()).filter(s => s.length > 5);
+const secretsOf = env => [env.GEMINI_API_KEY, env.OPENAI_API_KEY, env.OPENROUTER_API_KEY, ...String(env.VORTEX_ACCESS_TOKEN || "").split(",")].map(s => String(s || "").trim()).filter(s => s.length > 5);
 const redact = (text, env) => secretsOf(env).reduce((t, s) => t.split(s).join("[segreto]"), String(text || "")).slice(0, 300);
 
 class UpstreamError extends Error { constructor(status, message) { super(message); this.status = status; } }
 
 function configured(env) {
-  const have = { gemini: !!env.GEMINI_API_KEY, openai: !!env.OPENAI_API_KEY, workersai: !!(env.AI && typeof env.AI.run === "function") };
+  const have = { gemini: !!env.GEMINI_API_KEY, openai: !!(env.OPENAI_API_KEY || env.OPENROUTER_API_KEY), workersai: !!(env.AI && typeof env.AI.run === "function") };
   const order = String(env.PROVIDERS || "gemini,openai,workersai").split(",").map(s => s.trim().toLowerCase()).filter(p => KNOWN.includes(p));
   return { have, order: [...new Set(order)].filter(p => have[p]) };
 }
@@ -93,8 +94,12 @@ async function timedFetch(url, init, env) {
 const partsOf = c => Array.isArray(c) ? c : [{ type: "text", text: String(c ?? "") }];
 const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
 
+// 18.11: catena di modelli. I Gemini 2.5 non sono più disponibili ai nuovi utenti ("no longer available"):
+// si prova GEMINI_MODEL (se impostato), poi i modelli di riserva, passando al successivo solo se il modello non esiste o la quota è finita.
+const GEMINI_FALLBACKS = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+const geminiNext = (status, msg) => status === 404 || status === 403 || status === 429 || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
 async function callGemini(req, env) {
-  const model = env.GEMINI_MODEL || "gemini-3.8-flash";
+  const chain = [...new Set([env.GEMINI_MODEL, ...GEMINI_FALLBACKS].map(m => String(m || "").replace(/^models\//, "").trim()).filter(m => /^gemini-[a-z0-9.\-]+$/i.test(m)))];
   const sys = req.messages.filter(m => m.role === "system").map(m => textOf(m.content)).join("\n\n");
   const contents = req.messages.filter(m => m.role !== "system").map(m => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -108,23 +113,35 @@ async function callGemini(req, env) {
   }));
   const generationConfig = { temperature: req.temperature, maxOutputTokens: req.maxTokens };
   if (req.json) generationConfig.responseMimeType = "application/json";
-  const r = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    body: JSON.stringify({ contents, generationConfig, ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}) })
-  }, env);
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new UpstreamError(r.status, d?.error?.message || `Gemini (${r.status})`);
-  const text = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
-  if (!text) throw new UpstreamError(502, "risposta vuota");
-  return { text, model };
+  const payload = JSON.stringify({ contents, generationConfig, ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}) });
+  let last = null;
+  for (const model of chain) {
+    const r = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: payload
+    }, env);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = d?.error?.message || `Gemini (${r.status})`;
+      last = new UpstreamError(r.status, `${msg} [${model}]`);
+      if (geminiNext(r.status, msg)) continue;
+      throw last;
+    }
+    const text = (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
+    if (!text) throw new UpstreamError(502, `risposta vuota [${model}]`);
+    return { text, model };
+  }
+  throw last || new UpstreamError(502, "nessun modello Gemini disponibile");
 }
 
 async function callOpenAI(req, env) {
-  const base = String(env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-  const model = env.OPENAI_MODEL || "gpt-4o-mini";
+  // 18.11: senza OPENAI_API_KEY ma con OPENROUTER_API_KEY si usa OpenRouter (stessa API). Il JSON è chiesto nel prompt: i modelli gratuiti non sempre supportano response_format.
+  const viaOpenRouter = !env.OPENAI_API_KEY && !!env.OPENROUTER_API_KEY;
+  const key = env.OPENAI_API_KEY || env.OPENROUTER_API_KEY;
+  const base = String(env.OPENAI_BASE_URL || (viaOpenRouter ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1")).replace(/\/+$/, "");
+  const model = env.OPENAI_MODEL || (viaOpenRouter ? (env.OPENROUTER_MODEL || "openrouter/free") : "gpt-4o-mini");
   const r = await timedFetch(base + "/chat/completions", {
-    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.OPENAI_API_KEY },
-    body: JSON.stringify({ model, messages: req.messages, temperature: req.temperature, max_tokens: req.maxTokens, ...(req.json ? { response_format: { type: "json_object" } } : {}) })
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+    body: JSON.stringify({ model, messages: req.messages, temperature: req.temperature, max_tokens: req.maxTokens, ...(req.json && !viaOpenRouter ? { response_format: { type: "json_object" } } : {}) })
   }, env);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new UpstreamError(r.status, d?.error?.message || `Provider OpenAI-compatibile (${r.status})`);
