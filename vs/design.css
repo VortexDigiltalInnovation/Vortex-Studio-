@@ -280,3 +280,97 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
   .vs-top .vs-kidbtn[data-act="guide"]{padding:0;width:44px;justify-content:center}
 }
 @media (max-width:400px){.vs-top b{display:none}}
+
+/* ===== 41.74 — Home fusa con Scansione + pulsanti premium ===== */
+.vs-btn{
+  box-shadow:0 2px 0 rgba(15,23,42,.06), inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+.vs-btn:active{transform:translateY(1px) scale(.98)}
+.vs-btn--primary{
+  background:linear-gradient(135deg,var(--vs-accent),#2bb8e8);
+  color:var(--vs-on-accent);
+  box-shadow:0 6px 18px rgba(61,214,245,.28), 0 1px 0 rgba(255,255,255,.4) inset;
+  font-weight:800;
+}
+.vs-btn--primary:active{box-shadow:0 2px 8px rgba(61,214,245,.22)}
+.vs-kidbtn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:40px;padding:0 12px;border:0;border-radius:14px;
+  background:var(--vs-surface-2);color:var(--vs-text);
+  font:700 13px var(--vs-font);cursor:pointer;
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 2px 6px rgba(15,23,42,.06);
+}
+.vs-kidbtn .vs-ic{width:18px;height:18px}
+.vs-vtag{
+  border:0;border-radius:999px;padding:4px 10px;
+  background:var(--vs-surface-2);color:var(--vs-muted);
+  font:700 12px var(--vs-font);cursor:pointer;
+}
+
+/* CTA scansione in Home */
+.vs-hero-scan{margin:0}
+.vs-scan-cta{
+  width:100%;display:flex;align-items:center;gap:14px;text-align:left;
+  min-height:76px;padding:14px 16px;border:0;border-radius:22px;cursor:pointer;
+  background:linear-gradient(135deg,#4f46e5 0%,#7c5cff 55%,#3dd6f5 130%);
+  color:#fff;
+  box-shadow:0 12px 28px rgba(79,70,229,.35), inset 0 1px 0 rgba(255,255,255,.28);
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+.vs-scan-cta:active{transform:scale(.985);box-shadow:0 6px 16px rgba(79,70,229,.28)}
+.vs-scan-ico{
+  flex:none;width:48px;height:48px;border-radius:16px;
+  display:grid;place-items:center;
+  background:rgba(255,255,255,.18);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.vs-scan-ico .vs-ic{width:26px;height:26px;stroke:#fff;color:#fff}
+.vs-scan-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.vs-scan-txt b{font:800 16px/1.2 var(--vs-font-display);letter-spacing:-.01em}
+.vs-scan-txt small{font:600 13px/1.3 var(--vs-font);opacity:.9}
+
+/* griglia azioni rapide */
+.vs-quick{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;
+}
+.vs-qbtn{
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  min-height:96px;padding:14px 14px 12px;border:0;border-radius:20px;cursor:pointer;text-align:left;
+  background:var(--vs-surface);
+  color:var(--vs-text);
+  box-shadow:inset 0 0 0 1px var(--vs-line), 0 6px 16px rgba(15,23,42,.06);
+  transition:transform .12s ease, box-shadow .12s ease;
+  font:inherit;
+}
+.vs-qbtn:active{transform:scale(.98)}
+.vs-qico{
+  width:40px;height:40px;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--vs-surface-2),var(--vs-surface));
+  box-shadow:inset 0 0 0 1px var(--vs-line);
+  color:var(--vs-accent-ink);
+}
+.vs-qico .vs-ic{width:22px;height:22px}
+.vs-qbtn b{font:800 15px/1.15 var(--vs-font-display)}
+.vs-qbtn small{font:600 12.5px/1.3 var(--vs-font);color:var(--vs-muted)}
+.vs-qbadge{
+  position:absolute;top:10px;right:10px;
+  min-width:20px;height:20px;padding:0 6px;border-radius:999px;
+  background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;
+  font:800 11px/20px var(--vs-font);text-align:center;
+  box-shadow:0 2px 6px rgba(239,68,68,.35);
+}
+
+/* pannelli un filo più ricchi */
+.vs-panel{
+  box-shadow:inset 0 0 0 1px var(--vs-line), 0 8px 22px rgba(15,23,42,.05);
+}
+.vs-cap{
+  box-shadow:inset 0 0 0 1px var(--vs-line), 0 6px 16px rgba(15,23,42,.05);
+  transition:transform .12s ease;
+}
+.vs-cap:active{transform:scale(.98)}
+
+@media (prefers-color-scheme: light){
+  .vs-scan-cta{box-shadow:0 12px 28px rgba(79,70,229,.28), inset 0 1px 0 rgba(255,255,255,.35)}
+}

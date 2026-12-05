@@ -411,9 +411,13 @@
           </div>
           <div class="k-progress" style="margin-top:12px;"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
           <p class="k-sub" style="margin-top:6px;font-size:.88em;">Obiettivo di oggi: ${got} di ${goal} stelle${got >= goal ? ' · completato' : ''}</p></div>`;
-        // Tutte le attività
+        /* 41.74 — scansione fusa nella Home: CTA grande, poi le altre attività */
+        h += `<button type="button" class="k-scan-cta" data-act="scan" aria-label="Fotografa il compito">
+          <span class="k-scan-ico" aria-hidden="true">📸</span>
+          <span class="k-scan-txt"><b>${L.length ? 'Fotografa un nuovo compito' : 'Fotografa il primo compito'}</b>
+          <small>Dal libro alla lezione, mappa e carte</small></span>
+        </button>`;
         const tiles = [
-          { go: 'scan', ico: '📸', t: 'Fotografa il compito', s: 'Dal libro alla lezione' },
           { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
           { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte' : 'Quiz veloci', badge: dueCount() },
           { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' },
@@ -426,7 +430,7 @@
           { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
           { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
         ];
-        h += `<div><h3 class="k-title" style="font-size:1.2em;margin-bottom:10px;">Tutte le attività</h3><div class="k-tiles">${tiles.map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`;
+        h += `<div><h3 class="k-title" style="font-size:1.2em;margin:14px 0 10px;">Tutte le attività</h3><div class="k-tiles">${tiles.map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`;
         h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
         main.innerHTML = h;
         wire();

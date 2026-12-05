@@ -1621,6 +1621,24 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
     .k-progress { height: 14px; background: #f1ece2; border-radius: 999px; overflow: hidden; }
     .k-progress > div { height: 100%; background: linear-gradient(90deg, #ffd43b, #ff922b); border-radius: 999px; transition: width .5s; }
 
+    /* CTA scansione in Home Bambini (41.74) */
+    .k-scan-cta {
+      width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+      border: 0; border-radius: 22px; padding: 16px 16px; cursor: pointer;
+      background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 55%, #74b9ff 130%);
+      color: #fff; box-shadow: 0 12px 28px rgba(108,92,231,.32), inset 0 1px 0 rgba(255,255,255,.3);
+      transition: transform .12s ease, box-shadow .12s ease; margin-bottom: 4px;
+    }
+    .k-scan-cta:active { transform: scale(.985); }
+    .k-scan-ico {
+      flex: none; width: 52px; height: 52px; border-radius: 16px;
+      display: grid; place-items: center; font-size: 28px;
+      background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+    }
+    .k-scan-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .k-scan-txt b { font-size: 1.05em; font-weight: 800; letter-spacing: -.01em; }
+    .k-scan-txt small { font-size: .82em; opacity: .92; line-height: 1.3; }
+
     /* Tiles */
     .k-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     .k-tile {

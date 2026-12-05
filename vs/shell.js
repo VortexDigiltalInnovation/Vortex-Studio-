@@ -39,7 +39,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
-  var NAV_ADULT = [['scan', 'Scansiona', 'scan', 'Nuova lezione / Scanner'], ['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
+  /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
+  var NAV_ADULT = [['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
   var NAV_KID = [
     ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -96,31 +97,40 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class=\"vs-logo\" src=\"icons/logo-symbol.png\" alt=\"\" width=\"40\" height=\"40\"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class=\"vs-gl\"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
     if (nudgeShown()) html += nudgeHtml();
-    // v41.0: il saluto del Gufo non è più una scheda a parte: il Tutor è nella barra fissa in basso
+
+    /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
+    html += '<section class="vs-hero-scan">' +
+      '<button type="button" class="vs-scan-cta" data-act="scan" aria-label="Scansiona un compito">' +
+        '<span class="vs-scan-ico" aria-hidden="true">' + ic('scan') + '</span>' +
+        '<span class="vs-scan-txt"><b>' + (lessons.length ? 'Nuova lezione dal libro' : 'Scansiona il primo compito') + '</b>' +
+        '<small>Fotografa la pagina: creo lezione, mappa e flashcard</small></span>' +
+      '</button></section>';
+
     if (cur) {
-      // 41.58: copertina sulla scheda «Continua»
       html += '<section class="vs-panel vs-panel--cover" data-continue><div class="vs-row vs-row--cover"><div class="vs-cover" data-cover="' + esc(cur.id) + '"></div><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div></div>' +
         '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeGo(cur.id) + '</section>';
-    } else {
-      html += '<section class="vs-panel" data-empty><h3 class="vs-h">Nessuna lezione per ora</h3><p class="vs-mu" style="margin:8px 0 14px">Fotografa una pagina del libro e la trasformo in lezione, mappa e flashcard.</p><button type="button" class="vs-btn vs-btn--primary" data-act="scan">Scansiona il primo compito</button></section>';
     }
-    // v18.8: la Home mostra solo ciò che non è già nella barra in basso (Scansiona, Lezioni, Tutor).
-    // v41.0: se il «prossimo passo» qui sopra è già «ripassa N carte» con lo stesso numero, la scheda delle carte non si ripete
-    // 41.10: la scheda «N carte da ripassare» non c'è più: lo dicono già il pulsante del Tutor in basso e il numero sulla voce Ripasso
+
+    /* azioni rapide all'altezza grafica della barra superiore */
+    html += '<section class="vs-quick">' +
+      '<button type="button" class="vs-qbtn" data-act="lib"><span class="vs-qico">' + ic('book') + '</span><b>Lezioni</b><small>' + (lessons.length ? lessons.length + (lessons.length === 1 ? ' salvata' : ' salvate') : 'Archivio') + '</small></button>' +
+      '<button type="button" class="vs-qbtn" data-act="due"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
+      '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
+      '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
+      '</section>';
+
     var others = lessons.filter(function (L) { return !cur || L.id !== cur.id; });
     if (others.length) {
       html += '<section class="vs-panel"><p class="vs-mu" style="margin:0 0 2px;font-weight:700">Altre lezioni</p>';
-      others.slice(0, 3).forEach(function (L) {
-        // 41.58: miniatura a sinistra di ogni scheda lezione
+      others.slice(0, 4).forEach(function (L) {
         html += '<button type="button" class="vs-item vs-item--open vs-item--cover" data-act="lesson" data-id="' + esc(L.id) + '" data-lesson-row="' + esc(L.id) + '"><span class="vs-cover vs-cover--sm" data-cover="' + esc(L.id) + '"></span><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span></button>';
       });
       html += '</section>';
     }
     html += '</div>';
     home.innerHTML = html;
-    // 41.58: dipinge le copertine (foto o fallback emoji)
     try { if (window.AlgorCover) window.AlgorCover.paintAll(home); } catch (e) { /* ok */ }
   }
   function showHome() {
@@ -460,7 +470,8 @@
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
-    else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }   // stesso controllo aggiornamenti del pulsante versione originale
+    else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
+    else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
