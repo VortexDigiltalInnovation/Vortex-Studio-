@@ -648,3 +648,11 @@ AGGIORNAMENTO VORTEX STUDY 41.65 — AVATAR
   - Prof.ssa Luna ora ha un'immagine femminile (vs/chars/luna.jpg); nuovo Tutor uomo: Prof. Leo (vs/chars/prof-leo.jpg).
   - Barra Tutor inferiore: la foto è ora contenuta nel tondino (prima non aveva limiti di dimensione).
   - Emoticon sostituite da immagini: uovo (vs/chars/uovo.jpg), livelli del compagno, schede attività, riga del Tutor.
+
+
+AGGIORNAMENTO VORTEX STUDY 41.66 — FOTO NELLE LEZIONI
+  - Corretto un errore in vs/modules/images.js («number 1.8 is not iterable») che bloccava la ricerca delle foto prima ancora di partire: ora le foto compaiono nelle lezioni.
+
+
+AGGIORNAMENTO VORTEX STUDY 41.67 — LETTORE BAMBINI
+  - Corretto: «Ho capito» e «Indietro» non rispondevano. Quando compare la prima foto la lezione viene salvata (copertina) e la sessione di lettura veniva azzerata; ora resta attiva (vs/modules/kids.js).

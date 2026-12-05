@@ -81,7 +81,8 @@
       let K = load();
       // Migrazione: le domande ora arrivano a fine capitolo (prima interrompevano ogni 4 pezzetti)
       if (!K._v2) { if (+K.settings.breakEvery === 4) K.settings.breakEvery = 0; K._v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
-      window.addEventListener('am:lessons-changed', () => { try { if (typeof P !== 'undefined') P = null; } catch { } });
+      // 41.67: mentre si legge una lezione NON si azzera la sessione (la salvataggio della copertina/foto lancia questo evento e «Ho capito»/«Indietro» smettevano di funzionare)
+      window.addEventListener('am:lessons-changed', () => { try { if (typeof P === 'undefined' || !P) return; if (cur === 'player' && lessons().some(x => x.id === P.L.id)) return; P = null; } catch { } });
       const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } };
       const day = (k = dayKey()) => (K.days[k] = K.days[k] || { stars: 0, missions: 0, calm: 0, moves: 0, quizOk: 0, quizTot: 0 });
 
@@ -655,7 +656,7 @@
         try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch { }
         const nx = $('kp-next'), pv = $('kp-prev');
         // 41.19: tornare indietro in ogni pagina e ricominciare la lezione da capo (con un secondo tocco di conferma)
-        const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
+        const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
         const rs = $('kp-restart'); if (rs) rs.onclick = () => {
           if (P.i === 0) return toast('Sei già all\'inizio');
           if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = '↺ Da capo'; } }, 3500); return; }
@@ -663,8 +664,8 @@
         };
         const vb = $('kp-voice'); if (vb) vb.onclick = () => { K.settings.lessonVoice = !K.settings.lessonVoice; save(); sfx.tap(); if (!K.settings.lessonVoice) hush(); renderChunk(); };
         const ag = $('kp-again'); if (ag) ag.onclick = () => restartLesson();
-        if (pv) pv.onclick = () => { if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
-        if (nx) nx.onclick = () => { if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; if (!P.again) addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
+        if (pv) pv.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
+        if (nx) nx.onclick = () => { if (!P) return go('lessons'); if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; if (!P.again) addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
         const txt = c.t === 'map' ? L.topic + '. ' + c.d.intro + (c.d.titles.length > 1 ? ' Oggi vediamo: ' + c.d.titles.join(', ') + '.' : '') : c.t === 'learn' ? c.text : c.t === 'fun' ? c.d.title + '. ' + c.d.text : c.t === 'word' ? c.d.term + '. ' + c.d.definition : '';
         if ($('kp-say')) $('kp-say').onclick = () => say(txt);
         if ($('kp-slow')) $('kp-slow').onclick = () => say(txt, 0.75);
