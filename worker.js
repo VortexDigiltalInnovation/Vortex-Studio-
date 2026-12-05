@@ -24,7 +24,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.13";
+export const VERSION = "18.14";
 const KNOWN = ["gemini", "openai", "workersai"];
 // 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
 const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
@@ -97,7 +97,7 @@ const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
 
 // 18.11: catena di modelli. I Gemini 2.5 non sono più disponibili ai nuovi utenti ("no longer available"):
 // si prova GEMINI_MODEL (se impostato), poi i modelli di riserva, passando al successivo solo se il modello non esiste o la quota è finita.
-const GEMINI_FALLBACKS = ["gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite"];
+const GEMINI_FALLBACKS = ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 const geminiNext = (status, msg) => status === 404 || status === 403 || status === 429 || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
 async function callGemini(req, env) {
   const chain = [...new Set([env.GEMINI_MODEL, ...GEMINI_FALLBACKS].map(m => String(m || "").replace(/^models\//, "").trim()).filter(m => /^gemini-[a-z0-9.\-]+$/i.test(m)))];
@@ -128,7 +128,7 @@ async function callGemini(req, env) {
       throw last;
     }
     const text = (d?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
-    if (!text) { last = new UpstreamError(502, `risposta vuota [${model}]`); continue; }   // 18.13: risposta vuota (es. token esauriti dal ragionamento) → prova il modello successivo
+    if (!text) { const c0 = d?.candidates?.[0]; last = new UpstreamError(502, `risposta vuota [${model}: ${c0?.finishReason || d?.promptFeedback?.blockReason || "nessun candidato"}]`); continue; }   // 18.13: risposta vuota (es. token esauriti dal ragionamento) → prova il modello successivo
     return { text, model };
   }
   throw last || new UpstreamError(502, "nessun modello Gemini disponibile");

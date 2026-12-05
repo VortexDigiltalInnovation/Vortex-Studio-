@@ -238,7 +238,7 @@
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + proxyTok() },
           body: JSON.stringify({
             model: 'vortex-study',
-            messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+            messages: req.raw ? [{ role: 'user', content: userContent }] : [{ role: 'system', content: system }, { role: 'user', content: userContent }],   // 41.85: lezioni e scanner (richieste in stile Gemini) senza il prompt da tutor, come con la chiave nel browser
             temperature: req.temperature ?? 0.35,
             ...(req.json ? { response_format: { type: 'json_object' } } : {})
           })
@@ -454,7 +454,7 @@
             if (d) images.push({ mime: d.mime_type || d.mimeType || 'image/jpeg', data: d.data });
           }));
           const gc = body.generationConfig || {};
-          const text = await generate({ prompt: texts.join('\n\n'), images, json: gc.responseMimeType === 'application/json', temperature: gc.temperature });
+          const text = await generate({ prompt: texts.join('\n\n'), images, json: gc.responseMimeType === 'application/json', temperature: gc.temperature, raw: true });
           if (!text) throw new Error('Risposta vuota');
           return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         } catch (e) {
