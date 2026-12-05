@@ -25,6 +25,13 @@
       const DEFAULT_PROXY = String((window.VS_SYNC_DEFAULT && window.VS_SYNC_DEFAULT.url) || '').trim().replace(/\/+$/, '');
       if (!String(cfg.proxyUrl || '').trim() && DEFAULT_PROXY) cfg.proxyUrl = DEFAULT_PROXY;
       const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch { } };
+      // 41.83: il token del server AI è lo stesso della sincronizzazione (VORTEX_ACCESS_TOKEN). Se qui è vuoto ma il profilo di sincronizzazione punta allo stesso Worker, si usa quello.
+      const proxyTok = () => {
+        const t = String(cfg.proxyToken || '').trim(); if (t) return t;
+        try { const sc = JSON.parse(localStorage.getItem('vs_sync_v1') || 'null'); if (sc && sc.token && sc.url && String(sc.url).replace(/\/+$/, '') === String(cfg.proxyUrl || '').replace(/\/+$/, '')) return String(sc.token).trim(); } catch { }
+        return '';
+      };
+      const proxyReady = () => !!(String(cfg.proxyUrl || '').trim() && proxyTok());
       const realKey = () => { try { return (localStorage.getItem('algormind_gemini_key') || '').trim(); } catch { return ''; } };
       let chromeState = 'unknown';   // available | downloadable | downloading | unavailable | no
       let lastUsed = '';
@@ -40,6 +47,7 @@
         const p = cfg.provider;
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter', 'proxy'].includes(p)) return p;
         if (p !== 'auto') return '';
+        if (proxyReady()) return 'proxy';   // 41.83: server personale (Gemini con la tua chiave sul Worker) prima degli altri motori gratuiti
         if (cfg.puterOn && !puterBad()) return 'puter';
         if (cfg.ollamaOk) return 'ollama';
         if (cfg.cloudOk !== false && navigator.onLine !== false) return 'cloud';
@@ -56,7 +64,7 @@
         const p = cfg.provider;
         if (p === 'local') return '';
         if (p === 'gemini') return realKey();
-        if (p === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? FREE : '';
+        if (p === 'proxy') return proxyReady() ? FREE : '';
         if (p === 'auto' && realKey()) return realKey();
         return freeProvider() ? FREE : '';
       }
@@ -216,7 +224,7 @@
       async function runProxy(req) {
         const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
         if (!/^https:\/\//i.test(base)) throw new Error('Configura l’URL HTTPS del backend AI nel Motore AI.');
-        if (!cfg.proxyToken) throw new Error('Inserisci il token di accesso del backend AI.');
+        if (!proxyTok()) throw new Error('Inserisci il token di accesso del backend AI.');
         const memory = studyMemoryContext();
         const system = 'Sei il tutor didattico di Vortex Study. Rispondi in italiano, con spiegazioni chiare e adatte al livello dello studente. Non inventare dati. Se il contesto non basta, fai una domanda. ' +
           (memory ? 'Memoria didattica locale recente (può essere incompleta; usala solo se pertinente): ' + memory : 'Non è disponibile memoria didattica precedente.') +
@@ -227,7 +235,7 @@
           : (req.prompt || '');
         const response = await proxyFetch(base + '/v1/chat/completions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.proxyToken },
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + proxyTok() },
           body: JSON.stringify({
             model: 'vortex-study',
             messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
@@ -475,7 +483,7 @@
         if (k === 'webllm') return !navigator.gpu ? ['off', 'WebGPU non disponibile'] : cfg.webllmReady ? ['ok', 'Modello scaricato'] : ['warn', 'Da scaricare'];
         if (k === 'ollama') return cfg.ollamaOk ? ['ok', 'Collegato'] : ['warn', 'Da collegare'];
         if (k === 'gemini') return realKey() ? ['ok', 'Chiave salvata'] : ['off', 'Nessuna chiave'];
-        if (k === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? ['ok', 'Backend configurato'] : ['warn', 'Richiede configurazione server'];
+        if (k === 'proxy') return proxyReady() ? ['ok', 'Backend configurato'] : ['warn', 'Richiede configurazione server'];
         if (k === 'cloud') return navigator.onLine === false ? ['off', 'Serve internet'] : cfg.cloudOk === false ? ['off', 'Disattivata in automatico'] : ['ok', 'Pronta, senza configurazione'];
         if (k === 'puter') return cfg.puterOn ? (puterBad() ? ['warn', 'Collegato ma NON risponde'] : ['ok', 'Account collegato']) : ['warn', 'Da collegare (un clic)'];
         return ['ok', 'Sempre disponibile'];
@@ -514,6 +522,12 @@
         if (p === 'cloud' || p === 'auto') {
           h += `<div class="aieng-box"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;"><input type="checkbox" id="aieng-cloud" ${cfg.cloudOk !== false ? 'checked' : ''} style="margin-top:3px;"/><span><b>Usa l'AI gratuita online</b><br><span class="hint-text">Pollinations, senza account. Riceve solo il testo della pagina. Se la disattivi, in automatico userò i motori sul dispositivo.</span></span></label></div>`;
         }
+        if (p === 'proxy' || p === 'auto') {
+          h += `<div class="aieng-box" id="aieng-proxybox"><b>Server personale (Worker)</b>
+            <p class="hint-text">Indirizzo del tuo Worker e token di accesso (VORTEX_ACCESS_TOKEN). Se hai già collegato lo stesso Worker per la sincronizzazione, il token viene usato da lì.</p>
+            <input class="form-control" id="aieng-proxy-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…workers.dev" value="${esc(cfg.proxyUrl || '')}" style="margin-top:8px;"/>
+            <input class="form-control" id="aieng-proxy-token" type="password" autocomplete="off" spellcheck="false" placeholder="${proxyTok() && !cfg.proxyToken ? 'Uso il token della sincronizzazione' : 'Token di accesso'}" value="${esc(cfg.proxyToken || '')}" style="margin-top:8px;"/></div>`;
+        }
         if (p === 'gemini' || p === 'auto') h += `<div class="aieng-box" id="aieng-keybox"><b>Chiave Google Gemini</b>
           <p class="hint-text">Incolla qui la tua chiave (inizia con <code>AIza</code>). Si salva subito, solo in questo browser. Poi tocca "Prova il motore".</p>
           <div style="display:flex;gap:8px;margin-top:8px;"><input class="form-control" id="aieng-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" value="${esc(realKey())}" style="flex:1;min-width:0;"/><button class="btn" type="button" id="aieng-key-eye" aria-label="Mostra o nascondi la chiave" style="min-width:44px;">👁</button></div>
@@ -537,7 +551,7 @@
         if ($('aieng-proxy-url')) {
           const pu = $('aieng-proxy-url'), pt = $('aieng-proxy-token');
           const persistProxy = () => { cfg.proxyUrl = pu.value.trim().replace(/\/+$/, ''); cfg.proxyToken = pt.value.trim(); save(); };
-          pu.onchange = persistProxy; pt.onchange = persistProxy;
+          pu.onchange = () => { persistProxy(); render(); }; pt.onchange = () => { persistProxy(); render(); };
         }
         if ($('aieng-model')) $('aieng-model').onchange = e => { cfg.webllmModel = e.target.value; cfg.webllmReady = false; save(); render(); };
         if ($('aieng-ourl')) { $('aieng-ourl').onchange = e => { cfg.ollamaUrl = e.target.value.trim(); cfg.ollamaOk = false; save(); }; $('aieng-omodel').onchange = e => { cfg.ollamaModel = e.target.value.trim(); cfg.ollamaOk = false; save(); }; }
@@ -577,7 +591,7 @@
       }
       async function testEngine() {
         const out = $('aieng-test-out'), btn = $('aieng-test');
-        let prov = cfg.provider === 'auto' ? (realKey() ? 'gemini' : freeProvider()) : cfg.provider;
+        let prov = cfg.provider === 'auto' ? (realKey() ? 'gemini' : freeProvider()) : cfg.provider;  // auto: freeProvider() sceglie il server personale se pronto
         if (prov === 'local' || !prov) { out.textContent = 'Nessun motore AI attivo: uso i motori offline.'; return; }
         btn.disabled = true; out.textContent = 'Sto provando…';
         const t0 = performance.now();
@@ -616,9 +630,9 @@
         const eff = provider();
         add(eff ? 'ok' : 'warn', 'Motore in uso adesso', eff ? (NAMES[eff] || eff) : 'Nessun motore AI: l’app usa solo funzioni locali (nessun errore, ma niente testi generati).');
         const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
-        if (cfg.provider === 'proxy' || cfg.proxyToken || (base && base !== DEFAULT_PROXY)) {
+        if (cfg.provider === 'proxy' || proxyTok() || (base && base !== DEFAULT_PROXY)) {
           if (!/^https:\/\//i.test(base)) add('fail', 'Server protetto · indirizzo', 'Serve un indirizzo HTTPS (es. https://vortex-study-ai.tuo-nome.workers.dev).');
-          else if (!cfg.proxyToken) add('fail', 'Server protetto · token', 'Manca il token di accesso.');
+          else if (!proxyTok()) add('fail', 'Server protetto · token', 'Manca il token di accesso.');
           else {
             let host = base; try { host = new URL(base).host; } catch { }
             const t0 = performance.now();
@@ -626,7 +640,7 @@
               const h = await proxyFetch(base + '/health', {}); const hj = await h.json().catch(() => ({}));
               add(h.ok && hj.ok ? 'ok' : 'fail', 'Server protetto · raggiungibile', h.ok && hj.ok ? `${host} risponde in ${Math.round(performance.now() - t0)} ms (versione ${hj.version || 'vecchia'}).` : `Risposta ${h.status} da ${host}: l’indirizzo non sembra il tuo Worker.`);
               if (h.ok && hj.ok) {
-                const d = await proxyFetch(base + '/v1/diag', { headers: { Authorization: 'Bearer ' + cfg.proxyToken } });
+                const d = await proxyFetch(base + '/v1/diag', { headers: { Authorization: 'Bearer ' + proxyTok() } });
                 const dj = await d.json().catch(() => ({}));
                 if (d.status === 401) add('fail', 'Server protetto · token', 'Il token non è accettato dal server.');
                 else if (d.status === 403) add('fail', 'Server protetto · origine', `Il server non autorizza ${location.origin}: aggiungila in ALLOWED_ORIGIN.`);
@@ -702,10 +716,10 @@
         const p = cfg.provider, out = [];
         if (p === 'local') return out;
         if (p === 'gemini') return realKey() ? ['gemini'] : [];
-        if (p === 'proxy') return cfg.proxyUrl && cfg.proxyToken ? ['proxy'] : [];
+        if (p === 'proxy') return proxyReady() ? ['proxy'] : [];
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter'].includes(p)) return [p];
         if (realKey()) out.push('gemini');
-        if (cfg.proxyUrl && cfg.proxyToken) out.push('proxy');
+        if (proxyReady()) out.push('proxy');
         if (cfg.puterOn && !puterBad()) out.push('puter');
         if (cfg.ollamaOk) out.push('ollama');
         if (cfg.cloudOk !== false && navigator.onLine !== false) out.push('cloud');
