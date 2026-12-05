@@ -1,7 +1,7 @@
 /* Vortex Study v25 — modulo: Immagini nelle lezioni con filtro per minori */
 /* Immagini nelle lezioni (v2): Wikipedia it, cache, "cambia immagine", zoom, flashcard, stampa. */
 (()=>{
-const KEY='am_img_v9',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
+const KEY='am_img_v10',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
@@ -263,10 +263,25 @@ const looseCtx=()=>({w:new Map(),text:'',key:'loose',loose:true});
 const restMemo=new Map();
 let restOn=0;const restQ=[];
 function restGate(fn){return new Promise((res,rej)=>{const run=()=>{restOn++;fn().then(res,rej).finally(()=>{restOn--;const n=restQ.shift();if(n)n()})};if(restOn<4)run();else restQ.push(run)})}
-async function restThumb(q){
+/* 41.69 — PERCHÉ LE FOTO ERANO POCO PERTINENTI: la via «veloce» prendeva la pagina di Wikipedia che si chiama come la parola cercata SENZA guardare la lezione.
+   Una parola comune («Forza», «Lavoro», «Corona», «Pianta») portava la pagina sbagliata (fisica, economia, gioielli…) e la foto veniva mostrata.
+   Ora la pagina trovata deve parlare dello stesso argomento della lezione: se la parola è una sola e non l'ha scelta l'AI, almeno un altro termine della lezione
+   deve comparire nel riassunto della pagina; le pagine di disambiguazione e le foto già scartate dall'utente (✕) non passano. */
+function restOk(j,q,ctx){
+  const head=String(j.description||'')+' '+String(j.extract||'').slice(0,420);
+  if(j.type==='disambiguation'||/disambigua|pu\u00f2 riferirsi|may refer to|pu\u00f2 indicare/i.test(head))return false;
+  if(!ctx||!ctx.w||!ctx.w.size)return true;
+  try{if(badSet().has((ctx.badKey||ctx.key)+'|'+(j.title||'')))return false}catch{}
+  const page={title:j.title||'',description:j.description||'',extract:j.extract||''};
+  const rel=relevance(page,q,ctx);
+  if(rel<0)return false;
+  if(trusted.has(String(q).toLowerCase()))return true;
+  if(ctxToks(q).length<=1&&rel<=1)return false;   // parola sola e nessun altro legame con la lezione
+  return true}
+async function restThumb(q,ctx){
   const title=String(q||'').trim().replace(/\s+/g,' ');
   if(title.length<3)return null;
-  const k=title.toLowerCase();
+  const k=title.toLowerCase()+'|'+(ctx&&ctx.key||'');
   if(restMemo.has(k))return restMemo.get(k);
   const p=(async()=>{
     const one=host=>restGate(async()=>{
@@ -282,6 +297,7 @@ async function restThumb(q){
         if(!src||!/^https:\/\/upload\.wikimedia\.org\//.test(src))return null;
         const label=(j.title||title)+' '+(j.description||'');
         if(SAFE&&SAFE.textOk&&!SAFE.textOk(label,'std'))return null;
+        if(!restOk(j,title,ctx))return null;
         return {list:[{src,title:j.title||title,file:'',desc:String(j.description||'').slice(0,90)}],i:0};
       }catch(e){return null}
     });
@@ -290,8 +306,8 @@ async function restThumb(q){
   })();
   restMemo.set(k,p);return p;
 }
-async function restBatch(pairs){
-  const out=await Promise.all(pairs.map(async pair=>{const rt=await restThumb(pair[1]);return rt?{entry:rt,qi:pair[0]}:null}));
+async function restBatch(pairs,ctx){
+  const out=await Promise.all(pairs.map(async pair=>{const rt=await restThumb(pair[1],ctx);return rt?{entry:rt,qi:pair[0]}:null}));
   return out.find(Boolean)||null;
 }
 async function findHeavy(todo,ctx){
@@ -308,7 +324,7 @@ async function findHeavy(todo,ctx){
 async function find(list,from=0,ctx){
   const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
   if(!todo.length){find.why='nessuna immagine pertinente';return null}
-  const fastP=restBatch(todo.slice(0,2));
+  const fastP=restBatch(todo.slice(0,3),ctx);
   let slowP=null;
   const quick=await Promise.race([fastP,new Promise(r=>setTimeout(()=>r(null),650))]);
   if(quick)return quick;
@@ -318,25 +334,84 @@ async function find(list,from=0,ctx){
   return (await fastP)||(await slowP);
 }
 const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
-function fig(res,queries,cls='',ctx){
+/* 41.69 — LE FOTO SI CERCANO NELLA PREPARAZIONE DELLA LEZIONE e si ricordano.
+   Prima: la ricerca partiva solo quando si apriva la lezione, con 12 secondi di tempo, e se falliva il riquadro spariva; alla riapertura si ricominciava da zero.
+   Ora: appena la lezione è creata (evento am:lesson) parte la ricerca di una foto per l'introduzione e per ogni capitolo; il risultato (poche righe) si salva in
+   localStorage per quella lezione («am_ph_v1_<id>», al massimo 30 lezioni). All'apertura la foto c'è già; se la ricerca è ancora in corso si aspetta la stessa richiesta. */
+const PHK='am_ph_v1_',PHIDX='am_ph_idx',ph=new Map(),slotP=new Map(),prepared=new Set();
+const phLoad=id=>{if(!ph.has(id)){let o={};try{o=JSON.parse(localStorage.getItem(PHK+id)||'{}')||{}}catch{}ph.set(id,o)}return ph.get(id)};
+const phSave=id=>{try{localStorage.setItem(PHK+id,JSON.stringify(ph.get(id)||{}));const ix=JSON.parse(localStorage.getItem(PHIDX)||'[]').filter(x=>x!==id);ix.push(id);while(ix.length>30){const old=ix.shift();localStorage.removeItem(PHK+old);ph.delete(old)}localStorage.setItem(PHIDX,JSON.stringify(ix))}catch{}};
+const slim=e=>({i:Math.min(e.i||0,4),list:e.list.slice(0,5).map(x=>({src:x.src,title:x.title,file:x.file||'',desc:x.desc||'',label:x.label,commons:x.commons,ov:x.ov}))});
+const hash=t=>{let h=0;String(t||'').split('').forEach(c=>{h=(h*31+c.charCodeAt(0))|0});return Math.abs(h).toString(36)};
+const phPut=(ctx,entry)=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id&&entry&&entry.list&&entry.list.length){phLoad(ctx.L.id)[ctx.slot]=slim(entry);phSave(ctx.L.id)}};
+const phDrop=ctx=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id){delete phLoad(ctx.L.id)[ctx.slot];phSave(ctx.L.id);slotP.delete(ctx.L.id+'|'+ctx.slot)}};
+function resolveSlot(L,slot,queries,ctx){
+  const k=L.id+'|'+slot,st=phLoad(L.id)[slot];
+  if(st&&st.list&&st.list.length&&st.list.every(x=>OKSRC.test(x.src)))return Promise.resolve({entry:{i:st.i||0,list:st.list.map(x=>Object.assign({},x))},qi:0,stored:true});
+  if(slotP.has(k))return slotP.get(k);
+  const p=find(queries,0,ctx).then(r=>{if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{slotP.delete(k);return null});
+  slotP.set(k,p);return p}
+function fig(res,queries,cls='',ctx,onDead){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
-  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');const eager=!document.querySelector('#pane-lesson .am-fig img');f.innerHTML=`<img ${eager?'fetchpriority="high" loading="eager"':'loading="lazy"'} decoding="async" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
+  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){onDead?onDead(f):f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');const eager=!document.querySelector('#pane-lesson .am-fig img');f.innerHTML=`<img ${eager?'fetchpriority="high" loading="eager"':'loading="lazy"'} decoding="async" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
   let busy=false;
-  async function swap(auto){if(busy)return;busy=true;
-    if(entry.list.length>1){entry.i=(entry.i+1)%entry.list.length;saveCache();draw()}
-    else{const n=await find(queries,qi+1,ctx);if(n){entry=n.entry;qi=n.qi;draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else f.remove()}
+  let deadN=0;
+  async function swap(auto){if(busy)return;busy=true;if(auto)deadN++;
+    if(entry.list.length>1&&!(auto&&deadN>=entry.list.length)){entry.i=(entry.i+1)%entry.list.length;saveCache();phPut(ctx,entry);draw()}
+    else{const n=await find(queries,qi+1,ctx);if(n){entry=n.entry;qi=n.qi;phPut(ctx,entry);draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else if(onDead){phDrop(ctx);onDead(f)}else f.remove()}
     busy=false}
-  f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
+  f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);phDrop(ctx);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
   draw();return f}
+/* 41.69 — RIPIEGO CHE C'È SEMPRE. Se nessuna fonte risponde (rete assente, Wikimedia che dice «troppe richieste», soggetto senza foto libere) il riquadro non sparisce più:
+   compare un'illustrazione disegnata sul telefono (nessuna rete) con il soggetto scritto, il motivo della materia e il pulsante 🔄 che rifà la ricerca.
+   Non è una foto e lo dice nella didascalia; appena una fonte risponde, prende il suo posto. */
+const ILL_COL={storia:['#7c2d12','#f59e0b'],geografia:['#075985','#34d399'],scienze:['#166534','#a3e635'],matematica:['#4338ca','#38bdf8'],fisica:['#1e3a8a','#a78bfa'],chimica:['#0f766e','#facc15'],italiano:['#9f1239','#fb923c'],letteratura:['#7e22ce','#f472b6'],inglese:['#1d4ed8','#f87171'],arte:['#be185d','#fbbf24'],musica:['#6d28d9','#22d3ee'],tecnologia:['#334155','#38bdf8'],filosofia:['#44403c','#fcd34d'],civica:['#0e7490','#a3e635'],religione:['#854d0e','#fde68a'],latino:['#7f1d1d','#fdba74']};
+const ILL_M={
+  storia:'<path d="M20 170h160M30 170V80M70 170V80M110 170V80M150 170V80M20 80h160L100 30z"/>',
+  geografia:'<path d="M10 170L70 70l35 50 30-40 55 90z"/><circle cx="150" cy="40" r="20"/>',
+  scienze:'<path d="M100 175C40 150 40 70 100 25c60 45 60 125 0 150z"/><path d="M100 175V60M100 110L70 85M100 135l30-25" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="6"/>',
+  matematica:'<path d="M20 170L100 30l80 140z"/><circle cx="100" cy="125" r="28" fill="none" stroke="#fff" stroke-width="8"/>',
+  fisica:'<circle cx="100" cy="100" r="20"/><ellipse cx="100" cy="100" rx="85" ry="32" fill="none" stroke="#fff" stroke-width="7"/><ellipse cx="100" cy="100" rx="85" ry="32" fill="none" stroke="#fff" stroke-width="7" transform="rotate(60 100 100)"/><ellipse cx="100" cy="100" rx="85" ry="32" fill="none" stroke="#fff" stroke-width="7" transform="rotate(120 100 100)"/>',
+  chimica:'<path d="M80 20h40v55l45 85c6 12-2 20-14 20H49c-12 0-20-8-14-20l45-85z"/>',
+  libro:'<path d="M100 45C75 30 40 30 15 40v125c25-10 60-10 85 5 25-15 60-15 85-5V40c-25-10-60-10-85 5z"/><path d="M100 45v125" stroke="#000" stroke-opacity=".25" stroke-width="5"/>',
+  arte:'<path d="M100 20C45 20 15 60 15 105c0 40 30 70 70 70 20 0 25-12 15-24-10-12-2-26 15-26h35c25 0 35-15 35-35C185 55 150 20 100 20z"/>',
+  musica:'<path d="M70 150V45l100-20v100" fill="none" stroke="#fff" stroke-width="12"/><ellipse cx="52" cy="150" rx="26" ry="20"/><ellipse cx="152" cy="125" rx="26" ry="20"/>',
+  tecnologia:'<circle cx="100" cy="100" r="42" fill="none" stroke="#fff" stroke-width="30" stroke-dasharray="14 11"/><circle cx="100" cy="100" r="46" fill="none" stroke="#fff" stroke-width="14"/>',
+  civica:'<path d="M100 25v140M40 165h120M30 60h140"/><path d="M30 60L8 110h44zM170 60l-22 50h44z"/>',
+  def:'<circle cx="150" cy="50" r="24"/><path d="M5 175C45 90 95 90 130 140c20-30 45-40 65-20v55z"/>'};
+const ILL_MAP={italiano:'libro',letteratura:'libro',inglese:'libro',latino:'libro',filosofia:'libro',religione:'def'};
+function illSvg(L,title){
+  const key=(L&&L.subject)||'',c=ILL_COL[key]||['#1e3a8a','#38bdf8'],m=ILL_M[ILL_MAP[key]||key]||ILL_M.def;
+  const words=String(title||'').replace(/\s+/g,' ').trim().slice(0,60).split(' '),lines=[''];
+  words.forEach(w=>{const l=lines[lines.length-1];if((l+' '+w).trim().length>20&&lines.length<3)lines.push(w);else lines[lines.length-1]=(l+' '+w).trim()});
+  const tx=lines.map((l,i)=>`<text x="34" y="${232+i*40}" font-family="Atkinson Hyperlegible,Arial,sans-serif" font-size="34" font-weight="700" fill="#fff">${esc(l)}</text>`).join('');
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><g transform="translate(360 30) scale(1.35)" fill="#fff" fill-opacity=".28">${m}</g><rect x="0" y="190" width="640" height="210" fill="#000" fill-opacity=".18"/>${tx}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+function illFig(L,title,onRetry,onAsk){
+  const f=document.createElement('figure');f.className='am-fig am-ill';
+  f.innerHTML=`<img decoding="async" alt="Illustrazione: ${esc(title)}" src="${illSvg(L,title)}"><figcaption>Illustrazione, non una foto: «${esc(title)}» — nessuna fonte ha risposto. Tocca 🔄 per riprovare.${onAsk?' <button type="button" class="am-ask" style="font:inherit;border:0;background:none;color:inherit;text-decoration:underline;padding:0">🔎 Cerca io</button>':''}</figcaption><button type="button" class="am-swap" title="Riprova a cercare la foto" aria-label="Riprova a cercare la foto">🔄</button>`;
+  f.addEventListener('click',e=>{if(e.target.closest('.am-swap')){e.stopPropagation();onRetry(f,e.target.closest('.am-swap'))}else if(e.target.closest('.am-ask')){e.stopPropagation();onAsk&&onAsk(f)}});
+  return f}
 const sk=()=>{const f=document.createElement('figure');f.className='am-fig am-sk';return f};
 async function place(anchor,mode,queries,cls,after,ctx,note){
   if(!on()||!anchor||anchor.dataset.amImg)return;anchor.dataset.amImg='1';
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
-  const fp=find(queries,0,ctx);let late=false;
+  const guarantee=!!(note||(ctx&&ctx.slot&&ctx.L));const fp=(ctx&&ctx.slot&&ctx.L&&ctx.L.id)?resolveSlot(ctx.L,ctx.slot,queries,ctx):find(queries,0,ctx);let late=false;
   const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},12000))]);if(!s.isConnected)return;
+  const subjectName=clean(queries.find(x=>x&&!GEN.test(x))||(ctx&&ctx.L&&ctx.L.topic)||'');
+  const reset=()=>{miss.clear();ovMemo.clear();pgMemo.clear();restMemo.clear();if(ctx&&ctx.slot&&ctx.L)slotP.delete(ctx.L.id+'|'+ctx.slot)};
+  let onDead=null;
+  const retry=async(card,btn)=>{if(card._busy)return;card._busy=true;if(btn)btn.textContent='…';reset();
+    const r2=await Promise.race([(ctx&&ctx.slot&&ctx.L&&ctx.L.id?resolveSlot(ctx.L,ctx.slot,queries,ctx):find(queries,0,ctx)),new Promise(z=>setTimeout(()=>z(null),15000))]);
+    card._busy=false;if(!card.isConnected)return;
+    if(r2){card.replaceWith(fig(r2,queries,cls,ctx,onDead));after&&after()}else if(btn){btn.textContent='✖';setTimeout(()=>{btn.textContent='🔄'},900)}};
+  const ask=card=>{const w=(prompt('Che cosa vuoi vedere? (una o due parole, es. «porto Genova»)')||'').trim();if(w.length<3)return;reset();
+    find([w,...queries],0,looseCtx()).then(r2=>{if(r2&&card.isConnected){phPut(ctx,r2.entry);card.replaceWith(fig(r2,[w,...queries],cls,ctx,onDead));after&&after()}})};
+  const mkCard=()=>illFig(ctx&&ctx.L,subjectName||'Argomento',retry,ask);
+  if(guarantee)onDead=f=>{if(f.isConnected)f.replaceWith(mkCard())};   // la foto trovata non si carica (link morto, rete caduta): al suo posto l'illustrazione, non il vuoto
   if(r){
-    s.replaceWith(fig(r,queries,cls,ctx));after&&after();
+    s.replaceWith(fig(r,queries,cls,ctx,onDead));after&&after();
     // 41.58: la prima foto buona dell'intro diventa anche la copertina della scheda
     try{
       const src=r.entry&&r.entry.list&&r.entry.list[r.entry.i||0]&&r.entry.list[r.entry.i||0].src;
@@ -347,15 +422,12 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
     }catch(e){}
     return;
   }
-  if(!note){s.remove();return}
-  // 41.18: nel lettore dei Bambini il riquadro non sparisce in silenzio: dice perché e si può riprovare
-  const n=document.createElement('p');n.className='am-none';n.append('🖼️ Nessuna immagine: '+(find.why||'non trovata')+' ');
-  const b=document.createElement('button');b.type='button';b.textContent='Riprova';
-  b.onclick=()=>{n.remove();delete anchor.dataset.amImg;miss.clear();ovMemo.clear();pgMemo.clear();place(anchor,mode,queries,cls,after,ctx,note)};
-  const m=document.createElement('button');m.type='button';m.textContent='🔎 Cerca io';m.style.marginLeft='8px';   // 41.46: se non trova nulla, scrivi tu che cosa vuoi vedere
-  m.onclick=()=>{const w=(prompt('Che cosa vuoi vedere? (una o due parole, es. «porto Genova»)')||'').trim();if(w.length<3)return;n.remove();delete anchor.dataset.amImg;miss.clear();pgMemo.clear();place(anchor,mode,[w,...queries],cls,after,looseCtx(),note)};
-  n.append(b,m);s.replaceWith(n);
-  if(late)fp.then(v=>{if(v&&n.isConnected){n.replaceWith(fig(v,queries,cls,ctx));after&&after()}}).catch(()=>{});   // 41.48: «carica e poi niente» — se la foto arriva dopo il tempo massimo, compare comunque
+  if(!guarantee){s.remove();return}
+  // 41.69: il riquadro non sparisce e non resta un avviso: compare l'illustrazione di ripiego, che al tocco di 🔄 (o «Cerca io») rifà la ricerca
+  const card=mkCard();
+  s.replaceWith(card);
+  if(late)fp.then(v=>{if(v&&card.isConnected){card.replaceWith(fig(v,queries,cls,ctx,onDead));after&&after()}}).catch(()=>{});
+  return;
 }
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
@@ -374,11 +446,11 @@ function visualQueries(title,L,content){
   const txt=clean(title)+'. '+String(content||''),out=[];const add=x=>{x=clean(x);if(x.length>=3&&!out.some(o=>o.toLowerCase()===x.toLowerCase()))out.push(x)};
   const t=clean(title);if(t&&!GEN.test(t)&&t.split(' ').length<=3)add(t);
   (L&&L.keyTerms||[]).map(k=>clean(k.term)).filter(k=>k&&txt.toLowerCase().includes(k.toLowerCase())).sort((a,b)=>b.length-a.length).slice(0,2).forEach(add);
+  const props=new Map();txt.split(/(?<=[.!?])\s+/).forEach(s=>{const w=s.split(/\s+/);let run=[];const flush=()=>{if(run.length){const p=run.join(' ');props.set(p,(props.get(p)||0)+1)}run=[]};w.forEach((x,i)=>{const m=x.replace(/[.,;:!?()"«»]/g,'');if(i>0&&/^[A-ZÀ-Ý][\wà-ÿ'’-]{2,}$/.test(m)&&!STOP.has(m.toLowerCase()))run.push(m);else flush()});flush()});
+  [...props].sort((a,b)=>b[1]*b[0].length-a[1]*a[0].length).slice(0,2).forEach(x=>add(x[0]));
   {const bg=new Map(),ws=txt.toLowerCase().replace(/[^a-zà-ÿ ]/g,' ').split(/\s+/).filter(Boolean);
    for(let k=0;k<ws.length-1;k++){const a=ws[k],b=ws[k+1];if(a.length>=5&&b.length>=5&&!STOP.has(a)&&!STOP.has(b)&&!VERB.test(a))bg.set(a+' '+b,(bg.get(a+' '+b)||0)+1)}
    [...bg].sort((x,y)=>y[1]-x[1]||y[0].length-x[0].length).slice(0,2).forEach(x=>add(cap1(x[0])))}
-  const props=new Map();txt.split(/(?<=[.!?])\s+/).forEach(s=>{const w=s.split(/\s+/);let run=[];const flush=()=>{if(run.length){const p=run.join(' ');props.set(p,(props.get(p)||0)+1)}run=[]};w.forEach((x,i)=>{const m=x.replace(/[.,;:!?()"«»]/g,'');if(i>0&&/^[A-ZÀ-Ý][\wà-ÿ'’-]{2,}$/.test(m)&&!STOP.has(m.toLowerCase()))run.push(m);else flush()});flush()});
-  [...props].sort((a,b)=>b[1]*b[0].length-a[1]*a[0].length).slice(0,2).forEach(x=>add(x[0]));
   const fr=new Map();txt.toLowerCase().replace(/[^a-zà-ÿ ]/g,' ').split(/\s+/).forEach(w=>{if(w.length>=5&&!STOP.has(w)&&!VERB.test(w))fr.set(w,(fr.get(w)||0)+1)});
   [...fr].filter(x=>x[1]>=2).sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).slice(0,2).forEach(x=>add(cap1(x[0])));
   return out.slice(0,8)}
@@ -398,8 +470,8 @@ async function aiSubjects(L){
   let k=null;try{k=window.AlgorAI.effectiveKey();if(!k)return null;if(window.AlgorAI.isFree(k)&&!['proxy','cloud','puter','ollama'].includes(window.AlgorAI.provider()))return null}catch{return null}   // 41.34: prima con il Worker/AI libera i soggetti NON venivano scelti dall'AI (restavano le euristiche sul testo)
   const secs=(L.sections||[]).filter(s=>!s.extra||true).map((s,i)=>(i+1)+') '+s.title+': '+String(s.content||'').slice(0,220)).join('\n');
   const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 o 3 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
-  try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
-    if(!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
+  try{let r=null;for(const mdl of['gemini-flash-latest','gemini-2.5-flash']){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});if(r.ok||(r.status!==404&&r.status!==400))break}   // 41.69: i modelli 2.5 non sono più disponibili ai nuovi utenti: prima l'alias «latest»
+    if(!r||!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
     const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'std')).slice(0,3):[];
     const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};[...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
 const aiP=new Map();
@@ -411,15 +483,26 @@ const qs=(title,L,content,i,pageFirst)=>{const secs=(L&&L.sections)||[],t=clean(
   const own=visualQueries(GEN.test(t)?'':t,L,content);
   return [...(pageFirst?[...own.slice(0,4),...pre,...own.slice(4)]:[...pre,...own]),clean(L&&L.topic)].filter((x,idx,a)=>x&&a.indexOf(x)===idx)}
 // Lezione normale
+const introQ=(L,ai)=>[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)].filter(x=>x&&String(x).trim().length>=3);
+const slotCtx=(L,slot,title,content)=>{const c=lctx(L,title,content);if(c)c.slot=slot||'intro';return c};
+/* 41.69 — preparazione: una foto per l'introduzione e una per capitolo, a due alla volta, subito dopo la creazione della lezione (o alla prima apertura). */
+async function prepare(L){
+  if(!L||!L.id||!on()||prepared.has(L.id))return;prepared.add(L.id);
+  try{await wait(L,8000)}catch{}
+  const ai=aiCache[L.id],jobs=[()=>resolveSlot(L,'intro',introQ(L,ai),slotCtx(L,'','',L.intro))];
+  (L.sections||[]).forEach((s,i)=>{if(s&&s.title)jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
+  let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch{}}};
+  await Promise.all([worker(),worker()])}
+addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch{}});
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
   const had=!!(aiCache[L.id]||visFrom(L));
   if(!had)warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L&&!pane.querySelector('.am-fig img'))decorate(L)});
-  if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)],'',null,lctx(L,'',L.intro),true)}
-  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,lctx(L,s.title,s.content),true)});
+  if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',introQ(L,ai),'',null,slotCtx(L,'','',L.intro),true)}
+  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content),true)});
 }
-addEventListener('am:lesson-open',e=>decorate(e.detail));
+addEventListener('am:lesson-open',e=>{prepare(e.detail);decorate(e.detail)});
 // Modalità Bambini
 const km=document.getElementById('k-main');
 if(km)new MutationObserver(()=>{
@@ -494,5 +577,5 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
 })();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i,true),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
-window.AlgorImages={looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

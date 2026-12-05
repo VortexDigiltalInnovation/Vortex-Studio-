@@ -670,3 +670,27 @@ AGGIORNAMENTO VORTEX STUDY 41.68 — WORKER UNICO (VORTEX + STYLISTA)
     La diagnostica non segnala il token mancante a chi non usa il server.
   - Sostituisci TUTTI i file; il service worker v41.68 aggiorna la cache. Nessun altro file dell'app è cambiato.
 
+
+
+AGGIORNAMENTO VORTEX STUDY 41.69 — FOTO NELLE LEZIONI: CI SONO SEMPRE E SONO PERTINENTI
+  Perché le foto uscivano di rado e fuori tema (letto nel codice):
+  - La ricerca partiva solo quando si apriva la lezione, con 12 secondi di tempo; se falliva il riquadro spariva e alla riapertura si ricominciava da zero.
+  - La via «veloce» prendeva la pagina di Wikipedia che si chiama come la parola cercata senza guardare la lezione: «Forza», «Lavoro», «Pianta»… portavano
+    la pagina di fisica/economia/botanica anche in una lezione di storia.
+  - Se nessuna fonte rispondeva (rete, «troppe richieste», nessuna foto libera) non restava nulla.
+  Che cosa fa ora (vs/modules/images.js):
+  1) PREPARAZIONE: appena la lezione è creata parte la ricerca di una foto per l'introduzione e per ogni capitolo (due alla volta). Il risultato si salva per quella
+     lezione (localStorage «am_ph_v1_<id>», ultime 30 lezioni): alla riapertura la foto c'è subito, anche con la rete lenta. Se la ricerca è ancora in corso, la lezione
+     aspetta la stessa richiesta invece di rifarne un'altra. 🔄 e ✕ aggiornano ciò che è salvato.
+  2) PERTINENZA: la pagina trovata deve parlare dell'argomento della lezione. Per una parola sola non scelta dall'AI deve comparire almeno un altro termine della lezione
+     nel riassunto della pagina; pagine di disambiguazione e foto già tolte con ✕ sono scartate. I nomi propri e i termini chiave vengono prima delle coppie di parole generiche.
+  3) RIPIEGO SEMPRE PRESENTE: se nessuna fonte risponde, o la foto trovata non si carica, al posto del riquadro vuoto compare un'illustrazione disegnata sul telefono
+     (colori e motivo della materia + il soggetto scritto). La didascalia dice che NON è una foto. Con 🔄 (o «🔎 Cerca io») si rifà la ricerca e l'illustrazione cede il posto
+     alla foto. Vale per lezione, Tutor/studio guidato e Modalità Bambini; le flashcard restano senza riquadro se non c'è foto.
+  4) Scelta dei soggetti con l'AI (solo per le lezioni vecchie, senza L.visuals): prova prima il modello «gemini-flash-latest», poi gemini-2.5-flash (non più disponibile ai nuovi utenti).
+  5) La memoria delle foto precedenti è stata azzerata (am_img_v10): le lezioni già viste vengono cercate di nuovo.
+  Fonti usate (nessuna chiave necessaria): Wikipedia it/en, Wikimedia Commons (articolo, ricerca, categoria), Openverse; Pixabay se inserisci la chiave.
+  Collaudo: con rete simulata (rete ok, rete morta, 429 poi rete di ritorno, file immagine non caricabile, riapertura offline, pagina omonima fuori tema) passano tutti i
+  controlli; lo stesso collaudo sul codice 41.68 ne fallisce 9 su 16. NON provato con la rete reale di Wikimedia (da qui non è raggiungibile): se dopo l'aggiornamento una
+  foto manca, «Impostazioni > Fonti delle immagini > Prova le fonti di foto» dice quale fonte non risponde dal tuo telefono.
+  - Sostituisci vs/modules/images.js e sw.js (o tutti i file); il service worker v41.69 aggiorna la cache.
