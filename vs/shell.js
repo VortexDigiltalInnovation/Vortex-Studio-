@@ -97,7 +97,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="all" aria-label="Altro e impostazioni">' + ic('grid') + '<span>Altro</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Apri la Modalità Bambini" style="margin-right:6px">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="all" aria-label="Altro e impostazioni">' + ic('grid') + '<span>Altro</span></button></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -149,7 +149,7 @@
   //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
   //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home
   //   «Scansiona» (Bambini) → «Crea un'altra lezione» nella Home dei Bambini
-  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };
+  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };   // 41.86: Bambini torna in barra Home adulti → non in Altro
   var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
   // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
