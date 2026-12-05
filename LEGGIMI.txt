@@ -697,8 +697,9 @@ AGGIORNAMENTO VORTEX STUDY 41.69 — FOTO NELLE LEZIONI: CI SONO SEMPRE E SONO P
 
 AGGIORNAMENTO VORTEX STUDY 41.70 / WORKER 18.12 — PIXABAY DAL WORKER
   - Il segreto Pixabay sul Worker (nome attuale: PIZZABAY_API_KEY, con la «Z») NON veniva usato da nessuna parte: né il Worker né l'app lo leggevano. Ora:
-  - cloudflare-worker/vortex.js (18.12): nuovo GET /v1/photos?q=… (stesso token Bearer dell'AI). Legge PIXABAY_API_KEY oppure PIZZABAY_API_KEY, chiama Pixabay con safesearch,
+  - cloudflare-worker/vortex.js (18.12): nuovo GET /v1/photos?q=… SENZA token (solo origine dell'app + limite per IP): nell'app non c'è nessun segreto e le foto Pixabay funzionano su ogni dispositivo senza configurare nulla. Legge PIXABAY_API_KEY oppure PIZZABAY_API_KEY, chiama Pixabay con safesearch,
     risponde solo con i campi necessari (la chiave non esce mai dal server), cache 24 ore, limite di richieste separato da quello dell'AI.
-  - App (vs/modules/images.js): se nel telefono non c'è una chiave Pixabay, usa il Worker (indirizzo e token del Motore AI). Se c'è una chiave locale, vince quella.
+  - App (vs/modules/images.js): se nel telefono non c'è una chiave Pixabay, usa il Worker (l'indirizzo predefinito di vs/sync-config.js, nessun token). Se c'è una chiave locale, vince quella.
     «Prova le fonti di foto» prova anche Pixabay dal Worker.
   - DA FARE A MANO: ripubblicare il Worker con il nuovo vortex.js (come hai fatto per la 18.11). Fino ad allora l'app non cambia comportamento.
+  - Il token dell'AI/sincronizzazione NON è stato messo nel codice dell'app apposta: il sito è pubblico e chiunque lo leggerebbe e potrebbe consumare Gemini/OpenRouter a tuo nome.

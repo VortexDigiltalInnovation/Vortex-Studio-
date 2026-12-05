@@ -267,15 +267,19 @@ export default {
     const isPhotos = url.pathname === "/v1/photos" && request.method === "GET";
     if (!isChat && !isDiag && !isSync && !isPhotos) return reply({ error: { message: "Endpoint non trovato" } }, 404);
 
-    const tokenIdx = await matchToken(request.headers.get("Authorization"), env);
+    // 18.12: le FOTO non richiedono il token (non apre nulla di costoso: solo la chiave gratuita Pixabay, con safesearch e limite per IP). Così l'app non contiene alcun segreto
+    // e funziona su ogni dispositivo senza configurazione. Servono però l'origine dell'app (già controllata sopra) e, in assenza di "*", la presenza dell'intestazione Origin.
+    // Il token dell'AI e della sincronizzazione NON deve mai stare nel codice dell'app: è pubblico e chiunque potrebbe consumare Gemini/OpenRouter a tuo nome.
+    if (isPhotos && !origin && !isOpen(env)) return reply({ error: { message: "Disponibile solo dall'app" } }, 403);
+    const tokenIdx = isPhotos ? 0 : await matchToken(request.headers.get("Authorization"), env);
     if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
     const limit = num(env.RATE_LIMIT_PER_MIN, 30);
     const ip = request.headers.get("CF-Connecting-IP") || "?";
-    const wait = rateLimit(`${isPhotos ? "p" : ""}${tokenIdx}|${ip}`, isPhotos ? limit * 3 : (isDiag || isSync ? limit * 2 : limit));   // le foto hanno un conteggio a parte: non tolgono richieste all'AI
+    const wait = rateLimit(`${isPhotos ? "p" : ""}${tokenIdx}|${ip}`, isPhotos ? limit * 2 : (isDiag || isSync ? limit * 2 : limit));   // le foto hanno un conteggio a parte: non tolgono richieste all'AI
     if (wait) return reply({ error: { message: `Troppe richieste: riprova tra ${wait} secondi` } }, 429, { "Retry-After": String(wait) });
 
 
-    // 18.12 — foto per le lezioni: la chiave Pixabay sta qui (segreto PIXABAY_API_KEY; accettato anche il nome PIZZABAY_API_KEY) e non nel telefono.
+    // 18.12 — foto per le lezioni (senza token, vedi sopra): la chiave Pixabay sta qui (segreto PIXABAY_API_KEY; accettato anche il nome PIZZABAY_API_KEY) e non nel telefono.
     // Il Worker interroga Pixabay con safesearch e restituisce solo i campi che servono. Pixabay chiede di tenere i risultati in cache 24 ore.
     if (isPhotos) {
       const key = String(env.PIXABAY_API_KEY || env.PIZZABAY_API_KEY || "").trim();

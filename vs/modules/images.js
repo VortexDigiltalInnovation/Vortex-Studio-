@@ -192,13 +192,13 @@ async function openverse_(q,lv,trust){
    (terrazzamenti, serre di fiori, porto, costa…) che su Wikipedia non hanno una pagina propria. */
 const pixKey=()=>String(lsGet('am_pixabay_key','')).trim();
 /* 41.70 — se non c'è una chiave Pixabay nel telefono si usa quella del Worker personale (GET /v1/photos?q=…, stesso indirizzo e token dell'AI protetta). */
-const pixWorker=()=>{try{const c=window.AlgorAI&&window.AlgorAI.config;const u=c&&String(c.proxyUrl||'').trim().replace(/\/+$/,''),t=c&&String(c.proxyToken||'').trim();return u&&t&&/^https:\/\//.test(u)?{u,t}:null}catch{return null}};
+const pixWorker=()=>{try{const c=window.AlgorAI&&window.AlgorAI.config;const u=String((c&&c.proxyUrl)||(window.VS_SYNC_DEFAULT&&window.VS_SYNC_DEFAULT.url)||'').trim().replace(/\/+$/,'');return /^https:\/\//.test(u)?{u}:null}catch{return null}};   // senza token: il Worker non lo chiede per le foto
 function pixabay(q,lv){const k=lv+'|'+q.toLowerCase()+'|'+pixKey()+(pixKey()?'':(pixWorker()?'w':''));if(!ovMemo.has(k))ovMemo.set(k,pixabay_(q,lv).catch(()=>[]));return ovMemo.get(k)}
 async function pixabay_(q,lv){
   const key=pixKey(),W=key?null:pixWorker();if(!key&&!W)return[];const qt=ctxToks(q).map(stem);if(!qt.length)return[];
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
-    const r=W?await fetch(W.u+'/v1/photos?q='+encodeURIComponent(q.slice(0,90)),{signal:ac.signal,headers:{Authorization:'Bearer '+W.t}}):await fetch('https://pixabay.com/api/?key='+encodeURIComponent(key)+'&q='+encodeURIComponent(q.slice(0,90))+'&lang=it&image_type=photo&safesearch=true&per_page=15&orientation=horizontal',{signal:ac.signal});
+    const r=W?await fetch(W.u+'/v1/photos?q='+encodeURIComponent(q.slice(0,90)),{signal:ac.signal}):await fetch('https://pixabay.com/api/?key='+encodeURIComponent(key)+'&q='+encodeURIComponent(q.slice(0,90))+'&lang=it&image_type=photo&safesearch=true&per_page=15&orientation=horizontal',{signal:ac.signal});
     if(!r.ok)return[];const out=[];
     ((await r.json()).hits||[]).forEach(x=>{const src=x.webformatURL;if(!src||!OKSRC.test(src)||(x.webformatWidth||999)<300)return;
       const tags=String(x.tags||'').split(',').map(t=>t.trim()).filter(Boolean),why=SAFE.check({title:tags.join(' '),desc:'',cats:[],src:x.pageURL||''},lv);if(why)return;
@@ -574,7 +574,7 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
       T('Wikipedia italiana','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=Porto+di+Genova&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=300',j=>((j.query||{}).pages||[]).filter(p=>p.thumbnail).length),
       T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=categorymembers&gcmtitle=Category:Port+of+Genoa&gcmtype=file&gcmlimit=10',j=>((j.query||{}).pages||[]).length),
       T('Openverse','https://api.openverse.org/v1/images/?q=genova&page_size=3',j=>(j.results||[]).length),
-      pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length,{Authorization:'Bearer '+pixWorker().t}):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
+      pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
     o.textContent=lines.join('\n')};
 })();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i,true),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
