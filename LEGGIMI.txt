@@ -694,3 +694,11 @@ AGGIORNAMENTO VORTEX STUDY 41.69 — FOTO NELLE LEZIONI: CI SONO SEMPRE E SONO P
   controlli; lo stesso collaudo sul codice 41.68 ne fallisce 9 su 16. NON provato con la rete reale di Wikimedia (da qui non è raggiungibile): se dopo l'aggiornamento una
   foto manca, «Impostazioni > Fonti delle immagini > Prova le fonti di foto» dice quale fonte non risponde dal tuo telefono.
   - Sostituisci vs/modules/images.js e sw.js (o tutti i file); il service worker v41.69 aggiorna la cache.
+
+AGGIORNAMENTO VORTEX STUDY 41.70 / WORKER 18.12 — PIXABAY DAL WORKER
+  - Il segreto Pixabay sul Worker (nome attuale: PIZZABAY_API_KEY, con la «Z») NON veniva usato da nessuna parte: né il Worker né l'app lo leggevano. Ora:
+  - cloudflare-worker/vortex.js (18.12): nuovo GET /v1/photos?q=… (stesso token Bearer dell'AI). Legge PIXABAY_API_KEY oppure PIZZABAY_API_KEY, chiama Pixabay con safesearch,
+    risponde solo con i campi necessari (la chiave non esce mai dal server), cache 24 ore, limite di richieste separato da quello dell'AI.
+  - App (vs/modules/images.js): se nel telefono non c'è una chiave Pixabay, usa il Worker (indirizzo e token del Motore AI). Se c'è una chiave locale, vince quella.
+    «Prova le fonti di foto» prova anche Pixabay dal Worker.
+  - DA FARE A MANO: ripubblicare il Worker con il nuovo vortex.js (come hai fatto per la 18.11). Fino ad allora l'app non cambia comportamento.

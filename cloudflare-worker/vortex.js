@@ -24,7 +24,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.11";
+export const VERSION = "18.12";
 const KNOWN = ["gemini", "openai", "workersai"];
 const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
 
@@ -264,15 +264,33 @@ export default {
     const isSync = !!syncM && (request.method === "GET" || request.method === "PUT" || request.method === "DELETE");
     const isChat = url.pathname === "/v1/chat/completions" && request.method === "POST";
     const isDiag = url.pathname === "/v1/diag" && request.method === "GET";
-    if (!isChat && !isDiag && !isSync) return reply({ error: { message: "Endpoint non trovato" } }, 404);
+    const isPhotos = url.pathname === "/v1/photos" && request.method === "GET";
+    if (!isChat && !isDiag && !isSync && !isPhotos) return reply({ error: { message: "Endpoint non trovato" } }, 404);
 
     const tokenIdx = await matchToken(request.headers.get("Authorization"), env);
     if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
     const limit = num(env.RATE_LIMIT_PER_MIN, 30);
     const ip = request.headers.get("CF-Connecting-IP") || "?";
-    const wait = rateLimit(`${tokenIdx}|${ip}`, isDiag || isSync ? limit * 2 : limit);
+    const wait = rateLimit(`${isPhotos ? "p" : ""}${tokenIdx}|${ip}`, isPhotos ? limit * 3 : (isDiag || isSync ? limit * 2 : limit));   // le foto hanno un conteggio a parte: non tolgono richieste all'AI
     if (wait) return reply({ error: { message: `Troppe richieste: riprova tra ${wait} secondi` } }, 429, { "Retry-After": String(wait) });
 
+
+    // 18.12 — foto per le lezioni: la chiave Pixabay sta qui (segreto PIXABAY_API_KEY; accettato anche il nome PIZZABAY_API_KEY) e non nel telefono.
+    // Il Worker interroga Pixabay con safesearch e restituisce solo i campi che servono. Pixabay chiede di tenere i risultati in cache 24 ore.
+    if (isPhotos) {
+      const key = String(env.PIXABAY_API_KEY || env.PIZZABAY_API_KEY || "").trim();
+      if (!key) return reply({ error: { message: "Chiave Pixabay non impostata sul server (segreto PIXABAY_API_KEY)" } }, 503);
+      const q = String(url.searchParams.get("q") || "").trim().slice(0, 90);
+      if (q.length < 2) return reply({ error: { message: "Parola di ricerca mancante" } }, 400);
+      try {
+        const api = "https://pixabay.com/api/?key=" + encodeURIComponent(key) + "&q=" + encodeURIComponent(q) + "&lang=it&image_type=photo&safesearch=true&per_page=15&orientation=horizontal";
+        const r = await fetch(api, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!r.ok) return reply({ error: { message: "Pixabay ha risposto " + r.status } }, r.status === 429 ? 429 : 502);
+        const j = await r.json();
+        const hits = (j.hits || []).map(h => ({ id: h.id, webformatURL: h.webformatURL, webformatWidth: h.webformatWidth, webformatHeight: h.webformatHeight, tags: h.tags, user: h.user, pageURL: h.pageURL }));
+        return reply({ hits }, 200, { "Cache-Control": "private, max-age=3600" });
+      } catch (e) { return reply({ error: { message: "Pixabay non raggiungibile" } }, 502); }
+    }
 
     if (isSync) {
       if (!env.DB || typeof env.DB.prepare !== "function") return reply({ error: { message: "Sincronizzazione non attiva sul server (manca il database D1 \"DB\")" } }, 503);
