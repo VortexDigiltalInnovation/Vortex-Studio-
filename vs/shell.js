@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.86';
+  window.AlgorShell.version = '41.87';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -97,7 +97,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="kids" aria-label="Apri la Modalità Bambini" style="margin-right:6px">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="all" aria-label="Altro e impostazioni">' + ic('grid') + '<span>Altro</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn vs-top-all" data-act="all" aria-label="Altro e impostazioni">' + ic('grid') + '<span class="vs-gl"> Altro</span></button></div></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -149,7 +149,7 @@
   //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
   //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home
   //   «Scansiona» (Bambini) → «Crea un'altra lezione» nella Home dei Bambini
-  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };   // 41.86: Bambini torna in barra Home adulti → non in Altro
+  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };   // 41.87: Bambini torna in barra Home adulti → non in Altro
   var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
   // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
@@ -200,7 +200,7 @@
       });
       if (h) groups += '<h3 class="vs-h3">' + g[0] + '</h3><div class="vs-caps">' + h + '</div>';
     });
-    // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque (41.86: senza secondo titolo «Altro», unificato nella stessa pagina)
+    // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque (41.87: senza secondo titolo «Altro», unificato nella stessa pagina)
     var rest = '';
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
@@ -479,7 +479,7 @@
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
     ].filter(Boolean);
-    // v41.86: verifica = quiz + lavoro a mano unificato (riassunto O mappa, senza distinzione)
+    // v41.87: verifica = quiz + lavoro a mano unificato (riassunto O mappa, senza distinzione)
     var bestHw = null;
     if (p.hwSummary !== null && p.hwMap !== null) bestHw = Math.max(p.hwSummary, p.hwMap);
     else if (p.hwSummary !== null) bestHw = p.hwSummary;
@@ -685,7 +685,7 @@
     if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch (e) { } } else api.openLesson(id); return; }
     var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
     var act = st.act;
-    if (key === 'fix') act = 'hand';   // 41.86: Fissa unificato — riassunto o mappa senza distinzione
+    if (key === 'fix') act = 'hand';   // 41.87: Fissa unificato — riassunto o mappa senza distinzione
     runAct(id, act);
   }
   function runNext(id) {
