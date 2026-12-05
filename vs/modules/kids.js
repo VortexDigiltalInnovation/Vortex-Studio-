@@ -418,7 +418,7 @@
           { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte' : 'Quiz veloci', badge: dueCount() },
           { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' },
           { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
-          { go: 'grammarlab', ico: '✏️', t: 'Analisi frasi', s: 'Grammatica e logica con la voce' },
+          { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' },
           { go: 'missions', ico: '🎯', t: 'Missioni di oggi', s: open.length ? open.length + ' da fare' : 'Tutto fatto', badge: open.length },
           { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
           { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
@@ -446,7 +446,11 @@
         if (a === 'scan') return openScanner();
         if (a === 'hand') return window.AlgorHand && window.AlgorHand.open({});
         if (a === 'mathlab') return window.AlgorMath && window.AlgorMath.open();
-        if (a === 'grammarlab') return window.VSGrammarLab && window.VSGrammarLab.open();
+        if (a === 'grammarlab') {
+          if (window.VSGrammarLab && typeof window.VSGrammarLab.open === 'function') return window.VSGrammarLab.open();
+          try { alert('Laboratorio analisi non caricato. Aggiorna l\'app con Ricarica pulita.'); } catch (e) { }
+          return;
+        }
         if (a.startsWith('player:')) { const L = lessons().find(x => x.id === a.slice(7)); if (L) return go('player', L); }
         if (a === 'timer' && K.settings._short === dayKey()) timerSet(5);
         go(a);

@@ -725,24 +725,26 @@
 
   function mountMenu() {
     // bottone nel menu Studio (accanto a Math Lab)
+    let btn = document.getElementById('btn-open-grammarlab');
     const mathBtn = document.getElementById('btn-open-mathlab');
     const menu = mathBtn && mathBtn.parentElement;
-    if (menu && !document.getElementById('btn-open-grammarlab')) {
-      const btn = document.createElement('button');
+    if (!btn && menu) {
+      btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn';
       btn.id = 'btn-open-grammarlab';
       btn.innerHTML = '<span>Laboratorio Analisi (grammatica e logica)</span>';
-      btn.onclick = () => open();
       if (mathBtn.nextSibling) menu.insertBefore(btn, mathBtn.nextSibling);
       else menu.appendChild(btn);
     }
-    // anche in shell capabilities se presente
-    try {
-      if (window.VSShell && !document.getElementById('vs-cap-grammar')) {
-        /* shell lo lega da CAPICON se serve */
-      }
-    } catch (e) { /* */ }
+    // collega sempre il click (anche se il bottone era già nell'HTML)
+    if (btn && !btn.dataset.grWired) {
+      btn.dataset.grWired = '1';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        open();
+      });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountMenu);

@@ -34,7 +34,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-adult': 'lock' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
@@ -151,7 +151,8 @@
     ['Studia', [
       ['toggle-tutor', 'Narratore della mappa', 'Il professore legge e spiega la mappa a voce', 'ak'],
       ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordarli e li scopri toccando', 'ak'],
-      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'ak']]],
+      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'ak'],
+      ['open-grammarlab', 'Analisi grammaticale e logica', 'Laboratorio con voce: parti del discorso e funzioni logiche', 'ak']]],
     ['Le mie lezioni', [
       ['open-scan', 'Scansiona compito', 'Fotografa la pagina e creo la lezione', 'k'],
       ['open-lib', 'Tutte le lezioni', 'Elenco, diario e lezioni salvate', 'k'],
