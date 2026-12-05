@@ -454,3 +454,23 @@ body.vs-modal-open::before{animation:none!important;opacity:.55}
 
 /* hide residual Bambini quick action in legacy topbar when shell on */
 body.vs-shell #quick-kids{display:none!important}
+
+/* ===== 41.80 — Bambini + Impostazioni in alto a destra ===== */
+.vs-top-right{
+  display:flex;align-items:center;gap:8px;margin-left:auto;flex:none;
+}
+.vs-top-kids{
+  background:linear-gradient(135deg,#4f46e5,#7c5cff)!important;
+  color:#fff!important;
+  border:0!important;
+  box-shadow:0 4px 14px rgba(79,70,229,.35);
+}
+.vs-top-kids .vs-ic{color:#fff!important;stroke:#fff}
+.vs-kidbtn--primary{
+  background:linear-gradient(135deg,#4f46e5,#7c5cff)!important;
+  color:#fff!important;
+  box-shadow:0 4px 14px rgba(79,70,229,.3);
+}
+.vs-kidbtn--primary .vs-ic{color:#fff!important;stroke:#fff}
+body.kids-on #vs-top-right{display:none!important}
+body.vs-shell #quick-kids{display:none!important}

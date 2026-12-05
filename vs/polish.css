@@ -276,3 +276,94 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 #kids-app .k-buddy-pick .k-pick-card{display:block;width:56px;height:56px;margin:0 auto 4px;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,.18);border:2px solid rgba(255,255,255,.4)}
 #kids-app .k-buddy-pick .k-pick-card img{width:100%;height:100%;object-fit:cover}
 
+
+/* ===== 41.81 — pagina compagno: figure entro lo schermo ===== */
+#kids-app .k-wrap{
+  max-width:100%;
+  overflow-x:hidden;
+  box-sizing:border-box;
+}
+#kids-app .k-wrap img{
+  max-width:100%;
+  height:auto;
+}
+#kids-app .k-buddy--hero{
+  width:min(120px,32vw)!important;
+  height:min(120px,32vw)!important;
+  font-size:0!important;
+  border-radius:24px!important;
+  overflow:hidden!important;
+  margin:0 auto;
+  background:radial-gradient(circle at 50% 60%,#fff 0%,var(--k-accent-soft) 70%);
+  box-shadow:0 8px 22px rgba(15,23,42,.18);
+  position:relative;
+}
+#kids-app .k-buddy--hero img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  display:block;
+}
+#kids-app .k-buddy--hero .acc{
+  position:absolute;top:-6px;right:-6px;font-size:28px!important;
+}
+#kids-app .k-buddy.has-card{
+  max-width:min(120px,34vw);
+  max-height:min(120px,34vw);
+  overflow:hidden;
+}
+#kids-app .k-buddy.has-card img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+/* galleria: carte più strette su telefono */
+#kids-app .k-gal{
+  max-width:100%;
+  margin-left:0!important;
+  margin-right:0!important;
+  padding:12px 4px 16px!important;
+}
+#kids-app .k-gcard{
+  flex:0 0 min(132px,38vw)!important;
+  max-width:min(132px,38vw)!important;
+  padding:12px 8px 10px!important;
+}
+#kids-app .k-gface.has-card{
+  width:64px!important;
+  height:64px!important;
+}
+#kids-app .k-gaura{
+  width:80px!important;height:80px!important;margin-left:-40px!important;top:28px!important;
+}
+/* livelli crescita: icone fisse, niente overflow */
+#kids-app .k-lesson-item .li-ico.li-img,
+#kids-app .k-lesson-item .li-ico{
+  flex:none;
+  width:48px!important;
+  height:48px!important;
+  max-width:48px!important;
+  overflow:hidden;
+  border-radius:12px;
+  font-size:0;
+}
+#kids-app .k-lesson-item .li-ico.li-img img,
+#kids-app .k-lesson-item .li-ico img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  display:block;
+}
+#kids-app .k-lesson-item{
+  max-width:100%;
+  overflow:hidden;
+}
+#kids-app .k-egg{
+  width:min(100px,28vw)!important;
+  height:min(100px,28vw)!important;
+}
+#kids-app .k-egg img{
+  width:100%!important;height:100%!important;object-fit:cover!important;
+}
+/* FAB tutor non serve in modalità bambini: copre le carte */
+body.kids-on #vs-fab{display:none!important}

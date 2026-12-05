@@ -500,7 +500,7 @@
         const st = stageOf();
         main.innerHTML = `<div class="k-wrap" data-read>${back()}
           <div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
-            <div class="k-buddy happy has-card" style="width:160px;height:160px;font-size:90px;background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%);overflow:hidden;border-radius:28px;box-shadow:0 10px 28px rgba(15,23,42,.2)">${buddyFaceHtml()}${st.acc ? `<span class="acc" style="font-size:44px;">${st.acc}</span>` : ''}</div>
+            <div class="k-buddy happy has-card k-buddy--hero">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
             <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
