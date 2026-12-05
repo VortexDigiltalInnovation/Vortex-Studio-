@@ -628,15 +628,17 @@
   function updateFab() {
     var fab = document.getElementById('vs-fab'); if (!fab) return;
     var src = charImg(charId());
+    var due = 0; try { due = dueCards(); } catch (e) { due = 0; }
+    var badge = due > 0 ? '<span class="vs-fab-badge" aria-hidden="true">' + (due > 99 ? '99+' : due) + '</span>' : '';
     if (src) {
       fab.classList.add('vs-card-fab');
-      fab.innerHTML = '<img src="' + src + '" alt="">';
+      fab.innerHTML = '<img src="' + src + '" alt="">' + badge;
     } else {
       fab.classList.remove('vs-card-fab');
-      fab.textContent = charEmoji();
+      fab.innerHTML = '<span style="font-size:28px;line-height:1">' + charEmoji() + '</span>' + badge;
     }
-    fab.title = charName() + ' · ' + engineName();
-    fab.setAttribute('aria-label', 'Apri il prof ' + charName());
+    fab.title = charName() + (due ? ' · ' + due + ' carte da ripassare' : ' · ' + engineName());
+    fab.setAttribute('aria-label', 'Apri il prof ' + charName() + (due ? ', ' + due + ' carte da ripassare' : ''));
   }
   function aiLesson() { try { return ai.lessonId ? window.VSCore.lesson(ai.lessonId) : null; } catch (e) { return null; } }
   function dueCards() { try { return window.AlgorHub.dueCards().length; } catch (e) { return 0; } }

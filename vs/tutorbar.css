@@ -1,89 +1,170 @@
-/* Vortex Study 41.0 — barra Tutor fissa sopra la navigazione.
-   Il Tutor è sempre a portata di mano e propone il passo giusto del momento, senza coprire i contenuti:
-   ogni area dell'app si ferma sopra la barra (variabile --vs-stack). Caricato per ultimo. */
-:root{--vs-bar-h:60px;--vs-stack:calc(var(--vs-navbox) + var(--vs-bar-h))}
-body.vs-kid{--vs-bar-h:72px;--vs-stack:calc(var(--vs-navbox) + var(--vs-bar-h))}   /* va ricalcolata qui: sulla radice userebbe l'altezza degli adulti */
+/* Vortex Study 41.73d — senza barra Tutor fissa.
+   Il Tutor torna accessibile dal FAB flottante e dalla Home / menu.
+   La navigazione inferiore guadagna spazio e una grafica più curata. */
 
-#vs-tutorbar{position:fixed;z-index:58;left:0;right:0;bottom:var(--vs-navbox);height:var(--vs-bar-h);box-sizing:border-box;
-  display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--vs-surface);color:var(--vs-text);
-  border-top:1px solid var(--vs-line);box-shadow:0 -6px 20px rgba(11,16,48,.07);font-family:var(--vs-font)}
-body.vs-ai-open #vs-tutorbar,body.vs-onboarding #vs-tutorbar{display:none}
-#vs-tutorbar button{font:inherit;color:inherit;cursor:pointer}
-.vs-tb-main{flex:1 1 0;min-width:0;min-height:var(--vs-tap);display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:0}
-.vs-tb-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;
-  background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 2px 8px rgba(99,102,241,.35)}
-.vs-tb-tx{min-width:0;display:flex;flex-direction:column;gap:1px}
-.vs-tb-tx b{font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 41.15: il titolo non finisce mai sotto la pillola */
-.vs-tb-tx{overflow:hidden}
-.vs-tb-tx small{font-size:12.5px;line-height:1.25;color:var(--vs-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vs-tb-go{flex:0 0 auto;max-width:62%;min-height:var(--vs-tap);padding:0 16px;border:0;border-radius:999px;
-  background:var(--vs-accent);color:var(--vs-on-accent);font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vs-tb-go:active,.vs-tb-main:active .vs-tb-av{transform:scale(.96)}
-#vs-tutorbar button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
-body.vs-kid .vs-tb-av{width:52px;height:52px;font-size:28px}
-body.vs-kid .vs-tb-tx b{font-size:18px}
-body.vs-kid .vs-tb-go{font-size:17px}
-
-/* il Gufo flottante è sostituito dalla barra: resta nel codice ma non si vede e non copre nulla */
-#vs-fab{display:none!important}
-
-/* tutte le aree si fermano sopra la barra */
-body.vs-shell #app{height:calc(100% - var(--vs-stack))}
-body.vs-shell #kids-app{inset:0 0 var(--vs-stack) 0}
-#vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-stack) 0}
-body.vs-shell .modal-backdrop{inset:0 0 var(--vs-stack) 0}
-body.vs-shell .lib-undo{bottom:calc(var(--vs-stack) + 12px)}
-#vs-buddy{bottom:calc(var(--vs-stack) + 10px)}
-body.vs-shell #toast-container{bottom:calc(var(--vs-stack) + 8px)}
-#vs-ai{bottom:calc(var(--vs-navbox) + 10px);max-height:min(640px,calc(100vh - var(--vs-navbox) - 24px))}
-
-@media (min-width:768px){
-  #vs-tutorbar{left:var(--vs-rail);bottom:0}
-  body.vs-shell #app{height:calc(100% - var(--vs-bar-h));margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
-  body.vs-shell #kids-app{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
-  #vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
-  body.vs-shell .modal-backdrop{inset:0 0 var(--vs-bar-h) var(--vs-rail)}
-  body.vs-shell .lib-undo{bottom:calc(var(--vs-bar-h) + 12px)}
-  #vs-buddy{bottom:calc(var(--vs-bar-h) + 10px);left:calc(var(--vs-rail) + 12px)}
-  #vs-ai{bottom:16px}
-  body.vs-shell #toast-container{bottom:calc(var(--vs-bar-h) + 8px)}
+:root{
+  --vs-bar-h:0px;
+  --vs-stack:var(--vs-navbox);
 }
-@media (max-width:359px){.vs-tb-tx small{display:none}.vs-tb-go{padding:0 12px;font-size:13.5px}}
-@media (max-width:340px){body.vs-kid .vs-tb-av{width:44px;height:44px;font-size:24px}body.vs-kid .vs-tb-tx b{font-size:16px}body.vs-kid .vs-tb-go{font-size:14.5px;padding:0 12px}}   /* 41.15: schermi da 320 px */
-@media (prefers-reduced-motion:no-preference){.vs-tb-go,.vs-tb-av{transition:transform .12s ease}}
+body.vs-kid{
+  --vs-bar-h:0px;
+  --vs-stack:var(--vs-navbox);
+}
 
-/* 41.18 — mentre si LEGGE una lezione (lettore Bambini, scheda lezione adulti) la barra Tutor non occupa più lo schermo:
-   resta solo il gufo, piccolo, in basso a destra (il Tutor è sempre raggiungibile, ma non copre il testo né propone «Ripassa» a metà studio). */
-body.kids-on.vs-reading,body.vs-lesson-on,body.vs-kid.vs-lesson-on{--vs-bar-h:0px!important;--vs-stack:var(--vs-navbox)!important}
-body.kids-on.vs-reading #vs-tutorbar,body.vs-lesson-on #vs-tutorbar{left:auto!important;right:10px!important;width:auto!important;height:auto!important;bottom:calc(var(--vs-navbox) + 10px)!important;padding:0!important;gap:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
-body.kids-on.vs-reading .vs-tb-tx,body.kids-on.vs-reading .vs-tb-go,body.vs-lesson-on .vs-tb-tx,body.vs-lesson-on .vs-tb-go{display:none!important}
-body.kids-on.vs-reading .vs-tb-main,body.vs-lesson-on .vs-tb-main{flex:none;min-height:0}
-body.kids-on.vs-reading .vs-tb-av,body.vs-lesson-on .vs-tb-av{width:46px;height:46px;font-size:25px;opacity:.92;box-shadow:0 6px 16px rgba(99,102,241,.4)}
-body.kids-on.vs-reading #k-main .k-wrap{padding-bottom:62px}   /* il gufo non copre «Ho capito» */
+/* ---------- barra Tutor fissa: spenta ---------- */
+#vs-tutorbar{
+  display:none!important;
+  height:0!important;
+  padding:0!important;
+  border:0!important;
+  box-shadow:none!important;
+  pointer-events:none!important;
+  overflow:hidden!important;
+}
 
-/* 41.24 — pannello del prof: l'altezza era illimitata (la scheda cresceva oltre lo schermo e il campo di scrittura finiva fuori vista) */
-#vs-ai{--ai-mh:min(640px,calc(100vh - var(--vs-navbox) - 24px))}
-@supports(height:100dvh){#vs-ai{--ai-mh:min(640px,calc(100dvh - var(--vs-navbox) - 24px))}}
-#vs-ai,#vs-ai .vs-ai-card{max-height:var(--ai-mh)}
-#vs-ai .vs-ai-body{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#vs-ai .vs-ai-form{flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
-.vs-ai-img{margin:0 0 6px}.vs-ai-img .am-fig{margin:0}.vs-ai-img .am-fig img{max-height:200px;width:100%;object-fit:contain;border-radius:12px}
+/* ---------- FAB Tutor flottante (ripristinato, discreto) ---------- */
+#vs-fab{
+  display:grid!important;
+  place-items:center;
+  position:fixed;
+  right:16px;
+  bottom:calc(var(--vs-navbox) + 14px);
+  z-index:90;
+  width:58px;
+  height:58px;
+  border:0;
+  border-radius:18px;
+  padding:0;
+  background:linear-gradient(145deg,#4f46e5,#7c5cff);
+  color:#fff;
+  font-size:0;
+  box-shadow:
+    0 10px 28px rgba(79,70,229,.42),
+    0 2px 6px rgba(15,23,42,.12),
+    inset 0 1px 0 rgba(255,255,255,.35);
+  cursor:pointer;
+  overflow:hidden;
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+#vs-fab:active{transform:scale(.94)}
+#vs-fab:focus-visible{outline:3px solid var(--vs-accent-2,#a5b4fc);outline-offset:3px}
+#vs-fab.vs-card-fab{
+  border-radius:18px;
+  background:linear-gradient(145deg,#312e81,#7c5cff);
+  border:2px solid rgba(255,255,255,.28);
+}
+#vs-fab.vs-card-fab img,
+#vs-fab img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:inherit;
+}
+body.vs-kid #vs-fab{
+  width:64px;
+  height:64px;
+  border-radius:20px;
+  bottom:calc(var(--vs-navbox) + 16px);
+}
+body.vs-ai-open #vs-fab,
+body.vs-onboarding #vs-fab,
+body.vs-tutor-on #vs-fab,
+body.vs-reading #vs-fab{display:none!important}
 
-/* 41.65 — avatar e personaggi al posto delle emoticon */
-/* barra Tutor: la foto del Tutor riempie il tondino (prima non aveva limiti e occupava tutta la barra) */
-.vs-tb-av.has-card{background:none;overflow:hidden;font-size:0;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.28),0 0 0 2px rgba(255,255,255,.7)}
-.vs-tb-av img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;border-radius:inherit}
-#vs-fab.vs-card-fab img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-.vs-tt-face{display:inline-block;width:30px;height:30px;border-radius:9px;overflow:hidden;vertical-align:middle;margin-right:8px;box-shadow:0 2px 6px rgba(15,23,42,.2)}
-.vs-tt-face img{display:block;width:100%;height:100%;object-fit:cover}
-/* Modalità Bambini: compagno, uovo, livelli */
-.k-egg{display:inline-block;width:120px;height:120px;border-radius:26px;overflow:hidden;box-shadow:0 8px 22px rgba(15,23,42,.2)}
-.k-egg img{display:block;width:100%;height:100%;object-fit:cover}
-.k-buddy.has-card img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
-.k-buddy.has-card{overflow:hidden}
-.k-tile .t-ico img{display:block;width:46px;height:46px;margin:0 auto;border-radius:12px;object-fit:cover;box-shadow:0 3px 8px rgba(15,23,42,.18)}
-.k-lesson-item .li-ico.li-img{flex:none;display:block;width:58px;height:58px;font-size:0;border-radius:14px;overflow:hidden;box-shadow:0 3px 10px rgba(15,23,42,.2)}
-.k-lesson-item .li-ico.li-img img{display:block;width:100%;height:100%;object-fit:cover}
-.li-state{flex:none;display:inline-block;width:30px;height:30px;border-radius:50%;background-repeat:no-repeat;background-position:center;background-size:58%}
-.li-state.on{background-color:#2f9e44;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
-.li-state.off{background-color:#adb5bd;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7 10V8a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1zm2 0h6V8a3 3 0 00-6 0z'/%3E%3C/svg%3E")}
+/* badge carte sul FAB */
+#vs-fab .vs-fab-badge{
+  position:absolute;
+  top:-4px;right:-4px;
+  min-width:20px;height:20px;
+  padding:0 5px;
+  border-radius:999px;
+  background:#ef4444;
+  color:#fff;
+  font:800 11px/20px system-ui,sans-serif;
+  text-align:center;
+  box-shadow:0 2px 6px rgba(239,68,68,.45);
+  pointer-events:none;
+}
+
+#vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-navbox) 0}
+body.vs-shell #kids-app{inset:0 0 var(--vs-navbox) 0}
+body.vs-shell #app{height:calc(100% - var(--vs-navbox))}
+
+/* ---------- navigazione inferiore rinnovata ---------- */
+#vs-nav{
+  background:rgba(255,255,255,.92);
+  backdrop-filter:saturate(1.4) blur(16px);
+  -webkit-backdrop-filter:saturate(1.4) blur(16px);
+  box-shadow:
+    0 -1px 0 rgba(15,23,42,.06),
+    0 -8px 28px rgba(15,23,42,.08);
+  border-top:1px solid rgba(255,255,255,.65);
+  padding:4px 6px env(safe-area-inset-bottom,0px);
+  gap:2px;
+}
+#vs-nav .vs-tab{
+  border-radius:16px;
+  transition:background .15s ease, color .15s ease, transform .12s ease;
+  position:relative;
+}
+#vs-nav .vs-tab:active{transform:scale(.96)}
+#vs-nav .vs-tab[aria-current="page"]{
+  background:linear-gradient(180deg,rgba(99,102,241,.14),rgba(99,102,241,.06));
+  color:var(--vs-accent-ink,#3730a3);
+  box-shadow:inset 0 0 0 1px rgba(99,102,241,.18);
+}
+#vs-nav .vs-tab[aria-current="page"] .vs-ic{
+  filter:drop-shadow(0 0 6px rgba(99,102,241,.45));
+}
+#vs-nav .vs-tab .vs-ic{
+  width:26px;height:26px;
+  transition:transform .15s ease;
+}
+#vs-nav .vs-tab[aria-current="page"] .vs-ic{transform:translateY(-1px)}
+
+#vs-nav .vs-badge{
+  position:absolute;
+  top:4px;right:calc(50% - 22px);
+  min-width:18px;height:18px;
+  padding:0 5px;
+  border-radius:999px;
+  background:linear-gradient(135deg,#ef4444,#f97316);
+  color:#fff;
+  font:800 10px/18px system-ui,sans-serif;
+  box-shadow:0 2px 6px rgba(239,68,68,.4);
+}
+
+body.vs-kid #vs-nav{
+  background:rgba(255,255,255,.94);
+  padding:6px 8px env(safe-area-inset-bottom,0px);
+}
+body.vs-kid #vs-nav .vs-tab{
+  border-radius:20px;
+  font-size:13.5px;
+  min-height:72px;
+}
+body.vs-kid #vs-nav .vs-tab[aria-current="page"]{
+  background:linear-gradient(180deg,rgba(108,92,231,.16),rgba(108,92,231,.05));
+  box-shadow:inset 0 0 0 1.5px rgba(108,92,231,.22);
+}
+
+@media (min-width:900px){
+  #vs-fab{right:calc(var(--vs-rail) + 18px);bottom:24px}
+  #vs-nav{
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    background:var(--vs-surface);
+    box-shadow:1px 0 0 var(--vs-line);
+    border-top:0;
+  }
+}
+
+#vs-buddy{bottom:calc(var(--vs-navbox) + 16px)}
+@media (min-width:900px){
+  #vs-buddy{bottom:24px;left:calc(var(--vs-rail) + 16px)}
+}
+
+/* avatar trading card nel FAB */
+.vs-tb-av.has-card{background:none;overflow:hidden;font-size:0;border-radius:12px}
+.vs-tb-av img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
