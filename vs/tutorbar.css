@@ -149,7 +149,8 @@ body.kids-on #kids-app::before{
 }
 
 /* contenuti sopra lo sfondo */
-#vs-home,#vs-all,#vs-lesson,#vs-tutor,#kids-app .k-wrap,#app{position:relative;z-index:1}
+/* i pannelli restano position:fixed (design.css); solo i contenuti interni sopra l'aurora */
+#kids-app .k-wrap,#app > *{position:relative;z-index:1}
 
 /* light mode: alone più soft */
 @media (prefers-color-scheme: light){
@@ -189,3 +190,10 @@ body.kids-on #kids-app .k-top{
   border-bottom:1px solid rgba(15,23,42,.06)!important;
   box-shadow:0 4px 14px rgba(15,23,42,.04);
 }
+
+/* pannelli shell sopra mappa e aurora */
+#vs-home{z-index:50!important}
+#vs-lesson{z-index:52!important}
+#vs-tutor{z-index:53!important}
+#vs-all{z-index:70!important}
+body.vs-all-on #vs-all{display:block!important;background:var(--vs-bg,#0b1030)}

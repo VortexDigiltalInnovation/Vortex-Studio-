@@ -391,3 +391,26 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 .vs-upd-actions{display:flex;flex-direction:column;gap:10px}
 .vs-upd-actions .vs-btn{width:100%;justify-content:center}
 .vs-upd-hint{margin:14px 0 0;font-size:13px;line-height:1.45;color:var(--vs-muted)}
+
+/* ===== 41.78 topbar pulita in shell: niente menu doppi ===== */
+body.vs-shell header.topbar .header-actions,
+body.vs-shell header.topbar .macro-nav,
+body.vs-shell header.topbar .quick-actions,
+body.vs-shell #sh-dock,
+body.vs-shell #sh-actions{display:none!important}
+body.vs-shell header.topbar{
+  display:flex;align-items:center;gap:10px;
+  min-height:52px;padding:8px 12px;
+  background:rgba(255,255,255,.88)!important;
+  backdrop-filter:blur(16px) saturate(1.4);
+  -webkit-backdrop-filter:blur(16px) saturate(1.4);
+  border-bottom:1px solid rgba(15,23,42,.06)!important;
+  box-shadow:0 4px 16px rgba(15,23,42,.05);
+}
+body.vs-shell header.topbar .brand{display:flex;align-items:center;gap:8px;min-width:0}
+body.vs-shell header.topbar .map-title-input{
+  flex:1;min-width:0;max-width:none;
+  border:0;background:rgba(99,102,241,.08);border-radius:12px;
+  padding:8px 12px;font:700 14px var(--vs-font);color:inherit;
+}
+body.vs-shell header.topbar .view-switcher{display:none!important}

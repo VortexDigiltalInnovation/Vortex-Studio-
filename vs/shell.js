@@ -171,7 +171,7 @@
       ['vs-sync', 'Profilo e sincronizzazione', 'Ritrova tutto su ogni dispositivo con nome e password', 'a'],
       ['open-export', 'Esporta e mappe salvate', 'Le mie mappe, stampa, backup, importa ed esporta', 'a'],
       ['vs-backup', 'Backup di sicurezza', 'Scarica la copia dei dati prima dell’aggiornamento', 'a']]],
-    ['Impostazioni', [
+    ['Impostazioni e app', [
       ['vs-update', 'Aggiornamenti e cache', 'Cerca nuove versioni, installa l\u2019app, pulisci la cache', 'ak'],
       ['vs-xtoggle', 'Pulsanti X di chiusura', 'Mostra o nascondi le X: nell\u2019app installata su Android si chiude col gesto indietro', 'a'],
       ['aiengine', 'Motore AI', 'Chiave e server per Tutor e mappe con l’AI', 'a'],
@@ -194,6 +194,7 @@
         else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
         else if (m[0] === 'vs-adult') { if (!window.VSLevel) return; }
+        else if (m[0] === 'vs-update') { /* sempre disponibile */ }
         else if (!visible.some(function (x) { return x.id === m[0]; })) return;
         shown[m[0]] = 1; h += tile(m[0], m[1], m[2]);
       });
@@ -204,9 +205,16 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });   // voci decise (anche «solo adulti»): non vanno in «Altro»
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<h3 class="vs-h3">Altro</h3><div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro</h2>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro e impostazioni</h2><p class="vs-mu" style="margin:0 0 12px">Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.</p>' + groups + '</div>';
   }
-  function showAll() { renderAll(); document.body.classList.add('vs-all-on'); current = 'all'; markNav(); }
+  function showAll() {
+    hideHome(); hideLesson(); closeModals();
+    try { document.body.classList.remove('vs-tutor-on'); } catch (e) { }
+    renderAll();
+    document.body.classList.add('vs-all-on');
+    current = 'all'; markNav();
+    try { var el = document.getElementById('vs-all'); if (el) { el.scrollTop = 0; el.style.display = 'block'; } } catch (e) { }
+  }
   function hideAll() { document.body.classList.remove('vs-all-on'); }
   function downloadBackup() {
     try {

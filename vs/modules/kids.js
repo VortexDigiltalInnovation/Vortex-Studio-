@@ -1205,7 +1205,7 @@
         $('pp-name').onchange = e => { K.name = e.target.value.trim(); save(); renderTop(); };
         $('pp-buddy').onchange = e => { K.buddy = e.target.value; save(); renderTop(); };
         $('pp-newpin').onchange = e => { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { K.pin = v; save(); toast('Codice aggiornato'); e.target.value = ''; } else toast('Il codice deve avere 4 cifre'); };
-        $('pp-full').onclick = () => setKids(false, true);
+        $('pp-full').onclick = () => { parentOk = true; setKids(false, true); try { window.VSShell && window.VSShell.go('home'); } catch (e) { } };
         $('pp-ai').onclick = () => window.AlgorAI && window.AlgorAI.open();
         $('pp-lib').onclick = () => window.AlgorLib && window.AlgorLib.open();
         $('pp-reset').onclick = () => { if (confirm('Azzerare le stelle da spendere? Il compagno resta al suo livello.')) { K.stars = 0; save(); renderTop(); } };
