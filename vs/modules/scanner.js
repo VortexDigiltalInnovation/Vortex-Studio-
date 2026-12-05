@@ -933,31 +933,46 @@
       }
 
 
-      /** Rileva esercizi di analisi grammaticale / logica nel testo del libro */
+      /** Rileva esercizi di analisi grammaticale / logica (v41.73 — pattern ampliati, tolleranti OCR) */
       function detectGrammarExercise(text) {
         const t = ' ' + String(text || '').toLowerCase().replace(/[’`]/g, "'") + ' ';
         let gram = 0, log = 0;
         const gramP = [
           'analisi grammaticale', 'analizza grammaticalmente', 'fai l\'analisi grammaticale',
+          'fai analisi grammaticale', 'esegui l\'analisi grammaticale', 'completa l\'analisi grammaticale',
           'analisi morfologica', 'indica la categoria grammaticale', 'categoria grammaticale',
-          'riconosci le parti del discorso', 'parti del discorso',
+          'riconosci le parti del discorso', 'parti del discorso', 'classifica le parti del discorso',
           'sottolinea i nomi', 'sottolinea i verbi', 'sottolinea gli aggettivi', 'sottolinea gli articoli',
-          'indica se è nome', 'nome o aggettivo', 'nome verbo aggettivo',
-          'coniuga i verbi', 'modo e tempo', 'persona e numero del verbo'
+          'sottolinea le preposizioni', 'sottolinea gli avverbi', 'sottolinea le congiunzioni',
+          'indica se è nome', 'nome o aggettivo', 'nome verbo aggettivo', 'nome, verbo o aggettivo',
+          'coniuga i verbi', 'modo e tempo', 'persona e numero del verbo', 'riconosci il verbo',
+          'distingui i nomi', 'individua gli articoli', 'individua gli aggettivi',
+          'analisi delle seguenti parole', 'di ogni parola indica', 'natura grammaticale', 'funzione grammaticale'
         ];
         const logP = [
           'analisi logica', 'analizza logicamente', 'fai l\'analisi logica',
-          'individua il soggetto', 'trova il soggetto', 'soggetto e predicato',
+          'fai analisi logica', 'esegui l\'analisi logica', 'completa l\'analisi logica', 'segui l\'analisi logica',
+          'individua il soggetto', 'trova il soggetto', 'soggetto e predicato', 'cerca il soggetto',
           'complemento oggetto', 'complementi indiretti', 'complemento di specificazione',
-          'complemento di termine', 'complemento di luogo', 'complemento di mezzo',
+          'complemento di termine', 'complemento di luogo', 'complemento di mezzo', 'complemento di causa',
+          'complemento di fine', 'complemento di tempo', 'complemento di modo', 'complemento di compagnia',
+          'complemento di agente', 'complemento di origine', 'complemento di moto',
           'sottolinea il soggetto', 'sottolinea il predicato', 'predicato verbale', 'predicato nominale',
-          'completa l\'analisi logica', 'segui l\'analisi logica'
+          'chi compie l\'azione', 'risponde alla domanda chi', 'risponde alla domanda che cosa',
+          'analizza le seguenti frasi', 'fai l\'analisi delle frasi', 'analisi della frase'
         ];
-        gramP.forEach(p => { if (t.includes(p)) gram += p.length > 20 ? 3 : 2; });
-        logP.forEach(p => { if (t.includes(p)) log += p.length > 20 ? 3 : 2; });
-        // indizi deboli
+        gramP.forEach(p => { if (t.includes(p)) gram += p.length > 22 ? 3 : 2; });
+        logP.forEach(p => { if (t.includes(p)) log += p.length > 22 ? 3 : 2; });
+        if (/analis[ie]\s+(grammaticale|morfologica)/.test(t)) gram += 3;
+        if (/analis[ie]\s+logic/.test(t)) log += 3;
         if (/analizza\s+(le\s+)?(seguenti\s+)?frasi/.test(t)) { gram += 1; log += 1; }
         if (/sottolinea\s+con\s+due\s+colori/.test(t) && /soggetto|predicato/.test(t)) log += 2;
+        if (/\bsoggetto\b/.test(t) && /\bpredicato\b/.test(t)) log += 2;
+        if (/\bcomplemento\s+oggetto\b/.test(t)) log += 2;
+        if (/\bparti\s+del\s+discorso\b/.test(t)) gram += 2;
+        if (/\bnome\b.*\bverbo\b.*\baggettiv/.test(t) || /\bverbo\b.*\bnome\b.*\baggettiv/.test(t)) gram += 2;
+        const numbered = (String(text || '').match(/^\s*\d+[.)]\s+.+$/gm) || []).length;
+        if (numbered >= 2 && (gram > 0 || log > 0)) { gram += 1; log += 1; }
         if (gram === 0 && log === 0) return null;
         const mode = log >= gram ? 'log' : 'gram';
         const conf = Math.min(0.95, (Math.max(gram, log)) / 6);
