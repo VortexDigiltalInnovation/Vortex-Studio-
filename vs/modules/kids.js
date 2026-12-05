@@ -130,10 +130,27 @@
       const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
       const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
       const IMG_EGG = 'vs/chars/uovo.jpg';
+      /* 41.71 — immagini di crescita: uovo → cucciolo (base) → adulto/maestoso quando disponibile */
+      const STAGE_IMG = {
+        drago:    { adult: 'vs/chars/drago-adulto.jpg', maj: 'vs/chars/drago-adulto.jpg' },
+        unicorno: { adult: 'vs/chars/unicorno-adulto.jpg', maj: 'vs/chars/unicorno-adulto.jpg' }
+      };
       const buddyFace = () => { const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg(); return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e; };
       const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
       const buddyArt = () => (BUDDIES[K.buddy] || BUDDIES.drago).a;
-      const buddyImg = (id) => { try { const m = window.VSCharArt || {}; return m[id || K.buddy] || null; } catch { return null; } };
+      const buddyImg = (id, stars) => {
+        try {
+          const bid = id || K.buddy;
+          const t = (stars != null ? stars : K.totalStars);
+          const m = window.VSCharArt || {};
+          const base = m[bid] || null;
+          if (!base) return null;
+          const st = STAGE_IMG[bid];
+          if (st && t >= 1500 && st.maj) return st.maj;   // Maestoso / Gigante
+          if (st && t >= 700 && st.adult) return st.adult; // Adulto / Cresciuto
+          return base;
+        } catch { return null; }
+      };
       const buddyFaceHtml = (id) => {
         if (K.totalStars < STAGES[1].min && !id) return '<img src="' + IMG_EGG + '" alt="">';
         const src = buddyImg(id || K.buddy);
@@ -477,7 +494,7 @@
             <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
-          <div class="k-card"><div class="k-lessons">${STAGES.map(s => `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico li-img">${s.min === 0 ? '<img src="vs/chars/uovo.jpg" alt="">' : (buddyImg() ? '<img src="' + buddyImg() + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e)}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b><span class="li-state ${K.totalStars >= s.min ? 'on' : 'off'}" role="img" aria-label="${K.totalStars >= s.min ? 'Raggiunto' : 'Da sbloccare'}"></span></div>`).join('')}</div></div>
+          <div class="k-card"><div class="k-lessons">${STAGES.map(s => { const src = s.min === 0 ? IMG_EGG : (buddyImg(null, s.min) || buddyImg()); return `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico li-img">${src ? '<img src="' + src + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b><span class="li-state ${K.totalStars >= s.min ? 'on' : 'off'}" role="img" aria-label="${K.totalStars >= s.min ? 'Raggiunto' : 'Da sbloccare'}"></span></div>`; }).join('')}</div></div>
           <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
           <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
             <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Scorri e tocca per sceglierne un altro. Stelle e livello restano tuoi.</p>

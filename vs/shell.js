@@ -492,7 +492,8 @@
     dino: 'vs/chars/drago.jpg', astro: 'vs/chars/robot.jpg', luna: 'vs/chars/luna.jpg', leo: 'vs/chars/prof-leo.jpg',
     'prof-leo': 'vs/chars/prof-leo.jpg', uovo: 'vs/chars/uovo.jpg',
     drago: 'vs/chars/drago.jpg', volpe: 'vs/chars/volpe.jpg', panda: 'vs/chars/panda.jpg',
-    robot: 'vs/chars/robot.jpg', unicorno: 'vs/chars/unicorno.jpg', gatto: 'vs/chars/gatto.jpg'
+    robot: 'vs/chars/robot.jpg', unicorno: 'vs/chars/unicorno.jpg', gatto: 'vs/chars/gatto.jpg',
+    'drago-adulto': 'vs/chars/drago-adulto.jpg', 'unicorno-adulto': 'vs/chars/unicorno-adulto.jpg'
   };
   function charImg(id) { return CHAR_IMG[id] || (char().img) || null; }
   function charFaceHtml(id, cls) {
