@@ -97,7 +97,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="settings" aria-label="Impostazioni e aggiornamenti">' + ic('grid') + '<span>Impostazioni</span></button><button type="button" class="vs-kidbtn vs-kidbtn--primary" data-act="kids" aria-label="Passa alla Modalità Bambini">' + ic('kids') + '<span>Bambini</span></button></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><button type="button" class="vs-kidbtn" data-act="guide" aria-label="Apri la guida passo passo" style="margin-right:6px"><span>?<span class="vs-gl"> Guida</span></span></button><button type="button" class="vs-kidbtn" data-act="all" aria-label="Altro e impostazioni">' + ic('grid') + '<span>Altro</span></button></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -563,6 +563,7 @@
     else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openUpdatePanel(); }
+    else if (act === 'all') { showAll(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
@@ -985,7 +986,7 @@
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
     b.appendChild(tbar); b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
     updateFab();
-    /* Impostazioni + Bambini in barra superiore (shell), a destra */
+    /* Configurazione raggruppata in Altro: un solo accesso dalla barra superiore */
     try {
       var tb = document.querySelector('header.topbar');
       if (tb && !document.getElementById('vs-top-settings')) {
@@ -996,23 +997,10 @@
         sb.id = 'vs-top-settings';
         sb.type = 'button';
         sb.className = 'vs-top-set';
-        sb.setAttribute('aria-label', 'Impostazioni');
-        sb.innerHTML = ic('grid') + '<span>Impostazioni</span>';
-        sb.addEventListener('click', function (e) { e.preventDefault(); openUpdatePanel(); });
-        var kb = document.createElement('button');
-        kb.id = 'vs-top-kids';
-        kb.type = 'button';
-        kb.className = 'vs-top-set vs-top-kids';
-        kb.setAttribute('aria-label', 'Modalità Bambini');
-        kb.innerHTML = ic('kids') + '<span>Bambini</span>';
-        kb.addEventListener('click', function (e) {
-          e.preventDefault();
-          try { window.VSLevel.set('kid'); } catch (x) {
-            try { window.AlgorKids && window.AlgorKids.open(); } catch (y) { }
-          }
-        });
+        sb.setAttribute('aria-label', 'Altro e impostazioni');
+        sb.innerHTML = ic('grid') + '<span>Altro</span>';
+        sb.addEventListener('click', function (e) { e.preventDefault(); try { showAll(); } catch (x) { openUpdatePanel(); } });
         wrap.appendChild(sb);
-        wrap.appendChild(kb);
         tb.appendChild(wrap);
       }
     } catch (e) { }

@@ -141,7 +141,7 @@
           { role: 'system', content: 'Sei un insegnante italiano. Rispondi sempre in italiano corretto.' + (req.json ? ' Rispondi SOLO con un oggetto JSON valido.' : '') },
           { role: 'user', content: req.prompt }
         ];
-        const base = { messages, temperature: req.temperature ?? 0.4, max_tokens: req.json ? 3000 : 700 };
+        const base = { messages, temperature: req.temperature ?? 0.4, max_tokens: req.json ? 8192 : 4096 };
         let r;
         try { r = await e.chat.completions.create(req.json ? { ...base, response_format: { type: 'json_object' } } : base); }
         catch (err) { if (!req.json) throw err; r = await e.chat.completions.create(base); }

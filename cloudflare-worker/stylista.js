@@ -2,18 +2,17 @@
 // Segreti: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, ACCESS_TOKEN.
 // Variabili consigliate:
 //   ALLOWED_ORIGIN  origini autorizzate, separate da virgola (es. https://tuonome.github.io). Se vuota accetta qualsiasi origine.
-//   DAILY_USER_LIMIT   richieste AI al giorno per persona (default 40). Ogni persona e' riconosciuta da un ID casuale generato dall'app (X-Stylista-User).
-//   OPENROUTER_DAILY_CAP / GROQ_DAILY_CAP / GEMINI_DAILY_CAP   tetto giornaliero TOTALE per fornitore, condiviso da tutti (default 45 / 900 / illimitato).
-//     OpenRouter gratuito concede 50 richieste/giorno per account, Groq 1.000: i tetti evitano che una persona consumi la quota di tutte.
+//   DAILY_USER_LIMIT   richieste AI al giorno per persona (default 0 = illimitato). Ogni persona e' riconosciuta da un ID casuale generato dall'app (X-Stylista-User).
+//   OPENROUTER_DAILY_CAP / GROQ_DAILY_CAP / GEMINI_DAILY_CAP   tetto giornaliero TOTALE per fornitore, condiviso da tutti (default 0 = illimitato).
 //   I contatori sono persistenti solo con il KV RATE_KV (consigliato: senza, si azzerano a ogni riavvio dell'isolate). Il giorno cambia a mezzanotte (Europe/Rome).
 //   GEMINI_MODEL    modello Gemini preferito (default: gemini-3.6-flash). Se non esiste piu', il Worker prova i modelli di riserva.
-// Limite di richieste (in ordine di preferenza):
-//   1) binding "Rate Limiting" RATE_LIMITER (limite atomico, per token+IP)
-//   2) KV RATE_KV (30/ora; lettura+scrittura non atomiche: un picco di richieste parallele può superare di poco il limite)
-//   3) memoria dell'isolate (si azzera spesso: solo come ultima rete di sicurezza)
-const RATE_LIMIT_PER_HOUR = 30;
+// Limite di richieste (in ordine di preferenza): disattivato di fatto (valori molto alti / 0 = illimitato)
+//   1) binding "Rate Limiting" RATE_LIMITER
+//   2) KV RATE_KV
+//   3) memoria dell'isolate
+const RATE_LIMIT_PER_HOUR = 10000;
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 20;
 
 // Accetta anche indirizzi scritti con barra finale o percorso (es. https://nome.github.io/Stylista/): si confronta solo l'origine.
 function normOrigin(x) { try { return new URL(x).origin; } catch (e) { return String(x).replace(/\/+$/, ''); } }
@@ -53,8 +52,8 @@ async function rateLimited(env, token, ip) {
   slot.n++; return false;
 }
 
-// ---------- Budget giornaliero (per persona e per fornitore) ----------
-const DEFAULT_CAPS = { openrouter: 45, groq: 900, gemini: 0, 'gemini-image': 0 };
+// ---------- Budget giornaliero (per persona e per fornitore) — 0 = illimitato ----------
+const DEFAULT_CAPS = { openrouter: 0, groq: 0, gemini: 0, 'gemini-image': 0 };
 function dayKey() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date()); }
 function sanitizeUser(v, ip) { const u = String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64); return u ? 'u:' + u : 'ip:' + ip; }
 async function counterGet(env, key) {
@@ -67,12 +66,12 @@ async function counterAdd(env, key) {
   else globalThis.__bud[key] = n;
   return n;
 }
-function userLimit(env) { const n = parseInt(env.DAILY_USER_LIMIT || '', 10); return n > 0 ? n : 40; }
+function userLimit(env) { const n = parseInt(env.DAILY_USER_LIMIT || '', 10); return Number.isFinite(n) && n >= 0 ? n : 0; }
 function providerCap(env, provider) {
   const name = provider === 'openrouter' ? 'OPENROUTER_DAILY_CAP' : provider === 'groq' ? 'GROQ_DAILY_CAP' : 'GEMINI_DAILY_CAP';
   const v = parseInt(env[name] || '', 10); return Number.isFinite(v) && v >= 0 ? v : (DEFAULT_CAPS[provider] || 0);
 }
-async function usageOf(env, uid) { const used = await counterGet(env, 'bud:' + dayKey() + ':' + uid), limit = userLimit(env); return { used, limit, remaining: Math.max(0, limit - used) }; }
+async function usageOf(env, uid) { const used = await counterGet(env, 'bud:' + dayKey() + ':' + uid), limit = userLimit(env); return { used, limit, remaining: limit > 0 ? Math.max(0, limit - used) : 999999 }; }
 
 export default {
   async fetch(request, env) {
@@ -99,7 +98,8 @@ export default {
     const provider = String(body.provider || '');
     if (!['gemini', 'gemini-image', 'groq', 'openrouter'].includes(provider)) return json({ error: 'Provider non supportato' }, 400, cors);
     const before = await usageOf(env, uid);
-    if (before.remaining <= 0) return json({ error: 'Hai finito le ' + before.limit + ' richieste AI di oggi. Si azzerano a mezzanotte: nel frattempo restano le funzioni locali.', code: 'budget', usage: before }, 429, cors);
+    // limit 0 = illimitato: non bloccare mai per budget utente
+    if (before.limit > 0 && before.remaining <= 0) return json({ error: 'Hai finito le ' + before.limit + ' richieste AI di oggi. Si azzerano a mezzanotte: nel frattempo restano le funzioni locali.', code: 'budget', usage: before }, 429, cors);
     const pcap = providerCap(env, provider), pkey = 'bud:' + dayKey() + ':p:' + provider;
     if (pcap > 0 && (await counterGet(env, pkey)) >= pcap) return json({ error: 'Quota giornaliera condivisa di ' + provider + ' esaurita (' + pcap + ').', code: 'provider_cap', usage: before }, 429, cors);
     try {

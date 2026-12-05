@@ -19,14 +19,15 @@
  *   ALLOWED_ORIGIN        origine HTTPS esatta dell'app; più origini separate da virgola. Con "*" o vuota il backend è APERTO a ogni sito.
  *   PROVIDERS             ordine di preferenza, default "gemini,openai,workersai". Si usano solo quelli configurati.
  *   GEMINI_MODEL (18.11: se non risponde si provano i modelli di riserva), OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_VISION ("1" se il modello legge immagini), WORKERS_AI_MODEL
- *   RATE_LIMIT_PER_MIN    richieste al minuto per token+IP (default 30; per isolate, quindi indicativo)
+ *   RATE_LIMIT_PER_MIN    richieste al minuto per token+IP (default 10000; di fatto senza tetto pratico)
  *   MAX_BODY_BYTES (default 8000000), UPSTREAM_TIMEOUT_MS (default 25000)
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
 export const VERSION = "18.12";
 const KNOWN = ["gemini", "openai", "workersai"];
-const MAX_MESSAGES = 20, MAX_TEXT_CHARS = 60000, MAX_IMAGES = 6, MAX_OUT_TOKENS = 4096;
+// 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
+const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 // 18.9: tollerante agli errori di battitura più comuni: barra finale o percorso («https://x.github.io/») e maiuscole non fanno più fallire il confronto
@@ -273,7 +274,7 @@ export default {
     if (isPhotos && !origin && !isOpen(env)) return reply({ error: { message: "Disponibile solo dall'app" } }, 403);
     const tokenIdx = isPhotos ? 0 : await matchToken(request.headers.get("Authorization"), env);
     if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
-    const limit = num(env.RATE_LIMIT_PER_MIN, 30);
+    const limit = num(env.RATE_LIMIT_PER_MIN, 10000);
     const ip = request.headers.get("CF-Connecting-IP") || "?";
     const wait = rateLimit(`${isPhotos ? "p" : ""}${tokenIdx}|${ip}`, isPhotos ? limit * 2 : (isDiag || isSync ? limit * 2 : limit));   // le foto hanno un conteggio a parte: non tolgono richieste all'AI
     if (wait) return reply({ error: { message: `Troppe richieste: riprova tra ${wait} secondi` } }, 429, { "Retry-After": String(wait) });
