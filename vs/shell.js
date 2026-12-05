@@ -40,7 +40,7 @@
   function $(s) { return document.querySelector(s); }
 
   /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
-  var NAV_ADULT = [['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['home', 'Home', 'home'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['study', 'Ripasso', 'cards'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
+  var NAV_ADULT = [['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['home', 'Home', 'home'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
   var NAV_KID = [
     ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -974,7 +974,58 @@
     b.appendChild(home); b.appendChild(les); b.appendChild(all); b.appendChild(nav);
     b.appendChild(tbar); b.appendChild(fab); b.appendChild(aiPanel); b.appendChild(buddyEl); b.appendChild(ob);
     updateFab();
-    fab.addEventListener('click', function (e) { e.stopPropagation(); if (ai.open) closeAI(); else openAI(); });
+    /* FAB trascinabile + tap per aprire Tutor (evita click dopo drag) */
+    (function wireFabDrag(el) {
+      var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      function pos() {
+        var r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      }
+      function place(x, y) {
+        var maxX = window.innerWidth - el.offsetWidth - 6;
+        var maxY = window.innerHeight - el.offsetHeight - 6;
+        x = Math.max(6, Math.min(maxX, x));
+        y = Math.max(6, Math.min(maxY, y));
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        try { localStorage.setItem('vs_fab_pos', JSON.stringify({ x: x, y: y })); } catch (e) { }
+      }
+      try {
+        var saved = JSON.parse(localStorage.getItem('vs_fab_pos') || 'null');
+        if (saved && typeof saved.x === 'number') place(saved.x, saved.y);
+      } catch (e) { }
+      function down(ev) {
+        var t = ev.touches ? ev.touches[0] : ev;
+        dragging = true; moved = false;
+        sx = t.clientX; sy = t.clientY;
+        var p = pos(); ox = p.x; oy = p.y;
+        el.classList.add('is-drag');
+      }
+      function move(ev) {
+        if (!dragging) return;
+        var t = ev.touches ? ev.touches[0] : ev;
+        var dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+        if (moved) {
+          if (ev.cancelable) ev.preventDefault();
+          place(ox + dx, oy + dy);
+        }
+      }
+      function up(ev) {
+        if (!dragging) return;
+        dragging = false; el.classList.remove('is-drag');
+        if (!moved) {
+          ev.preventDefault();
+          if (ai.open) closeAI(); else openAI();
+        }
+      }
+      el.addEventListener('pointerdown', down);
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      el.addEventListener('click', function (e) { e.stopPropagation(); if (moved) { e.preventDefault(); return; } });
+    })(fab);
     tbar.addEventListener('click', function (e) {
       var x = e.target.closest('[data-tb]'); if (!x) return;
       if (x.dataset.tb === 'open') { openAI(); return; }
@@ -982,6 +1033,16 @@
       setTimeout(updateBar, 150);
     });
     document.addEventListener('click', function () { setTimeout(updateBar, 160); }, true);
+    /* sincronizza classe body quando #tutor-widget è aperto (nasconde FAB) */
+    try {
+      var tw = document.getElementById('tutor-widget');
+      if (tw) {
+        var syncTw = function () { document.body.classList.toggle('vs-tutor-widget-open', tw.classList.contains('open')); };
+        new MutationObserver(syncTw).observe(tw, { attributes: true, attributeFilter: ['class'] });
+        syncTw();
+      }
+    } catch (e) { }
+
     updateBar();
     buddyEl.addEventListener('click', function (e) {
       if (e.target.closest('[data-buddy-close]')) { buddyEl.classList.remove('open'); return; }
