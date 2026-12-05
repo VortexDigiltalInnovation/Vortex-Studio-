@@ -88,7 +88,7 @@
   }
 
 
-  // v41.87: verifica dell'argomento = quiz + lavoro a mano (riassunto O mappa, senza distinzione: unifica le due sezioni).
+  // v41.1: verifica dell'argomento = quiz + riassunto a mano + mappa a mano (questi due li legge e li valuta il Tutor AI).
   // Ogni prova vale 0-100 (il voto a mano /10 si moltiplica per 10). «Verificato» = tutte le prove disponibili fatte, media >= 70 e nessuna sotto 50.
   var HW_OK = 7;
   function verification(id) {
@@ -97,12 +97,8 @@
     var hand = !!window.AlgorHand;
     var steps = [{ kind: 'quiz', label: 'Verifica', avail: p.hasQuiz, score: p.quizBest }];
     if (hand) {
-      // Unifica riassunto e mappa in un'unica prova "Fissa": si prende il migliore dei due (o l'unico fatto)
-      var hwScore = null;
-      if (p.hwSummary !== null && p.hwMap !== null) hwScore = Math.max(p.hwSummary, p.hwMap);
-      else if (p.hwSummary !== null) hwScore = p.hwSummary;
-      else if (p.hwMap !== null) hwScore = p.hwMap;
-      steps.push({ kind: 'hand', label: 'Fissa (riassunto o mappa)', avail: true, score: hwScore === null ? null : Math.round(hwScore * 10) });
+      steps.push({ kind: 'summary', label: 'Riassunto a mano', avail: true, score: p.hwSummary === null ? null : Math.round(p.hwSummary * 10) });
+      steps.push({ kind: 'map', label: 'Mappa a mano', avail: true, score: p.hwMap === null ? null : Math.round(p.hwMap * 10) });
     }
     var av = steps.filter(function (s) { return s.avail; });
     var done = av.filter(function (s) { return s.score !== null; });
@@ -110,7 +106,7 @@
     var weakest = null; done.forEach(function (s) { if (!weakest || s.score < weakest.score) weakest = s; });
     var status = !done.length ? 'none' : done.length < av.length ? 'progress' : (avg >= 70 && weakest.score >= 50 ? 'verified' : 'reinforce');
     var fmt10 = function (n) { return String(Math.round(n) / 10).replace('.', ','); };
-    var parts_ = done.map(function (s) { return (s.kind === 'quiz' ? 'quiz ' + s.score + '%' : 'fissa ' + fmt10(s.score) + '/10'); });
+    var parts_ = done.map(function (s) { return (s.kind === 'quiz' ? 'quiz ' + s.score + '%' : (s.kind === 'summary' ? 'riassunto ' : 'mappa ') + fmt10(s.score) + '/10'); });
     return { steps: steps, total: av.length, done: done.length, avg: avg, status: status, weakest: status === 'reinforce' && weakest ? weakest.kind : null, summary: parts_.join(', ') };
   }
 
@@ -120,19 +116,16 @@
     var p = parts(id), L = lesson(id);
     if (!p || !L) return null;
     var canCards = (Array.isArray(L.keyTerms) && L.keyTerms.length > 0) || p.hasQuiz;
-    // 41.13 / 41.87: il percorso parte dallo studio. Fissa = riassunto O mappa (unificati, senza distinzione).
-    var hasHand = p.hwSummary !== null || p.hwMap !== null;
-    var bestHand = null;
-    if (p.hwSummary !== null && p.hwMap !== null) bestHand = Math.max(p.hwSummary, p.hwMap);
-    else if (p.hwSummary !== null) bestHand = p.hwSummary;
-    else if (p.hwMap !== null) bestHand = p.hwMap;
-    if (!studied(id) && p.quizBest === null && !hasHand) return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento passo per passo; poi lo fissi e lo verifichi.' };
+    // 41.13: il percorso parte dallo studio. Chi ha già fatto quiz / lavori a mano non viene riportato indietro.
+    if (!studied(id) && p.quizBest === null && p.hwSummary === null && p.hwMap === null) return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento passo per passo; poi lo fissi e lo verifichi.' };
     if (p.dueCount) return { act: 'cards', label: 'Ripassa ' + p.dueCount + (p.dueCount === 1 ? ' carta' : ' carte'), hint: 'Sono scadute: ripassarle ora è il momento giusto.' };
     if (p.hasQuiz && p.quizBest === null) return { act: 'quiz', label: 'Fai la verifica', hint: 'Capisci cosa hai già chiaro.' };
     if (p.quizBest !== null && p.quizBest < 70) return { act: 'tutor', label: 'Rivedi col Tutor', hint: 'Verifica al ' + p.quizBest + '%: ripassa i punti deboli, poi riprova.' };
-    if (!hasHand) return { act: 'hand', label: 'Fissa: riassunto o mappa a mano', hint: 'Scrivi un riassunto o disegna una mappa, poi scansionala: il Tutor AI la valuta. Basta una delle due.' };
+    if (p.hwSummary === null) return { act: 'hand-summary', label: 'Scrivi il riassunto a mano', hint: 'Poi scansionalo: il Tutor AI lo legge e lo valuta.' };
+    if (p.hwMap === null) return { act: 'hand-map', label: 'Disegna la mappa a mano', hint: 'Poi scansionala: il Tutor AI controlla idee e collegamenti.' };
     var fmt = function (n) { return String(n).replace('.', ','); };
-    if (bestHand < HW_OK) return { act: 'hand', label: 'Rifai il lavoro a mano', hint: 'Voto ' + fmt(bestHand) + '/10: migliora riassunto o mappa e scansionalo di nuovo.' };
+    if (p.hwSummary < HW_OK) return { act: 'hand-summary', label: 'Rifai il riassunto a mano', hint: 'Voto ' + fmt(p.hwSummary) + '/10: guarda cosa mancava e riscrivilo.' };
+    if (p.hwMap < HW_OK) return { act: 'hand-map', label: 'Rifai la mappa a mano', hint: 'Voto ' + fmt(p.hwMap) + '/10: aggiungi i collegamenti che mancavano.' };
     if (!p.cardCount && canCards) return { act: 'mkcards', label: 'Crea le flashcard', hint: 'Così puoi ripassarla a intervalli.' };
     var vv = verification(id);
     return { act: 'none', label: vv && vv.status === 'verified' ? 'Argomento verificato' : 'Lezione ben studiata', hint: vv && vv.summary ? vv.summary + '.' : (p.quizBest !== null ? 'Verifica migliore: ' + p.quizBest + '%.' : '') };
@@ -148,12 +141,11 @@
   }
   function path(id) {
     var p = parts(id), L = lesson(id); if (!p || !L) return null;
-    var hasHand = p.hwSummary !== null || p.hwMap !== null;
-    var engaged = p.quizBest !== null || hasHand;
+    var engaged = p.quizBest !== null || p.hwSummary !== null || p.hwMap !== null;
     var st = [
       { k: 'create', label: 'Creata', done: true },
       { k: 'study', label: 'Studia', done: studied(id) || engaged, act: 'tutor' },
-      { k: 'fix', label: 'Fissa', done: hasHand, act: 'hand' },
+      { k: 'fix', label: 'Fissa', done: p.hwSummary !== null && p.hwMap !== null, act: p.hwSummary === null ? 'hand-summary' : 'hand-map' },
       { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
       { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }
     ];
@@ -199,5 +191,5 @@
     try { if (window.AlgorHub && window.AlgorHub.cardsFromLesson) { window.AlgorHub.cardsFromLesson(L); a[L.id] = 1; writeCore({ autoCards: a }); emit('lesson-changed', { id: L.id, reason: 'cards' }); } } catch (x) { /* nessuna carta creabile */ }
   });
 
-  window.VSCore = { version: '41.87', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '41.62', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

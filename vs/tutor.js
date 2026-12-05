@@ -298,18 +298,6 @@
         rv.appendChild(ul);
       } else rv.appendChild(el('p', '', 'Nessun concetto da ripassare.'));
       wrap.appendChild(rv);
-      // 41.86: dopo il percorso completato con successo → sezione Fissa (riassunto o mappa a mano, unificati)
-      if (window.AlgorHand) {
-        var fixBox = el('div', 'vs-panel');
-        fixBox.appendChild(el('p', '', 'Prossimo passo: fissa ciò che hai imparato.'));
-        fixBox.appendChild(el('p', 'vs-mu', 'Scrivi un riassunto o disegna una mappa a mano, poi scansionala. Basta una delle due: il Tutor AI la valuta.'));
-        var fixBtn = el('button', 'vs-btn vs-btn--primary', 'Vai a Fissa');
-        fixBtn.type = 'button';
-        fixBtn.setAttribute('data-act', 'go-fix');
-        fixBtn.setAttribute('aria-label', 'Apri riassunto o mappa a mano');
-        fixBox.appendChild(fixBtn);
-        wrap.appendChild(fixBox);
-      }
     } else {
       var c = inFinal ? null : concept();
       var done = inFinal ? S.f.i : S.pos, total = inFinal ? fq : n;
@@ -721,14 +709,6 @@
     else if (a === 'open-map') {
       var ms = handMaps(S.id);
       if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch (e) { } }
-    }
-    else if (a === 'go-fix') {
-      // 41.86: dal percorso completato si passa alla sezione Fissa (riassunto o mappa a mano, unificati)
-      var lid = S && S.id;
-      close();
-      if (lid && window.AlgorHand) {
-        try { window.AlgorHand.open({ lessonId: lid }); } catch (e) { /* modulo non disponibile */ }
-      }
     }
     else if (a === 'back') close();
     else quick(a);

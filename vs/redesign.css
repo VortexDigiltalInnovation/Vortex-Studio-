@@ -35,32 +35,10 @@
 .vs-btn--soft{background:var(--rd-tint);color:var(--rd-pri-ink);box-shadow:none}
 .vs-chip{border-radius:999px}
 
-/* Barra in alto adulti: pulsanti con colore distinto e leggibili */
-.vs-top-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
-.vs-top .vs-kidbtn{font-weight:700;border:0}
+/* Barra in alto: «?» e «Bambini» non sono più due bottoni arancioni che gridano */
+.vs-top .vs-kidbtn{background:var(--vs-surface);color:var(--vs-text);box-shadow:inset 0 0 0 1.5px var(--vs-line);font-weight:700}
+.vs-top .vs-kidbtn[data-act="kids"]{background:var(--rd-tint);color:var(--rd-pri-ink);box-shadow:none}
 .vs-top .vs-kidbtn .vs-ic{color:currentColor}
-.vs-top .vs-top-kids{
-  background:linear-gradient(135deg,#4f46e5,#7c5cff)!important;
-  color:#fff!important;
-  box-shadow:0 4px 14px rgba(79,70,229,.35);
-}
-.vs-top .vs-top-kids .vs-ic{color:#fff!important;stroke:#fff}
-.vs-top .vs-top-guide{
-  background:linear-gradient(135deg,#0ea5e9,#38bdf8)!important;
-  color:#fff!important;
-  box-shadow:0 4px 12px rgba(14,165,233,.3);
-}
-.vs-top .vs-top-all{
-  background:linear-gradient(135deg,#6366f1,#8b5cf6)!important;
-  color:#fff!important;
-  box-shadow:0 4px 12px rgba(99,102,241,.3);
-}
-@media (max-width:480px){
-  .vs-top .vs-top-guide .vs-gl,
-  .vs-top .vs-top-kids .vs-gl{display:none}
-  .vs-top .vs-top-guide,
-  .vs-top .vs-top-kids{padding:0;width:44px;justify-content:center}
-}
 
 /* ---------- Schede ---------- */
 .vs-panel{border-radius:20px;box-shadow:var(--rd-shadow)}
