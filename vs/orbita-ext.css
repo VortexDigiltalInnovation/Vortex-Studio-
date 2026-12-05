@@ -222,7 +222,12 @@ body #kids-app .k-btn:focus-visible,body #kids-app .k-tile:focus-visible,body #k
 body #kids-app .k-progress{background:var(--vs-surface-2)}
 body #kids-app .k-progress>div{background:linear-gradient(90deg,var(--vs-accent),var(--vs-accent-2))}
 body #kids-app .k-buddy-stage,body #kids-app [class*=k-buddy] .k-egg{background:radial-gradient(circle at 50% 60%,var(--vs-surface-2) 0%,var(--k-accent-soft) 70%)}
-body #kids-app .k-tile{background:var(--vs-surface);border-color:var(--vs-line);color:var(--vs-text)}
+body #kids-app .k-tile{background:#fff;border-color:rgba(15,23,42,.1);color:#0f172a!important}
+body #kids-app .k-tile b{color:#0f172a!important}
+body #kids-app .k-tile small{color:#64748b!important}
+body #kids-app .k-title{color:var(--k-ink,#0f172a)}
+body #kids-app .k-scan-cta{color:#fff!important}
+body #kids-app .k-scan-cta b,body #kids-app .k-scan-cta small{color:#fff!important}
 body #kids-app .k-tile.suggest{border-color:var(--vs-accent-2);box-shadow:0 5px 0 var(--k-accent-soft);background:var(--k-accent-soft)}
 body #kids-app .k-ft-box.first{border-color:var(--vs-accent-2)}
 body #kids-app .k-ft-box.then{border-color:var(--vs-gold)}

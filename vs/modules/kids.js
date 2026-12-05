@@ -1196,7 +1196,8 @@
           <div class="k-card"><h3>Intelligenza artificiale</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Scegli un'AI gratuita che lavora sul dispositivo, senza chiavi: i testi del bambino restano qui.</p>
             <button class="k-btn small" id="pp-ai">🧠 Motore AI</button><button class="k-btn small" id="pp-lib">📚 Gestisci lezioni</button></div>
           <div class="k-card"><h3>Versione completa</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Mappe concettuali, Studio, Tutor e tutte le funzioni avanzate. Per tornare qui: logo in alto a sinistra oppure menu Esporta e impostazioni (icona di download).</p>
-            <div class="k-row"><button class="k-btn small" id="pp-full">Apri app completa</button><button class="k-btn small ghost" id="pp-reset">Azzera le stelle</button></div></div>`;
+            <div class="k-row"><button class="k-btn small" id="pp-full">Apri app completa</button><button class="k-btn small ghost" id="pp-reset">Azzera le stelle</button></div>
+            <button class="k-btn" id="pp-update" style="width:100%;margin-top:10px;">🔄 Aggiornamenti e cache</button></div>`;
       }
       function wireSettings() {
         main.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; K.settings[k] = !K.settings[k]; save(); applySettings(); SCREENS.parent(); });
@@ -1208,6 +1209,7 @@
         $('pp-ai').onclick = () => window.AlgorAI && window.AlgorAI.open();
         $('pp-lib').onclick = () => window.AlgorLib && window.AlgorLib.open();
         $('pp-reset').onclick = () => { if (confirm('Azzerare le stelle da spendere? Il compagno resta al suo livello.')) { K.stars = 0; save(); renderTop(); } };
+        const pu = $('pp-update'); if (pu) pu.onclick = () => { try { window.VSShell && window.VSShell.openCapability('vs-update'); } catch (e) { } };
       }
       function parentTips() {
         const T2 = [

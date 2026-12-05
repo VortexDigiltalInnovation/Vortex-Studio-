@@ -34,7 +34,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-adult': 'lock' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
@@ -172,6 +172,7 @@
       ['open-export', 'Esporta e mappe salvate', 'Le mie mappe, stampa, backup, importa ed esporta', 'a'],
       ['vs-backup', 'Backup di sicurezza', 'Scarica la copia dei dati prima dell’aggiornamento', 'a']]],
     ['Impostazioni', [
+      ['vs-update', 'Aggiornamenti e cache', 'Cerca nuove versioni, installa l\u2019app, pulisci la cache', 'ak'],
       ['vs-xtoggle', 'Pulsanti X di chiusura', 'Mostra o nascondi le X: nell\u2019app installata su Android si chiude col gesto indietro', 'a'],
       ['aiengine', 'Motore AI', 'Chiave e server per Tutor e mappe con l’AI', 'a'],
       ['kids', 'Modalità Bambini', 'Profilo bambino: nome, stelle e codice genitori', 'a'],   // per i bambini c\u2019è già il lucchetto «Area adulti» nella barra
@@ -219,12 +220,91 @@
     } catch (e) { return false; }
   }
 
+
+  function openUpdatePanel() {
+    var ver = appVersion() || '?';
+    var old = document.getElementById('vs-update-panel');
+    if (old) old.remove();
+    var el = document.createElement('div');
+    el.id = 'vs-update-panel';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Aggiornamenti e cache');
+    el.innerHTML = '<div class="vs-upd-backdrop" data-upd="close"></div>' +
+      '<div class="vs-upd-sheet">' +
+      '<header><b>Aggiornamenti e cache</b><button type="button" data-upd="close" aria-label="Chiudi">×</button></header>' +
+      '<p class="vs-upd-ver">Versione installata: <strong>v' + esc(ver) + '</strong></p>' +
+      '<div class="vs-upd-actions">' +
+      '<button type="button" class="vs-btn vs-btn--primary" data-upd="check">Cerca nuove versioni</button>' +
+      '<button type="button" class="vs-btn" data-upd="install">Installa l\'app sul dispositivo</button>' +
+      '<button type="button" class="vs-btn" data-upd="cache">Pulisci cache e ricarica</button>' +
+      '</div>' +
+      '<p class="vs-upd-hint" id="vs-upd-msg">Se dopo un aggiornamento non vedi i cambiamenti, usa «Pulisci cache e ricarica».</p>' +
+      '</div>';
+    document.body.appendChild(el);
+    function msg(t) { var m = document.getElementById('vs-upd-msg'); if (m) m.textContent = t; }
+    el.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-upd]'); if (!a) return;
+      var act = a.dataset.upd;
+      if (act === 'close') { el.remove(); return; }
+      if (act === 'check') {
+        msg('Controllo in corso…');
+        if (!('serviceWorker' in navigator)) { msg('Service Worker non disponibile in questo browser.'); return; }
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) { msg('App non registrata come PWA. Apri da https e reinstalla.'); return; }
+          return reg.update().then(function () {
+            if (reg.waiting) {
+              msg('Nuova versione pronta. Ricarico…');
+              reg.waiting.postMessage('SKIP_WAITING');
+              setTimeout(function () { location.reload(); }, 400);
+            } else if (reg.installing) {
+              msg('Download nuova versione… attendi qualche secondo.');
+              reg.installing.addEventListener('statechange', function () {
+                if (reg.waiting) { reg.waiting.postMessage('SKIP_WAITING'); location.reload(); }
+              });
+            } else {
+              msg('Sei già aggiornato alla v' + ver + '. Se non vedi le novità, prova «Pulisci cache».');
+            }
+          });
+        }).catch(function () { msg('Controllo non riuscito. Controlla la connessione.'); });
+        return;
+      }
+      if (act === 'install') {
+        el.remove();
+        try { if (window.VSInstall) window.VSInstall.prompt(); else msg('Installazione non disponibile.'); } catch (x) { }
+        return;
+      }
+      if (act === 'cache') {
+        msg('Pulizia cache…');
+        var jobs = [];
+        if ('serviceWorker' in navigator) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+            return Promise.all(rs.map(function (r) { return r.unregister(); }));
+          }));
+        }
+        if (window.caches) {
+          jobs.push(caches.keys().then(function (ks) {
+            return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+          }));
+        }
+        Promise.all(jobs).then(function () {
+          msg('Cache svuotata. Ricarico…');
+          setTimeout(function () { location.reload(true); }, 350);
+        }).catch(function () {
+          msg('Pulizia parziale. Ricarico comunque…');
+          setTimeout(function () { location.reload(true); }, 350);
+        });
+      }
+    });
+    return true;
+  }
+
   function openCapability(id) {
     if (id === 'vs-home') { showHome(); return true; }
     if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
     if (id === 'vs-backup') return downloadBackup();
     if (id === 'vs-adult') { try { window.VSLevel.ask(); } catch (e) { } return true; }   // 41.15: era il lucchetto nella barra (il PIN adulto resta disattivato)
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
+    if (id === 'vs-update') return openUpdatePanel();
     var cap = byId[id];
     if (!cap) return false;
     hideLayers();
