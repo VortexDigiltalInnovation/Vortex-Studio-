@@ -240,6 +240,7 @@
             model: 'vortex-study',
             messages: req.raw ? [{ role: 'user', content: userContent }] : [{ role: 'system', content: system }, { role: 'user', content: userContent }],   // 41.85: lezioni e scanner (richieste in stile Gemini) senza il prompt da tutor, come con la chiave nel browser
             temperature: req.temperature ?? 0.35,
+            max_tokens: req.json ? 8192 : 4096,   // 41.90: senza questo il server tagliava la lezione a 4096 token (JSON incompleto → «AI non disponibile»)
             ...(req.json ? { response_format: { type: 'json_object' } } : {})
           })
         });

@@ -87,7 +87,7 @@ function configured(env) {
 const supportsImages = (p, env) => p === "gemini" || (p === "openai" && String(env.OPENAI_VISION || "") === "1");
 
 async function timedFetch(url, init, env) {
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), num(env.UPSTREAM_TIMEOUT_MS, 25000));
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), num(env.UPSTREAM_TIMEOUT_MS, 90000));
   try { return await fetch(url, { ...init, signal: ctl.signal }); }
   catch (e) { throw new UpstreamError(e && e.name === "AbortError" ? 504 : 502, e && e.name === "AbortError" ? "timeout del provider" : "provider non raggiungibile"); }
   finally { clearTimeout(t); }
@@ -118,7 +118,7 @@ async function callGemini(req, env) {
   let last = null;
   for (const model of chain) {
     const r = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: payload
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: /^gemini-2\.5-flash/.test(model) ? JSON.stringify({ ...JSON.parse(payload), generationConfig: { ...generationConfig, thinkingConfig: { thinkingBudget: 0 } } }) : payload
     }, env);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {

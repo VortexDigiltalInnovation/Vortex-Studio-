@@ -1190,7 +1190,7 @@
 
         // 41.45 — «Completa la frase» (date e parole mancanti) tolto su richiesta: non serviva.
 
-        // 3) Vero / Falso — 41.89: solo frasi complete e sensate. Prima si scartano titoli, frasi con puntini, domande, frasi in prima persona o spezzate.
+        // 3) Vero / Falso — 41.90: solo frasi complete e sensate. Prima si scartano titoli, frasi con puntini, domande, frasi in prima persona o spezzate.
         // Una frase falsa si ottiene solo in modi sicuri: numero/anno cambiato, «non» tolto, coppia di contrari (nord↔sud...). Mai più parole scambiate a caso.
         const okStmt = x => {
           const t = String(x || '').trim();
@@ -1783,7 +1783,7 @@ ${text.slice(0, 12000)}`;
         if (cur && all.some(x => x.id === cur)) $('scan-attach').value = cur;
       }
 
-      /* 41.89 — CONTROLLO DI QUALITÀ. Quando l'AI ha finito di preparare la lezione, prima di darla all'utente si controlla che:
+      /* 41.90 — CONTROLLO DI QUALITÀ. Quando l'AI ha finito di preparare la lezione, prima di darla all'utente si controlla che:
          1) non ci siano ripetizioni (capitoli, fatti, termini, domande);
          2) le domande siano coerenti (ben formate, opzioni diverse, risposta valida, parlano davvero del libro / della lezione);
          3) tutti i temi principali del libro siano nella lezione E abbiano almeno una domanda, e ogni capitolo abbia la sua domanda;
@@ -1960,7 +1960,7 @@ ${text.slice(0, 12000)}`;
             }
           }
           if (prev) lesson.pages = (prev.pages || 1) + 1;
-          lesson = await qualityGate(lesson, fullText, step => { label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> ${esc(step)}`; });   // 41.89: controllo prima di darla all'utente
+          lesson = await qualityGate(lesson, fullText, step => { label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> ${esc(step)}`; });   // 41.90: controllo prima di darla all'utente
           saveLesson(lesson, !prev);
           try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch { }   // 41.38: pagine per «Figure dalla pagina»
           if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');

@@ -88,7 +88,7 @@
   }
 
 
-  // v41.89: verifica dell'argomento = quiz + lavoro a mano (riassunto O mappa, senza distinzione: unifica le due sezioni).
+  // v41.90: verifica dell'argomento = quiz + lavoro a mano (riassunto O mappa, senza distinzione: unifica le due sezioni).
   // Ogni prova vale 0-100 (il voto a mano /10 si moltiplica per 10). «Verificato» = tutte le prove disponibili fatte, media >= 70 e nessuna sotto 50.
   var HW_OK = 7;
   function verification(id) {
@@ -120,7 +120,7 @@
     var p = parts(id), L = lesson(id);
     if (!p || !L) return null;
     var canCards = (Array.isArray(L.keyTerms) && L.keyTerms.length > 0) || p.hasQuiz;
-    // 41.13 / 41.89: il percorso parte dallo studio. Fissa = riassunto O mappa (unificati, senza distinzione).
+    // 41.13 / 41.90: il percorso parte dallo studio. Fissa = riassunto O mappa (unificati, senza distinzione).
     var hasHand = p.hwSummary !== null || p.hwMap !== null;
     var bestHand = null;
     if (p.hwSummary !== null && p.hwMap !== null) bestHand = Math.max(p.hwSummary, p.hwMap);
@@ -199,5 +199,5 @@
     try { if (window.AlgorHub && window.AlgorHub.cardsFromLesson) { window.AlgorHub.cardsFromLesson(L); a[L.id] = 1; writeCore({ autoCards: a }); emit('lesson-changed', { id: L.id, reason: 'cards' }); } } catch (x) { /* nessuna carta creabile */ }
   });
 
-  window.VSCore = { version: '41.89', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: '41.90', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

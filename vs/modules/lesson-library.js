@@ -55,7 +55,7 @@
         const N = p ? await run() : await window.AlgorAI.withProvider('cloud', run);
         const fresh = S().getLessons().find(x => x.id === L.id) || L;
         const M = { ...N, id: fresh.id, topic: fresh.topic || N.topic, unit: fresh.unit || '', createdAt: fresh.createdAt, updatedAt: Date.now(), sourceText: fresh.sourceText, ocrEngine: fresh.ocrEngine, pages: fresh.pages, rewritten: true };
-        try { await S().qualityGate(M, M.sourceText); } catch (e) { console.warn(e); }   // 41.89: controllo coerenza, temi, ripetizioni e foto
+        try { await S().qualityGate(M, M.sourceText); } catch (e) { console.warn(e); }   // 41.90: controllo coerenza, temi, ripetizioni e foto
         S().saveLesson(M, false);
         return M;
       }
