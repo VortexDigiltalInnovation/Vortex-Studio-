@@ -77,7 +77,7 @@ function relevance(p,q,ctx){
   if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=Math.max(sc,1.5);
   return sc}
 const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]'))}catch{return new Set()}};
-const markBad=(ctx,t)=>{try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
+const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx.L&&ctx.L.id,lesson:ctx&&ctx.L?String(ctx.L.topic||'').slice(0,40):'',slot:ctx&&ctx.slot?String(ctx.slot).replace(/_.*/,''):'',bad:String(t||'').slice(0,50)})}catch{};try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
 /* 41.48 — PERCHÉ LE FOTO COMPARIVANO SOLO UNA VOLTA E POI «CARICA E NIENTE»: ogni foto lanciava decine di richieste a Wikipedia/Commons TUTTE INSIEME (3 ricerche in parallelo x ~10 richieste ciascuna).
    Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
    per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
@@ -270,15 +270,16 @@ function restGate(fn){return new Promise((res,rej)=>{const run=()=>{restOn++;fn(
    Ora la pagina trovata deve parlare dello stesso argomento della lezione: se la parola è una sola e non l'ha scelta l'AI, almeno un altro termine della lezione
    deve comparire nel riassunto della pagina; le pagine di disambiguazione e le foto già scartate dall'utente (✕) non passano. */
 function restOk(j,q,ctx){
+  const no=m=>{if(ctx){ctx.dg=ctx.dg||{};ctx.dg[m]=(ctx.dg[m]||0)+1}return false};   // 42.3: motivo dello scarto, per la diagnostica
   const head=String(j.description||'')+' '+String(j.extract||'').slice(0,420);
-  if(j.type==='disambiguation'||/disambigua|pu\u00f2 riferirsi|may refer to|pu\u00f2 indicare/i.test(head))return false;
+  if(j.type==='disambiguation'||/disambigua|pu\u00f2 riferirsi|may refer to|pu\u00f2 indicare/i.test(head))return no('pagina di disambiguazione');
   if(!ctx||!ctx.w||!ctx.w.size)return true;
-  try{if(badSet().has((ctx.badKey||ctx.key)+'|'+(j.title||'')))return false}catch{}
+  try{if(badSet().has((ctx.badKey||ctx.key)+'|'+(j.title||'')))return no('già segnalata come errata')}catch{}
   const page={title:j.title||'',description:j.description||'',extract:j.extract||''};
   const rel=relevance(page,q,ctx);
-  if(rel<0)return false;
+  if(rel<0)return no('fuori tema (spettacolo/musica)');
   if(trusted.has(String(q).toLowerCase()))return true;
-  if(ctxToks(q).length<=1&&rel<=1)return false;   // parola sola e nessun altro legame con la lezione
+  if(ctxToks(q).length<=1&&rel<=1)return no('parola sola senza legame con la lezione');   // parola sola e nessun altro legame con la lezione
   return true}
 async function restThumb(q,ctx){
   const title=String(q||'').trim().replace(/\s+/g,' ');
@@ -291,12 +292,12 @@ async function restThumb(q,ctx){
         const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
         const r=await fetch('https://'+host+'/api/rest_v1/page/summary/'+encodeURIComponent(title.replace(/ /g,'_')),{signal:ac.signal});
         clearTimeout(to);
-        if(!r.ok)return null;
+        if(!r.ok){if(ctx){ctx.dg=ctx.dg||{};ctx.dg['pagina inesistente']=(ctx.dg['pagina inesistente']||0)+1}return null}
         const j=await r.json();
         let src=(j.thumbnail&&j.thumbnail.source)||'';
         if(src&&/\/\d+px-/.test(src))src=src.replace(/\/\d+px-/,'/640px-');
         if(!src)src=(j.originalimage&&j.originalimage.source)||'';
-        if(!src||!/^https:\/\/upload\.wikimedia\.org\//.test(src))return null;
+        if(!src||!/^https:\/\/upload\.wikimedia\.org\//.test(src)){if(ctx){ctx.dg=ctx.dg||{};ctx.dg['pagina senza foto']=(ctx.dg['pagina senza foto']||0)+1}return null}
         const label=(j.title||title)+' '+(j.description||'');
         if(SAFE&&SAFE.textOk&&!SAFE.textOk(label,'std'))return null;
         if(!restOk(j,title,ctx))return null;
@@ -347,11 +348,19 @@ const slim=e=>({i:Math.min(e.i||0,4),list:e.list.slice(0,5).map(x=>({src:x.src,t
 const hash=t=>{let h=0;String(t||'').split('').forEach(c=>{h=(h*31+c.charCodeAt(0))|0});return Math.abs(h).toString(36)};
 const phPut=(ctx,entry)=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id&&entry&&entry.list&&entry.list.length){phLoad(ctx.L.id)[ctx.slot]=slim(entry);phSave(ctx.L.id)}};
 const phDrop=ctx=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id){delete phLoad(ctx.L.id)[ctx.slot];phSave(ctx.L.id);slotP.delete(ctx.L.id+'|'+ctx.slot)}};
+/* 42.3 — DIAGNOSTICA IMMAGINI: per ogni punto d'immagine si registra cosa è stato cercato, cosa è stato scelto e perché le altre sono state scartate.
+   Si legge da Impostazioni → App e sistema → Diagnostica immagini (ultimi 200 punti, solo su questo dispositivo). */
+const DGK='am_img_diag_v1';
+const dgRead=()=>{try{return JSON.parse(localStorage.getItem(DGK)||'[]')||[]}catch{return[]}};
+const dgPush=e=>{try{const a=dgRead();a.push(e);while(a.length>200)a.shift();localStorage.setItem(DGK,JSON.stringify(a))}catch{}};
+window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{}}};
 function resolveSlot(L,slot,queries,ctx){
   const k=L.id+'|'+slot,st=phLoad(L.id)[slot];
   if(st&&st.list&&st.list.length&&st.list.every(x=>OKSRC.test(x.src)))return Promise.resolve({entry:{i:st.i||0,list:st.list.map(x=>Object.assign({},x))},qi:0,stored:true});
   if(slotP.has(k))return slotP.get(k);
-  const p=find(queries,0,ctx).then(r=>{if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{slotP.delete(k);return null});
+  const t0=Date.now();if(ctx)ctx.dg={};
+  const rec=(r,err)=>{try{const c=r&&r.entry&&r.entry.list&&r.entry.list.length?cur(r.entry):null;dgPush({t:Date.now(),id:L.id,lesson:String(L.topic||'').slice(0,40),slot:String(slot).replace(/_.*/,''),q:queries.slice(0,4),ok:!!r,qi:r?r.qi:-1,pick:c?String(c.title||'').slice(0,50):'',map:!!(c&&isMap(c)),why:r?'':(err?'errore di rete':(find.why||'nessuna immagine pertinente')),rej:(ctx&&ctx.dg)||{},ms:Date.now()-t0})}catch{}};
+  const p=find(queries,0,ctx).then(r=>{rec(r);if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{rec(null,true);slotP.delete(k);return null});
   slotP.set(k,p);return p}
 function fig(res,queries,cls='',ctx,onDead){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;

@@ -24,7 +24,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.14";
+export const VERSION = "18.15";
 const KNOWN = ["gemini", "openai", "workersai"];
 // 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
 const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
@@ -98,7 +98,9 @@ const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
 // 18.11: catena di modelli. I Gemini 2.5 non sono più disponibili ai nuovi utenti ("no longer available"):
 // si prova GEMINI_MODEL (se impostato), poi i modelli di riserva, passando al successivo solo se il modello non esiste o la quota è finita.
 const GEMINI_FALLBACKS = ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
-const geminiNext = (status, msg) => status === 404 || status === 403 || status === 429 || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
+// 18.15: anche 500/502/503/504/529 («high demand», modello sovraccarico) passano al modello Gemini successivo: prima il 503 fermava tutta la catena
+// e, con una foto da leggere (solo Gemini la legge), la lezione falliva anche se gemini-flash-latest o i -lite rispondevano.
+const geminiNext = (status, msg) => [404, 403, 429, 500, 502, 503, 504, 529].includes(status) || /high demand|overloaded|unavailable|try again later/i.test(msg) || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
 async function callGemini(req, env) {
   const chain = [...new Set([env.GEMINI_MODEL, ...GEMINI_FALLBACKS].map(m => String(m || "").replace(/^models\//, "").trim()).filter(m => /^gemini-[a-z0-9.\-]+$/i.test(m)))];
   const sys = req.messages.filter(m => m.role === "system").map(m => textOf(m.content)).join("\n\n");
@@ -151,15 +153,29 @@ async function callOpenAI(req, env) {
   return { text, model };
 }
 
+// 18.15: llama-3.1-8b-instruct è stato dismesso da Cloudflare il 30/05/2026 (e aveva solo ~8k token di contesto: troppo poco per una lezione).
+// Si prova WORKERS_AI_MODEL (se impostato), poi Gemma 4 26B (256k di contesto) e Llama 3.3 70B fast; si passa al successivo se il modello non esiste più.
+const WORKERS_AI_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+const workersNext = msg => /deprecat|not found|no such model|unknown model|not available|5028|no longer/i.test(String(msg || ""));
+const workersText = d => typeof d === "string" ? d : (d?.response || d?.result?.response || d?.choices?.[0]?.message?.content || d?.choices?.[0]?.text || "");
 async function callWorkersAI(req, env) {
-  const model = env.WORKERS_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct";
+  const chain = [...new Set([env.WORKERS_AI_MODEL, ...WORKERS_AI_MODELS].map(m => String(m || "").trim()).filter(m => /^@(cf|hf)\//.test(m)))];
   const messages = req.messages.map(m => ({ role: m.role === "assistant" || m.role === "system" ? m.role : "user", content: textOf(m.content) }));
-  let d;
-  try { d = await env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens }); }
-  catch (e) { throw new UpstreamError(502, "Workers AI: " + (e && e.message || "errore")); }
-  const text = typeof d === "string" ? d : (d?.response || "");
-  if (!text) throw new UpstreamError(502, "risposta vuota");
-  return { text, model };
+  let last = null;
+  for (const model of chain) {
+    try {
+      const d = await env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens });
+      const text = String(workersText(d) || "").trim();
+      if (!text) { last = new UpstreamError(502, `risposta vuota [${model}]`); continue; }
+      return { text, model };
+    } catch (e) {
+      const msg = e && e.message || "errore";
+      last = new UpstreamError(502, `Workers AI: ${msg} [${model}]`);
+      if (workersNext(msg)) continue;
+      throw last;
+    }
+  }
+  throw last || new UpstreamError(502, "nessun modello Workers AI disponibile");
 }
 const CALL = { gemini: callGemini, openai: callOpenAI, workersai: callWorkersAI };
 

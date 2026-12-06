@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.2';
+  window.AlgorShell.version = '42.4';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -339,6 +339,41 @@
     return openChoiceSheet('Sincronizzazione e backup', items, 'Tutto ciò che riguarda salvare, spostare e ritrovare i tuoi dati.');
   }
 
+  /* 42.3 — Diagnostica immagini: perché mancano o sono state scartate (dati solo di questo dispositivo) */
+  function imgDiagReport() {
+    var a = []; try { a = (window.VSImgDiag && window.VSImgDiag.read()) || []; } catch (e) { }
+    var pts = a.filter(function (x) { return x && x.slot !== undefined && x.ok !== undefined; }), bad = a.filter(function (x) { return x && x.bad; });
+    if (!pts.length && !bad.length) return { head: 'Ancora nessun dato.', body: 'Apri una lezione nuova o creane una: qui comparirà, per ogni punto d’immagine, cosa è stato cercato e perché è stata scelta o scartata.', text: 'Diagnostica immagini: nessun dato.' };
+    var n = pts.length, ok = pts.filter(function (x) { return x.ok; }).length, maps = pts.filter(function (x) { return x.ok && x.map; }).length, none = n - ok;
+    var pct = function (v) { return n ? Math.round(v * 100 / n) + '%' : '0%'; };
+    var why = {}; pts.forEach(function (x) { if (!x.ok) why[x.why || '?'] = (why[x.why || '?'] || 0) + 1; Object.keys(x.rej || {}).forEach(function (k) { why['scartata: ' + k] = (why['scartata: ' + k] || 0) + x.rej[k]; }); });
+    var top = Object.keys(why).sort(function (p, q) { return why[q] - why[p]; }).slice(0, 5).map(function (k) { return why[k] + '× ' + k; });
+    var head = 'Ultimi ' + n + ' punti: trovate ' + pct(ok) + ' · mappe ' + pct(maps) + ' · senza immagine ' + pct(none) + (bad.length ? ' · segnalate a mano ' + bad.length : '');
+    var rows = pts.slice(-12).reverse().map(function (x) {
+      var q = (x.q && x.q[0]) ? '«' + x.q[0] + '»' : '';
+      return (x.lesson || '?') + ' · ' + (x.slot || '?') + ' · ' + q + (x.ok ? ' → ' + (x.pick || '?') + (x.map ? ' (mappa)' : '') + (x.qi > 0 ? ' [ricerca n.' + (x.qi + 1) + ']' : '') : ' → ✕ ' + (x.why || ''));
+    });
+    var body = (top.length ? 'Motivi più frequenti: ' + top.join('; ') + '.\n\n' : '') + rows.join('\n');
+    return { head: head, body: body, text: 'Diagnostica immagini — ' + head + '\n' + body };
+  }
+  function openImgDiag() {
+    var r = imgDiagReport();
+    var old = document.getElementById('vs-update-panel'); if (old) old.remove();
+    var el = document.createElement('div');
+    el.id = 'vs-update-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Diagnostica immagini');
+    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet"><header><b>Diagnostica immagini</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
+      '<p class="vs-upd-hint"><b>' + esc(r.head) + '</b></p><pre class="vs-diag">' + esc(r.body) + '</pre>' +
+      '<div class="vs-upd-actions"><button type="button" class="vs-btn vs-btn--primary" data-ch="copy">' + ic('save') + '<span>Copia il report</span></button><button type="button" class="vs-btn" data-ch="clear">' + ic('x') + '<span>Azzera i dati</span></button></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ch]'); if (!b) return;
+      if (b.dataset.ch === 'close') { el.remove(); return; }
+      if (b.dataset.ch === 'clear') { try { window.VSImgDiag.clear(); } catch (x) { } el.remove(); return; }
+      if (b.dataset.ch === 'copy') { try { navigator.clipboard.writeText(r.text); b.querySelector('span').textContent = 'Copiato ✓'; } catch (x) { b.querySelector('span').textContent = 'Copia non riuscita'; } }
+    });
+    return true;
+  }
+
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     return openChoiceSheet('Impostazioni', [
@@ -350,6 +385,7 @@
   function openAppSheet() {
     var items = [{ icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
     if (window.VSGestures) items.push({ icon: 'x', label: 'Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
+    items.push({ icon: 'chart', label: 'Diagnostica immagini', run: function () { openImgDiag(); } });
     items.push({ icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } });
     return openChoiceSheet('App e sistema', items, 'Informazioni di versione, pulizia della cache e preferenze di interfaccia.');
   }

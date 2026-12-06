@@ -826,3 +826,6 @@ body .vs-panel,body .k-card{border-radius:20px}
 #modal-lesson.is-verify .lesson-tabs{display:none}
 #modal-lesson.is-verify .lesson-hero .lh-icon{background:rgba(255,255,255,.22)}
 .verify-subtab.verify-back{background:transparent;border-color:transparent;color:#0f766e;padding-inline:8px}
+
+/* 42.3 — diagnostica immagini */
+#vs-update-panel .vs-diag{margin:8px 0 12px;padding:10px 12px;max-height:38vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font:400 13px/1.45 var(--vs-font);background:rgba(127,127,160,.12);border-radius:12px}

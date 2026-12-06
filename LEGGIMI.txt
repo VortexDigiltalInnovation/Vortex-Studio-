@@ -1,3 +1,9 @@
+NOTA — Worker 18.15 PUBBLICATO su Cloudflare il 6/12/2026 (partendo dal codice online; stylista.js online è più recente di quello nella cartella cloudflare-worker, vedi cloudflare-worker/LEGGIMI.txt).
+
+NOTA 42.4 — Worker 18.15 (cartella cloudflare-worker): Gemini 503 → prossimo modello; Workers AI: modello dismesso sostituito (Gemma 4 26B, Llama 3.3 70B fast); wrangler.toml con [ai]. Va RIPUBBLICATO (wrangler deploy) perché le lezioni con l’AI tornino a funzionare. Nel Motore AI compare l’avviso «da aggiornare» finché il Worker pubblicato è più vecchio di 18.15.
+
+NOTA 42.3 — Diagnostica immagini: Impostazioni (ingranaggio) → App e sistema → Diagnostica immagini. Per ogni punto d’immagine registra cosa è stato cercato, cosa è stato scelto (e se è una mappa) e perché le altre pagine sono state scartate; mostra le percentuali, i motivi più frequenti e gli ultimi 12 punti, con «Copia il report». I dati restano solo su questo dispositivo (ultimi 200 punti). Le immagini scelte per lezione stanno in localStorage («am_ph_v1_<id>», 30 lezioni al massimo) e NON viaggiano con la sincronizzazione.
+
 NOTA 42.2 — La Verifica è una schermata distinta dalla lezione: intestazione verde con «Verifica · materia», niente schede della lezione, pulsante «← Lezione» per tornare. Il testo e la mappa restano nella lezione.
 
 NOTA 42.1 — Uniformità grafica: carattere unico (Atkinson Hyperlegible) al posto di Inter, Lexend e Georgia; pulsanti con stessa altezza (44 px), angoli (14 px) e peso; il primario ha sempre lo stesso viola; icone SVG con lo stesso tratto (anche per ingranaggio, cloud e aggiornamenti, prima emoji). Le emoji restano nella versione Bambini, dove sono parte del linguaggio. Tutto il resto del grafico si cambia in fondo a vs/vortex.css.

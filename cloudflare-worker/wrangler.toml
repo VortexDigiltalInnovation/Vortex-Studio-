@@ -1,4 +1,4 @@
-# Worker UNICO per Vortex Study + Stylista (stato pubblicato su Cloudflare: bitter-lab-755f, vortex.js 18.11)
+# Worker UNICO per Vortex Study + Stylista (stato pubblicato su Cloudflare: bitter-lab-755f, vortex.js 18.15)
 name = "bitter-lab-755f"
 main = "main.js"
 compatibility_date = "2026-11-30"
@@ -9,6 +9,10 @@ ALLOWED_ORIGIN = "https://vortexdigiltalinnovation.github.io"
 # Origine di Stylista (https://vortexdigiltalinnovation.github.io/Stylista/): conta solo l origine, senza percorso.
 STYLISTA_ORIGIN = "https://vortexdigiltalinnovation.github.io"
 # Facoltative: GEMINI_MODEL, OPENROUTER_MODEL, PROVIDERS, RATE_LIMIT_PER_MIN, DAILY_USER_LIMIT ...
+
+# Workers AI (provider «workersai»): senza questo blocco una ripubblicazione da terminale può togliere il collegamento già impostato sul Worker
+[ai]
+binding = "AI"
 
 # Database di sincronizzazione di Vortex (già esistente sul tuo account)
 [[d1_databases]]
