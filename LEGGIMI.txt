@@ -1,3 +1,11 @@
+NOTA 42.2 — La Verifica è una schermata distinta dalla lezione: intestazione verde con «Verifica · materia», niente schede della lezione, pulsante «← Lezione» per tornare. Il testo e la mappa restano nella lezione.
+
+NOTA 42.1 — Uniformità grafica: carattere unico (Atkinson Hyperlegible) al posto di Inter, Lexend e Georgia; pulsanti con stessa altezza (44 px), angoli (14 px) e peso; il primario ha sempre lo stesso viola; icone SVG con lo stesso tratto (anche per ingranaggio, cloud e aggiornamenti, prima emoji). Le emoji restano nella versione Bambini, dove sono parte del linguaggio. Tutto il resto del grafico si cambia in fondo a vs/vortex.css.
+
+NOTA 42.0 — Corretto «Leggi»: il testo della lezione si apriva dietro la scheda lezione e si vedeva solo la barra audio. Ora la finestra sta sopra (ma sotto la barra in basso); la barra audio è ancorata sopra la barra di navigazione; l’immagine di apertura del Tutor è limitata al 30% dell’altezza.
+
+NOTA 41.99 — Bambini: tetto giornaliero di stelle (predefinito 40; 20/40/60/nessun limite, in Area adulti → Obiettivo) e massimo di missioni aperte per volta (predefinito 3; le altre aspettano). Il tetto vale per le stelle nuove: quelle già accumulate restano.
+
 NOTA 41.98 — Bambini: «Ripasso» tolto dalla barra in basso (restano Missioni, Home, Negozio, Altro); il «Gioco del ripasso» è di nuovo nella Home, gruppo «Studio».
 
 NOTA 41.97 — Fase B (audit adulti): barra a 3 voci (Libreria, Home, Strumenti); «Studio» non è più una tab (la mappa si apre dalla lezione e da Strumenti → Mappa concettuale); impostazioni nell’ingranaggio ⚙️ (Sincronizzazione e backup, Motore AI, App e sistema). Corretto l’avviso «moduli 41.90»: core.js, shell.js, sync.js e legacy-shell.js ora hanno la stessa versione e vanno cambiati insieme.

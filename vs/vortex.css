@@ -779,3 +779,50 @@ body #modal-mathlab.modal-backdrop.open{z-index:70}
 
 /* 41.96 — la mascotte non copre le card della pagina «Altro e impostazioni» */
 body.vs-all-on #vs-fab{display:none !important}
+
+/* 42.0 — «Leggi»: la finestra del testo sta SOPRA la scheda lezione (prima restava sotto e si vedeva solo la barra audio) */
+body.vs-lesson-on #modal-lesson.open{z-index:56 !important}
+body.vs-lesson-on #modal-lesson.open .modal-card{padding-bottom:calc(var(--vs-navbox,76px) + 8px)}
+/* barra audio: pillola flottante ancorata sopra la barra in basso */
+#vs-voice{right:12px;bottom:calc(var(--vs-navbox,76px) + 14px);max-width:calc(100vw - 24px)}
+/* immagine di apertura del Tutor: non deve occupare tutta la schermata */
+#vs-tutor .vs-wrap > img,#vs-tutor .vs-wrap > figure img,#vs-tutor .am-fig img{display:block;max-height:30vh;width:auto;max-width:100%;margin:0 auto;object-fit:contain;border-radius:16px}
+/* 42.0 — Home: etichetta e icona sempre bianche sul pulsante viola (il colore del «tone» le rendeva spente) */
+#vs-nav .vs-tab.vs-home-btn[data-tone="home"],#vs-nav .vs-tab.vs-home-btn[data-tone="home"] span{color:#fff !important}
+
+/* ═════ 42.1 — UNIFORMITÀ: un solo carattere, una sola famiglia di pulsanti, un solo stile di icone ═════
+   Carattere: Atkinson Hyperlegible (incluso nell'app, funziona anche offline) per tutta l'interfaccia.
+   Prima convivevano Inter, Lexend, Georgia e Atkinson. Il monospazio resta solo per codice e formule. */
+:root{--u-r:14px;--u-h:44px;--u-grad:linear-gradient(145deg,#4f46e5,#7c5cff)}
+body,body button,body input,body select,body textarea{font-family:var(--vs-font)}
+body h1,body h2,body h3,body h4,body .lh-sub+h2,body .sum-head h3,body .sum-ta,body .sum-ta.big,body .sg-score,body .sum-final-text,body .k-parent,body #print-area{font-family:var(--vs-font) !important}
+body code,body pre,body .mono,body .katex,body .katex *{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+body .katex,body .katex *{font-family:KaTeX_Main,'Times New Roman',serif !important}
+body #kids-app{--k-font:var(--vs-font)}   /* le scelte «Atkinson» e «Di sistema» nelle opzioni restano più specifiche e vincono */
+
+/* Pulsanti: stessa altezza minima, stessi angoli, stesso peso del testo; il primario ha sempre lo stesso viola */
+body .btn,body .vs-btn,body .tool-btn,body .k-btn,body .vs-kidbtn,body .am-btn{min-height:var(--u-h);border-radius:var(--u-r);font-family:var(--vs-font);font-weight:700;line-height:1.2;letter-spacing:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+body .btn,body .vs-btn,body .tool-btn,body .am-btn{font-size:15px;padding-inline:16px}
+body .btn.btn-icon,body .btn-icon{padding-inline:0;min-width:var(--u-h);width:auto}
+body .btn:active,body .vs-btn:active,body .k-btn:active,body .tool-btn:active{transform:scale(.97)}
+body .btn-primary,body .btn-scan,body .vs-btn--primary,body .vs-kidbtn--primary{background:var(--u-grad);color:#fff;border:0;box-shadow:0 6px 16px rgba(79,70,229,.28)}
+body .btn-primary:hover,body .btn-scan:hover{filter:brightness(1.06);background:var(--u-grad)}
+body :is(button,a,input,select,textarea,[role="button"]):focus-visible{outline:3px solid #8b7cff;outline-offset:2px}
+
+/* Schede (tab) delle finestre: stessa forma e stesso testo della barra */
+body .lesson-tab,body .hub-tab,body .verify-subtab,body .k-tab{min-height:var(--u-h);border-radius:12px;font-family:var(--vs-font);font-weight:700;font-size:15px}
+
+/* Icone: stesso tratto (1.9, estremità tonde), stesse dimensioni nei pulsanti e nelle schede */
+.vs-ic,.sh-ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+body .btn .vs-ic,body .btn .sh-ic,body .vs-btn .vs-ic,body .tool-btn .sh-ic,body .lesson-tab .sh-ic,body .hub-tab .sh-ic,body .vs-kidbtn .vs-ic{width:20px;height:20px}
+#vs-update-panel .vs-upd-actions{display:grid;gap:10px}
+#vs-update-panel .vs-upd-actions .vs-btn{min-height:48px;justify-content:flex-start;text-align:left}
+
+/* Schede e riquadri: stessi angoli */
+body .vs-panel,body .k-card{border-radius:20px}
+
+/* 42.2 — Verifica: schermata distinta dalla lezione (intestazione verde, niente schede della lezione) */
+#modal-lesson.is-verify .lesson-hero{background:linear-gradient(135deg,#0f766e 0%,#0e7490 100%) !important;box-shadow:none}
+#modal-lesson.is-verify .lesson-tabs{display:none}
+#modal-lesson.is-verify .lesson-hero .lh-icon{background:rgba(255,255,255,.22)}
+.verify-subtab.verify-back{background:transparent;border-color:transparent;color:#0f766e;padding-inline:8px}

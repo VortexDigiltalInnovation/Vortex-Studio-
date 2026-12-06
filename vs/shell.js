@@ -3,13 +3,16 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.98';
+  window.AlgorShell.version = '42.2';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
 
   // v18.5: famiglia unica — griglia 24, tratto 1.9 arrotondato, riempimento tinto (classe .fl) sulla forma principale.
   var ICON = {
+    cog: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
+    cloud: '<path d="M7.5 18.5a4.2 4.2 0 01-.7-8.3 5.600 5.600 0 0110.600 1.400 3.500 3.500 0 01-.4 6.900z"/>',
+    refresh: '<path d="M20 11a8 8 0 00-14.500-3.500M4 4v4h4M4 13a8 8 0 0014.500 3.500M20 20v-4h-4"/>',
     home: '<path class="fl" d="M6 10.2V19a1 1 0 001 1h3.5v-5h3v5H17a1 1 0 001-1v-8.8L12 5z"/><path d="M3.5 11.5L11 4.6a1.4 1.4 0 012 0l7.500 6.900"/><path d="M6 10v9a1 1 0 001 1h3.500v-5h3v5H17a1 1 0 001-1v-9"/>',
     book: '<path class="fl" d="M12 7c-1.700-1.300-4-1.800-7.500-1.600V18c3.500-.2 5.800.3 7.500 1.600 1.700-1.300 4-1.800 7.500-1.600V5.400C16 5.200 13.700 5.700 12 7z"/><path d="M12 7c-1.700-1.300-4-1.800-7.500-1.600V18c3.500-.2 5.800.3 7.500 1.600 1.700-1.300 4-1.800 7.500-1.600V5.400C16 5.200 13.700 5.700 12 7zM12 7v12.600"/>',
     chart: '<rect class="fl" x="4.500" y="12" width="4" height="8" rx="1.200"/><rect class="fl" x="10" y="7" width="4" height="13" rx="1.200"/><rect class="fl" x="15.500" y="4" width="4" height="16" rx="1.200"/><rect x="4.500" y="12" width="4" height="8" rx="1.200"/><rect x="10" y="7" width="4" height="13" rx="1.200"/><rect x="15.500" y="4" width="4" height="16" rx="1.200"/>',
@@ -97,7 +100,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni" style="min-width:44px;min-height:44px">⚙️</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -199,7 +202,7 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro e impostazioni' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio ⚙️ in alto.') + '</p>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro e impostazioni' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
   }
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
@@ -311,7 +314,7 @@
     el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet">' +
       '<header><b>' + esc(title) + '</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
       '<div class="vs-upd-actions">' + items.map(function (it, i) {
-        return '<button type="button" class="vs-btn' + (i === 0 ? ' vs-btn--primary' : '') + '" data-ch="' + i + '" style="min-height:48px">' + esc(it.label) + '</button>';
+        return '<button type="button" class="vs-btn' + (i === 0 ? ' vs-btn--primary' : '') + '" data-ch="' + i + '">' + (it.icon ? ic(it.icon) : '') + '<span>' + esc(it.label) + '</span></button>';
       }).join('') + '</div>' + (hint ? '<p class="vs-upd-hint">' + esc(hint) + '</p>' : '') + '</div>';
     document.body.appendChild(el);
     el.addEventListener('click', function (e) {
@@ -324,30 +327,30 @@
   }
   function openNewLessonSheet() {
     return openChoiceSheet('Nuova lezione', [
-      { label: '📸 Da una foto del libro', run: function () { openCapability('open-scan'); } },
-      { label: '✨ Da un argomento con l’AI', run: function () { openCapability('open-ai'); } }
+      { icon: 'scan', label: 'Da una foto del libro', run: function () { openCapability('open-scan'); } },
+      { icon: 'spark', label: 'Da un argomento con l’AI', run: function () { openCapability('open-ai'); } }
     ], 'Con la foto creo lezione, mappa e flashcard dalla pagina; con l’argomento scrivi un tema e ottieni una mappa pronta.');
   }
   function openDataSheet() {
     var items = [];
-    if (window.VSSyncUI) items.push({ label: 'Profilo e sincronizzazione', run: function () { openCapability('vs-sync'); } });
-    items.push({ label: 'Esporta, importa e mappe salvate', run: function () { openCapability('open-export'); } });
-    if (hasBackup()) items.push({ label: 'Scarica il backup di sicurezza', run: function () { downloadBackup(); } });
+    if (window.VSSyncUI) items.push({ icon: 'user', label: 'Profilo e sincronizzazione', run: function () { openCapability('vs-sync'); } });
+    items.push({ icon: 'save', label: 'Esporta, importa e mappe salvate', run: function () { openCapability('open-export'); } });
+    if (hasBackup()) items.push({ icon: 'cloud', label: 'Scarica il backup di sicurezza', run: function () { downloadBackup(); } });
     return openChoiceSheet('Sincronizzazione e backup', items, 'Tutto ciò che riguarda salvare, spostare e ritrovare i tuoi dati.');
   }
 
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     return openChoiceSheet('Impostazioni', [
-      { label: '☁️ Sincronizzazione e backup', run: function () { openDataSheet(); } },
-      { label: '🧠 Motore AI', run: function () { openCapability('aiengine'); } },
-      { label: '⚙️ App e sistema', run: function () { openAppSheet(); } }
+      { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
+      { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
+      { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
   }
   function openAppSheet() {
-    var items = [{ label: '🔄 Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
-    if (window.VSGestures) items.push({ label: '✖️ Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
-    items.push({ label: '❓ Guida passo passo', run: function () { showOnboard(); } });
+    var items = [{ icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
+    if (window.VSGestures) items.push({ icon: 'x', label: 'Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
+    items.push({ icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } });
     return openChoiceSheet('App e sistema', items, 'Informazioni di versione, pulizia della cache e preferenze di interfaccia.');
   }
 
@@ -1047,7 +1050,7 @@
         sb.type = 'button';
         sb.className = 'vs-top-set';
         sb.setAttribute('aria-label', 'Impostazioni');
-        sb.innerHTML = '<span aria-hidden="true">⚙️</span>';
+        sb.innerHTML = ic('cog');
         sb.style.minWidth = '44px'; sb.style.minHeight = '44px'; sb.style.justifyContent = 'center';
         sb.addEventListener('click', function (e) { e.preventDefault(); try { if (level() === 'kid') showAll(); else openSettingsSheet(); } catch (x) { openUpdatePanel(); } });
         wrap.appendChild(sb);

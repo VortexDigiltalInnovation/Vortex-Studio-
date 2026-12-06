@@ -13,14 +13,20 @@ var kids=$id('quick-kids');if(kids)kids.addEventListener('click',function(){clos
 var body=function(){return document.querySelector('.lesson-body');};
 function markTab(name){document.querySelectorAll('.lesson-tab:not(.lesson-tab--legacy)').forEach(function(t){t.classList.toggle('active',t.dataset.pane===name);});}
 function markSub(n){document.querySelectorAll('.verify-subtab[data-vpane]').forEach(function(b){b.classList.toggle('active',b.dataset.vpane===n);});}
-function setVerifyPane(n){document.querySelectorAll('.lesson-pane').forEach(function(p){p.classList.remove('active');});var pane=$id('pane-'+n);if(pane)pane.classList.add('active');markSub(n);var b=body();if(b){b.classList.add('verify-mode');b.scrollTop=0;}markTab('verify');}
+function setVerifyPane(n){document.querySelectorAll('.lesson-pane').forEach(function(p){p.classList.remove('active');});var pane=$id('pane-'+n);if(pane)pane.classList.add('active');markSub(n);var b=body();if(b){b.classList.add('verify-mode');b.scrollTop=0;}markTab('verify');verifyLook(true);}
 var VER={quiz:1,summary:1,oral:1,hand:1};
+/* 42.2 — la Verifica è una schermata a sé: intestazione verde con «Verifica · materia», senza le schede della lezione, con «← Lezione» per tornare */
+function verifyLook(on){var m=$id('modal-lesson'),sj=$id('lesson-subject'),ic=$id('lesson-icon');if(!m)return;
+ m.classList.toggle('is-verify',!!on);
+ if(sj){var base=sj.textContent.replace(/^Verifica · /,'');sj.textContent=on?'Verifica · '+base:base;}
+ if(ic){if(on){if(!ic.dataset.orig)ic.dataset.orig=ic.textContent;ic.textContent='✅';}else if(ic.dataset.orig){ic.textContent=ic.dataset.orig;delete ic.dataset.orig;}}}
+(function(){var st=document.querySelector('.verify-subtabs');if(st&&!st.querySelector('.verify-back')){var bk=document.createElement('button');bk.type='button';bk.className='verify-subtab verify-back';bk.textContent='← Lezione';bk.addEventListener('click',function(){var t=document.querySelector('.lesson-tab[data-pane="lesson"]:not(.lesson-tab--legacy)');if(t)t.click();});st.insertBefore(bk,st.firstChild);}})();
 window.addEventListener('am:lesson-pane',function(e){var n=e.detail&&e.detail.pane,b=body();if(!b||!n)return;
- if(VER[n]){b.classList.add('verify-mode');markTab('verify');markSub(n);}
- else if(n==='facts'||n==='lesson'){b.classList.remove('verify-mode');markTab('lesson');}
- else if(n==='source'){b.classList.remove('verify-mode');markTab('source');}});
+ if(VER[n]){b.classList.add('verify-mode');markTab('verify');markSub(n);verifyLook(true);}
+ else if(n==='facts'||n==='lesson'){b.classList.remove('verify-mode');markTab('lesson');verifyLook(false);}
+ else if(n==='source'){b.classList.remove('verify-mode');markTab('source');verifyLook(false);}});
 document.querySelectorAll('.lesson-tab:not(.lesson-tab--legacy)').forEach(function(tab){tab.addEventListener('click',function(){var pane=tab.dataset.pane,b=body();if(!b)return;
- if(pane==='lesson'){b.classList.remove('verify-mode');var f=$id('pane-facts');if(f)f.classList.add('active');}
+ if(pane==='lesson'){b.classList.remove('verify-mode');verifyLook(false);var f=$id('pane-facts');if(f)f.classList.add('active');}
  else if(pane==='map'){var m=$id('modal-lesson');if(m)m.classList.remove('open');var t=$id('lesson-to-map');if(t)t.click();}
  else if(pane==='verify'){setVerifyPane('quiz');}});});
 var srs=$id('verify-to-srs');if(srs)srs.addEventListener('click',function(){var m=$id('modal-lesson');if(m)m.classList.remove('open');hubTab('srs');});

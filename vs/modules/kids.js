@@ -60,7 +60,7 @@
 
       const DEFAULTS = {
         enabled: true, onboarded: false, name: '', buddy: 'drago', color: '#6c5ce7', stars: 0, totalStars: 0, pin: '',
-        settings: { font: 'lexend', textSize: 1, spacing: false, contrast: false, sounds: true, reduceMotion: false, autoRead: false, lessonVoice: true, chunkSize: 2, breakEvery: 0, timerDefault: 10, dailyGoal: 15 },
+        settings: { font: 'lexend', textSize: 1, spacing: false, contrast: false, sounds: true, reduceMotion: false, autoRead: false, lessonVoice: true, chunkSize: 2, breakEvery: 0, timerDefault: 10, dailyGoal: 15, starCap: 40, maxMissions: 3 },
         rewards: [
           { id: 'r1', ico: '🎮', text: '10 minuti di gioco', cost: 15 },
           { id: 'r2', ico: '🍝', text: 'Scegli la cena', cost: 30 },
@@ -159,6 +159,16 @@
       };
       function addStars(n, fromEl) {
         if (!n) return;
+        /* 41.99 — tetto giornaliero: oltre il limite le stelle non si accumulano (0 = nessun limite) */
+        const cap = +K.settings.starCap || 0;
+        if (cap > 0 && n > 0) {
+          const room = cap - (day().stars || 0);
+          if (room <= 0) {
+            if (day()._capSaid !== 1) { day()._capSaid = 1; save(); toast('Per oggi le stelle sono finite: bravissimo! Riposati, domani si riparte.'); }
+            return;
+          }
+          if (n > room) n = room;
+        }
         const before = stageOf();
         K.stars += n; K.totalStars += n; day().stars += n; save();
         sfx.star();
@@ -822,10 +832,16 @@
       // Missioni (dal diario + routine + missioni personali)
       // ---------------------------------------------------------------
       SCREENS.missions = () => {
-        const ms = missionsToday();
-        const open = ms.filter(m => !m.done).length;
+        const allMs = missionsToday();
+        /* 41.99 — al massimo N missioni aperte per volta (le altre aspettano): una cosa alla volta */
+        const maxM = Math.max(1, +K.settings.maxMissions || 3);
+        const openAll = allMs.filter(m => !m.done);
+        const hidden = Math.max(0, openAll.length - maxM);
+        const shownOpen = new Set(openAll.slice(0, maxM).map(m => m.key));
+        const ms = allMs.filter(m => m.done || shownOpen.has(m.key));
+        const open = Math.min(openAll.length, maxM);
         let h = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Missioni di oggi</h2>
-          <p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
+          <p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
         ms.forEach(m => {
           const steps = K.steps[m.key] || [];
           const nextI = STEPS.findIndex((_, i) => !steps[i]);
@@ -837,8 +853,9 @@
           }
           h += `</div>`;
         });
-        h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
-          <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div></div>`;
+        if (openAll.length < maxM) h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
+          <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div>`;
+        h += `</div>`;
         main.innerHTML = h;
         wire();
         main.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
@@ -851,8 +868,8 @@
         });
         main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => completeMission(b.dataset.done, b));
         main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
-        const add = () => { const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
-        $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+        const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
+        if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
       };
       function completeMission(key, el) {
         const dk = dayKey();
@@ -1195,7 +1212,9 @@
             ${sel('chunkSize', 'Grandezza dei pezzetti', 'Quanto testo per schermata', [[1, 'Corto (1-2 frasi)'], [2, 'Medio (un paragrafo breve)'], [3, 'Lungo (un paragrafo)']])}
             ${sel('breakEvery', 'Quando arrivano le domande', 'Alla fine del capitolo il racconto resta unito', [[0, 'Alla fine di ogni capitolo'], [2, 'Anche ogni 2 pezzetti'], [3, 'Anche ogni 3 pezzetti']])}
             ${sel('timerDefault', 'Timer predefinito', 'Sessioni brevi aiutano la concentrazione', [[5, '5 minuti'], [10, '10 minuti'], [15, '15 minuti'], [20, '20 minuti']])}
-            ${sel('dailyGoal', 'Obiettivo stelle al giorno', '', [[10, '10'], [15, '15'], [20, '20'], [30, '30']])}</div>
+            ${sel('dailyGoal', 'Obiettivo stelle al giorno', '', [[10, '10'], [15, '15'], [20, '20'], [30, '30']])}
+            ${sel('starCap', 'Massimo stelle al giorno', 'Oltre il limite non se ne guadagnano altre', [[20, '20'], [40, '40'], [60, '60'], [0, 'Nessun limite']])}
+            ${sel('maxMissions', 'Missioni aperte per volta', 'Le altre aspettano il loro turno', [[2, '2'], [3, '3'], [5, '5']])}</div>
           <div class="k-card"><h3>Sensi</h3>
             ${sw('sounds', 'Suoni', 'Suoni brevi di conferma')}
             ${sw('reduceMotion', 'Meno animazioni', 'Niente coriandoli e movimenti')}</div>
