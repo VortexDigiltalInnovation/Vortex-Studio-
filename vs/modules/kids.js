@@ -368,8 +368,7 @@
         }
         const go = n && n.act !== 'none';
         return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages, L.id)}
-          ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}
-          <button class="k-btn ghost k-route-new" data-kpath="scan">📸 Crea un'altra lezione</button></div>`;
+          ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}</div>`;
       }
       function pathGo(kind, id) {
         if (kind === 'scan') return openScanner();
@@ -387,50 +386,56 @@
         const goal = K.settings.dailyGoal, got = day().stars;
         const bubble = mood ? MOOD_TIP[mood.k].t : `Ciao${K.name ? ' ' + esc(K.name) : ''}. Come ti senti oggi?`;
         const sug = mood ? MOOD_TIP[mood.k].s : '';
-        let h = `<div class="k-wrap">
-          ${pathCard()}
-          <div class="k-card k-buddy-card">
+        const first = open[0];
+        const rew = K.rewards.find(r => r.id === K.firstThen) || null;
+        const reached = got >= goal;
+        const buddyHtml = `<div class="k-card k-buddy-card">
             <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
             <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">
               <div class="k-bubble" id="k-home-bubble">${bubble}</div>
-              <div class="k-stage">${esc(st.n)}${ns ? ` · ancora ${ns.min - K.totalStars} ⭐ per diventare ${esc(ns.n)}` : ' · livello massimo'}</div>
+              <div class="k-stage">${esc(st.n)}${ns ? ` · prossimo livello: ${esc(ns.n)} tra ${ns.min - K.totalStars} ⭐` : ' · livello massimo'}</div>
               <div class="k-progress"><div style="width:${pct}%"></div></div>
             </div>
           </div>`;
-        if (!mood) {
-          h += `<div class="k-card"><h3 class="k-title" style="font-size:1.2em;margin-bottom:12px;">Come ti senti adesso?</h3>
-            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
-        }
-        // Prima / Poi
-        const first = open[0];
-        const rew = K.rewards.find(r => r.id === K.firstThen) || null;
-        h += `<div class="k-card"><div class="k-firstthen">
+        /* 41.94 — un solo widget contestuale: Prima / Poi se c'è un compito aperto o un premio scelto, altrimenti il compagno */
+        const ftHtml = `<div class="k-card"><div class="k-firstthen">
             <div class="k-ft-box first" data-go="missions"><small>Prima</small><span class="ft-ico">${first ? first.ico : '📸'}</span><b>${first ? esc(first.text) : 'Fotografa un compito'}</b></div>
             <div class="k-ft-arrow">➜</div>
             <div class="k-ft-box then" id="k-ft-then"><small>Poi</small><span class="ft-ico">${rew ? rew.ico : '🎁'}</span><b>${rew ? esc(rew.text) : 'Tocca e scegli il premio'}</b></div>
           </div>
           <div class="k-progress" style="margin-top:12px;"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
-          <p class="k-sub" style="margin-top:6px;font-size:.88em;">Obiettivo di oggi: ${got} di ${goal} stelle${got >= goal ? ' · completato' : ''}</p></div>`;
+          <p class="k-sub" style="margin-top:6px;font-size:.88em;">${reached ? `Obiettivo di oggi raggiunto 🎉 · ${got} ⭐ guadagnate` : `Obiettivo di oggi: ${got} di ${goal} stelle`}</p></div>`;
+        let h = `<div class="k-wrap">
+          ${pathCard()}
+          ${(first || rew) ? ftHtml : buddyHtml}`;
+        if (!mood) {
+          h += `<div class="k-card"><h3 class="k-title" style="font-size:1.2em;margin-bottom:12px;">Come ti senti adesso?</h3>
+            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
+        }
         /* 41.74 — scansione fusa nella Home: CTA grande, poi le altre attività */
         h += `<button type="button" class="k-scan-cta" data-act="scan" aria-label="Fotografa il compito">
           <span class="k-scan-ico" aria-hidden="true">📸</span>
           <span class="k-scan-txt"><b>${L.length ? 'Fotografa un nuovo compito' : 'Fotografa il primo compito'}</b>
           <small>Dal libro alla lezione, mappa e carte</small></span>
         </button>`;
-        const tiles = [
-          { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
-          { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte' : 'Quiz veloci', badge: dueCount() },
-          { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' },
-          { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
-          { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' },
-          { go: 'missions', ico: '🎯', t: 'Missioni di oggi', s: open.length ? open.length + ' da fare' : 'Tutto fatto', badge: open.length },
-          { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
-          { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
-          { go: 'shop', ico: '🎁', t: 'Negozio premi', s: K.stars + ' stelle da spendere' },
-          { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
-          { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
+        /* 41.94 — Missioni, Negozio e Ripasso sono già nella barra in basso: qui restano solo gli strumenti, in 3 gruppi */
+        const groups = [
+          ['Studio', [
+            { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
+            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' }
+          ]],
+          ['Laboratori', [
+            { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
+            { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' }
+          ]],
+          ['Benessere', [
+            { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
+            { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
+            { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
+            { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
+          ]]
         ];
-        h += `<div><h3 class="k-title" style="font-size:1.2em;margin:14px 0 10px;">Tutte le attività</h3><div class="k-tiles">${tiles.map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`;
+        h += groups.map(g => `<div><h3 class="k-title" style="font-size:1.1em;margin:14px 0 10px;">${g[0]}</h3><div class="k-tiles">${g[1].map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}"><span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`).join('');
         h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
         main.innerHTML = h;
         wire();
@@ -444,7 +449,7 @@
         main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { sfx.tap(); act(b.dataset.act); });
         main.querySelectorAll('[data-kstep]').forEach(b => b.onclick = () => { sfx.tap(); try { window.VSShell.runStep(b.dataset.id, b.dataset.kstep); } catch { go('lessons'); } });
         main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
-        $('k-ft-then').onclick = () => chooseThen();
+        const ftThen = $('k-ft-then'); if (ftThen) ftThen.onclick = () => chooseThen();
       };
       function act(a) {
         if (a === 'scan') return openScanner();
