@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.90';
+  window.AlgorShell.version = '41.97';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -34,13 +34,13 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'vs-map': 'map', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
 
   /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
-  var NAV_ADULT = [['lessons', 'Lezioni', 'book', 'Lezioni e Diario'], ['studio', 'Studio', 'map', 'Studio e Laboratori'], ['home', 'Home', 'home'], ['all', 'Altro', 'grid', 'Tutte le funzioni']];
+  var NAV_ADULT = [['lessons', 'Libreria', 'book', 'Libreria delle lezioni'], ['home', 'Home', 'home'], ['all', 'Strumenti', 'grid', 'Strumenti e laboratori']];   // 41.97: 3 voci; Studio è una vista dentro la lezione, le impostazioni sono nell’ingranaggio
   var NAV_KID = [
     ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -97,7 +97,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni" style="min-width:44px;min-height:44px">⚙️</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -146,6 +146,9 @@
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
   // [id, etichetta, descrizione, per chi: 'a' adulti, 'k' bambini, 'ak' entrambi]
   var MENU = [
+    ['Studio', [
+      ['vs-map', 'Mappa concettuale', 'La mappa della lezione corrente', 'a'],
+      ['open-hub', 'Progressi, ripasso e diario', 'Carte da ripassare, Pomodoro e risultati', 'a']]],
     ['Crea', [
       ['open-ai', 'Mappa con l’AI', 'Scrivi un argomento e ottieni una mappa pronta', 'a'],
       ['open-hand', 'Compito a mano', 'Riassunto o mappa scritti a mano: il Tutor li valuta', 'ak']]],
@@ -175,12 +178,13 @@
     var visible = CAPS.filter(function (c) { return !c.internal && !(c.adultOnly && lvl === 'kid'); });
     function tile(id, lab, hint) { return '<button type="button" class="vs-panel vs-cap" data-cap="' + esc(id) + '">' + ic(CAPICON[id] || 'grid') + '<span class="vs-cap-t"><b>' + esc(lab) + '</b><small>' + esc(hint) + '</small></span></button>'; }
     MENU.forEach(function (g) {
+      if (who === 'a' && (g[0] === 'Dati e profilo' || g[0] === 'Impostazioni e app')) return;   // 41.97: adulti → ⚙️
       var h = '';
       g[1].forEach(function (m) {
         if (m[3].indexOf(who) < 0) return;
         if (MENU_DUP[who] && MENU_DUP[who][m[0]]) return;
         if (m[0] === 'vs-xtoggle') { if (!window.VSGestures) return; }
-        else if (m[0] === 'vs-data') { /* sempre disponibile */ }
+        else if (m[0] === 'vs-data' || m[0] === 'vs-map') { /* sempre disponibili */ }
         else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
         else if (m[0] === 'vs-adult') { if (!window.VSLevel) return; }
@@ -195,7 +199,7 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro e impostazioni</h2><p class="vs-mu" style="margin:0 0 12px">Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.</p>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro e impostazioni' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio ⚙️ in alto.') + '</p>' + groups + '</div>';
   }
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
@@ -332,6 +336,21 @@
     return openChoiceSheet('Sincronizzazione e backup', items, 'Tutto ciò che riguarda salvare, spostare e ritrovare i tuoi dati.');
   }
 
+  /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
+  function openSettingsSheet() {
+    return openChoiceSheet('Impostazioni', [
+      { label: '☁️ Sincronizzazione e backup', run: function () { openDataSheet(); } },
+      { label: '🧠 Motore AI', run: function () { openCapability('aiengine'); } },
+      { label: '⚙️ App e sistema', run: function () { openAppSheet(); } }
+    ], 'Versione ' + (appVersion() || '?') + '.');
+  }
+  function openAppSheet() {
+    var items = [{ label: '🔄 Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
+    if (window.VSGestures) items.push({ label: '✖️ Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
+    items.push({ label: '❓ Guida passo passo', run: function () { showOnboard(); } });
+    return openChoiceSheet('App e sistema', items, 'Informazioni di versione, pulizia della cache e preferenze di interfaccia.');
+  }
+
   function openCapability(id) {
     if (id === 'vs-home') { showHome(); return true; }
     if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
@@ -340,6 +359,7 @@
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
     if (id === 'vs-update') return openUpdatePanel();
     if (id === 'vs-data') return openDataSheet();
+    if (id === 'vs-map') { go('studio'); return true; }
     var cap = byId[id];
     if (!cap) return false;
     hideLayers();
@@ -364,7 +384,7 @@
       var st = nav.querySelector('[data-dest="study"]'), n = dueCount();
       if (st) { var bd = st.querySelector('.vs-badge'); if (n > 0) { if (!bd) { bd = document.createElement('span'); bd.className = 'vs-badge'; st.appendChild(bd); } bd.textContent = n > 99 ? '99+' : String(n); bd.setAttribute('aria-label', n + ' carte da ripassare'); } else if (bd) bd.remove(); }
     } catch (e) { }
-    var map = { 'open-lib': 'lessons', 'open-hub': 'study', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'studio' };
+    var map = { 'open-lib': 'lessons', 'open-hub': level() === 'kid' ? 'study' : 'all', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'lessons', 'study': 'all' };
     var on = current === 'all' ? 'all' : current === 'home' ? 'home' : (map[current] || '');
     Array.prototype.forEach.call(nav.querySelectorAll('[data-dest]'), function (b) {
       if (b.dataset.dest === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -591,7 +611,7 @@
     else if (act === 'tutor') go('tutor');
     else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
-    else if (act === 'settings') { openUpdatePanel(); }
+    else if (act === 'settings') { openSettingsSheet(); }
     else if (act === 'all') { showAll(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
@@ -1026,9 +1046,10 @@
         sb.id = 'vs-top-settings';
         sb.type = 'button';
         sb.className = 'vs-top-set';
-        sb.setAttribute('aria-label', 'Altro e impostazioni');
-        sb.innerHTML = ic('grid') + '<span>Altro</span>';
-        sb.addEventListener('click', function (e) { e.preventDefault(); try { showAll(); } catch (x) { openUpdatePanel(); } });
+        sb.setAttribute('aria-label', 'Impostazioni');
+        sb.innerHTML = '<span aria-hidden="true">⚙️</span>';
+        sb.style.minWidth = '44px'; sb.style.minHeight = '44px'; sb.style.justifyContent = 'center';
+        sb.addEventListener('click', function (e) { e.preventDefault(); try { if (level() === 'kid') showAll(); else openSettingsSheet(); } catch (x) { openUpdatePanel(); } });
         wrap.appendChild(sb);
         tb.appendChild(wrap);
       }
@@ -1208,7 +1229,7 @@
     if (lvl === 'adult') showHome(); else { hideLayers(); current = 'home'; markNav(); }
   }
 
-  var api = { newLesson: function () { return openNewLessonSheet(); }, hideLayers: hideLayers, setCurrent: function (id) { current = id; markNav(); }, openLesson: function (id) {
+  var api = { isStudio: function () { return current === 'studio'; }, newLesson: function () { return openNewLessonSheet(); }, hideLayers: hideLayers, setCurrent: function (id) { current = id; markNav(); }, openLesson: function (id) {
       var L = window.VSCore.lesson(id);
       if (!L) return false;
       window.VSCore.select(id); sel = id; notice = null;

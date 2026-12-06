@@ -1,3 +1,5 @@
+NOTA 41.97 — Fase B (audit adulti): barra a 3 voci (Libreria, Home, Strumenti); «Studio» non è più una tab (la mappa si apre dalla lezione e da Strumenti → Mappa concettuale); impostazioni nell’ingranaggio ⚙️ (Sincronizzazione e backup, Motore AI, App e sistema). Corretto l’avviso «moduli 41.90»: core.js, shell.js, sync.js e legacy-shell.js ora hanno la stessa versione e vanno cambiati insieme.
+
 NOTA 41.96 — Fase A (audit adulti): Home senza «Altre lezioni» e senza card «Lezioni»; «Nuova lezione» ora apre una scelta (foto del libro / argomento con l’AI), anche dalla Libreria; in «Altro» i tre pannelli dati sono uno solo («Sincronizzazione e backup»); la mascotte si nasconde nella pagina «Altro».
 
 NOTA 41.95 — Il Worker pubblicato è UNICO (bitter-lab-755f) e si gestisce SOLO da cloudflare-worker/ (main.js, vortex.js, stylista.js, wrangler.toml).

@@ -44,7 +44,7 @@
     }
     document.addEventListener('vs-maps-changed', sync);
   }
-  function onStudio() { var t = $('#vs-nav [data-dest="studio"]'); return !!t && t.getAttribute('aria-current') === 'page'; }
+  function onStudio() { try { if (window.VSShell && window.VSShell.isStudio) return !!window.VSShell.isStudio(); } catch (e) { } var t = $('#vs-nav [data-dest="studio"]'); return !!t && t.getAttribute('aria-current') === 'page'; }   // 41.97: Studio non è più una tab
   function sync() {
     if (!bar) return;
     var show = onStudio() && !['vs-home-on', 'vs-all-on', 'vs-lesson-on', 'vs-lesson-open', 'vs-modal-open', 'vs-tutor-on', 'kids-on', 'vs-kid'].some(has);

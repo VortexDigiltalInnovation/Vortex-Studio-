@@ -31,7 +31,7 @@
     now.forEach(function (e) { if (opened.indexOf(e) < 0) opened.push(e); });
   }
   function kids() { try { return has('kids-on') && window.AlgorKids && AlgorKids.screen && AlgorKids.screen !== 'home'; } catch (e) { return false; } }
-  function onStudio() { var t = $('#vs-nav [data-dest="studio"]'); return !!t && t.getAttribute('aria-current') === 'page'; }
+  function onStudio() { try { if (window.VSShell && window.VSShell.isStudio) return !!window.VSShell.isStudio(); } catch (e) { } var t = $('#vs-nav [data-dest="studio"]'); return !!t && t.getAttribute('aria-current') === 'page'; }   // 41.97: Studio non è più una tab
   function screenLayers() { return [kids(), has('vs-tutor-on'), has('vs-lesson-on'), has('vs-all-on'), onStudio() && !has('vs-all-on') && !has('vs-lesson-on')].filter(Boolean).length; }
   function count() { trackOpened(); return opened.length + (kids() ? 1 : (has('vs-tutor-on') ? 1 : (has('vs-lesson-on') || has('vs-all-on') || onStudio() ? 1 : 0))); }
 
