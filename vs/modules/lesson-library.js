@@ -149,7 +149,7 @@
       }
       $('lib-search').addEventListener('input', render);
       $('lib-subject').addEventListener('change', render);
-      $('lib-new').addEventListener('click', () => { $('modal-lib').classList.remove('open'); $('btn-open-scan').click(); });
+      $('lib-new').addEventListener('click', () => { $('modal-lib').classList.remove('open'); if (window.VSShell && window.VSShell.newLesson) window.VSShell.newLesson(); else $('btn-open-scan').click(); });
       $('lib-list').addEventListener('click', e => {
         const row = e.target.closest('.lib-row'), unitEl = e.target.closest('.lib-unit');
         const L = row ? S().getLessons().find(x => x.id === row.dataset.id) : null;

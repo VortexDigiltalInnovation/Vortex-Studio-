@@ -1,3 +1,10 @@
+NOTA 41.96 — Fase A (audit adulti): Home senza «Altre lezioni» e senza card «Lezioni»; «Nuova lezione» ora apre una scelta (foto del libro / argomento con l’AI), anche dalla Libreria; in «Altro» i tre pannelli dati sono uno solo («Sincronizzazione e backup»); la mascotte si nasconde nella pagina «Altro».
+
+NOTA 41.95 — Il Worker pubblicato è UNICO (bitter-lab-755f) e si gestisce SOLO da cloudflare-worker/ (main.js, vortex.js, stylista.js, wrangler.toml).
+Le vecchie copie nella radice (worker.js v18.8 e wrangler.toml) sono state spostate in cloudflare-worker/_archivio/ e non vanno pubblicate.
+Dove più sotto si cita «worker.js» o «wrangler.toml» della radice, leggere cloudflare-worker/.
+Le icone PNG sono state compresse (palette a 256 colori): stesso aspetto, circa il 60% in meno di peso.
+
 Vortex Study — PWA
 
 CONTENUTO

@@ -34,7 +34,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
@@ -102,10 +102,10 @@
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
     html += '<section class="vs-hero-scan">' +
-      '<button type="button" class="vs-scan-cta" data-act="scan" aria-label="Scansiona un compito">' +
+      '<button type="button" class="vs-scan-cta" data-act="newlesson" aria-label="Crea una nuova lezione">' +
         '<span class="vs-scan-ico" aria-hidden="true">' + ic('scan') + '</span>' +
-        '<span class="vs-scan-txt"><b>' + (lessons.length ? 'Nuova lezione dal libro' : 'Scansiona il primo compito') + '</b>' +
-        '<small>Fotografa la pagina: creo lezione, mappa e flashcard</small></span>' +
+        '<span class="vs-scan-txt"><b>' + (lessons.length ? 'Nuova lezione' : 'Crea la prima lezione') + '</b>' +
+        '<small>Da una foto del libro o da un argomento con l’AI</small></span>' +
       '</button></section>';
 
     if (cur) {
@@ -115,20 +115,11 @@
 
     /* azioni rapide all'altezza grafica della barra superiore */
     html += '<section class="vs-quick">' +
-      '<button type="button" class="vs-qbtn" data-act="lib"><span class="vs-qico">' + ic('book') + '</span><b>Lezioni</b><small>' + (lessons.length ? lessons.length + (lessons.length === 1 ? ' salvata' : ' salvate') : 'Archivio') + '</small></button>' +
-      '<button type="button" class="vs-qbtn" data-act="due"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
+      '<button type="button" class="vs-qbtn" data-act="due" style="grid-column:1/-1"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
       '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
       '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
       '</section>';
 
-    var others = lessons.filter(function (L) { return !cur || L.id !== cur.id; });
-    if (others.length) {
-      html += '<section class="vs-panel"><p class="vs-mu" style="margin:0 0 2px;font-weight:700">Altre lezioni</p>';
-      others.slice(0, 4).forEach(function (L) {
-        html += '<button type="button" class="vs-item vs-item--open vs-item--cover" data-act="lesson" data-id="' + esc(L.id) + '" data-lesson-row="' + esc(L.id) + '"><span class="vs-cover vs-cover--sm" data-cover="' + esc(L.id) + '"></span><span class="vs-grow"><b class="vs-ell">' + esc(L.topic) + '</b><span class="vs-mu vs-ell">' + esc(subjectName(L)) + '</span></span></button>';
-      });
-      html += '</section>';
-    }
     html += '</div>';
     home.innerHTML = html;
     try { if (window.AlgorCover) window.AlgorCover.paintAll(home); } catch (e) { /* ok */ }
@@ -149,7 +140,7 @@
   //   «Narratore della mappa» → è il Tutor, sempre presente nella barra
   //   «Aiuto» (adulti) → «? Guida» in alto nella Home      «Modalità Bambini» (adulti) → pulsante «Bambini» in alto nella Home
   //   «Scansiona» (Bambini) → «Crea un'altra lezione» nella Home dei Bambini
-  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };   // 41.90: Bambini torna in barra Home adulti → non in Altro
+  var MENU_DUP = { a: { 'open-hand': 1, 'toggle-tutor': 1, 'help': 1, 'kids': 1, 'open-ai': 1 }, k: { 'open-hand': 1, 'toggle-tutor': 1, 'open-scan': 1 } };   // 41.90: Bambini torna in barra Home adulti → non in Altro
   var DOCK_DUP = { 'open-scan': 1, 'open-hub': 1, 'open-lib': 1 };   // già nella barra in basso (solo adulti)
   // 41.8: «Tutto» riordinato per SCOPO. Niente voci già presenti nella barra in basso (Scansiona, Lezioni, Home, Studio, Ripasso),
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
@@ -158,7 +149,7 @@
     ['Crea', [
       ['open-ai', 'Mappa con l’AI', 'Scrivi un argomento e ottieni una mappa pronta', 'a'],
       ['open-hand', 'Compito a mano', 'Riassunto o mappa scritti a mano: il Tutor li valuta', 'ak']]],
-    ['Studia', [
+    ['Strumenti', [
       ['toggle-tutor', 'Narratore della mappa', 'Il professore legge e spiega la mappa a voce', 'ak'],
       ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordarli e li scopri toccando', 'ak'],
       ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'ak'],
@@ -168,9 +159,7 @@
       ['open-lib', 'Tutte le lezioni', 'Elenco, diario e lezioni salvate', 'k'],
       ['open-hub', 'Progressi e diario', 'Risultati, Pomodoro e diario di studio', 'k']]],
     ['Dati e profilo', [
-      ['vs-sync', 'Profilo e sincronizzazione', 'Ritrova tutto su ogni dispositivo con nome e password', 'a'],
-      ['open-export', 'Esporta e mappe salvate', 'Le mie mappe, stampa, backup, importa ed esporta', 'a'],
-      ['vs-backup', 'Backup di sicurezza', 'Scarica la copia dei dati prima dell’aggiornamento', 'a']]],
+      ['vs-data', 'Sincronizzazione e backup', 'Profilo, esporta e importa, copia di sicurezza', 'a']]],
     ['Impostazioni e app', [
       ['vs-update', 'Aggiornamenti e cache', 'Cerca nuove versioni, installa l\u2019app, pulisci la cache', 'ak'],
       ['vs-xtoggle', 'Pulsanti X di chiusura', 'Mostra o nascondi le X: nell\u2019app installata su Android si chiude col gesto indietro', 'a'],
@@ -191,6 +180,7 @@
         if (m[3].indexOf(who) < 0) return;
         if (MENU_DUP[who] && MENU_DUP[who][m[0]]) return;
         if (m[0] === 'vs-xtoggle') { if (!window.VSGestures) return; }
+        else if (m[0] === 'vs-data') { /* sempre disponibile */ }
         else if (m[0] === 'vs-sync') { if (!window.VSSync) return; }
         else if (m[0] === 'vs-backup') { if (!hasBackup()) return; }
         else if (m[0] === 'vs-adult') { if (!window.VSLevel) return; }
@@ -308,6 +298,40 @@
     return true;
   }
 
+  /* 41.96 — scheda di scelta riusabile (stile del pannello Aggiornamenti) */
+  function openChoiceSheet(title, items, hint) {
+    var old = document.getElementById('vs-update-panel'); if (old) old.remove();
+    var el = document.createElement('div');
+    el.id = 'vs-update-panel';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet">' +
+      '<header><b>' + esc(title) + '</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
+      '<div class="vs-upd-actions">' + items.map(function (it, i) {
+        return '<button type="button" class="vs-btn' + (i === 0 ? ' vs-btn--primary' : '') + '" data-ch="' + i + '" style="min-height:48px">' + esc(it.label) + '</button>';
+      }).join('') + '</div>' + (hint ? '<p class="vs-upd-hint">' + esc(hint) + '</p>' : '') + '</div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ch]'); if (!b) return;
+      el.remove();
+      if (b.dataset.ch === 'close') return;
+      try { items[+b.dataset.ch].run(); } catch (x) { }
+    });
+    return true;
+  }
+  function openNewLessonSheet() {
+    return openChoiceSheet('Nuova lezione', [
+      { label: '📸 Da una foto del libro', run: function () { openCapability('open-scan'); } },
+      { label: '✨ Da un argomento con l’AI', run: function () { openCapability('open-ai'); } }
+    ], 'Con la foto creo lezione, mappa e flashcard dalla pagina; con l’argomento scrivi un tema e ottieni una mappa pronta.');
+  }
+  function openDataSheet() {
+    var items = [];
+    if (window.VSSyncUI) items.push({ label: 'Profilo e sincronizzazione', run: function () { openCapability('vs-sync'); } });
+    items.push({ label: 'Esporta, importa e mappe salvate', run: function () { openCapability('open-export'); } });
+    if (hasBackup()) items.push({ label: 'Scarica il backup di sicurezza', run: function () { downloadBackup(); } });
+    return openChoiceSheet('Sincronizzazione e backup', items, 'Tutto ciò che riguarda salvare, spostare e ritrovare i tuoi dati.');
+  }
+
   function openCapability(id) {
     if (id === 'vs-home') { showHome(); return true; }
     if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
@@ -315,6 +339,7 @@
     if (id === 'vs-adult') { try { window.VSLevel.ask(); } catch (e) { } return true; }   // 41.15: era il lucchetto nella barra (il PIN adulto resta disattivato)
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
     if (id === 'vs-update') return openUpdatePanel();
+    if (id === 'vs-data') return openDataSheet();
     var cap = byId[id];
     if (!cap) return false;
     hideLayers();
@@ -560,6 +585,7 @@
     else if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
     else if (act === 'go') { api.openLesson(t.dataset.id); setTimeout(function () { var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) nb.click(); }, 60); }
     else if (act === 'due') { hideAll(); try { window.AlgorHub.openHub('srs'); } catch (x) { /* hub assente */ } }
+    else if (act === 'newlesson') openNewLessonSheet();
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
@@ -1182,7 +1208,7 @@
     if (lvl === 'adult') showHome(); else { hideLayers(); current = 'home'; markNav(); }
   }
 
-  var api = { hideLayers: hideLayers, setCurrent: function (id) { current = id; markNav(); }, openLesson: function (id) {
+  var api = { newLesson: function () { return openNewLessonSheet(); }, hideLayers: hideLayers, setCurrent: function (id) { current = id; markNav(); }, openLesson: function (id) {
       var L = window.VSCore.lesson(id);
       if (!L) return false;
       window.VSCore.select(id); sel = id; notice = null;
