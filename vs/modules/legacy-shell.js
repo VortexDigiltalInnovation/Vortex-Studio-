@@ -179,13 +179,13 @@ try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=
 addEventListener('load',()=>setTimeout(()=>{try{
   const css=getComputedStyle(document.documentElement).getPropertyValue('--vs-bg').trim();
   const core=window.VSCore&&window.VSCore.version;
-  const why=!css?'Manca la grafica nuova (vs/design.css): accanto a index.html serve tutta la cartella «vs» e la cartella «icons».':(core&&core!==VS_VERSION?'Alcuni file sono di una versione vecchia (app '+VS_VERSION+', moduli '+core+'): la copia salvata nel browser non è aggiornata.':'');
+  const why=!css?'Manca la grafica nuova (vs/vortex-base.css): accanto a index.html serve tutta la cartella «vs» e la cartella «icons».':(core&&core!==VS_VERSION?'Alcuni file sono di una versione vecchia (app '+VS_VERSION+', moduli '+core+'): la copia salvata nel browser non è aggiornata.':'');
   if(!why||document.getElementById('vs-fileban'))return;
   const b=document.createElement('div');b.id='vs-fileban';b.setAttribute('role','alert');
   b.style.cssText='position:fixed;z-index:99999;left:8px;right:8px;top:8px;background:#fff7d6;color:#3b2f00;border:2px solid #d99a00;border-radius:12px;padding:12px;font:15px/1.4 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3)';
   b.innerHTML='<b>La grafica non è aggiornata.</b> '+why+' <button type="button" id="vs-fileban-go" style="margin-top:8px;padding:10px 14px;border-radius:10px;border:0;background:#3b2f00;color:#fff;font:inherit;font-weight:700">Ricarica pulita</button> <button type="button" id="vs-fileban-no" style="margin-top:8px;padding:10px 14px;border-radius:10px;border:1px solid #3b2f00;background:transparent;color:#3b2f00;font:inherit">Chiudi</button>';
   document.body.appendChild(b);
-  if(!css){const u=new URL('vs/design.css',location.href).href;const sp=document.createElement('div');sp.id='vs-fileban-why';sp.style.cssText='margin-top:6px;font-size:13px;word-break:break-all';sp.textContent='Controllo '+u+' …';b.insertBefore(sp,b.querySelector('button'));
+  if(!css){const u=new URL('vs/vortex-base.css',location.href).href;const sp=document.createElement('div');sp.id='vs-fileban-why';sp.style.cssText='margin-top:6px;font-size:13px;word-break:break-all';sp.textContent='Controllo '+u+' …';b.insertBefore(sp,b.querySelector('button'));
    fetch(u,{cache:'no-store'}).then(r=>{sp.textContent=r.ok?'Il file '+u+' esiste sul server (risposta '+r.status+') ma non viene applicato: prova «Ricarica pulita».':'Il server risponde '+r.status+' per '+u+': il file non è stato caricato. Carica la cartella «vs».'}).catch(()=>{sp.textContent='Impossibile scaricare '+u+' (sei offline o il file manca).'})}
   document.getElementById('vs-fileban-no').onclick=()=>b.remove();
   document.getElementById('vs-fileban-go').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch{}location.reload()};

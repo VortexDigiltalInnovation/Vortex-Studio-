@@ -703,3 +703,11 @@ AGGIORNAMENTO VORTEX STUDY 41.70 / WORKER 18.12 — PIXABAY DAL WORKER
     «Prova le fonti di foto» prova anche Pixabay dal Worker.
   - DA FARE A MANO: ripubblicare il Worker con il nuovo vortex.js (come hai fatto per la 18.11). Fino ad allora l'app non cambia comportamento.
   - Il token dell'AI/sincronizzazione NON è stato messo nel codice dell'app apposta: il sito è pubblico e chiunque lo leggerebbe e potrebbe consumare Gemini/OpenRouter a tuo nome.
+
+41.91 — Fase 1 del piano di refactoring: CSS unificato
+  - I sei fogli di stile (design, reorg, orbita-ext, tutorbar, polish, redesign) sono ora due: vs/vortex-base.css (ex design.css, in testa, prima degli stili interni di index.html) e vs/vortex.css (reorg + orbita-ext + tutorbar + polish + redesign, nello stesso ordine di prima, caricato per ultimo).
+  - Rimosse 145 dichiarazioni inutili (stesso selettore ridefinito dopo): il CSS passa da 106 KB a 92 KB. Nessuna regola di aspetto è stata cambiata.
+  - Perché due file e non uno: design.css deve restare PRIMA degli stili inline di index.html, che a volte lo sovrascrivono di proposito. Spostarlo in fondo cambiava 75-84 elementi.
+  - Verifica: stili calcolati di 1.427 elementi su mobile scuro, desktop scuro e mobile chiaro, prima e dopo: 0 differenze.
+  - sw.js: nuova VERSION (v41.91-css-unico) e lista file aggiornata. legacy-shell.js ora controlla vortex-base.css.
+  - Prossimo passo suggerito: Fase 2 (registro unico delle voci di menu).
