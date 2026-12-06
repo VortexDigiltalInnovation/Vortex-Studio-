@@ -586,21 +586,21 @@
   var CHAR_KEY = 'vs_tutor_character_v1';
   var CHAR_NAME_KEY = 'vs_tutor_char_name_v1';
   var CHARS = [
-    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.', img: 'vs/chars/gufo.jpg' },
-    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.', img: 'vs/chars/robot.jpg' },
-    { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.', img: 'vs/chars/gatto.jpg' },
-    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.jpg' },
-    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.jpg' },
-    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/luna.jpg' },
-    { id: 'leo', emoji: '👨‍🏫', name: 'Prof. Leo', tone: 'solare e motivante', hi: 'Ciao! Cominciamo: ce la facciamo insieme.', ok: 'Esatto: ottimo ragionamento.', ko: 'Niente paura: lo rivediamo passo passo.', img: 'vs/chars/prof-leo.jpg' }
+    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.', img: 'vs/chars/gufo.webp' },
+    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.', img: 'vs/chars/robot.webp' },
+    { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.', img: 'vs/chars/gatto.webp' },
+    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.webp' },
+    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.webp' },
+    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/luna.webp' },
+    { id: 'leo', emoji: '👨‍🏫', name: 'Prof. Leo', tone: 'solare e motivante', hi: 'Ciao! Cominciamo: ce la facciamo insieme.', ok: 'Esatto: ottimo ragionamento.', ko: 'Niente paura: lo rivediamo passo passo.', img: 'vs/chars/prof-leo.webp' }
   ];
   var CHAR_IMG = {
-    gufo: 'vs/chars/gufo.jpg', roby: 'vs/chars/robot.jpg', micio: 'vs/chars/gatto.jpg',
-    dino: 'vs/chars/drago.jpg', astro: 'vs/chars/robot.jpg', luna: 'vs/chars/luna.jpg', leo: 'vs/chars/prof-leo.jpg',
-    'prof-leo': 'vs/chars/prof-leo.jpg', uovo: 'vs/chars/uovo.jpg',
-    drago: 'vs/chars/drago.jpg', volpe: 'vs/chars/volpe.jpg', panda: 'vs/chars/panda.jpg',
-    robot: 'vs/chars/robot.jpg', unicorno: 'vs/chars/unicorno.jpg', gatto: 'vs/chars/gatto.jpg',
-    'drago-adulto': 'vs/chars/drago-adulto.jpg', 'unicorno-adulto': 'vs/chars/unicorno-adulto.jpg'
+    gufo: 'vs/chars/gufo.webp', roby: 'vs/chars/robot.webp', micio: 'vs/chars/gatto.webp',
+    dino: 'vs/chars/drago.webp', astro: 'vs/chars/robot.webp', luna: 'vs/chars/luna.webp', leo: 'vs/chars/prof-leo.webp',
+    'prof-leo': 'vs/chars/prof-leo.webp', uovo: 'vs/chars/uovo.webp',
+    drago: 'vs/chars/drago.webp', volpe: 'vs/chars/volpe.webp', panda: 'vs/chars/panda.webp',
+    robot: 'vs/chars/robot.webp', unicorno: 'vs/chars/unicorno.webp', gatto: 'vs/chars/gatto.webp',
+    'drago-adulto': 'vs/chars/drago-adulto.webp', 'unicorno-adulto': 'vs/chars/unicorno-adulto.webp'
   };
   function charImg(id) { return CHAR_IMG[id] || (char().img) || null; }
   function charFaceHtml(id, cls) {

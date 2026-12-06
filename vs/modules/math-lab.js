@@ -1341,7 +1341,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     if (H.step === 1 && H.kind === 'map') tryDo(loadHwRefImg);
     // 41.50 — trading card del tutor nei fumetti del compito a mano
     tryDo(() => {
-      const art = (window.VSCharArt && (window.VSCharArt['prof-leo'] || window.VSCharArt.gufo)) || 'vs/chars/prof-leo.jpg';
+      const art = (window.VSCharArt && (window.VSCharArt['prof-leo'] || window.VSCharArt.gufo)) || 'vs/chars/prof-leo.webp';
       document.querySelectorAll('.hw-tutor .am-buddy').forEach(el => {
         if (el.querySelector('img')) return;
         el.classList.add('has-card');

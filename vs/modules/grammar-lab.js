@@ -542,8 +542,8 @@
   function tutorFace() {
     try {
       const art = window.VSCharArt || {};
-      return art.luna || art['prof-leo'] || art.gufo || art.leo || 'vs/chars/luna.jpg';
-    } catch (e) { return 'vs/chars/luna.jpg'; }
+      return art.luna || art['prof-leo'] || art.gufo || art.leo || 'vs/chars/luna.webp';
+    } catch (e) { return 'vs/chars/luna.webp'; }
   }
 
   function ensureUI() {

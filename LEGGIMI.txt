@@ -716,3 +716,8 @@ AGGIORNAMENTO VORTEX STUDY 41.70 / WORKER 18.12 — PIXABAY DAL WORKER
   - Esito dell'analisi: il registro unico delle voci esiste già (MENU, MENU_DUP e DOCK_DUP in vs/shell.js, più caps.js generato da capabilities.json). Non l'ho rifatto.
   - NON ho eliminato reorg.js e legacy-shell.js come proponeva il PDF: i pulsanti dei vecchi menu (#btn-open-scan, #btn-open-hub, ...) sono i bersagli che shell.js attiva con i click, e reorg.js gestisce anche le schede della lezione. Toglierli romperebbe le funzioni.
   - Doppione reale tolto: nella Home adulti c'erano tre accessi alla stessa pagina «Altro» (pulsante in alto nella Home, pulsante nella barra superiore, voce nella barra in basso). Resta solo il pulsante della barra superiore e la voce in basso. Rimossa anche la regola CSS .vs-top-all.
+
+41.93 — Fase 4 (parziale): immagini
+  - I 12 personaggi in vs/chars passano da JPG a WebP (512x512, qualità 80): da 1,04 MB a 0,57 MB. Aggiornati tutti i riferimenti (shell.js, kids.js, tutor, index.html, sw.js).
+  - icons/logo.png (425 KB) non è usato da nessuna parte dell'app: tolto dal precaching del service worker (il file resta nel pacchetto). Le icone PNG del manifest, dell'iPhone e del simbolo restano com'erano (già ottimizzate).
+  - Caricamento su richiesta di math-lab.js e grammar-lab.js: NON fatto. math-lab.js contiene anche AlgorHand (usato da tutor.js, core.js, shell.js, kids.js) e grammar-lab.js crea il proprio pulsante nel menu. Misurato con CPU rallentata 4 volte: togliere grammar-lab.js non cambia i tempi (1,72 s → 1,76 s), quindi il guadagno non c'è.

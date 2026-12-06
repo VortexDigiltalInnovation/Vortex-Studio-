@@ -129,11 +129,11 @@
       // ---------------------------------------------------------------
       const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
       const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
-      const IMG_EGG = 'vs/chars/uovo.jpg';
+      const IMG_EGG = 'vs/chars/uovo.webp';
       /* 41.71 — immagini di crescita: uovo → cucciolo (base) → adulto/maestoso quando disponibile */
       const STAGE_IMG = {
-        drago:    { adult: 'vs/chars/drago-adulto.jpg', maj: 'vs/chars/drago-adulto.jpg' },
-        unicorno: { adult: 'vs/chars/unicorno-adulto.jpg', maj: 'vs/chars/unicorno-adulto.jpg' }
+        drago:    { adult: 'vs/chars/drago-adulto.webp', maj: 'vs/chars/drago-adulto.webp' },
+        unicorno: { adult: 'vs/chars/unicorno-adulto.webp', maj: 'vs/chars/unicorno-adulto.webp' }
       };
       const buddyFace = () => { const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg(); return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e; };
       const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
@@ -280,7 +280,7 @@
         const st = ob.step;
         let h = `<div class="k-wrap" data-read><div class="k-path" style="justify-content:center;">${[0, 1, 2, 3].map(i => `<span class="k-dot ${i < st ? 'done' : i === st ? 'now' : ''}"></span>`).join('')}</div>`;
         if (st === 0) {
-          h += `<div style="text-align:center;"><span class="k-egg"><img src="vs/chars/uovo.jpg" alt=""></span></div><h2 class="k-title" style="text-align:center;">Ciao, benvenuto in Vortex Study</h2>
+          h += `<div style="text-align:center;"><span class="k-egg"><img src="vs/chars/uovo.webp" alt=""></span></div><h2 class="k-title" style="text-align:center;">Ciao, benvenuto in Vortex Study</h2>
             <p class="k-sub" style="text-align:center;">Qui i compiti diventano missioni a pezzetti. Come ti chiami?</p>
             <input class="k-input" id="ob-name" maxlength="20" placeholder="Il tuo nome" value="${esc(K.name)}" autocomplete="off" />
             <button class="k-btn" id="ob-next">Avanti →</button>`;
