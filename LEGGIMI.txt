@@ -711,3 +711,8 @@ AGGIORNAMENTO VORTEX STUDY 41.70 / WORKER 18.12 — PIXABAY DAL WORKER
   - Verifica: stili calcolati di 1.427 elementi su mobile scuro, desktop scuro e mobile chiaro, prima e dopo: 0 differenze.
   - sw.js: nuova VERSION (v41.91-css-unico) e lista file aggiornata. legacy-shell.js ora controlla vortex-base.css.
   - Prossimo passo suggerito: Fase 2 (registro unico delle voci di menu).
+
+41.92 — Fase 2 del piano: voci di menu
+  - Esito dell'analisi: il registro unico delle voci esiste già (MENU, MENU_DUP e DOCK_DUP in vs/shell.js, più caps.js generato da capabilities.json). Non l'ho rifatto.
+  - NON ho eliminato reorg.js e legacy-shell.js come proponeva il PDF: i pulsanti dei vecchi menu (#btn-open-scan, #btn-open-hub, ...) sono i bersagli che shell.js attiva con i click, e reorg.js gestisce anche le schede della lezione. Toglierli romperebbe le funzioni.
+  - Doppione reale tolto: nella Home adulti c'erano tre accessi alla stessa pagina «Altro» (pulsante in alto nella Home, pulsante nella barra superiore, voce nella barra in basso). Resta solo il pulsante della barra superiore e la voce in basso. Rimossa anche la regola CSS .vs-top-all.
