@@ -422,6 +422,7 @@
         const groups = [
           ['Studio', [
             { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
+            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte in tutto' : 'Quiz veloci', badge: dueCount() },
             { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' }
           ]],
           ['Laboratori', [
@@ -435,7 +436,7 @@
             { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
           ]]
         ];
-        h += groups.map(g => `<div><h3 class="k-title" style="font-size:1.1em;margin:14px 0 10px;">${g[0]}</h3><div class="k-tiles">${g[1].map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}"><span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`).join('');
+        h += groups.map(g => `<div><h3 class="k-title" style="font-size:1.1em;margin:14px 0 10px;">${g[0]}</h3><div class="k-tiles">${g[1].map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`).join('');
         h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
         main.innerHTML = h;
         wire();

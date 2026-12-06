@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '41.97';
+  window.AlgorShell.version = '41.98';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -42,7 +42,7 @@
   /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
   var NAV_ADULT = [['lessons', 'Libreria', 'book', 'Libreria delle lezioni'], ['home', 'Home', 'home'], ['all', 'Strumenti', 'grid', 'Strumenti e laboratori']];   // 41.97: 3 voci; Studio è una vista dentro la lezione, le impostazioni sono nell’ingranaggio
   var NAV_KID = [
-    ['kid-review', 'Ripasso', 'cards'], ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
+    ['kid-missions', 'Missioni', 'flag'], ['home', 'Home', 'home'], ['kid-shop', 'Negozio', 'bag'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
 
   var current = 'home';
