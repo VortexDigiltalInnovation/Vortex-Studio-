@@ -13,7 +13,7 @@ PROVIDERS = "gemini,openai,workersai"
 # OPENAI_BASE_URL = "https://openrouter.ai/api/v1"
 # OPENAI_MODEL = "google/gemini-2.5-flash"
 # OPENAI_VISION = "1"          # solo se il modello legge le immagini
-# RATE_LIMIT_PER_MIN = "30"    # richieste al minuto per token+IP
+# (nessun limite di richieste al minuto)
 
 # Facoltativo: provider gratuito di Cloudflare (solo testo). Decommenta per attivarlo.
 # [ai]

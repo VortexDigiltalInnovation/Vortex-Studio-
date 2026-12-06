@@ -355,7 +355,7 @@
 
       // 41.16: la Home dei Bambini segue lo stesso percorso degli adulti (Crea → Studia → Fissa → Verifica → Ripasso), con le sue icone.
       const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
-      const KNEXT = { tutor: '🦉', cards: '🃏', quiz: '🎯', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
+      const KNEXT = { tutor: '🦉', cards: '🃏', quiz: '🎯', hand: '✍️', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
       function pathCard() {
         const C = window.VSCore; let L = null, P = null, n = null;
         try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }

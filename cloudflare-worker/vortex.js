@@ -19,7 +19,7 @@
  *   ALLOWED_ORIGIN        origine HTTPS esatta dell'app; più origini separate da virgola. Con "*" o vuota il backend è APERTO a ogni sito.
  *   PROVIDERS             ordine di preferenza, default "gemini,openai,workersai". Si usano solo quelli configurati.
  *   GEMINI_MODEL (18.11: se non risponde si provano i modelli di riserva), OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_VISION ("1" se il modello legge immagini), WORKERS_AI_MODEL
- *   RATE_LIMIT_PER_MIN    richieste al minuto per token+IP (default 10000; di fatto senza tetto pratico)
+ *   (nessun limite di richieste al minuto: RATE_LIMIT_PER_MIN non viene più letta)
  *   MAX_BODY_BYTES (default 8000000), UPSTREAM_TIMEOUT_MS (default 25000)
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
@@ -274,10 +274,7 @@ export default {
     if (isPhotos && !origin && !isOpen(env)) return reply({ error: { message: "Disponibile solo dall'app" } }, 403);
     const tokenIdx = isPhotos ? 0 : await matchToken(request.headers.get("Authorization"), env);
     if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
-    const limit = num(env.RATE_LIMIT_PER_MIN, 10000);
-    const ip = request.headers.get("CF-Connecting-IP") || "?";
-    const wait = rateLimit(`${isPhotos ? "p" : ""}${tokenIdx}|${ip}`, isPhotos ? limit * 2 : (isDiag || isSync ? limit * 2 : limit));   // le foto hanno un conteggio a parte: non tolgono richieste all'AI
-    if (wait) return reply({ error: { message: `Troppe richieste: riprova tra ${wait} secondi` } }, 429, { "Retry-After": String(wait) });
+    // nessun limite di richieste al minuto (rimosso su richiesta)
 
 
     // 18.12 — foto per le lezioni (senza token, vedi sopra): la chiave Pixabay sta qui (segreto PIXABAY_API_KEY; accettato anche il nome PIZZABAY_API_KEY) e non nel telefono.
@@ -338,7 +335,7 @@ export default {
         providers.push(row);
       }
       return reply({ ok: true, version: VERSION, order, providers,
-        security: { originRestricted: !isOpen(env), tokens: String(env.VORTEX_ACCESS_TOKEN || "").split(",").filter(s => s.trim()).length, rateLimitPerMin: limit },
+        security: { originRestricted: !isOpen(env), tokens: String(env.VORTEX_ACCESS_TOKEN || "").split(",").filter(s => s.trim()).length, rateLimitPerMin: null },
         limits: { maxMessages: MAX_MESSAGES, maxTextChars: MAX_TEXT_CHARS, maxImages: MAX_IMAGES, maxBodyBytes: num(env.MAX_BODY_BYTES, 8000000) } });
     }
 

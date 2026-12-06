@@ -831,13 +831,19 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
 
     async function generateWithGemini(text, apiKey) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const prompt = `Sei un esperto di didattica e mappe concettuali (stile Algor Education).
-Analizza il seguente testo o argomento e crea una mappa concettuale chiara, sintetica e gerarchica in italiano.
-Regole:
-- Un solo nodo radice (parentId: null) che rappresenta l'argomento centrale.
-- 3-5 rami principali (livello 1) e relativi sotto-nodi (livello 2) con concetti brevi (max 6-8 parole per nodo).
-- Inserisci una breve parola legame nel campo "relation" per ogni nodo figlio (es. "definizione", "cause", "include", "porta a").
-- Restituisci ESCLUSIVAMENTE un oggetto JSON valido con questa struttura:
+      const prompt = `Sei un esperto di didattica e mappe concettuali (criteri di Joseph Novak e apprendimento significativo, stile Algor Education).
+Analizza il seguente testo o argomento e crea una mappa concettuale CHIARA, SINTETICA, GERARCHICA e DIDATTICAMENTE SOLIDA in italiano.
+CRITERI OBBLIGATORI (segui tutti):
+1. Un solo nodo radice (parentId: null) = concetto centrale / domanda focale dell'argomento.
+2. 3-6 rami principali (livello 1): le idee più generali e inclusive. Ogni ramo deve essere un concetto distinto, non una frase.
+3. Sotto-nodi (livello 2 e al massimo livello 3): concetti più specifici che dipendono dal padre. Non superare i 3 livelli di profondità.
+4. Ogni nodo: massimo 4-7 parole, concetto nominale (niente verbi lunghi, niente frasi intere). Preferisci termini chiave del testo.
+5. Campo "relation": parola o breve locuzione di legame (1-3 parole) che esprime il tipo di relazione (es. "è un tipo di", "causa", "include", "porta a", "si oppone a", "esempio di", "definito come", "dipende da"). Mai lasciare vuoto sui figli.
+6. Nessuna ridondanza: un concetto appare una sola volta. I rami non devono ripetere lo stesso contenuto con parole diverse.
+7. Copertura: tutti i concetti importanti del testo devono comparire; non inventare fatti, date, nomi o relazioni assenti dal testo.
+8. Ordine: i rami principali seguono il filo logico del testo (prima contesto/definizione, poi caratteristiche, cause/effetti, esempi, conclusioni se presenti).
+9. Adatto a studenti: linguaggio semplice, concetti comprensibili, niente tecnicismi inutili.
+Restituisci ESCLUSIVAMENTE un oggetto JSON valido con questa struttura:
 {
   "title": "Titolo Mappa",
   "nodes": [

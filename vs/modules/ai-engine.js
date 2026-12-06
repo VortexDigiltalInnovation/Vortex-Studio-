@@ -656,7 +656,7 @@
                   if (live.length && !live.some(p => p.ok)) add('fail', 'Server protetto · risposta', 'Nessun provider risponde adesso: l’app tornerà ai motori locali.');
                   else if (live.length === 1) add('warn', 'Server protetto · ridondanza', 'C’è un solo provider: se ha un problema non c’è alternativa sul server.');
                   if (dj.security && !dj.security.originRestricted) add('warn', 'Server protetto · sicurezza', 'ALLOWED_ORIGIN è "*": qualunque sito può provare a usare il tuo server (serve comunque il token). Indica l’indirizzo esatto dell’app.');
-                  else if (dj.security) add('ok', 'Server protetto · sicurezza', `Origine limitata, ${dj.security.tokens} token, massimo ${dj.security.rateLimitPerMin} richieste al minuto.`);
+                  else if (dj.security) add('ok', 'Server protetto · sicurezza', `Origine limitata, ${dj.security.tokens} token, nessun limite di richieste.`);
                 }
               }
             } catch (e) { add('fail', 'Server protetto · raggiungibile', e.message); }

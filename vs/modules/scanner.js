@@ -1190,20 +1190,44 @@
 
         // 41.45 — «Completa la frase» (date e parole mancanti) tolto su richiesta: non serviva.
 
-        // 3) Vero / Falso (con frase alterata)
-        let tf = sentences.filter(s => !used.has(s)).slice(0, 6);
-        if (tf.length < 3) tf = tf.concat(shuffle(sentences.filter(s => !tf.includes(s))).slice(0, 4 - tf.length));
-        tf.forEach((s, i) => {
-          if (quiz.length >= 10) return;
-          let stmt = s, isTrue = true;
-          if (i % 2 === 1) {
-            const present = kwWords.find(w => new RegExp('\\b' + w + '\\b', 'i').test(s));
-            const other = present && kwWords.find(w => w !== present && compatible(present, w) && !new RegExp('\\b' + w + '\\b', 'i').test(s));
-            if (present && other) { stmt = s.replace(new RegExp('\\b' + present + '\\b', 'i'), m => isProper(other) ? other : (/^[A-ZÀ-Ú]/.test(m) ? cap(other.toLowerCase()) : other.toLowerCase())); isTrue = false; }
-            else if (/\bnon\b/.test(s)) { stmt = s.replace(/\bnon\s+/, ''); isTrue = false; }
+        // 3) Vero / Falso — 41.89: solo frasi complete e sensate. Prima si scartano titoli, frasi con puntini, domande, frasi in prima persona o spezzate.
+        // Una frase falsa si ottiene solo in modi sicuri: numero/anno cambiato, «non» tolto, coppia di contrari (nord↔sud...). Mai più parole scambiate a caso.
+        const okStmt = x => {
+          const t = String(x || '').trim();
+          if (t.length < 40 || t.length > 200) return false;
+          if (t.split(/\s+/).length < 7) return false;
+          if (/\.\s*\.|…|\.\.\./.test(t)) return false;           // «Imparo con la carta. . . .»
+          if (!/[.!]$/.test(t)) return false;                      // frase spezzata
+          if (/\?/.test(t)) return false;                          // è già una domanda
+          if (/^(imparo|io|mi|ti|ci|ricorda|ricordo|scrivi|leggi|rispondi|completa|osserva|guarda)\b/i.test(t)) return false;
+          if ((t.match(/[A-ZÀ-Ú]{4,}/g) || []).length > 1) return false;   // titoli in maiuscolo
+          if (t.split(/\s+/).length < 7 || /^[\d\W]/.test(t)) return false;
+          return true;
+        };
+        const OPPOSITES = [['nord','sud'],['est','ovest'],['maggiore','minore'],['più','meno'],['alto','basso'],['alta','bassa'],['prima','dopo'],['antica','moderna'],['antico','moderno'],['caldo','freddo'],['calda','fredda'],['grande','piccolo'],['grandi','piccoli'],['lungo','corto'],['lunga','corta'],['aumenta','diminuisce'],['aumentano','diminuiscono'],['sempre','mai'],['tutti','nessuno'],['montagne','pianure'],['mare','montagna']];
+        const falsify = sent => {
+          let m = sent.match(/\b(\d{1,4})\b/);
+          if (m) { const n = parseInt(m[1], 10); const alt = n >= 1000 ? n + [100, -100, 50, -50][n % 4] : (n > 20 ? n + [10, -10, 5][n % 3] : n + (n % 2 ? 2 : 3)); if (alt > 0 && alt !== n) return sent.replace(m[0], String(alt)); }
+          if (/\bnon\s+/.test(sent) && !/\bnon solo\b/i.test(sent)) return sent.replace(/\bnon\s+/, '');
+          for (const [a, b] of OPPOSITES) {
+            const ra = new RegExp('\\b' + a + '\\b', 'i'), rb = new RegExp('\\b' + b + '\\b', 'i');
+            if (ra.test(sent) && !rb.test(sent)) return sent.replace(ra, x => /^[A-ZÀ-Ú]/.test(x) ? cap(b) : b);
+            if (rb.test(sent) && !ra.test(sent)) return sent.replace(rb, x => /^[A-ZÀ-Ú]/.test(x) ? cap(a) : a);
           }
-          quiz.push({ type: 'Vero o falso', question: stmt.length > 220 ? stmt.slice(0, 217) + '...' : stmt, options: ['Vero', 'Falso'], answer: isTrue ? 0 : 1, explanation: isTrue ? 'È vero: ' + s : 'È falso. Il testo dice: ' + s });
-        });
+          return null;
+        };
+        const pool = sentences.filter(x => !used.has(x) && okStmt(x));
+        const seenTf = new Set();
+        let wantFalse = false;
+        for (const sent of pool) {
+          if (quiz.length >= 8) break;
+          const key = sent.toLowerCase().slice(0, 40);
+          if (seenTf.has(key)) continue; seenTf.add(key);
+          let stmt = sent, isTrue = true;
+          if (wantFalse) { const f = falsify(sent); if (f && f !== sent) { stmt = f; isTrue = false; } }
+          wantFalse = isTrue ? true : false;   // alterna vero / falso quando possibile
+          quiz.push({ type: 'Vero o falso', question: stmt, options: ['Vero', 'Falso'], answer: isTrue ? 0 : 1, explanation: isTrue ? 'È vero: ' + sent : 'È falso. Il testo dice: ' + sent });
+        }
 
         return quiz.slice(0, 10);
       }
@@ -1759,6 +1783,129 @@ ${text.slice(0, 12000)}`;
         if (cur && all.some(x => x.id === cur)) $('scan-attach').value = cur;
       }
 
+      /* 41.89 — CONTROLLO DI QUALITÀ. Quando l'AI ha finito di preparare la lezione, prima di darla all'utente si controlla che:
+         1) non ci siano ripetizioni (capitoli, fatti, termini, domande);
+         2) le domande siano coerenti (ben formate, opzioni diverse, risposta valida, parlano davvero del libro / della lezione);
+         3) tutti i temi principali del libro siano nella lezione E abbiano almeno una domanda, e ogni capitolo abbia la sua domanda;
+         4) le foto ci siano (introduzione + un capitolo per foto): quelle mancanti si cercano di nuovo (2 tentativi).
+         Dove manca qualcosa si ripara usando SOLO frasi del libro (niente invenzioni). Se qualcosa non si può riparare la lezione passa lo stesso, con un avviso. */
+      const gHash = t => { let h = 0; String(t || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) | 0; }); return Math.abs(h).toString(36); };
+      const gTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+      async function qualityGate(L, text, say) {
+        const say2 = m => { try { say && say(m); } catch { } };
+        const fixed = [], warn = [];
+        const srcText = String(text || L.sourceText || '');
+        const srcTok = dToks(srcText);
+        L.sections = Array.isArray(L.sections) ? L.sections : [];
+        const lessonTxt = () => [L.intro || '', ...L.sections.map(s => (s.title || '') + ' ' + (s.content || '')), ...(L.keyTerms || []).map(k => (k.term || '') + ' ' + (k.definition || ''))].join(' ');
+        const stemOf = w => [...dToks(w)][0];
+
+        // ---- 1) ripetizioni
+        say2('Controllo che non ci siano ripetizioni…');
+        try { dedupeLesson(L); } catch { }
+        try {
+          let rep = repeatsIn(L);
+          for (let n = 0; rep.length && n < 6; n++) {
+            const r = rep[0];
+            const w = /^(aneddoto|curiosit)/.test(r[1]) ? r[1] : (/^(aneddoto|curiosit)/.test(r[0]) ? r[0] : null);
+            if (!w) break;
+            const idx = parseInt(w.replace(/\D/g, ''), 10) - 1;
+            const arr = /^aneddoto/.test(w) ? L.anecdotes : L.curiosities;
+            if (!arr || !arr[idx]) break;
+            arr.splice(idx, 1); fixed.push('un fatto ripetuto tolto');
+            rep = repeatsIn(L);
+          }
+          const left = repeatsIn(L); if (left.length) warn.push('restano ' + left.length + ' frasi molto simili');
+        } catch { }
+
+        // ---- 2) domande coerenti
+        say2('Controllo le domande…');
+        const okQ = q => {
+          if (!q || typeof q.question !== 'string') return false;
+          const qq = q.question.trim();
+          if (qq.length < 12 || /\.\s*\.|…|\.\.\./.test(qq)) return false;
+          const opts = Array.isArray(q.options) ? q.options.map(o => String(o == null ? '' : o).trim()) : [];
+          if (opts.length < 2 || opts.some(o => !o)) return false;
+          if (new Set(opts.map(o => normW(o).trim())).size !== opts.length) return false;
+          if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= opts.length) return false;
+          const k = dToks(qq + ' ' + opts[q.answer] + ' ' + (q.explanation || ''));
+          if (Math.max(dSim(k, dToks(lessonTxt()), 2), dSim(k, srcTok, 2)) < 0.25) return false;   // la domanda non parla del libro né della lezione
+          return true;
+        };
+        const nBefore = (L.quiz || []).length;
+        let quiz = (L.quiz || []).filter(okQ);
+        const seenQ = [];
+        quiz = quiz.filter(q => { const k = dToks(q.question); if (seenQ.some(p => dSim(k, p, 3) >= 0.8)) return false; seenQ.push(k); return true; });
+        if (quiz.length < nBefore) fixed.push((nBefore - quiz.length) + ' domande incoerenti o doppie tolte');
+        const addQ = q => { if (!okQ(q)) return false; const k = dToks(q.question); if (seenQ.some(p => dSim(k, p, 3) >= 0.8)) return false; seenQ.push(k); quiz.push(q); return true; };
+
+        // ---- 3) temi principali: nella lezione e nelle domande; ogni capitolo ha almeno una domanda
+        say2('Controllo che tutti i temi siano usati…');
+        const sents = splitSentences(srcText), kws = extractKeywords(srcText, 14);
+        const themes = [];
+        ((L.curriculum && L.curriculum.nuclei) || []).forEach(n => { const st = [...dToks(n)]; if (st.length) themes.push({ label: n, stems: st }); });
+        kws.slice(0, 6).forEach(k => { const st = stemOf(k.word); if (st && !themes.some(t => t.stems.includes(st))) themes.push({ label: k.word, stems: [st] }); });
+        const has = (tok, th) => th.stems.filter(x => tok.has(x)).length >= Math.max(1, Math.ceil(th.stems.length / 2));
+        themes.forEach(th => {
+          if (has(dToks(lessonTxt()), th)) return;
+          const pool = L.sections.flatMap(x => dSplit(x.content).map(dToks));
+          const cand = sents.find(x => x.length <= 240 && has(dToks(x), th) && !dSame(x, pool, 0.85));
+          if (!cand || !L.sections.length) { warn.push('tema «' + th.label + '» non trovato nel libro'); return; }
+          const ck = dToks(cand); let bj = L.sections.length - 1, best = -1;
+          L.sections.forEach((x, j) => { const sm = dSim(ck, dToks(x.content), 2); if (sm > best) { best = sm; bj = j; } });
+          L.sections[bj].content = L.sections[bj].content.replace(/\s+$/, '') + ' ' + cand;
+          fixed.push('tema «' + th.label + '» aggiunto alla lezione');
+        });
+        const qTok = () => quiz.map(q => dToks(q.question + ' ' + (q.options || []).join(' ')));
+        themes.forEach(th => {
+          if (qTok().some(k => has(k, th))) return;
+          const cands = sents.filter(x => has(dToks(x), th)).slice(0, 3);
+          if (cands.length && makeQuizLocal(cands, kws, srcText).some(addQ)) fixed.push('domanda aggiunta sul tema «' + th.label + '»');
+        });
+        L.sections.forEach(sec => {
+          const sk = dToks((sec.title || '') + ' ' + (sec.content || ''));
+          if (qTok().some(k => dSim(k, sk, 2) >= 0.35)) return;
+          if (makeQuizLocal(dSplit(sec.content), kws, srcText).some(addQ)) fixed.push('domanda aggiunta al capitolo «' + sec.title + '»');
+        });
+        if (quiz.length < 5) makeQuizLocal(sents, kws, srcText).forEach(q => { if (quiz.length < 5) addQ(q); });
+        if (quiz.length < 3) warn.push('poche domande (' + quiz.length + ')');
+        if (quiz.length >= 3) L.quiz = quiz.slice(0, 12); else warn.push('domande originali mantenute');
+        try { balanceQuiz(L, true); } catch { }
+
+        // ---- 4) foto: introduzione + un capitolo per foto
+        const IM = window.AlgorImages;
+        if (IM && IM.enabled && L.id) {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) warn.push('foto non cercate: sei offline');
+          else {
+            say2('Cerco le foto…');
+            const slotsOf = () => [{ slot: 'intro', title: '', content: L.intro || '', i: -1 }].concat(L.sections.map((s, i) => ({ slot: 's' + i + '_' + gHash(s.title), title: s.title, content: s.content, i })));
+            const stored = () => { try { return JSON.parse(localStorage.getItem('am_ph_v1_' + L.id) || '{}') || {}; } catch { return {}; } };
+            const missing = () => { const st = stored(); return slotsOf().filter(s => !(st[s.slot] && st[s.slot].list && st[s.slot].list.length)); };
+            try { await gTimeout(IM.prepare(L), 30000); } catch { }
+            for (let round = 0; round < 2 && missing().length; round++) {
+              say2(round ? 'Riprovo con altre parole di ricerca…' : 'Cerco le foto mancanti…');
+              await Promise.all(missing().map(async s => {
+                try {
+                  const ctx = IM.lctx(L, s.title, s.content); if (ctx) ctx.slot = s.slot;
+                  const subj = (SUBJECTS[L.subject] || {}).name || '';
+                  const base = s.i >= 0 ? IM.qs(s.title, L, s.content, s.i) : [L.topic, L.topic + ' ' + subj];
+                  const terms = (L.keyTerms || []).slice(round * 3, round * 3 + 3).map(k => k.term);
+                  const queries = [...new Set([...base, ...terms, round ? L.topic + ' ' + subj : L.topic].map(x => String(x || '').trim()).filter(x => x.length >= 3))];
+                  await gTimeout(IM.resolveSlot(L, s.slot, queries, ctx), 15000);
+                } catch { }
+              }));
+            }
+            const still = missing();
+            if (still.length) warn.push('foto mancanti per ' + still.map(s => s.i < 0 ? 'l’introduzione' : '«' + s.title + '»').join(', '));
+            else fixed.push('foto presenti ovunque');
+          }
+        }
+
+        L.quality = { checkedAt: Date.now(), fixed, warn };
+        if (warn.length) { try { VSApp.toast('Lezione pronta. Nota: ' + warn.join('; ').slice(0, 140)); } catch { } }
+        return L;
+      }
+
       async function makeLesson() {
         const text = $('scan-ocr-text').value.trim();
         if (text.length < 15) { VSApp.toast('Il testo è troppo corto per preparare una lezione'); return; }
@@ -1813,6 +1960,7 @@ ${text.slice(0, 12000)}`;
             }
           }
           if (prev) lesson.pages = (prev.pages || 1) + 1;
+          lesson = await qualityGate(lesson, fullText, step => { label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> ${esc(step)}`; });   // 41.89: controllo prima di darla all'utente
           saveLesson(lesson, !prev);
           try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch { }   // 41.38: pagine per «Figure dalla pagina»
           if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');
@@ -2182,5 +2330,5 @@ ${text.slice(0, 12000)}`;
       } catch { }
       // Esposto per test
       window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
-      window.AlgorScanner = { fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
+      window.AlgorScanner = { qualityGate, fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
     })();
