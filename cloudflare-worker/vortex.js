@@ -24,10 +24,10 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.16";
+export const VERSION = "18.17";
 const KNOWN = ["gemini", "openai", "workersai"];
 // 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
-const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
+const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 65536;   // 18.17: tetto in uscita alzato al massimo dei modelli Gemini; ogni provider è poi limitato al proprio massimo reale (vedi sotto)
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 // 18.9: tollerante agli errori di battitura più comuni: barra finale o percorso («https://x.github.io/») e maiuscole non fanno più fallire il confronto
@@ -103,7 +103,7 @@ const textOf = c => partsOf(c).map(p => p.text || "").join("\n");
 const GEMINI_FALLBACKS = ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 // 18.15: anche 500/502/503/504/529 («high demand», modello sovraccarico) passano al modello Gemini successivo: prima il 503 fermava tutta la catena
 // e, con una foto da leggere (solo Gemini la legge), la lezione falliva anche se gemini-flash-latest o i -lite rispondevano.
-const geminiNext = (status, msg) => [404, 403, 429, 500, 502, 503, 504, 529].includes(status) || /high demand|overloaded|unavailable|try again later/i.test(msg) || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
+const geminiNext = (status, msg) => [404, 403, 429, 500, 502, 503, 504, 529].includes(status) || /high demand|overloaded|unavailable|try again later/i.test(msg) || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg)) || (status === 400 && /output.?token|max.?token/i.test(msg));
 const deadGemini = new Map();   // 18.16: un modello che risponde 404 non si riprova per 30 minuti
 async function callGemini(req, env) {
   const chain = [...new Set([env.GEMINI_MODEL, ...GEMINI_FALLBACKS].map(m => String(m || "").replace(/^models\//, "").trim()).filter(m => /^gemini-[a-z0-9.\-]+$/i.test(m)))];
@@ -148,11 +148,14 @@ async function callOpenAI(req, env) {
   const key = env.OPENAI_API_KEY || env.OPENROUTER_API_KEY;
   const base = String(env.OPENAI_BASE_URL || (viaOpenRouter ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1")).replace(/\/+$/, "");
   const model = env.OPENAI_MODEL || (viaOpenRouter ? (env.OPENROUTER_MODEL || "openrouter/free") : "gpt-4o-mini");
-  const r = await timedFetch(base + "/chat/completions", {
+  // 18.17: max_tokens fino a 16384 (limite di gpt-4o-mini); se il modello scelto ne accetta meno (400) si riprova senza il tetto, con il massimo del modello.
+  const send = withMax => timedFetch(base + "/chat/completions", {
     method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-    body: JSON.stringify({ model, messages: req.messages, temperature: req.temperature, max_tokens: req.maxTokens, ...(req.json && !viaOpenRouter ? { response_format: { type: "json_object" } } : {}) })
+    body: JSON.stringify({ model, messages: req.messages, temperature: req.temperature, ...(withMax ? { max_tokens: Math.min(req.maxTokens, num(env.OPENAI_MAX_TOKENS, 16384)) } : {}), ...(req.json && !viaOpenRouter ? { response_format: { type: "json_object" } } : {}) })
   }, env);
-  const d = await r.json().catch(() => ({}));
+  let r = await send(true);
+  let d = await r.json().catch(() => ({}));
+  if (!r.ok && r.status === 400 && /max.?tokens|maximum|context length|too large|too many/i.test(String(d?.error?.message || ""))) { r = await send(false); d = await r.json().catch(() => ({})); }
   if (!r.ok) throw new UpstreamError(r.status, d?.error?.message || `Provider OpenAI-compatibile (${r.status})`);
   const text = d?.choices?.[0]?.message?.content || "";
   if (!text) throw new UpstreamError(502, "risposta vuota");
@@ -172,7 +175,7 @@ async function callWorkersAI(req, env) {
     try {
       const left = env.CHAIN_UNTIL ? env.CHAIN_UNTIL - Date.now() : 90000;
       if (left < 2000) throw new UpstreamError(504, "tempo massimo della richiesta esaurito");
-      let tm; const d = await Promise.race([env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens }), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error("timeout del provider")), left); })]).finally(() => clearTimeout(tm));
+      let tm; const d = await Promise.race([env.AI.run(model, { messages, temperature: req.temperature, max_tokens: Math.min(req.maxTokens, num(env.WORKERS_AI_MAX_TOKENS, 16384)) }), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error("timeout del provider")), left); })]).finally(() => clearTimeout(tm));
       const text = String(workersText(d) || "").trim();
       if (!text) { last = new UpstreamError(502, `risposta vuota [${model}]`); continue; }
       return { text, model };

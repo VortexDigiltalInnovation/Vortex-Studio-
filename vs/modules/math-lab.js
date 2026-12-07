@@ -920,7 +920,7 @@
 Rispondi SOLO con JSON valido con questi campi:
 {"richiesta":"cosa si chiede, in una frase","dati":["dato 1","dato 2"],"passi":["cosa fare, spiegato in modo semplice"],"calcolo":["righe di calcolo CON i risultati"],"risposta":"frase finale con risultato e unità","valore":numero oppure null}
 Regole: massimo 7 passi; i "passi" spiegano COSA fare e PERCHÉ ma NON contengono risultati di calcoli né la risposta; i risultati stanno solo in "calcolo" e "risposta". Linguaggio semplice. Se il testo non è un problema di matematica rispondi con {"errore":"non è un problema di matematica"}.
-PROBLEMA: """${text.slice(0, 1500)}"""`;
+PROBLEMA: """${text.slice(0, 8000)}"""`;
       const j = parseJSON(await aiText(prompt, { json: true }));
       if (j.errore) { out.innerHTML = `<div class="av-box warn">${esc(j.errore)}</div>`; return; }
       const steps = [{ h: 'Leggi il problema', body: `<b>Cerco:</b> ${esc(j.richiesta || '')}<br><b>Dati:</b> ${(j.dati || []).map(esc).join(' · ')}` }].concat((j.passi || []).slice(0, 8).map((s, i) => ({ h: 'Passo ' + (i + 1), body: esc(s) })));
@@ -1169,8 +1169,8 @@ PROBLEMA: """${text.slice(0, 1500)}"""`;
   }
 
   async function aiEval(L, kind, text, structure, imgs) {
-    const k = kids(), sections = (L.sections || []).map((s, i) => `${i + 1}. ${s.title}: ${s.content}`).join('\n').slice(0, 6500);
-    const terms = (L.keyTerms || []).map(t => `${t.term}: ${t.definition}`).join('\n').slice(0, 1500);
+    const k = kids(), sections = (L.sections || []).map((s, i) => `${i + 1}. ${s.title}: ${s.content}`).join('\n').slice(0, 40000);
+    const terms = (L.keyTerms || []).map(t => `${t.term}: ${t.definition}`).join('\n').slice(0, 8000);
     const names = kind === 'summary' ? ['Contenuto', 'Correttezza', 'Parole tue e chiarezza', 'Ordine e forma'] : ['Concetti chiave', 'Correttezza dei collegamenti', 'Gerarchia e struttura', 'Parole chiave brevi'];
     const promptSummary = `Sei un tutor di scuola italiana. Valuti ${kind === 'summary' ? 'un RIASSUNTO' : 'una MAPPA CONCETTUALE'} scritto/a A MANO da ${k ? 'un bambino della scuola primaria' : 'uno studente'} sull'argomento "${L.topic}".
 Come riferimento di ciò che è corretto usa SOLO la lezione qui sotto.
@@ -1185,14 +1185,14 @@ Parole chiave:
 ${terms}
 ${kind === 'map' ? '\nMAPPA DI RIFERIMENTO (idee principali della lezione): centro «' + L.topic + '»; rami: ' + (L.sections || []).map(s => s.title).join(' | ') + '; parole chiave: ' + (L.keyTerms || []).map(t => t.term).join(', ') + (imgs && imgs.length ? '\nHai anche la FOTO della mappa: valuta pure la disposizione, le frecce e le scritte sui collegamenti.' : '') : ''}
 ELABORATO DELL'ALUNNO (${wordCount(text)} parole):
-"""${text.slice(0, 4000)}"""
-${structure ? 'STRUTTURA DELLA MAPPA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 2500) : ''}
+"""${text.slice(0, 30000)}"""
+${structure ? 'STRUTTURA DELLA MAPPA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 12000) : ''}
 
 Rispondi SOLO con JSON valido:
 {"voto":numero da 1 a 10 (anche .5),"commento":"2-4 frasi: prima ciò che è riuscito","criteri":[${names.map(n => `{"nome":"${n}","punti":0-10,"nota":"max 15 parole"}`).join(',')}],"presi":["concetti della lezione presenti (max 8)"],"mancanti":["concetti importanti assenti (max 6)"],"errori":[{"testo":"frase dell'alunno","correzione":"come è corretto","motivo":"perché, in breve"}],"dadubitare":["parole poco leggibili"],"consiglio":"una frase con il prossimo passo"}
 In "errori" metti SOLO affermazioni sbagliate rispetto alla lezione (massimo 5); se non ce ne sono, array vuoto.`;
     // 41.39: una MAPPA si valuta come mappa (concetti, gerarchia, collegamenti, parole chiave brevi), mai come un riassunto
-    const nodesTxt = text.slice(0, 3500);
+    const nodesTxt = text.slice(0, 30000);
     const promptMap = `Sei un tutor di scuola italiana. Valuti una MAPPA CONCETTUALE disegnata A MANO da ${k ? 'un bambino della scuola primaria' : 'uno studente'} sull'argomento "${L.topic}".
 ATTENZIONE: NON è un riassunto. Non giudicare lunghezza, periodi, ortografia delle frasi né «parole proprie»: giudica come si giudica una mappa.
 Criteri (dai un punteggio da 0 a 10 a ciascuno, nell'ordine dato):
@@ -1211,7 +1211,7 @@ ${terms}
 MAPPA DI RIFERIMENTO (idee principali): centro «${L.topic}»; rami: ${(L.sections || []).map(s => s.title).join(' | ')}; parole chiave: ${(L.keyTerms || []).map(t => t.term).join(', ')}.${imgs && imgs.length ? '\nHai anche la FOTO della mappa: guarda la disposizione, le frecce e le scritte sui collegamenti.' : ''}
 RIQUADRI E SCRITTE DELLA MAPPA DELL'ALUNNO (${text.split(/\n/).filter(x => x.trim()).length} righe):
 """${nodesTxt}"""
-${structure ? 'STRUTTURA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 2500) : ''}
+${structure ? 'STRUTTURA COSÌ COME LETTA DALLA FOTO:\n' + JSON.stringify(structure).slice(0, 12000) : ''}
 
 Rispondi SOLO con JSON valido:
 {"voto":numero da 1 a 10 (anche .5),"commento":"2-4 frasi sulla MAPPA: prima ciò che è riuscito","criteri":[${names.map(n => `{"nome":"${n}","punti":0-10,"nota":"max 15 parole"}`).join(',')}],"presi":["concetti della lezione presenti (max 8)"],"mancanti":["concetti importanti assenti (max 6)"],"errori":[{"testo":"collegamento o riquadro sbagliato, per esempio «Nilo → deserto freddo»","correzione":"come dovrebbe essere","motivo":"perché, in breve"}],"dadubitare":["parole poco leggibili"],"consiglio":"una frase con il prossimo passo per migliorare la mappa"}

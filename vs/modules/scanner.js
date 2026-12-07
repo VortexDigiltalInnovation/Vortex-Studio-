@@ -666,7 +666,7 @@
 
       // Correzione del testo con l'AI (solo errori di lettura, niente riassunti)
       async function aiCorrect(text, apiKey) {
-        const prompt = `Questo testo è stato letto da una foto di un libro scolastico con un OCR e contiene errori di riconoscimento (lettere scambiate, parole spezzate, simboli spuri). Correggi SOLO gli errori di lettura: non riassumere, non aggiungere frasi, non cambiare l'ordine, mantieni a capo, elenchi, numeri degli esercizi e formule. Restituisci solo il testo corretto.\n\nTESTO OCR:\n${text.slice(0, 6000)}`;
+        const prompt = `Questo testo è stato letto da una foto di un libro scolastico con un OCR e contiene errori di riconoscimento (lettere scambiate, parole spezzate, simboli spuri). Correggi SOLO gli errori di lettura: non riassumere, non aggiungere frasi, non cambiare l'ordine, mantieni a capo, elenchi, numeri degli esercizi e formule. Restituisci solo il testo corretto.\n\nTESTO OCR:\n${text.slice(0, 30000)}`;
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } })
@@ -677,9 +677,9 @@
         // Sicurezza: se l'AI ha "inventato" o tagliato troppo, teniamo il testo originale
         const wa = new Set(text.toLowerCase().match(/[a-zà-ú]{4,}/g) || []), wb = out.toLowerCase().match(/[a-zà-ú]{4,}/g) || [];
         const overlap = wb.filter(w => wa.has(w)).length / Math.max(1, wb.length);
-        const ratio = out.length / Math.max(1, Math.min(text.length, 6000));
+        const ratio = out.length / Math.max(1, Math.min(text.length, 30000));
         if (!out || ratio < 0.75 || ratio > 1.3 || overlap < 0.6) throw new Error('Correzione non affidabile');
-        return text.length > 6000 ? out + text.slice(6000) : out;
+        return text.length > 30000 ? out + text.slice(30000) : out;
       }
 
       async function runOcr() {
@@ -1424,7 +1424,7 @@ Restituisci SOLO JSON valido con questa struttura:
 {"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"...","fromText":true}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi","visuals":{"intro":["soggetto"],"chapters":[{"role":"esempio","subjects":["soggetto"]},{"role":"struttura","scheme":{"kind":"flusso","title":"titolo breve","parts":["fase 1","fase 2","fase 3"]}},{"role":"astratto"}]}}
 
 TESTO DEL LIBRO:
-${text.slice(0, 12000)}`;
+${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       }
       // Valida la risposta di UN'AI (senza ancora togliere i doppioni: lo si fa dopo la fusione)
       function parseAiLesson(raw, text, subjectKey, topic) {

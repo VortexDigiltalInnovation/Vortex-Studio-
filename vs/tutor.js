@@ -121,7 +121,7 @@
     var ms = handMaps(id);
     if (!ms.length) return '';
     return '\n\nMAPPA CONCETTUALE FATTA A MANO (usala per spiegazioni e interrogazione):\n' +
-      ms.slice(0, 3).map(function (m, i) { return (i + 1) + '. ' + String(m.text || '').slice(0, 1500); }).join('\n');
+      ms.slice(0, 3).map(function (m, i) { return (i + 1) + '. ' + String(m.text || '').slice(0, 6000); }).join('\n');
   }
   function charLine(kind) { try { return window.VSTutorChar.line(kind); } catch (e) { return ''; } }
 
@@ -143,7 +143,7 @@
 
   function promptFor(L) {
     var secs = (Array.isArray(L.sections) ? L.sections : []).filter(Boolean).map(function (s, i) { return (i + 1) + '. ' + str(s.title) + ': ' + str(s.content); }).join('\n');
-    var text = ('Titolo: ' + str(L.topic) + '\nIntroduzione: ' + str(L.intro) + '\n' + secs + '\nRiassunto: ' + str(L.summary)).slice(0, 6000);
+    var text = ('Titolo: ' + str(L.topic) + '\nIntroduzione: ' + str(L.intro) + '\n' + secs + '\nRiassunto: ' + str(L.summary)).slice(0, 40000);
     text += handContext(L.id);
     return 'Sei un tutor paziente per studenti italiani. Dalla lezione qui sotto prepara un percorso di studio. ' +
       'Rispondi SOLO con JSON in questo formato: {"v":1,"concepts":[{"id":"c1","title":"...","explain":"spiegazione chiara","simple":"stessa idea con parole più semplici e diverse","example":"un esempio concreto","questions":[{"q":"domanda","options":["A","B","C","D"],"answer":0,"why":"perché la risposta giusta è questa"}]}],"finalQuiz":[{"q":"...","options":["A","B","C","D"],"answer":0,"why":"..."}]}. ' +
@@ -486,7 +486,7 @@
     if (!window.AlgorAI || navigator.onLine === false || !L) { fin(localGrade(ans, q)); return; }
     o.busy = true; render();
     var timer, prompt = 'Sei un insegnante italiano che interroga uno studente. Argomento: «' + str(L.topic) + '». Domanda: ' + q.q + '\nRiferimento corretto (dalla lezione): ' + String(q.a || '').slice(0, 1500) +
-      '\nRisposta dello studente (può essere stata dettata a voce: ignora errori di trascrizione): ' + ans.slice(0, 1200) +
+      '\nRisposta dello studente (può essere stata dettata a voce: ignora errori di trascrizione): ' + ans.slice(0, 4000) +
       '\nValuta con onestà ma gentilezza: non dare voti alti se mancano idee importanti. Rispondi SOLO in JSON: {"voto": numero da 1 a 10, "commento": "una o due frasi rivolte allo studente", "mancanti": ["idee mancanti"]}';
     var call; try { call = Promise.resolve(window.VSCore.ai({ prompt: prompt })); } catch (e) { call = Promise.reject(e); }
     var giveUp = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, config.timeoutMs); });
