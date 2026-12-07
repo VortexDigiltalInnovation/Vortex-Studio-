@@ -9,6 +9,9 @@
       const DIARY_KEY = 'algormind_diary_v1';
       const $ = id => document.getElementById(id);
       const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      /* Toglie markdown leggero (**grassetto**, *corsivo*, `code`) per titoli UI */
+      const plain = s => String(s ?? '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/_{1,2}([^_]+)_{1,2}/g, '$1').trim();
+      const escPlain = s => esc(plain(s));
       const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const pick = a => a[Math.floor(Math.random() * a.length)];
       const uid = () => 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -385,7 +388,7 @@
             <button class="k-btn k-route-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
         }
         const go = n && n.act !== 'none';
-        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${esc(L.topic)}</h3>${strip(P.stages, L.id)}
+        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${escPlain(L.topic)}</h3>${strip(P.stages, L.id)}
           ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}</div>`;
       }
       function pathGo(kind, id) {

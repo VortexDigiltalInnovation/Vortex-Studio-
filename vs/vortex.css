@@ -348,7 +348,7 @@ body:has(#vs-ai.open) #vs-fab,
 body.vs-tutor-widget-open #vs-fab{display:none !important}
 #vs-fab .vs-fab-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(239,68,68,.45);pointer-events:none}
 #vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-navbox) 0}
-body.vs-shell #kids-app{inset:0 0 var(--vs-navbox) 0}
+body.vs-shell #kids-app{top:0;right:0;bottom:var(--vs-navbox);left:0;height:auto;max-height:none}
 body.vs-shell #app{height:calc(100% - var(--vs-navbox))}
 #vs-nav{padding:6px 8px env(safe-area-inset-bottom,0px)}
 #vs-nav .vs-tab{color:#64748b;font-weight:700}
@@ -1332,3 +1332,82 @@ body.vs-adult .macro-item.open .macro-btn{
   min-width:0;overflow:hidden;
   max-width:100%;
 }
+
+/* ===== Adattamento automatico dispositivo (PWA) ===== */
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html {
+  height: 100%;
+  height: 100dvh;
+}
+body.vs-shell, body.kids-on {
+  min-height: 100%;
+  min-height: 100dvh;
+}
+/* Pannelli adulti: altezza dinamica viewport */
+#vs-home, #vs-all, #vs-lesson, #vs-tutor {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+/* Kids: contenuto non esce dai bordi, tipografia fluida */
+#kids-app {
+  max-width: 100vw;
+}
+#kids-app .k-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#kids-app .k-btn,
+#kids-app .k-route-go,
+#kids-app .k-scan-cta {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#kids-app .k-firstthen {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 2vw, 14px);
+  min-width: 0;
+}
+#kids-app .k-ft-box {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#kids-app .k-path,
+#kids-app .k-route-steps {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+/* Schermi molto stretti */
+@media (max-width: 360px) {
+  #kids-app { --k-pad-x: 10px; --k-gap: 10px; font-size: calc(15px * var(--k-scale, 1)); }
+  #kids-app .k-tiles { gap: 8px; }
+  #kids-app .k-tile { padding: 12px 8px; border-radius: 18px; }
+  #kids-app .k-title { font-size: 1.25em; }
+  body.vs-kid #vs-nav .vs-tab { font-size: 11px; min-height: 62px; }
+}
+/* Schermi alti / tablet portrait */
+@media (min-width: 600px) and (min-height: 800px) {
+  #kids-app .k-wrap { max-width: 640px; }
+  #kids-app .k-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+/* Landscape phone: meno padding verticale, top più compatto */
+@media (max-height: 420px) and (orientation: landscape) {
+  #kids-app { padding-top: env(safe-area-inset-top, 0px); }
+  #kids-app .k-top { padding-top: 6px; padding-bottom: 6px; }
+  #kids-app .k-top-buddy { width: 44px; height: 44px; }
+  #kids-app .k-screen { padding-top: 10px; padding-bottom: 12px; }
+  body.vs-kid #vs-nav .vs-tab { min-height: 52px; }
+}
+/* Intro 3D cards: sempre affiancate e contenute */
+#vs-intro .vsi-in { width: min(520px, calc(100% - 24px)); max-width: 100%; box-sizing: border-box; }
+#vs-intro .vsi-tiles { width: 100%; max-width: 100%; }
+#vs-intro .vsi-tile .vsi-card { max-width: 100%; }
