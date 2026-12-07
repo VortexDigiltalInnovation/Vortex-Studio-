@@ -130,12 +130,15 @@
       const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
       const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
       const IMG_EGG = 'vs/chars/uovo.webp';
-      /* 41.71 — immagini di crescita: uovo → cucciolo (base) → adulto/maestoso quando disponibile */
+      /* 42.9b — immagini HD locali (sempre, anche se VSCharArt non è ancora pronto) */
+      const BUDDY_IMG = {
+        drago: 'vs/chars/drago.webp', volpe: 'vs/chars/volpe.webp', panda: 'vs/chars/panda.webp',
+        robot: 'vs/chars/robot.webp', unicorno: 'vs/chars/unicorno.webp', gatto: 'vs/chars/gatto.webp'
+      };
       const STAGE_IMG = {
         drago:    { adult: 'vs/chars/drago-adulto.webp', maj: 'vs/chars/drago-adulto.webp' },
         unicorno: { adult: 'vs/chars/unicorno-adulto.webp', maj: 'vs/chars/unicorno-adulto.webp' }
       };
-      const buddyFace = () => { const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg(); return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e; };
       const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
       const buddyArt = () => (BUDDIES[K.buddy] || BUDDIES.drago).a;
       const buddyImg = (id, stars) => {
@@ -143,13 +146,18 @@
           const bid = id || K.buddy;
           const t = (stars != null ? stars : K.totalStars);
           const m = window.VSCharArt || {};
-          const base = m[bid] || null;
+          const base = m[bid] || BUDDY_IMG[bid] || null;
           if (!base) return null;
           const st = STAGE_IMG[bid];
-          if (st && t >= 1500 && st.maj) return st.maj;   // Maestoso / Gigante
-          if (st && t >= 700 && st.adult) return st.adult; // Adulto / Cresciuto
+          if (st && t >= 1500 && st.maj) return st.maj;
+          if (st && t >= 700 && st.adult) return st.adult;
           return base;
         } catch { return null; }
+      };
+      /* Preferisce sempre l'immagine vera; emoji solo come ultimo ripiego */
+      const buddyFace = () => {
+        const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg();
+        return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e;
       };
       const buddyFaceHtml = (id) => {
         if (K.totalStars < STAGES[1].min && !id) return '<img src="' + IMG_EGG + '" alt="">';

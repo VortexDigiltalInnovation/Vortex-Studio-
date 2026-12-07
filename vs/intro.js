@@ -46,7 +46,7 @@
   var kidImg = (kid.totalStars || 0) < 5 && !hasKid
     ? 'vs/chars/gufo.webp'
     : (BUD_IMG[kid.buddy] || 'vs/chars/gufo.webp');
-  var adultImg = 'vs/chars/drago-adulto.webp';
+  var adultImg = 'vs/chars/luna.webp';
   var kidName = (kid.name || '').trim();
 
   var root = document.createElement('div');
@@ -61,13 +61,17 @@
     var kidLabel = kidName ? 'Sono ' + esc(kidName) : 'Sono un bambino';
     tiles = '<p class="vsi-q">' + hello() + '! Chi studia oggi?</p><div class="vsi-tiles">' +
       '<button type="button" class="vsi-tile vsi-tile--kid" data-lv="kid">' +
-        '<span class="vsi-portrait"><img src="' + kidImg + '" alt="" width="96" height="96" loading="eager"></span>' +
-        '<span class="vsi-meta"><b>' + kidLabel + '</b><small>Modalità Bambini · stelle e avventure</small></span>' +
-        '<i class="vsi-bar"></i></button>' +
+        '<span class="vsi-card">' +
+          '<span class="vsi-portrait"><img src="' + kidImg + '" alt="" width="160" height="168" loading="eager"></span>' +
+          '<span class="vsi-meta"><b>' + kidLabel + '</b><small>Modalità Bambini · stelle e avventure</small></span>' +
+          '<i class="vsi-bar"></i>' +
+        '</span></button>' +
       '<button type="button" class="vsi-tile vsi-tile--adult" data-lv="adult">' +
-        '<span class="vsi-portrait"><img src="' + adultImg + '" alt="" width="96" height="96" loading="eager"></span>' +
-        '<span class="vsi-meta"><b>Sono un adulto</b><small>Lezioni · Tutor AI · mappe mentali</small></span>' +
-        '<i class="vsi-bar"></i></button></div>' +
+        '<span class="vsi-card">' +
+          '<span class="vsi-portrait"><img src="' + adultImg + '" alt="" width="160" height="168" loading="eager"></span>' +
+          '<span class="vsi-meta"><b>Sono un adulto</b><small>Lezioni · Tutor AI · mappe mentali</small></span>' +
+          '<i class="vsi-bar"></i>' +
+        '</span></button></div>' +
       '<p class="vsi-hint" id="vsi-hint"></p>';
   }
   root.innerHTML = '<div class="vsi-bg" aria-hidden="true"></div><div class="vsi-in">' + head + tiles + '</div>';

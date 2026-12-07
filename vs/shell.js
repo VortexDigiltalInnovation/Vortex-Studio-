@@ -121,6 +121,7 @@
       '<button type="button" class="vs-qbtn" data-act="due" style="grid-column:1/-1"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
       '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
       '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
+      (level() === 'adult' ? '<button type="button" class="vs-qbtn" data-act="pick-tutor" style="grid-column:1/-1"><span class="vs-qico">' + (charImg(charId()) ? '<img src="' + charImg(charId()) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover">' : ic('user')) + '</span><b>Cambia Tutor</b><small>Ora: ' + esc(charName()) + '</small></button>' : '') +
       '</section>';
 
     html += '</div>';
@@ -377,6 +378,7 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     return openChoiceSheet('Impostazioni', [
+      { icon: 'user', label: 'Scegli il Tutor', run: function () { openCharPicker(); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
       { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } }
@@ -648,6 +650,7 @@
     else if (act === 'scan') openCapability('open-scan');
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
+    else if (act === 'pick-tutor') openCharPicker();
     else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openSettingsSheet(); }
@@ -671,13 +674,15 @@
   var CHAR_KEY = 'vs_tutor_character_v1';
   var CHAR_NAME_KEY = 'vs_tutor_char_name_v1';
   var CHARS = [
-    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.', img: 'vs/chars/gufo.webp' },
-    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.', img: 'vs/chars/robot.webp' },
+    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/luna.webp', adult: true },
+    { id: 'leo', emoji: '👨‍🏫', name: 'Prof. Leo', tone: 'solare e motivante', hi: 'Ciao! Cominciamo: ce la facciamo insieme.', ok: 'Esatto: ottimo ragionamento.', ko: 'Niente paura: lo rivediamo passo passo.', img: 'vs/chars/prof-leo.webp', adult: true },
+    { id: 'gufo', emoji: '🦉', name: 'Professor Gufo', tone: 'calmo, chiaro e paziente', hi: 'Procediamo con calmo passo.', ok: 'Ottimo, hai colto il punto.', ko: 'Nessun problema: ripassiamo insieme.', img: 'vs/chars/gufo.webp', adult: true },
+    { id: 'roby', emoji: '🤖', name: 'Roby', tone: 'pratico e incoraggiante', hi: 'Pronto a studiare? Partiamo.', ok: 'Risposta corretta: continua così.', ko: 'Errore utile: ora lo chiarisco.', img: 'vs/chars/robot.webp', adult: true },
+    { id: 'drago-adulto', emoji: '🐉', name: 'Drago', tone: 'determinato e strategico', hi: 'Affrontiamo questo argomento con metodo.', ok: 'Esatto: ragionamento solido.', ko: 'Analizziamo l’errore e ripartiamo.', img: 'vs/chars/drago-adulto.webp', adult: true },
+    { id: 'unicorno-adulto', emoji: '🦄', name: 'Nova', tone: 'creativa e lucida', hi: 'Colleghiamo le idee in modo chiaro.', ok: 'Perfetto: hai trovato il nesso.', ko: 'Rivediamo il punto critico insieme.', img: 'vs/chars/unicorno-adulto.webp', adult: true },
+    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.webp', adult: true },
     { id: 'micio', emoji: '🐱', name: 'Micio', tone: 'simpatico e rassicurante', hi: 'Andiamo con calma, senza fretta.', ok: 'Bravo, hai capito!', ko: 'Va bene, riproviamo insieme.', img: 'vs/chars/gatto.webp' },
-    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.webp' },
-    { id: 'astro', emoji: '🧑‍🚀', name: 'Astro', tone: 'curioso ed esplorativo', hi: 'Prepariamoci a esplorare questo argomento.', ok: 'Missione riuscita: hai capito.', ko: 'Ritorniamo indietro e chiariamo il punto.', img: 'vs/chars/robot.webp' },
-    { id: 'luna', emoji: '👩‍🏫', name: 'Prof.ssa Luna', tone: 'precisa e metodica', hi: 'Iniziamo con ordine, un concetto alla volta.', ok: 'Corretto: hai seguito il ragionamento.', ko: 'Rivediamo il passaggio insieme.', img: 'vs/chars/luna.webp' },
-    { id: 'leo', emoji: '👨‍🏫', name: 'Prof. Leo', tone: 'solare e motivante', hi: 'Ciao! Cominciamo: ce la facciamo insieme.', ok: 'Esatto: ottimo ragionamento.', ko: 'Niente paura: lo rivediamo passo passo.', img: 'vs/chars/prof-leo.webp' }
+    { id: 'dino', emoji: '🦖', name: 'Dino', tone: 'energico e divertente', hi: 'Si parte! Oggi conquistiamo questo argomento.', ok: 'Grande! Hai centrato la risposta.', ko: 'Non mollare: lo ripassiamo subito.', img: 'vs/chars/drago.webp' }
   ];
   var CHAR_IMG = {
     gufo: 'vs/chars/gufo.webp', roby: 'vs/chars/robot.webp', micio: 'vs/chars/gatto.webp',
@@ -693,20 +698,55 @@
     if (src) return '<span class="vs-card-frame ' + (cls || '') + '"><img src="' + src + '" alt="" loading="lazy"></span>';
     return char().emoji;
   }
-  function charId() { try { return localStorage.getItem(CHAR_KEY) || 'gufo'; } catch (e) { return 'gufo'; } }
+  function charId() { try { return localStorage.getItem(CHAR_KEY) || (level() === 'adult' ? 'luna' : 'gufo'); } catch (e) { return 'gufo'; } }
   function char() { var id = charId(); return CHARS.filter(function (c) { return c.id === id; })[0] || CHARS[0]; }
   function charEmoji() { return char().emoji; }
   function charName() { var custom = ''; try { custom = (localStorage.getItem(CHAR_NAME_KEY) || '').trim(); } catch (e) { } return custom || char().name; }
   function charLine(kind) { var c = char(); return kind === 'ok' ? c.ok : kind === 'ko' ? c.ko : c.hi; }
-  function setChar(id) { try { localStorage.setItem(CHAR_KEY, id); } catch (e) { } updateFab(); renderAI(); renderHome(); }
+  function setChar(id) { try { localStorage.setItem(CHAR_KEY, id); } catch (e) { } updateFab(); renderAI(); renderHome(); try { updateBar(); } catch (e) { } }
   function renameChar() {
-    var n = window.prompt('Come vuoi chiamare il tuo prof?', charName());
+    var n = window.prompt('Come vuoi chiamare il tuo Tutor?', charName());
     if (n === null) return;
     n = String(n).trim().slice(0, 24);
     try { if (n) localStorage.setItem(CHAR_NAME_KEY, n); else localStorage.removeItem(CHAR_NAME_KEY); } catch (e) { }
-    updateFab(); renderAI(); renderHome();
+    updateFab(); renderAI(); renderHome(); try { updateBar(); } catch (e) { }
   }
-  window.VSTutorChar = { get emoji() { return charEmoji(); }, get name() { return charName(); }, get tone() { return char().tone; }, line: charLine, set: setChar, rename: renameChar, list: CHARS, img: function (id) { return charImg(id); }, faceHtml: charFaceHtml };
+  function charsForLevel() {
+    if (level() === 'adult') return CHARS.filter(function (c) { return c.adult; });
+    return CHARS;
+  }
+  function openCharPicker() {
+    var old = document.getElementById('vs-update-panel'); if (old) old.remove();
+    var list = charsForLevel();
+    var el = document.createElement('div');
+    el.id = 'vs-update-panel';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Scegli il Tutor');
+    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet vs-char-sheet">' +
+      '<header><b>Scegli il tuo Tutor</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
+      '<p class="vs-upd-hint">Ti seguirà nelle lezioni, nelle mappe, nei quiz e nel ripasso. Puoi cambiarlo quando vuoi.</p>' +
+      '<div class="vs-ob-chars vs-char-grid">' + list.map(function (c) {
+        var face = c.img ? '<span class="vs-card-frame"><img src="' + c.img + '" alt=""></span>' : '<span>' + c.emoji + '</span>';
+        return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '">' + face + '<b>' + esc(c.name) + '</b><small>' + esc(c.tone) + '</small></button>';
+      }).join('') + '</div>' +
+      '<div class="vs-upd-actions" style="margin-top:12px">' +
+        '<button type="button" class="vs-btn" data-ch="rename">' + ic('pen') + '<span>Rinomina</span></button>' +
+        '<button type="button" class="vs-btn vs-btn--primary" data-ch="close"><span>Fatto</span></button>' +
+      '</div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) {
+      var ch = e.target.closest('[data-char]');
+      if (ch) {
+        setChar(ch.getAttribute('data-char'));
+        Array.prototype.forEach.call(el.querySelectorAll('[data-char]'), function (b) { b.classList.toggle('on', b.getAttribute('data-char') === charId()); });
+        return;
+      }
+      var b = e.target.closest('[data-ch]'); if (!b) return;
+      if (b.dataset.ch === 'rename') { renameChar(); return; }
+      el.remove();
+    });
+    return true;
+  }
+  window.VSTutorChar = { get emoji() { return charEmoji(); }, get name() { return charName(); }, get tone() { return char().tone; }, line: charLine, set: setChar, rename: renameChar, list: CHARS, pick: openCharPicker, img: function (id) { return charImg(id); }, faceHtml: charFaceHtml };
   window.VSCharArt = CHAR_IMG;
 
   var STEPS = [
@@ -724,7 +764,7 @@
     var s = STEPS[obStep];
     var body = '';
     if (s.chars) {
-      body = '<div class="vs-ob-chars">' + CHARS.map(function (c) {
+      body = '<div class="vs-ob-chars">' + charsForLevel().map(function (c) {
         var face = c.img ? '<span class="vs-card-frame"><img src="' + c.img + '" alt=""></span>' : '<span>' + c.emoji + '</span>';
         return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '">' + face + '<b>' + c.name + '</b><small>' + c.tone + '</small></button>';
       }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>' +
@@ -856,8 +896,8 @@
     out.push({ label: 'Ripassa', act: 'review' });
     out.push({ label: 'Cosa studio oggi?', act: 'today' });
     out.push({ label: 'Cambia lezione', act: 'lessons' });
-    out.push({ label: 'Cambia prof', act: 'chars' });
-    out.push({ label: 'Rinomina prof', act: 'rename' });
+    out.push({ label: 'Cambia Tutor', act: 'chars' });
+    out.push({ label: 'Rinomina Tutor', act: 'rename' });
     return out;
   }
   function renderAI() {
@@ -874,7 +914,7 @@
     var list = lessons.filter(function (x) { return !f || (x.topic || '').toLowerCase().indexOf(f) !== -1 || (x.subject || '').toLowerCase().indexOf(f) !== -1; }).slice(0, 8);
     var picker = '<div class="vs-ai-picker"><input id="vs-ai-search" type="search" placeholder="Cerca una lezione…" value="' + esc(ai.filter) + '">' +
       (list.length ? list.map(function (x) { return '<button type="button" data-ai-lesson="' + esc(x.id) + '"><b>' + esc(x.topic) + '</b><small>' + esc(x.subject || '') + '</small></button>'; }).join('') : '<p class="vs-mu">Nessuna lezione trovata. Scansiona un compito per crearne una.</p>') + '</div>';
-    var chars = '<div class="vs-ai-picker vs-ob-chars">' + CHARS.map(function (c) {
+    var chars = '<div class="vs-ai-picker vs-ob-chars">' + charsForLevel().map(function (c) {
       var face = c.img ? '<span class="vs-card-frame"><img src="' + c.img + '" alt=""></span>' : '<span>' + c.emoji + '</span>';
       return '<button type="button" data-char="' + c.id + '" class="' + (charId() === c.id ? 'on' : '') + '">' + face + '<b>' + c.name + '</b><small>' + c.tone + '</small></button>';
     }).join('') + '</div>';

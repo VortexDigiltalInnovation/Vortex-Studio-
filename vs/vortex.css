@@ -765,7 +765,7 @@ body.kids-on #vs-nav .vs-tab{border-radius:18px}
 }
 .vsi-in{
   position:relative;z-index:1;
-  width:min(460px,100%);
+  width:min(520px,100%);
   display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;
 }
 .vsi-art{
@@ -804,91 +804,168 @@ body.kids-on #vs-nav .vs-tab{border-radius:18px}
   margin:6px 0 2px;font-size:clamp(17px,4.5vw,20px);font-weight:800;
   color:rgba(255,255,255,.95);letter-spacing:.01em;
 }
+/* Card 3D affiancate — scelta modalità */
 .vsi-tiles{
-  display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+  width:100%;
+  perspective:1200px;
+  transform-style:preserve-3d;
 }
 @media (max-width:380px){
-  .vsi-tiles{grid-template-columns:1fr;gap:12px}
+  .vsi-tiles{grid-template-columns:1fr 1fr;gap:12px}
 }
 .vsi-tile{
-  position:relative;overflow:hidden;
-  min-height:188px;padding:18px 12px 22px;
-  border:1.5px solid rgba(255,255,255,.14);
-  border-radius:28px;
-  background:linear-gradient(165deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.03) 100%);
+  position:relative;
+  min-height:0;
+  padding:0;
+  border:0;
+  border-radius:24px;
   color:#fff;font:inherit;
-  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;
+  display:flex;flex-direction:column;align-items:stretch;
   cursor:pointer;-webkit-tap-highlight-color:transparent;
-  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
-  transition:transform .18s cubic-bezier(.2,.8,.2,1), border-color .18s, box-shadow .18s;
-  box-shadow:0 8px 32px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.12);
+  background:transparent;
+  transform-style:preserve-3d;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1), filter .22s;
+  filter:drop-shadow(0 14px 28px rgba(0,0,0,.45));
 }
-.vsi-tile::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(135deg,rgba(255,255,255,.12) 0%, transparent 45%);
-  opacity:.6;
+.vsi-tile .vsi-card{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;
+  border-radius:24px;
+  overflow:hidden;
+  background:
+    linear-gradient(160deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 40%,rgba(0,0,0,.15) 100%);
+  border:1.5px solid rgba(255,255,255,.2);
+  -webkit-backdrop-filter:blur(16px) saturate(1.35);
+  backdrop-filter:blur(16px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -12px 24px rgba(0,0,0,.18),
+    0 1px 0 rgba(255,255,255,.08);
+  transform:rotateY(-6deg) rotateX(4deg) translateZ(0);
+  transform-origin:center center;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .22s;
 }
-.vsi-tile:hover,.vsi-tile:focus-visible{
-  transform:translateY(-3px) scale(1.02);
+.vsi-tile--adult .vsi-card{
+  transform:rotateY(6deg) rotateX(4deg) translateZ(0);
+}
+.vsi-tile::before{display:none}
+.vsi-tile:hover .vsi-card,
+.vsi-tile:focus-visible .vsi-card{
+  transform:rotateY(0deg) rotateX(0deg) translateY(-8px) scale(1.03);
   border-color:rgba(61,214,245,.55);
-  box-shadow:0 0 0 1px rgba(61,214,245,.3),0 12px 40px rgba(61,214,245,.18),0 8px 28px rgba(0,0,0,.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.35),
+    0 0 0 1px rgba(61,214,245,.25),
+    0 20px 48px rgba(61,214,245,.2),
+    0 12px 28px rgba(0,0,0,.4);
 }
-.vsi-tile:active{transform:scale(.97)}
-.vsi-tile--kid:hover,.vsi-tile--kid:focus-visible,.vsi-tile--kid.vsi-last{
+.vsi-tile--kid:hover .vsi-card,
+.vsi-tile--kid:focus-visible .vsi-card,
+.vsi-tile--kid.vsi-last .vsi-card{
   border-color:rgba(255,200,61,.55);
-  box-shadow:0 0 0 1px rgba(255,200,61,.25),0 12px 40px rgba(255,200,61,.15),0 8px 28px rgba(0,0,0,.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.35),
+    0 0 0 1px rgba(255,200,61,.3),
+    0 20px 48px rgba(255,200,61,.18),
+    0 12px 28px rgba(0,0,0,.4);
 }
-.vsi-tile--adult:hover,.vsi-tile--adult:focus-visible,.vsi-tile--adult.vsi-last{
+.vsi-tile--adult:hover .vsi-card,
+.vsi-tile--adult:focus-visible .vsi-card,
+.vsi-tile--adult.vsi-last .vsi-card{
   border-color:rgba(61,214,245,.6);
-  box-shadow:0 0 0 1px rgba(61,214,245,.35),0 12px 40px rgba(61,214,245,.22),0 8px 28px rgba(0,0,0,.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.35),
+    0 0 0 1px rgba(61,214,245,.35),
+    0 20px 48px rgba(61,214,245,.25),
+    0 12px 28px rgba(0,0,0,.4);
+}
+.vsi-tile:active .vsi-card{
+  transform:rotateY(0deg) rotateX(2deg) scale(.97);
 }
 .vsi-last{outline:0}
+/* Faccia avatar a tutto card (effetto 3D) */
 .vsi-portrait{
-  position:relative;width:96px;height:96px;border-radius:50%;
-  display:grid;place-items:center;
-  background:radial-gradient(circle at 40% 30%, rgba(255,255,255,.18), rgba(0,0,0,.2));
-  box-shadow:0 0 0 3px rgba(255,255,255,.12),0 6px 20px rgba(0,0,0,.35);
-  overflow:hidden;flex:none;
+  position:relative;
+  width:100%;
+  aspect-ratio:1 / 1.05;
+  display:block;
+  overflow:hidden;
+  flex:none;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 20%, rgba(255,255,255,.2), transparent 55%),
+    linear-gradient(180deg,#1a2258 0%,#0c1238 100%);
 }
 .vsi-tile--kid .vsi-portrait{
-  box-shadow:0 0 0 3px rgba(255,200,61,.35),0 0 24px rgba(255,200,61,.2),0 6px 20px rgba(0,0,0,.35);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 15%, rgba(255,200,61,.25), transparent 50%),
+    linear-gradient(180deg,#3d2a10 0%,#1a1208 100%);
 }
 .vsi-tile--adult .vsi-portrait{
-  box-shadow:0 0 0 3px rgba(61,214,245,.4),0 0 28px rgba(61,214,245,.25),0 6px 20px rgba(0,0,0,.35);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 15%, rgba(61,214,245,.22), transparent 50%),
+    linear-gradient(180deg,#122040 0%,#0a1028 100%);
 }
 .vsi-portrait img{
-  width:100%;height:100%;object-fit:cover;object-position:center top;
+  width:100%;height:100%;
+  object-fit:cover;object-position:center 12%;
   display:block;
+  transform:scale(1.02);
+  transition:transform .35s ease;
 }
-.vsi-meta{display:flex;flex-direction:column;gap:3px;align-items:center;z-index:1}
+.vsi-tile:hover .vsi-portrait img,
+.vsi-tile:focus-visible .vsi-portrait img{
+  transform:scale(1.08);
+}
+/* Riflesso 3D sulla faccia */
+.vsi-portrait::after{
+  content:"";
+  position:absolute;inset:0;
+  background:linear-gradient(125deg,rgba(255,255,255,.28) 0%, transparent 38%, transparent 62%, rgba(0,0,0,.2) 100%);
+  pointer-events:none;
+}
+.vsi-meta{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;gap:4px;align-items:center;
+  width:100%;
+  padding:12px 10px 16px;
+  text-align:center;
+  background:linear-gradient(180deg,rgba(8,12,36,.15) 0%, rgba(8,12,36,.55) 100%);
+}
 .vsi-tile b{
-  font-size:16.5px;font-weight:800;letter-spacing:.01em;
+  font-size:15px;font-weight:800;letter-spacing:.01em;
   line-height:1.2;
+  text-shadow:0 1px 8px rgba(0,0,0,.4);
 }
 .vsi-tile small{
-  font-size:11.5px;line-height:1.3;opacity:.78;font-weight:500;
-  max-width:16ch;
+  font-size:11px;line-height:1.3;opacity:.8;font-weight:500;
+  max-width:18ch;
 }
 .vsi-bar{
-  position:absolute;left:10%;right:10%;bottom:0;height:4px;width:0;
+  position:absolute;left:12%;right:12%;bottom:0;height:4px;width:0;
   border-radius:4px 4px 0 0;
   background:linear-gradient(90deg,#3dd6f5,#8b7cff);
   box-shadow:0 0 12px rgba(61,214,245,.6);
+  z-index:2;
 }
 .vsi-tile--kid .vsi-bar{background:linear-gradient(90deg,#ffc83d,#ff9f43);box-shadow:0 0 12px rgba(255,200,61,.5)}
 .vsi-last .vsi-bar{animation:vsi-fill linear forwards}
 .vsi-hint{
-  margin:4px 0 0;min-height:20px;font-size:12.5px;color:rgba(255,255,255,.65);
+  margin:6px 0 0;min-height:20px;font-size:12.5px;color:rgba(255,255,255,.65);
   letter-spacing:.01em;
 }
 @keyframes vsi-spin{to{transform:rotate(360deg)}}
 @keyframes vsi-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-@keyframes vsi-fill{to{width:80%;left:10%}}
+@keyframes vsi-fill{to{width:76%;left:12%}}
 @keyframes vsi-grid{0%{transform:translateY(0)}100%{transform:translateY(48px)}}
 @media (prefers-reduced-motion:reduce){
   .vsi-rings circle,.vsi-logo,.vsi-orb,.vsi-bg::before,.vsi-bg::after{animation:none !important}
   #vs-intro{transition:none}
-  .vsi-tile{transition:none}
+  .vsi-tile,.vsi-tile .vsi-card,.vsi-portrait img{transition:none}
+  .vsi-tile .vsi-card,
+  .vsi-tile--adult .vsi-card{transform:none}
 }
 .pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:8px 0 12px}
 .pf-fig{position:relative;margin:0;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1.5px var(--vs-line);background:#fff}
@@ -1007,4 +1084,251 @@ body.vs-adult .macro-item.open .macro-btn{
   background:rgba(61,214,245,.12);
   border-color:rgba(61,214,245,.35);
   color:#3dd6f5;
+}
+
+/* ═════ Bambini: limiti immagini/pulsanti + grafica HD (v42.9b) ═════ */
+
+/* Contenimento universale immagini nella shell bambini */
+#kids-app img{
+  max-width:100%;
+  height:auto;
+  display:block;
+  object-fit:cover;
+}
+#kids-app .k-buddy img,
+#kids-app #k-top-buddy img,
+#kids-app .k-pick-card img,
+#kids-app .li-ico.li-img img,
+#kids-app .t-ico img,
+#kids-app .k-scan-cta img,
+#kids-app .vs-card-frame img{
+  width:100% !important;
+  height:100% !important;
+  object-fit:cover !important;
+  object-position:center top;
+}
+
+/* Top buddy: sempre dentro il riquadro */
+#kids-app #k-top-buddy{
+  width:72px;height:72px;min-width:72px;max-width:72px;
+  padding:0;overflow:hidden;border-radius:18px;
+  display:grid;place-items:center;
+  box-shadow:0 4px 14px rgba(108,92,231,.22), inset 0 0 0 2px rgba(255,255,255,.35);
+}
+#kids-app #k-top-buddy img{
+  width:100%;height:100%;border-radius:inherit;
+}
+@media (max-width:420px){
+  #kids-app #k-top-buddy{width:60px;height:60px;min-width:60px;max-width:60px;border-radius:16px}
+}
+
+/* Buddy grande: cornice e limiti */
+#kids-app .k-buddy{
+  width:min(120px,34vw);height:min(120px,34vw);
+  max-width:140px;max-height:140px;
+  overflow:hidden;border-radius:28px;
+  box-shadow:0 8px 24px rgba(108,92,231,.2), inset 0 0 0 2px rgba(255,255,255,.4);
+}
+#kids-app .k-buddy.has-card,
+#kids-app .k-buddy.happy.has-card{
+  font-size:0 !important;
+}
+#kids-app .k-buddy--hero{
+  width:min(160px,42vw)!important;height:min(160px,42vw)!important;
+  max-width:180px;max-height:180px;
+  border-radius:32px;
+  box-shadow:0 12px 36px rgba(108,92,231,.28),0 0 0 3px rgba(255,255,255,.5);
+}
+
+/* Tile home: icona in area fissa, testo che non esce */
+#kids-app .k-tiles{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+}
+#kids-app .k-tile{
+  position:relative;
+  min-width:0;
+  min-height:118px;
+  padding:16px 12px 14px;
+  overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  border-radius:22px;
+  background:linear-gradient(180deg,#ffffff 0%,#faf8ff 100%);
+  border:2px solid rgba(15,23,42,.08);
+  box-shadow:0 6px 16px rgba(15,23,42,.06);
+  transition:transform .12s ease, box-shadow .12s ease;
+}
+#kids-app .k-tile:active{transform:scale(.97)}
+#kids-app .k-tile .t-ico{
+  width:52px;height:52px;
+  display:grid;place-items:center;
+  font-size:32px;line-height:1;
+  flex:none;
+  overflow:hidden;
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(108,92,231,.12),rgba(77,171,247,.10));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.5);
+}
+#kids-app .k-tile .t-ico img{
+  width:100%;height:100%;border-radius:14px;object-fit:cover;
+}
+#kids-app .k-tile b,
+#kids-app .k-tile small{
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  text-align:center;
+}
+#kids-app .k-tile b{
+  -webkit-line-clamp:2;
+  font-size:.95em;line-height:1.2;
+}
+#kids-app .k-tile small{
+  -webkit-line-clamp:2;
+  font-size:.72em;line-height:1.25;opacity:.85;
+}
+#kids-app .k-tile .t-badge{
+  position:absolute;top:8px;right:8px;
+  max-width:calc(100% - 16px);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  z-index:1;
+}
+
+/* Pulsanti: non escono, testo a capo controllato */
+#kids-app .k-btn{
+  max-width:100%;
+  min-height:54px;
+  padding:14px 18px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  box-sizing:border-box;
+}
+#kids-app .k-row{
+  display:flex;flex-wrap:wrap;gap:10px;
+  width:100%;
+}
+#kids-app .k-row > .k-btn{
+  flex:1 1 140px;
+  min-width:min(140px,100%);
+  max-width:100%;
+}
+#kids-app .k-row > .k-btn.ghost{white-space:normal}
+
+/* Selezione compagno: ritratti veri, limiti netti */
+#kids-app .k-buddies{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+#kids-app .k-buddy-pick{
+  min-width:0;overflow:hidden;
+  padding:12px 6px 10px;
+  border-radius:20px;
+  transition:transform .12s ease, border-color .12s ease, background .12s ease;
+}
+#kids-app .k-buddy-pick .k-pick-card{
+  width:64px;height:64px;margin:0 auto 6px;
+  border-radius:18px;overflow:hidden;
+  box-shadow:0 6px 16px rgba(15,23,42,.16), inset 0 0 0 2px rgba(255,255,255,.45);
+  background:linear-gradient(145deg,#ede9fe,#dbeafe);
+}
+#kids-app .k-buddy-pick .k-pick-card img{
+  width:100%;height:100%;object-fit:cover;object-position:center top;
+}
+#kids-app .k-buddy-pick.sel{
+  border-color:var(--k-accent,#6c5ce7);
+  background:var(--k-accent-soft,#efecff);
+  box-shadow:0 0 0 3px rgba(108,92,231,.2);
+}
+#kids-app .k-buddy-pick.sel .k-pick-card{
+  box-shadow:0 0 0 3px rgba(108,92,231,.35),0 8px 20px rgba(108,92,231,.2);
+}
+
+/* Lista lezioni: icone immagine */
+#kids-app .k-lesson-item .li-ico.li-img{
+  width:48px;height:48px;min-width:48px;
+  border-radius:14px;overflow:hidden;
+  display:grid;place-items:center;
+  background:linear-gradient(145deg,#f5f3ff,#e0f2fe);
+  box-shadow:inset 0 0 0 1px rgba(15,23,42,.06);
+}
+#kids-app .k-lesson-item .li-ico.li-img img{
+  width:100%;height:100%;object-fit:cover;
+}
+
+/* Card e wrap: niente overflow orizzontale */
+#kids-app .k-wrap{
+  width:100%;max-width:760px;
+  padding-left:16px;padding-right:16px;
+  box-sizing:border-box;
+  overflow-x:hidden;
+}
+#kids-app .k-card{
+  overflow:hidden;
+  max-width:100%;
+  box-sizing:border-box;
+}
+#kids-app .k-title,#kids-app .k-sub{
+  overflow-wrap:anywhere;
+  word-break:break-word;
+}
+
+/* CTA scansione: testo contenuto */
+#kids-app .k-scan-cta{
+  width:100%;max-width:100%;
+  box-sizing:border-box;
+  overflow:hidden;
+}
+#kids-app .k-scan-txt{
+  min-width:0;flex:1;
+}
+#kids-app .k-scan-txt b,
+#kids-app .k-scan-txt small{
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* Prima/Poi boxes */
+#kids-app .k-ft-box{
+  min-width:0;overflow:hidden;
+}
+#kids-app .k-ft-box b{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+/* Input e pin non sforano */
+#kids-app .k-input{max-width:100%;box-sizing:border-box}
+#kids-app .k-pin{flex-wrap:wrap;justify-content:center}
+#kids-app .k-pin input{max-width:18vw}
+
+/* Stelle top: non comprimono il saluto */
+#kids-app .k-top{gap:8px;min-width:0}
+#kids-app .k-top-hello{min-width:0;overflow:hidden}
+#kids-app .k-stars{flex-shrink:0;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+
+/* Overlay buddy grande */
+#kids-app .k-buddy[style*="150px"],
+#kids-app .k-buddy[style*="140px"]{
+  max-width:min(150px,70vw)!important;
+  max-height:min(150px,70vw)!important;
+  overflow:hidden!important;
+}
+
+/* Safe area bottom buttons */
+#kids-app .k-row:last-child{
+  padding-bottom:env(safe-area-inset-bottom,0);
+}
+
+/* Galerie personaggi (buddy screen) */
+#kids-app .vs-ob-chars,
+#kids-app .k-char-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+}
+#kids-app .vs-ob-chars button,
+#kids-app .k-char-grid button{
+  min-width:0;overflow:hidden;
+  max-width:100%;
 }
