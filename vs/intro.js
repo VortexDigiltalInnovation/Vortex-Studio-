@@ -1,4 +1,4 @@
-/* Vortex Study 41.37 — INTRO «Chi studia oggi?»
+/* Vortex Study 42.9 — INTRO «Chi studia oggi?» (grafica futuristica)
    Perché: l'app partiva subito nell'ultima modalità (o in quella dei Bambini su un telefono nuovo) senza dire nulla.
    Riconoscere da soli chi tiene il telefono NON è possibile in modo affidabile, quindi l'intro fa una cosa semplice e onesta:
      • prima installazione ........ scelta di un tocco: «Sono Bambino» / «Sono un adulto» (poi parte il percorso giusto di ciascuno)
@@ -6,7 +6,8 @@
                                     (se non tocchi niente si continua come l'ultima volta: nessun passo in più per chi studia sempre da solo)
      • solo adulti ................. solo un saluto animato di ~1,5 s, poi l'app
    Si vede una volta a ogni avvio dell'app (sessionStorage). Non c'è PIN: la scelta non protegge nulla, è solo il punto di partenza giusto.
-   Nei test automatici (navigator.webdriver) non compare, salvo ?intro=1. Niente rete, niente dati inviati. */
+   Nei test automatici (navigator.webdriver) non compare, salvo ?intro=1. Niente rete, niente dati inviati.
+   v42.9: emoticon sostituite da ritratti veri (personaggi in vs/chars/), schermata di selezione con glass, griglia e glow neon. */
 (function () {
   'use strict';
   var KID_KEY = 'algormind_kids_v1', LV_KEY = 'vs_level_v1', OB_KEY = 'vs_onboard_v1', SEEN = 'vs_intro_v1';
@@ -37,24 +38,39 @@
   function hello() { var h = new Date().getHours(); return h < 6 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  var BUD = { drago: '🐉', volpe: '🦊', panda: '🐼', robot: '🤖', unicorno: '🦄', gatto: '🐱' };
-  var face = (kid.totalStars || 0) < 5 && !hasKid ? '🦉' : (BUD[kid.buddy] || '🦉');
+  /* Personaggi reali al posto delle emoji (v42.9 futuristico) */
+  var BUD_IMG = {
+    drago: 'vs/chars/drago.webp', volpe: 'vs/chars/volpe.webp', panda: 'vs/chars/panda.webp',
+    robot: 'vs/chars/robot.webp', unicorno: 'vs/chars/unicorno.webp', gatto: 'vs/chars/gatto.webp'
+  };
+  var kidImg = (kid.totalStars || 0) < 5 && !hasKid
+    ? 'vs/chars/gufo.webp'
+    : (BUD_IMG[kid.buddy] || 'vs/chars/gufo.webp');
+  var adultImg = 'vs/chars/drago-adulto.webp';
   var kidName = (kid.name || '').trim();
 
   var root = document.createElement('div');
   root.id = 'vs-intro'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Benvenuto in Vortex Study');
-  var art = '<div class="vsi-art" aria-hidden="true"><svg viewBox="0 0 200 200"><circle class="r1" cx="100" cy="100" r="92"/><circle class="r2" cx="100" cy="100" r="72"/><circle class="r3" cx="100" cy="100" r="52"/></svg>' +
-    '<img src="icons/logo-symbol.png" alt="" width="84" height="84"></div>';
+  var art = '<div class="vsi-art" aria-hidden="true">' +
+    '<div class="vsi-rings"><svg viewBox="0 0 200 200"><circle class="r1" cx="100" cy="100" r="92"/><circle class="r2" cx="100" cy="100" r="72"/><circle class="r3" cx="100" cy="100" r="52"/><circle class="r4" cx="100" cy="100" r="32"/></svg></div>' +
+    '<img class="vsi-logo" src="icons/logo-symbol.png" alt="" width="88" height="88">' +
+    '<div class="vsi-orb"></div></div>';
   var head = art + '<h1 class="vsi-t">Vortex Study</h1><p class="vsi-tip">' + esc(TIPS[day() % TIPS.length]) + '</p>';
   var tiles = '';
   if (mode !== 'splash') {
     var kidLabel = kidName ? 'Sono ' + esc(kidName) : 'Sono un bambino';
     tiles = '<p class="vsi-q">' + hello() + '! Chi studia oggi?</p><div class="vsi-tiles">' +
-      '<button type="button" class="vsi-tile" data-lv="kid"><span class="vsi-em">' + face + '</span><b>' + kidLabel + '</b><small>Modalità Bambini</small><i class="vsi-bar"></i></button>' +
-      '<button type="button" class="vsi-tile" data-lv="adult"><span class="vsi-em">🎓</span><b>Sono un adulto</b><small>Lezioni, Tutor e mappe</small><i class="vsi-bar"></i></button></div>' +
+      '<button type="button" class="vsi-tile vsi-tile--kid" data-lv="kid">' +
+        '<span class="vsi-portrait"><img src="' + kidImg + '" alt="" width="96" height="96" loading="eager"></span>' +
+        '<span class="vsi-meta"><b>' + kidLabel + '</b><small>Modalità Bambini · stelle e avventure</small></span>' +
+        '<i class="vsi-bar"></i></button>' +
+      '<button type="button" class="vsi-tile vsi-tile--adult" data-lv="adult">' +
+        '<span class="vsi-portrait"><img src="' + adultImg + '" alt="" width="96" height="96" loading="eager"></span>' +
+        '<span class="vsi-meta"><b>Sono un adulto</b><small>Lezioni · Tutor AI · mappe mentali</small></span>' +
+        '<i class="vsi-bar"></i></button></div>' +
       '<p class="vsi-hint" id="vsi-hint"></p>';
   }
-  root.innerHTML = '<div class="vsi-in">' + head + tiles + '</div>';
+  root.innerHTML = '<div class="vsi-bg" aria-hidden="true"></div><div class="vsi-in">' + head + tiles + '</div>';
   (document.body || document.documentElement).appendChild(root);
   document.documentElement.classList.add('vsi-on');
 
