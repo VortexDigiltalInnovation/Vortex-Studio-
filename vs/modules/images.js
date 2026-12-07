@@ -468,11 +468,32 @@ function visualQueries(title,L,content){
 const aiCache={},trusted=new Set();
 /* 41.39 — i soggetti delle foto arrivano GIÀ dentro la lezione (L.visuals): le due AI li propongono mentre scrivono la lezione, che si mostra solo a fusione finita.
    Prima serviva una richiesta in più (in coda 46 s con l'AI gratuita): scadeva e restavano solo le ricerche generiche, che trovano quasi solo mappe. */
+const strs=(a,max,n)=>Array.isArray(a)?a.map(x=>String(x==null?'':x).replace(/[<>]/g,'').trim().slice(0,max)).filter(Boolean).slice(0,n):[];
+function schemeOk(sc){if(!sc||typeof sc!=='object')return null;const title=strs([sc.title],50,1)[0]||'';
+  if(sc.kind==='confronto'){const side=o=>o&&typeof o==='object'?{t:strs([o.t],30,1)[0]||'',p:strs(o.p,48,4)}:null,a=side(sc.a),b=side(sc.b);
+    return a&&b&&a.t&&b.t&&a.p.length>=2&&b.p.length>=2?{kind:'confronto',title,a,b}:null}
+  if(sc.kind==='flusso'||sc.kind==='ciclo'){const parts=strs(sc.parts,40,6);return parts.length>=3?{kind:sc.kind,title,parts}:null}
+  return null}
+/* 42.5 — schema didattico disegnato in HTML (testo che va a capo, colori del tema, nessuna rete): fasi in ordine, ciclo o confronto */
+function schemeFig(sc){
+  const f=document.createElement('figure');f.className='am-fig am-scheme';f.setAttribute('role','group');
+  const tt=(sc.title||'').trim();f.setAttribute('aria-label','Schema'+(tt?': '+tt:''));
+  const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+  if(tt)f.appendChild(mk('div','as-title',tt));
+  if(sc.kind==='confronto'){const g=mk('div','as-cmp');[sc.a,sc.b].forEach(c=>{const col=mk('div','as-col');col.appendChild(mk('b','as-h',c.t));const ul=mk('ul');c.p.forEach(x=>ul.appendChild(mk('li',null,x)));col.appendChild(ul);g.appendChild(col)});f.appendChild(g)}
+  else{const ol=mk('ol','as-flow'+(sc.kind==='ciclo'?' as-cycle':''));sc.parts.forEach((x,i)=>{const li=mk('li');li.appendChild(mk('span','as-n',String(i+1)));li.appendChild(mk('span','as-t',x));ol.appendChild(li)});f.appendChild(ol);
+    if(sc.kind==='ciclo')f.appendChild(mk('div','as-back','↻ poi si ricomincia dall’inizio'))}
+  f.appendChild(mk('figcaption',null,'Schema'));
+  return f}
+const roleAt=(L,i)=>{const a=L&&(aiCache[L.id]||visFrom(L));return a?{role:(a.roles||[])[i]||'',scheme:(a.schemes||[])[i]||null}:{role:'',scheme:null}};
 function visFrom(L){
   if(!L||!L.id||!L.visuals||typeof L.visuals!=='object')return null;if(aiCache[L.id])return aiCache[L.id];
   const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'std')).slice(0,3):[];
   const res={intro:ok(L.visuals.intro),chapters:(L.visuals.chapters||[]).map(ok)};
-  if(!res.intro.length&&!res.chapters.some(c=>c.length))return null;
+  /* 42.5 — ruolo didattico per capitolo ('esempio' → foto, 'struttura' → schema disegnato, 'astratto' → nessuna immagine) */
+  res.roles=Array.isArray(L.visuals.roles)?L.visuals.roles.map(r=>['esempio','struttura','astratto'].includes(r)?r:''):[];
+  res.schemes=Array.isArray(L.visuals.schemes)?L.visuals.schemes.map(schemeOk):[];
+  if(!res.intro.length&&!res.chapters.some(c=>c.length)&&!res.roles.some(Boolean)&&!res.schemes.some(Boolean))return null;
   [...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;return res}
 async function aiSubjects(L){
   if(!L||!L.id)return null;if(aiCache[L.id])return aiCache[L.id];
@@ -501,7 +522,7 @@ async function prepare(L){
   if(!L||!L.id||!on()||prepared.has(L.id))return;prepared.add(L.id);
   try{await wait(L,8000)}catch{}
   const ai=aiCache[L.id],jobs=[()=>resolveSlot(L,'intro',introQ(L,ai),slotCtx(L,'','',L.intro))];
-  (L.sections||[]).forEach((s,i)=>{if(s&&s.title)jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
+  (L.sections||[]).forEach((s,i)=>{const ro=roleAt(L,i);if(ro.role==='astratto'||(ro.role==='struttura'&&ro.scheme))return;if(s&&s.title)jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
   let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch{}}};
   await Promise.all([worker(),worker()])}
 addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch{}});
@@ -511,7 +532,7 @@ async function decorate(L){
   const had=!!(aiCache[L.id]||visFrom(L));
   if(!had)warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L&&!pane.querySelector('.am-fig img'))decorate(L)});
   if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',introQ(L,ai),'',null,slotCtx(L,'','',L.intro),true)}
-  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num'))place(h,'after',qs(s.title,L,s.content,i),'',null,slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content),true)});
+  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num')){const ro=roleAt(L,i);if(ro.role==='astratto')return;if(ro.role==='struttura'&&ro.scheme){h.insertAdjacentElement('afterend',schemeFig(ro.scheme));return}place(h,'after',qs(s.title,L,s.content,i),'',null,slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content),true)}});
 }
 addEventListener('am:lesson-open',e=>{prepare(e.detail);decorate(e.detail)});
 // Modalità Bambini

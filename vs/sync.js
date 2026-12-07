@@ -380,7 +380,7 @@
   function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, profile: c.profile || '', link: c.profile ? '' : makeLink(c) } : null; }
 
   var api = {
-    version: '42.4', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
+    version: '42.6', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
     profiles: profiles, forgetProfile: forgetProfile, changeProfile: changeProfile, deleteProfile: deleteProfile, config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
     onChange: function (f) { listeners.push(f); },
     hasBackup: function () { return !!ls(PRESYNC); }, hasPending: function () { return !!ls(PENDING); },

@@ -13,3 +13,7 @@ ATTENZIONE (6/12/2026) — il Worker online (bitter-lab-755f) è già alla 18.15
 Il stylista.js online è più recente di quello qui (ha i motori immagini OpenRouter/Cloudflare/Gemini): NON eseguire «wrangler deploy» da questa cartella
 senza prima aggiornare stylista.js (e controllare vortex.js) con il codice online, altrimenti si torna a una versione più vecchia.
 Versione precedente per il ripristino: dashboard Cloudflare -> Workers -> bitter-lab-755f -> Deployments -> deployment del 06/12/2026 12:36 UTC (versione 28730374-a7e3-42ad-b85f-33b96f2c38c0).
+
+18.16 (7/12/2026, pubblicato) — tempo massimo complessivo della catena dei provider (CHAIN_DEADLINE_MS, 90 s; PROVIDER_CAP_MS, 50 s per provider): prima un provider bloccato
+       poteva tenere la richiesta fino a 214 s (dati reali del Worker). Una risposta troncata o non JSON non viene più accettata: si passa al provider successivo
+       (era la causa di «Lezione AI incompleta»). I modelli Gemini che rispondono 404 non si riprovano per 30 minuti.

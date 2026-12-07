@@ -829,3 +829,20 @@ body .vs-panel,body .k-card{border-radius:20px}
 
 /* 42.3 — diagnostica immagini */
 #vs-update-panel .vs-diag{margin:8px 0 12px;padding:10px 12px;max-height:38vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font:400 13px/1.45 var(--vs-font);background:rgba(127,127,160,.12);border-radius:12px}
+
+/* 42.5 — schemi didattici delle lezioni (fasi, ciclo, confronto): colori del tema, testo che va a capo */
+body .am-fig.am-scheme{cursor:default;overflow:visible;padding:12px 12px 8px;background:var(--vs-surface-2,#f1f5f9);border:1px solid var(--vs-line,#c7d2fe);border-radius:16px;color:var(--vs-text,#1e1b4b)}
+.am-scheme .as-title{font-weight:800;font-size:15px;margin:0 0 10px}
+.am-scheme figcaption{font-size:11px;color:var(--vs-muted,#64748b);padding:6px 0 0;background:transparent;border:0;white-space:normal}
+.am-scheme .as-flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px}
+.am-scheme .as-flow li{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:14px;background:var(--vs-surface,#fff);border:1.5px solid var(--vs-line,#c7d2fe);font-size:15px;line-height:1.3}
+.am-scheme .as-flow li:not(:last-child)::after{content:"";position:absolute;left:24px;bottom:-14px;width:2px;height:10px;background:var(--vs-accent,#4f46e5)}
+.am-scheme .as-flow li:not(:last-child)::before{content:"";position:absolute;left:19px;bottom:-14px;border:6px solid transparent;border-top:7px solid var(--vs-accent,#4f46e5);border-bottom:0;transform:translateY(8px)}
+.am-scheme .as-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--vs-accent,#4f46e5);color:var(--vs-on-accent,#fff)}
+.am-scheme .as-back{margin-top:10px;font-size:13px;font-weight:700;color:var(--vs-accent,#4f46e5)}
+.am-scheme .as-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.am-scheme .as-col{padding:10px 12px;border-radius:14px;background:var(--vs-surface,#fff);border:1.5px solid var(--vs-line,#c7d2fe)}
+.am-scheme .as-h{display:block;font-size:15px;margin-bottom:6px;color:var(--vs-accent,#4f46e5)}
+.am-scheme .as-col ul{margin:0;padding-left:18px;font-size:14px;line-height:1.35}
+.am-scheme .as-col li{margin:3px 0}
+@media (max-width:340px){.am-scheme .as-cmp{grid-template-columns:1fr}}

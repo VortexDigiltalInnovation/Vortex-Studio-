@@ -24,7 +24,7 @@
  * Binding (opzionale): [ai] binding = "AI"  → provider "workersai" (solo testo)
  * Binding per la sincronizzazione: [[d1_databases]] binding = "DB" (le tabelle si creano da sole alla prima richiesta)
  */
-export const VERSION = "18.15";
+export const VERSION = "18.16";
 const KNOWN = ["gemini", "openai", "workersai"];
 // 18.12: limiti pratici tolti (token e chiamate AI) — valori molto alti, solo protezione da abusi estremi
 const MAX_MESSAGES = 200, MAX_TEXT_CHARS = 500000, MAX_IMAGES = 20, MAX_OUT_TOKENS = 16384;
@@ -86,8 +86,11 @@ function configured(env) {
 }
 const supportsImages = (p, env) => p === "gemini" || (p === "openai" && String(env.OPENAI_VISION || "") === "1");
 
+// 18.16: ogni richiesta ai provider rispetta il tempo massimo complessivo (env.CHAIN_UNTIL, impostato da runChain): prima più provider da 90 s l'uno arrivavano a 200+ secondi.
 async function timedFetch(url, init, env) {
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), num(env.UPSTREAM_TIMEOUT_MS, 90000));
+  const left = env.CHAIN_UNTIL ? env.CHAIN_UNTIL - Date.now() : Infinity;
+  if (left < 2000) throw new UpstreamError(504, "tempo massimo della richiesta esaurito");
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), Math.min(num(env.UPSTREAM_TIMEOUT_MS, 90000), left));
   try { return await fetch(url, { ...init, signal: ctl.signal }); }
   catch (e) { throw new UpstreamError(e && e.name === "AbortError" ? 504 : 502, e && e.name === "AbortError" ? "timeout del provider" : "provider non raggiungibile"); }
   finally { clearTimeout(t); }
@@ -101,6 +104,7 @@ const GEMINI_FALLBACKS = ["gemini-2.5-flash", "gemini-3.6-flash", "gemini-flash-
 // 18.15: anche 500/502/503/504/529 («high demand», modello sovraccarico) passano al modello Gemini successivo: prima il 503 fermava tutta la catena
 // e, con una foto da leggere (solo Gemini la legge), la lezione falliva anche se gemini-flash-latest o i -lite rispondevano.
 const geminiNext = (status, msg) => [404, 403, 429, 500, 502, 503, 504, 529].includes(status) || /high demand|overloaded|unavailable|try again later/i.test(msg) || (status === 400 && /model/i.test(msg) && /not found|not supported|no longer|deprecat/i.test(msg));
+const deadGemini = new Map();   // 18.16: un modello che risponde 404 non si riprova per 30 minuti
 async function callGemini(req, env) {
   const chain = [...new Set([env.GEMINI_MODEL, ...GEMINI_FALLBACKS].map(m => String(m || "").replace(/^models\//, "").trim()).filter(m => /^gemini-[a-z0-9.\-]+$/i.test(m)))];
   const sys = req.messages.filter(m => m.role === "system").map(m => textOf(m.content)).join("\n\n");
@@ -119,12 +123,14 @@ async function callGemini(req, env) {
   const payload = JSON.stringify({ contents, generationConfig, ...(sys ? { systemInstruction: { parts: [{ text: sys }] } } : {}) });
   let last = null;
   for (const model of chain) {
+    if ((deadGemini.get(model) || 0) > Date.now()) { last = last || new UpstreamError(404, `modello non disponibile [${model}]`); continue; }
     const r = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: /^gemini-2\.5-flash/.test(model) ? JSON.stringify({ ...JSON.parse(payload), generationConfig: { ...generationConfig, thinkingConfig: { thinkingBudget: 0 } } }) : payload
     }, env);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       const msg = d?.error?.message || `Gemini (${r.status})`;
+      if (r.status === 404) deadGemini.set(model, Date.now() + 30 * 60000);
       last = new UpstreamError(r.status, `${msg} [${model}]`);
       if (geminiNext(r.status, msg)) continue;
       throw last;
@@ -164,7 +170,9 @@ async function callWorkersAI(req, env) {
   let last = null;
   for (const model of chain) {
     try {
-      const d = await env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens });
+      const left = env.CHAIN_UNTIL ? env.CHAIN_UNTIL - Date.now() : 90000;
+      if (left < 2000) throw new UpstreamError(504, "tempo massimo della richiesta esaurito");
+      let tm; const d = await Promise.race([env.AI.run(model, { messages, temperature: req.temperature, max_tokens: req.maxTokens }), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error("timeout del provider")), left); })]).finally(() => clearTimeout(tm));
       const text = String(workersText(d) || "").trim();
       if (!text) { last = new UpstreamError(502, `risposta vuota [${model}]`); continue; }
       return { text, model };
@@ -180,14 +188,20 @@ async function callWorkersAI(req, env) {
 const CALL = { gemini: callGemini, openai: callOpenAI, workersai: callWorkersAI };
 
 // Prova i provider in ordine: passa al successivo su timeout, rete, 4xx/5xx del provider.
+// 18.16: tempo massimo complessivo (CHAIN_DEADLINE_MS, predefinito 90 s; PROVIDER_CAP_MS, 50 s per provider) e controllo del JSON: una risposta troncata o non JSON passa al provider successivo
+// (prima il primo provider che rispondeva 200 vinceva anche con la lezione tagliata a metà → «Lezione AI incompleta»; e la catena poteva durare oltre 200 s).
+const jsonOk = t => { try { JSON.parse(String(t || "").replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "").trim()); return true; } catch { return false; } };
 export async function runChain(req, env) {
   const { order } = configured(env);
   const hasImages = req.images > 0;
   const attempts = [];
+  const until = Date.now() + num(env.CHAIN_DEADLINE_MS, 90000);
   for (const p of order) {
     if (hasImages && !supportsImages(p, env)) { attempts.push({ provider: p, skipped: "non legge immagini" }); continue; }
+    if (until - Date.now() < 4000) { attempts.push({ provider: p, skipped: "tempo esaurito" }); continue; }
     const t0 = Date.now();
-    try { const out = await CALL[p](req, env); return { ...out, provider: p, attempts }; }
+    const e2 = Object.create(env); e2.CHAIN_UNTIL = Math.min(until, t0 + num(env.PROVIDER_CAP_MS, 50000));   // un solo provider che si blocca non consuma tutto il tempo
+    try { const out = await CALL[p](req, e2); if (req.json && !jsonOk(out.text)) throw new UpstreamError(502, "risposta non JSON o troncata"); return { ...out, provider: p, attempts }; }
     catch (e) { attempts.push({ provider: p, status: e.status || 500, ms: Date.now() - t0, error: redact(e.message, env) }); }
   }
   return { failed: true, attempts };

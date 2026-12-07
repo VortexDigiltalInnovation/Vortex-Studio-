@@ -1,3 +1,7 @@
+NOTA 42.6 — Worker 18.16 PUBBLICATO (7/12/2026): la creazione delle lezioni con l’AI non può più durare minuti (tempo massimo 90 s) e le risposte AI troncate passano al provider successivo invece di diventare «Lezione AI incompleta». L’app avvisa nel Motore AI se il Worker è più vecchio della 18.16.
+
+NOTA 42.5 — Immagini con ruolo didattico: alla creazione della lezione l’AI indica per ogni capitolo «esempio» (1-2 soggetti → foto), «struttura» (processo, ciclo o confronto → schema disegnato nell’app, nessuna rete) oppure «astratto» (nessuna immagine). Ruoli e schemi sono salvati DENTRO la lezione (L.visuals.roles / L.visuals.schemes), quindi viaggiano con la sincronizzazione. Le lezioni già create non cambiano (nessun ruolo → comportamento di prima). Il Worker non va ripubblicato.
+
 NOTA — Worker 18.15 PUBBLICATO su Cloudflare il 6/12/2026 (partendo dal codice online; stylista.js online è più recente di quello nella cartella cloudflare-worker, vedi cloudflare-worker/LEGGIMI.txt).
 
 NOTA 42.4 — Worker 18.15 (cartella cloudflare-worker): Gemini 503 → prossimo modello; Workers AI: modello dismesso sostituito (Gemma 4 26B, Llama 3.3 70B fast); wrangler.toml con [ai]. Va RIPUBBLICATO (wrangler deploy) perché le lezioni con l’AI tornino a funzionare. Nel Motore AI compare l’avviso «da aggiornare» finché il Worker pubblicato è più vecchio di 18.15.

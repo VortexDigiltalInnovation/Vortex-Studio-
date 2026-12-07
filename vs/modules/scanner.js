@@ -1419,9 +1419,9 @@ REGOLA PRINCIPALE: la lezione deve dire le STESSE cose del libro, nello stesso o
 5) QUIZ di 8 domande a scelta multipla (4 opzioni, una sola corretta). NON ricopiare le frasi della lezione togliendo una parola: la verifica deve controllare se il bambino ha CAPITO. Varia il tipo: perché…, che cosa succede se…, qual è la differenza…, a cosa serve…, quale collegamento c'è tra…, e al massimo 1 vero/falso. Usa parole diverse da quelle dei capitoli. La risposta giusta deve comunque potersi ricavare dal testo; i 3 distrattori devono essere plausibili (stesso argomento, stessa lunghezza), mai assurdi. Nella spiegazione riporta la frase del libro che contiene la risposta. Cambia la posizione della risposta giusta da una domanda all'altra.
 5b) NIENTE RIPETIZIONI: ogni informazione compare UNA SOLA volta in tutta la lezione. Capitoli, aneddoti, curiosità e termini non devono dire due volte la stessa cosa; il riassunto è fatto di poche idee chiave scritte con parole diverse, non di frasi copiate dai capitoli. Contenuti sempre adatti ai minori.
 6) Se il testo contiene esercizi o un compito, aggiungi in "homeworkTips" consigli su come svolgerli (senza dare semplicemente le soluzioni).
-7) "visuals": per l'introduzione e per OGNI capitolo (nello stesso ordine dei capitoli) 2 o 3 soggetti concreti e fotografabili che compaiono nel testo (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Fotosintesi clorofilliana"). Niente concetti astratti, niente parole generiche, niente nudo, violenza, armi o immagini che spaventano.
+7) "visuals": per l'introduzione e per OGNI capitolo (nello stesso ordine dei capitoli) decidi COME un'immagine aiuta a capire e ricordare. Per ogni capitolo scegli UN solo ruolo: "esempio" = nel capitolo c'è un luogo, monumento, oggetto, animale, pianta, persona storica o fenomeno reale e riconoscibile: indica da 1 a 2 soggetti, scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Fotosintesi clorofilliana"), che compaiono DAVVERO nel capitolo; "struttura" = il capitolo descrive un processo a fasi, un ciclo o un confronto fra due cose: dai uno schema "scheme" con "kind" ("flusso" per fasi in ordine, "ciclo" se l'ultima fase riporta alla prima, "confronto" per due cose a confronto), un "title" breve e i passaggi presi dal testo (flusso e ciclo: da 3 a 6 passaggi "parts" di massimo 5 parole ciascuno; confronto: "a" e "b" con un nome "t" e da 2 a 4 punti "p" di massimo 6 parole); "astratto" = regola, definizione o idea senza nulla di concreto da mostrare: nessun soggetto. Meglio poche immagini giuste che tante generiche: se il capitolo non ha un soggetto preciso scegli "astratto". Per l'introduzione: da 1 a 2 soggetti concreti. Niente nudo, violenza, armi o immagini che spaventano.
 Restituisci SOLO JSON valido con questa struttura:
-{"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"...","fromText":true}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi","visuals":{"intro":["soggetto"],"chapters":[["soggetto","soggetto"]]}}
+{"subject":"chiave","topic":"Titolo argomento","intro":"2-3 frasi","sections":[{"title":"...","content":"paragrafo unico di 5-8 frasi collegate"}],"keyTerms":[{"term":"...","definition":"..."}],"remember":["concetto da ricordare"],"anecdotes":[{"title":"...","text":"...","fromText":true}],"curiosities":[{"title":"...","text":"...","fromText":true}],"quiz":[{"question":"...","options":["a","b","c","d"],"answer":0,"explanation":"..."}],"homeworkTips":[{"task":"testo dell'esercizio","tip":"come svolgerlo"}],"summary":"riassunto in 3 frasi","visuals":{"intro":["soggetto"],"chapters":[{"role":"esempio","subjects":["soggetto"]},{"role":"struttura","scheme":{"kind":"flusso","title":"titolo breve","parts":["fase 1","fase 2","fase 3"]}},{"role":"astratto"}]}}
 
 TESTO DEL LIBRO:
 ${text.slice(0, 12000)}`;
@@ -1436,8 +1436,10 @@ ${text.slice(0, 12000)}`;
           .filter(q => q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length).map(q => ({ ...q, type: 'Scelta multipla' }));
         const subj = a => (Array.isArray(a) ? a : []).map(x => String(x || '').replace(/[«»"“”]/g, '').trim()).filter(x => x.length >= 3 && x.length < 60).slice(0, 3);
         const vr = L.visuals && typeof L.visuals === 'object' ? L.visuals : {};
-        const rawSecs = L.sections.map((x, i) => (x && x.content) ? { title: x.title || 'Approfondimento', content: String(x.content), subj: subj((vr.chapters || [])[i]) } : null).filter(Boolean);
-        L._vis = { intro: subj(vr.intro), items: rawSecs.map(s => ({ text: s.title + ' ' + s.content, subj: s.subj })) };
+        /* 42.5 — ogni capitolo può arrivare come elenco di soggetti (vecchio formato) o come {role, subjects, scheme} */
+        const cap = x => Array.isArray(x) ? { role: '', subjects: x } : (x && typeof x === 'object' ? x : { role: '', subjects: [] });
+        const rawSecs = L.sections.map((x, i) => { if (!(x && x.content)) return null; const c = cap((vr.chapters || [])[i]); const role = ['esempio', 'struttura', 'astratto'].includes(String(c.role || '').toLowerCase()) ? String(c.role).toLowerCase() : ''; return { title: x.title || 'Approfondimento', content: String(x.content), subj: role === 'astratto' ? [] : subj(c.subjects), role, scheme: cleanScheme(c.scheme) }; }).filter(Boolean);
+        L._vis = { intro: subj(vr.intro), items: rawSecs.map(s => ({ text: s.title + ' ' + s.content, subj: s.subj, role: s.role, scheme: s.scheme })) };
         delete L.visuals;
         L.sections = rawSecs.map(s => ({ title: s.title, content: s.content }));
         if (!L.sections.length || L.quiz.length < 3) throw new Error('Lezione AI incompleta');
@@ -1447,21 +1449,48 @@ ${text.slice(0, 12000)}`;
         return L;
       }
       // Fine lavoro comune: soggetti delle immagini allineati ai capitoli finali, doppioni tolti, risposte giuste distribuite
+      /* 42.5 — schema didattico: solo testo breve e già ripulito (niente markup); non valido → null */
+      function cleanScheme(sc) {
+        if (!sc || typeof sc !== 'object') return null;
+        const t = (x, n) => String(x == null ? '' : x).replace(/[<>«»"“”]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+        const kind = ['flusso', 'ciclo', 'confronto'].includes(String(sc.kind || '').toLowerCase()) ? String(sc.kind).toLowerCase() : '';
+        const title = t(sc.title, 50);
+        if (kind === 'confronto') {
+          const side = o => o && typeof o === 'object' ? { t: t(o.t || o.title || o.name, 30), p: (Array.isArray(o.p) ? o.p : []).map(x => t(x, 48)).filter(Boolean).slice(0, 4) } : null;
+          const a = side(sc.a), b = side(sc.b);
+          if (!a || !b || !a.t || !b.t || a.p.length < 2 || b.p.length < 2) return null;
+          return { kind, title, a, b };
+        }
+        if (!kind) return null;
+        const parts = (Array.isArray(sc.parts) ? sc.parts : []).map(x => t(x, 40)).filter(x => x.length >= 2).slice(0, 6);
+        if (parts.length < 3) return null;
+        return { kind, title, parts };
+      }
       function finishAiLesson(L, text, extraVis) {
         const items = [].concat((L._vis && L._vis.items) || [], extraVis || []);
         const vis = { intro: [], chapters: L.sections.map(() => []) };
+        const roleSeen = L.sections.map(() => ({})), schemeOf = L.sections.map(() => null);
         const vote = new Map();   // soggetto → in quanti elenchi compare
         const add = (arr, subj, w) => { subj.forEach(s => { const k = s.toLowerCase(); if (!arr.some(a => a.toLowerCase() === k)) arr.push(s); vote.set(k, (vote.get(k) || 0) + w); }); };
         const secK = L.sections.map(s => dToks(s.title + ' ' + s.content));
         items.forEach(it => {
           const k = dToks(it.text); let best = 0, bj = -1;
           secK.forEach((sk, j) => { const sim = dSim(k, sk, 2); if (sim > best) { best = sim; bj = j; } });
-          if (bj >= 0 && best > 0.15) add(vis.chapters[bj], it.subj, 1);
+          if (bj >= 0 && best > 0.15) {
+            add(vis.chapters[bj], it.subj, 1);
+            if (it.role) roleSeen[bj][it.role] = (roleSeen[bj][it.role] || 0) + 1;
+            if (it.scheme && !schemeOf[bj]) schemeOf[bj] = it.scheme;
+          }
         });
         add(vis.intro, (L._vis && L._vis.intro) || [], 1);
         vis.chapters = vis.chapters.map(a => a.sort((x, y) => (vote.get(y.toLowerCase()) || 0) - (vote.get(x.toLowerCase()) || 0)).slice(0, 3));
         vis.intro = vis.intro.slice(0, 3);
-        L.visuals = (vis.intro.length || vis.chapters.some(a => a.length)) ? vis : undefined;
+        /* 42.5 — ruolo per capitolo: con uno schema valido → «struttura»; con soggetti → «esempio»; solo se NESSUNA AI ha un soggetto e almeno una dice «astratto» → nessuna immagine */
+        vis.roles = vis.chapters.map((a, i) => schemeOf[i] ? 'struttura' : (a.length ? 'esempio' : (roleSeen[i].astratto ? 'astratto' : '')));
+        vis.schemes = schemeOf;
+        if (!vis.schemes.some(Boolean)) delete vis.schemes;
+        if (!vis.roles.some(Boolean)) delete vis.roles;
+        L.visuals = (vis.intro.length || vis.chapters.some(a => a.length) || vis.schemes || vis.roles) ? vis : undefined;
         delete L._vis;
         dedupeLesson(L);
         balanceQuiz(L, true);
