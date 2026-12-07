@@ -1333,6 +1333,38 @@ body.vs-adult .macro-item.open .macro-btn{
   max-width:100%;
 }
 
+
+/* Tile home più grandi, meno margine laterale */
+#kids-app { --k-pad-x: clamp(8px, 2vw, 12px); --k-gap: 12px; }
+#kids-app .k-screen { padding-left: var(--k-pad-x); padding-right: var(--k-pad-x); }
+#kids-app .k-wrap { max-width: 100%; padding-left: 0; padding-right: 0; }
+#kids-app .k-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+#kids-app .k-tile {
+  min-height: 136px;
+  padding: 18px 12px 16px;
+  gap: 8px;
+  border-radius: 22px;
+}
+#kids-app .k-tile .t-ico { font-size: 50px; }
+#kids-app .k-tile .t-ico img { width: 54px; height: 54px; border-radius: 14px; }
+#kids-app .k-tile b { font-size: 1.05em; }
+#kids-app .k-tile small { font-size: .8em; }
+#kids-app .k-btn {
+  min-height: 56px;
+  font-size: 1.08em;
+  padding: 14px 18px;
+  border-radius: 18px;
+}
+#kids-app .k-route-go { min-height: 60px; font-size: 1.12em; }
+@media (max-width: 360px) {
+  #kids-app .k-tile { min-height: 120px; padding: 14px 8px; }
+  #kids-app .k-tile .t-ico { font-size: 42px; }
+}
+
 /* ===== Adattamento automatico dispositivo (PWA) ===== */
 html, body {
   width: 100%;
