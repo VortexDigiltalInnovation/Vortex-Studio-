@@ -354,13 +354,52 @@ const DGK='am_img_diag_v1';
 const dgRead=()=>{try{return JSON.parse(localStorage.getItem(DGK)||'[]')||[]}catch{return[]}};
 const dgPush=e=>{try{const a=dgRead();a.push(e);while(a.length>200)a.shift();localStorage.setItem(DGK,JSON.stringify(a))}catch{}};
 window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{}}};
+/* 42.7 — FILTRO DI ACCETTAZIONE: «vale la pena tenerla?». Una foto trovata passa solo se aiuta davvero la lezione; altrimenti si prova la ricerca successiva e,
+   se non resta nulla, NON compare nessuna immagine (niente riempitivo né illustrazione di ripiego). Controlli locali, senza richieste in più:
+   1) già usata in un altro punto della stessa lezione; 2) usata in 2 o più altre lezioni salvate (intercambiabile: bandiere, mappe d'Italia…);
+   3) bandiera, stemma, logo o icona se il capitolo non ne parla; 4) mappa se la materia non è geografia/storia e il capitolo non parla di luoghi, confini o territori;
+   5) una sola mappa per lezione. I motivi finiscono nella diagnostica («accettazione: …»). */
+const filteredSlots=new Set();
+const ikey=c=>{const u=String(c&&c.src||'');const m=u.match(/\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^\/]+)\//)||u.match(/\/[0-9a-f]\/[0-9a-f]{2}\/([^\/?#]+)(?:[?#]|$)/);let k=(m&&m[1])||String(c&&c.file||'')||u;try{k=decodeURIComponent(k)}catch{}return k.toLowerCase()};
+const FLAGRX=/\b(flag|flags|bandiera|bandiere|coat of arms|stemma|stemmi|logo|logotipo|icon|icona|symbol|simbolo|emblem|emblema|gonfalone|seal|sigillo)\b/i;
+const MAPOKRX=/\b(regione|regioni|confin\w*|posizion\w*|territor\w*|cartina|cartine|situat\w*|si trova|impero|espansion\w*|conquist\w*|regni|invasion\w*|migrazion\w*|rotta|rotte)\b/i;
+const mapish=c=>isMap(c)||isMap({file:ikey(c),desc:c&&c.desc});   // la scelta rapida (pagina Wikipedia) non porta il nome del file: lo si ricava dall'indirizzo
+function accept(entry,ctx){
+  if(!entry||!entry.list||!entry.list.length||!ctx||!ctx.L||!ctx.L.id)return entry;
+  const L=ctx.L,dg=r=>{ctx.dg=ctx.dg||{};ctx.dg[r]=(ctx.dg[r]||0)+1};
+  const mine=phLoad(L.id),usedHere=new Set();let mapsHere=0;
+  Object.keys(mine).forEach(sl=>{if(sl===ctx.slot)return;const e=mine[sl];if(!e||!e.list||!e.list.length)return;const c=e.list[Math.min(e.i||0,e.list.length-1)];usedHere.add(ikey(c));if(mapish(c))mapsHere++});
+  let others=null;
+  const usedElsewhere=k=>{if(!others){others=new Map();let ix=[];try{ix=JSON.parse(localStorage.getItem(PHIDX)||'[]')}catch{}
+    ix.forEach(id=>{if(id===L.id)return;const o=phLoad(id),seen=new Set();Object.keys(o).forEach(sl=>{const e=o[sl];if(!e||!e.list||!e.list.length)return;const kk=ikey(e.list[Math.min(e.i||0,e.list.length-1)]);if(!seen.has(kk)){seen.add(kk);others.set(kk,(others.get(kk)||0)+1)}})})}
+    return others.get(k)||0};
+  const text=String(ctx.text||''),geoish=/geograf|storia/.test(String(L.subject||''))||MAPOKRX.test(text);
+  const keep=entry.list.filter(c=>{const k=ikey(c);
+    if(usedHere.has(k)){dg('accettazione: già usata in questa lezione');return false}
+    if(usedElsewhere(k)>=2){dg('accettazione: usata in altre lezioni (troppo generica)');return false}
+    const lab=(c.title||'')+' '+(c.desc||'')+' '+(c.file||'')+' '+ikey(c).replace(/[_.]/g,' ');
+    if(FLAGRX.test(lab)&&!FLAGRX.test(text)){dg('accettazione: bandiera, stemma o logo');return false}
+    if(mapish(c)){if(!geoish){dg('accettazione: mappa non utile in questa materia');return false}if(mapsHere>=1){dg('accettazione: seconda mappa nella lezione');return false}}
+    return true});
+  return keep.length?{i:0,list:keep}:null}
+async function pick(queries,ctx,from=0){
+  let rejected=false;
+  const nothing=()=>{if(rejected){find.why='scartata dal filtro di accettazione';if(ctx&&ctx.slot&&ctx.L)filteredSlots.add(ctx.L.id+'|'+ctx.slot)}return null};
+  for(;;){
+    const r=await find(queries,from,ctx);
+    if(!r)return nothing();
+    const ok=accept(r.entry,ctx);
+    if(ok){r.entry=ok;return r}
+    rejected=true;from=r.qi+1;
+    if(from>=queries.length)return nothing()}}
 function resolveSlot(L,slot,queries,ctx){
   const k=L.id+'|'+slot,st=phLoad(L.id)[slot];
   if(st&&st.list&&st.list.length&&st.list.every(x=>OKSRC.test(x.src)))return Promise.resolve({entry:{i:st.i||0,list:st.list.map(x=>Object.assign({},x))},qi:0,stored:true});
   if(slotP.has(k))return slotP.get(k);
   const t0=Date.now();if(ctx)ctx.dg={};
   const rec=(r,err)=>{try{const c=r&&r.entry&&r.entry.list&&r.entry.list.length?cur(r.entry):null;dgPush({t:Date.now(),id:L.id,lesson:String(L.topic||'').slice(0,40),slot:String(slot).replace(/_.*/,''),q:queries.slice(0,4),ok:!!r,qi:r?r.qi:-1,pick:c?String(c.title||'').slice(0,50):'',map:!!(c&&isMap(c)),why:r?'':(err?'errore di rete':(find.why||'nessuna immagine pertinente')),rej:(ctx&&ctx.dg)||{},ms:Date.now()-t0})}catch{}};
-  const p=find(queries,0,ctx).then(r=>{rec(r);if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{rec(null,true);slotP.delete(k);return null});
+  filteredSlots.delete(k);
+  const p=pick(queries,ctx,0).then(r=>{rec(r);if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{rec(null,true);slotP.delete(k);return null});
   slotP.set(k,p);return p}
 function fig(res,queries,cls='',ctx,onDead){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
@@ -369,7 +408,7 @@ function fig(res,queries,cls='',ctx,onDead){
   let deadN=0;
   async function swap(auto){if(busy)return;busy=true;if(auto)deadN++;
     if(entry.list.length>1&&!(auto&&deadN>=entry.list.length)){entry.i=(entry.i+1)%entry.list.length;saveCache();phPut(ctx,entry);draw()}
-    else{const n=await find(queries,qi+1,ctx);if(n){entry=n.entry;qi=n.qi;phPut(ctx,entry);draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else if(onDead){phDrop(ctx);onDead(f)}else f.remove()}
+    else{const n=await pick(queries,ctx,qi+1);if(n){entry=n.entry;qi=n.qi;phPut(ctx,entry);draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else if(onDead){phDrop(ctx);onDead(f)}else f.remove()}
     busy=false}
   f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);phDrop(ctx);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
   draw();return f}
@@ -411,7 +450,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   const guarantee=!!(note||(ctx&&ctx.slot&&ctx.L));const fp=(ctx&&ctx.slot&&ctx.L&&ctx.L.id)?resolveSlot(ctx.L,ctx.slot,queries,ctx):find(queries,0,ctx);let late=false;
   const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},12000))]);if(!s.isConnected)return;
   const subjectName=clean(queries.find(x=>x&&!GEN.test(x))||(ctx&&ctx.L&&ctx.L.topic)||'');
-  const reset=()=>{miss.clear();ovMemo.clear();pgMemo.clear();restMemo.clear();if(ctx&&ctx.slot&&ctx.L)slotP.delete(ctx.L.id+'|'+ctx.slot)};
+  const reset=()=>{miss.clear();ovMemo.clear();pgMemo.clear();restMemo.clear();if(ctx&&ctx.slot&&ctx.L){slotP.delete(ctx.L.id+'|'+ctx.slot);filteredSlots.delete(ctx.L.id+'|'+ctx.slot)}};
   let onDead=null;
   const retry=async(card,btn)=>{if(card._busy)return;card._busy=true;if(btn)btn.textContent='…';reset();
     const r2=await Promise.race([(ctx&&ctx.slot&&ctx.L&&ctx.L.id?resolveSlot(ctx.L,ctx.slot,queries,ctx):find(queries,0,ctx)),new Promise(z=>setTimeout(()=>z(null),15000))]);
@@ -433,7 +472,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
     }catch(e){}
     return;
   }
-  if(!guarantee){s.remove();return}
+  if(!guarantee||(ctx&&ctx.slot&&ctx.L&&filteredSlots.has(ctx.L.id+'|'+ctx.slot))){s.remove();return}   // 42.7: scartata dal filtro → nessuna immagine, non l'illustrazione di ripiego
   // 41.69: il riquadro non sparisce e non resta un avviso: compare l'illustrazione di ripiego, che al tocco di 🔄 (o «Cerca io») rifà la ricerca
   const card=mkCard();
   s.replaceWith(card);
