@@ -1318,7 +1318,33 @@
       window.addEventListener('vs:lesson-changed', () => { if (K.enabled && cur === 'home' && K.onboarded) setTimeout(() => { if (cur === 'home') go('home'); }, 60); });   // 41.16: il percorso in Home si aggiorna da solo
       setInterval(() => { if (K.enabled) paintTimer(); }, 5000);
 
+      // 42.9h: «Verifica» di una lezione SENZA domande. Prima passava al Tutor, che nei Bambini è il lettore: si rivedeva il testo.
+      // Ora: domande fatte con le parole chiave della lezione (almeno 3 con definizione), altrimenti un avviso chiaro.
+      function termQuestions(L) {
+        const cut = t => { t = String(t).replace(/\s+/g, ' ').trim(); return t.length > 120 ? t.slice(0, 117).replace(/\s+\S*$/, '') + '…' : t; };
+        const terms = (L.keyTerms || []).filter(k => k && k.term && k.definition && String(k.definition).trim().length > 3);
+        const uniq = []; terms.forEach(k => { if (!uniq.some(u => u.definition === k.definition)) uniq.push(k); });
+        if (uniq.length < 3) return [];
+        const mix = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+        return mix(uniq).slice(0, 5).map(k => {
+          const wrong = mix(uniq.filter(o => o !== k)).slice(0, 2).map(o => cut(o.definition));
+          const right = cut(k.definition);
+          const options = mix([right, ...wrong]);
+          return { question: 'Che cosa significa «' + k.term + '»?', options, answer: options.indexOf(right), explanation: k.term + ': ' + right, type: 'Parole della lezione' };
+        });
+      }
+      function verifyNoQuiz(id) {
+        const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id));
+        if (!L || (L.quiz || []).length) return false;   // con le domande della lezione si va per la strada normale
+        const qs = termQuestions(L);
+        if (!qs.length) { toast('Questa lezione non ha ancora domande per la verifica. Prova «Ripasso» o «Studia».'); return true; }
+        try { window.VSShell && window.VSShell.hideLayers(); } catch { }
+        if (!K.enabled) setKids(true);
+        verifyOnly = true; P = null; go('player', Object.assign({}, L, { quiz: qs }));
+        return true;
+      }
       window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch { } if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids.verify = verifyNoQuiz;
       applySettings();
       if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }
     })();

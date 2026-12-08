@@ -808,6 +808,7 @@
     var core = window.VSCore, P = null; try { P = core.path(id); } catch (e) { }
     if (!P) return;
     if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch (e) { } } else api.openLesson(id); return; }
+    if (key === 'check' && level() === 'kid') { try { if (window.AlgorKids && window.AlgorKids.verify && window.AlgorKids.verify(id)) return; } catch (e) { } }   // 42.9h: Bambini senza domande → domande dalle parole chiave, mai il testo
     var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
     var act = st.act;
     if (key === 'fix') act = 'hand';   // 41.90: Fissa unificato — riassunto o mappa senza distinzione
