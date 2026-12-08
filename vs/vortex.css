@@ -1489,3 +1489,69 @@ body.vs-kid #vs-nav .vs-tab[data-dest="home"][aria-current="page"]{background:li
 #vs-fab .vs-fab-badge{top:-6px;right:-6px;z-index:2;box-shadow:0 0 0 2px var(--vs-surface,#fff)}
 /* Nel pannello Motore AI la mascotte copriva le ultime righe: si nasconde finché è aperto */
 body:has(.modal-backdrop.open #aieng-diag) #vs-fab{display:none !important}
+
+/* ===== 42.9i — Sfondi animati: SOLO Home adulti e Home Bambini =====
+   Interruttore: Impostazioni → App e sistema → «Sfondi animati» (classe body.vs-bg-anim, preferenza vs_bg_anim).
+   Solo transform/opacity; fermi con «riduci animazioni», scheda in background, finestre o lezione aperte.
+   Le macchie sono tenui apposta: le scritte restano sopra ≥ 4.5:1 (verificato nel tema chiaro e scuro). */
+:root{--vs-fx-a:rgba(124,92,255,.20);--vs-fx-b:rgba(61,214,245,.13);--vs-fx-c:rgba(255,200,61,.06);--vs-star:1}
+@media (prefers-color-scheme: light){
+  :root:not([data-vs-theme="dark"]){--vs-fx-a:rgba(91,71,230,.12);--vs-fx-b:rgba(10,160,200,.10);--vs-fx-c:rgba(255,170,60,.09);--vs-star:0}
+}
+:root[data-vs-theme="light"]{--vs-fx-a:rgba(91,71,230,.12);--vs-fx-b:rgba(10,160,200,.10);--vs-fx-c:rgba(255,170,60,.09);--vs-star:0}
+
+/* l'aurora vecchia girava su ogni schermata, anche sotto pannelli opachi: ora resta ferma */
+body.vs-shell::before,body.kids-on #kids-app::before{animation:none}
+
+/* livello 1: macchie di luce che derivano lentamente */
+body.vs-bg-anim.vs-kids-home #kids-app::before,
+body.vs-bg-anim.vs-home-on #vs-home::before{
+  content:"";position:fixed;inset:-12%;z-index:-1;pointer-events:none;opacity:1;
+  background:
+    radial-gradient(circle at 20% 24%,var(--vs-fx-a),transparent 38%),
+    radial-gradient(circle at 82% 68%,var(--vs-fx-b),transparent 40%),
+    radial-gradient(circle at 62% 8%,var(--vs-fx-c),transparent 30%);
+  animation:vsBgDrift 30s ease-in-out infinite alternate;will-change:transform}
+body.vs-bg-anim.vs-kids-home #kids-app::before{z-index:0}   /* nei Bambini il contenuto (.k-wrap) ha già z-index:1 */
+
+/* livello 2: stelline che si accendono piano (solo tema scuro) */
+body.vs-bg-anim.vs-kids-home #kids-app::after,
+body.vs-bg-anim.vs-home-on #vs-home::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:calc(var(--vs-star)*.5);
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),
+    radial-gradient(1px 1px at 90px 120px,#cfe9ff,transparent),
+    radial-gradient(2px 2px at 160px 60px,#fff,transparent),
+    radial-gradient(1px 1px at 60px 190px,#ffe9a8,transparent),
+    radial-gradient(1.5px 1.5px at 40px 70px,#fff,transparent),
+    radial-gradient(1px 1px at 210px 150px,#cfe9ff,transparent);
+  background-size:230px 230px,230px 230px,230px 230px,230px 230px,317px 317px,317px 317px;
+  animation:vsBgTwinkle 7s ease-in-out infinite alternate}
+body.vs-bg-anim.vs-kids-home #kids-app::after{z-index:0}
+
+@keyframes vsBgDrift{
+  0%{transform:translate3d(-3%,-2%,0) scale(1)}
+  50%{transform:translate3d(3%,2%,0) scale(1.08)}
+  100%{transform:translate3d(-2%,3%,0) scale(1.03)}}
+@keyframes vsBgTwinkle{from{opacity:calc(var(--vs-star)*.18)}to{opacity:calc(var(--vs-star)*.55)}}
+
+/* pausa: scheda in background, finestre, AI o lezione aperti */
+body.vs-bg-paused #kids-app::before,body.vs-bg-paused #kids-app::after,
+body.vs-bg-paused #vs-home::before,body.vs-bg-paused #vs-home::after,
+body.vs-modal-open #kids-app::before,body.vs-modal-open #kids-app::after,
+body.vs-modal-open #vs-home::before,body.vs-modal-open #vs-home::after,
+body.vs-ai-open #vs-home::before,body.vs-ai-open #vs-home::after{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){
+  body.vs-bg-anim.vs-kids-home #kids-app::before,body.vs-bg-anim.vs-kids-home #kids-app::after,
+  body.vs-bg-anim.vs-home-on #vs-home::before,body.vs-bg-anim.vs-home-on #vs-home::after{animation:none}
+}
+
+/* ===== 42.9i — Leggibilità delle scritte (misurata a schermo, soglia 4.5:1; 3:1 per testi grandi) ===== */
+html body .vs-vtag{color:#2a2090}                                                    /* etichetta versione: ciano su bianco = 1.5:1 */
+html body .vs-scan-cta{background:linear-gradient(135deg,#4338ca 0%,#5b47e6 55%,#2563eb 130%)}   /* «Crea la lezione»: la coda chiara dava 2.8:1 */
+html body .vs-scan-cta .vs-scan-txt small{opacity:1}
+html body.vs-adult .vs-btn--primary,html body.vs-adult .btn.primary,html body.vs-adult .vs-tb-go{background:linear-gradient(135deg,#3dd6f5 0%,#7aa8ff 55%,#9b8dff 100%) !important}   /* testo scuro sul viola medio: 4.2:1 */
+html body .vs-top .vs-top-guide{background:linear-gradient(135deg,#0369a1,#0277bd) !important;color:#fff !important}   /* «?» bianco su azzurro chiaro = 2.4:1 */
+#kids-app .k-route-steps li.todo{opacity:.7}                                         /* passi «da fare» a 12 px erano a 4.15:1 */
+@media (prefers-color-scheme: light){:root:not([data-vs-theme="dark"]) #kids-app .k-stars,:root:not([data-vs-theme="dark"]) #kids-app .k-stars *{color:#7a5200}}
+:root[data-vs-theme="light"] #kids-app .k-stars,:root[data-vs-theme="light"] #kids-app .k-stars *{color:#7a5200}   /* contatore stelle: oro su oro chiaro = 3:1 */

@@ -384,9 +384,24 @@
       { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
   }
+  /* 42.9i — Sfondi animati: solo Home (adulti) e Home Bambini. Preferenza 'vs_bg_anim' = 'on' | 'off'.
+     Predefinito: attivo, tranne con risparmio dati o telefono con poca memoria (allora resta fermo). */
+  function bgPref() {
+    var v = null; try { v = localStorage.getItem('vs_bg_anim'); } catch (e) { }
+    if (v === 'on' || v === 'off') return v;
+    var c = navigator.connection || {};
+    return (c.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2)) ? 'off' : 'on';
+  }
+  function bgApply() { document.body.classList.toggle('vs-bg-anim', bgPref() === 'on'); }
+  function bgToggle() { try { localStorage.setItem('vs_bg_anim', bgPref() === 'on' ? 'off' : 'on'); } catch (e) { } bgApply(); }
+  function bgInit() {
+    bgApply();
+    document.addEventListener('visibilitychange', function () { document.body.classList.toggle('vs-bg-paused', document.hidden); });
+  }
   function openAppSheet() {
     var items = [{ icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
     if (window.VSGestures) items.push({ icon: 'x', label: 'Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
+    items.push({ icon: 'spark', label: 'Sfondi animati: ' + (bgPref() === 'on' ? 'attivi' : 'spenti'), run: function () { bgToggle(); openAppSheet(); } });
     items.push({ icon: 'chart', label: 'Diagnostica immagini', run: function () { openImgDiag(); } });
     items.push({ icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } });
     return openChoiceSheet('App e sistema', items, 'Informazioni di versione, pulizia della cache e preferenze di interfaccia.');
@@ -1234,7 +1249,7 @@
     if (!onboardDone()) setTimeout(showOnboard, 700);
     else setTimeout(dailyPlan, 1200);
     les.addEventListener('click', onLesson);
-    b.classList.add('vs-shell');
+    b.classList.add('vs-shell'); bgInit();
     nav.addEventListener('click', function (e) {
       var t = e.target.closest('[data-dest]'); if (t) go(t.dataset.dest);
     });

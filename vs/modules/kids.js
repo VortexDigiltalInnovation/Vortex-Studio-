@@ -276,7 +276,8 @@
         if (cur === 'move' && name !== 'move') clearInterval(moveInt);
         if (name !== 'player') verifyOnly = false;
         cur = name;
-        document.body.classList.toggle('vs-reading', name === 'player');   // 41.18: mentre si legge la lezione la barra Tutor si riduce al gufo
+        document.body.classList.toggle('vs-reading', name === 'player');
+        document.body.classList.toggle('vs-kids-home', name === 'home');   // 42.9i: sfondo animato solo nella Home Bambini   // 41.18: mentre si legge la lezione la barra Tutor si riduce al gufo
         rebind = () => go(cur, arg);
         main.classList.remove('active'); void main.offsetWidth; main.classList.add('active');
         (SCREENS[name] || SCREENS.home)(arg);
