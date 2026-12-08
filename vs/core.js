@@ -78,7 +78,8 @@
         } catch (e2) { /* filtro non disponibile: resta il ripasso completo */ }
         return true;
       }
-      window.AlgorScanner.openLesson(L);
+      window.__vsView = view;   // 42.9f: chi ascolta «lezione aperta» (Bambini) sa quale vista è stata chiesta
+      try { window.AlgorScanner.openLesson(L); } finally { window.__vsView = null; }
       if (view === 'map') { window.__vsMapOnly = true; try { click('#lesson-to-map'); } finally { window.__vsMapOnly = false; } }   // 41.5: solo la mappa, senza aprire il Prof. Leo
       else if (view === 'tutor') click('#lesson-to-map'); // la conversione apre già il Tutor
       else if (view === 'quiz') click('.lesson-tab[data-pane="quiz"]');

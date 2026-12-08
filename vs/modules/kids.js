@@ -269,10 +269,12 @@
       // ---------------------------------------------------------------
       let cur = 'home';
       const SCREENS = {};
+      let verifyOnly = false; // 42.9f: il lettore sta facendo solo la Verifica (si spegne uscendo dal lettore)
       function go(name, arg) {
         hush();
         if (cur === 'calm' && name !== 'calm') stopBreath();
         if (cur === 'move' && name !== 'move') clearInterval(moveInt);
+        if (name !== 'player') verifyOnly = false;
         cur = name;
         document.body.classList.toggle('vs-reading', name === 'player');   // 41.18: mentre si legge la lezione la barra Tutor si riduce al gufo
         rebind = () => go(cur, arg);
@@ -585,6 +587,8 @@
       // ---------------------------------------------------------------
       const splitSentences = t => String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?;])\s+(?=[A-ZÀ-Ý"«(0-9])/).map(s => s.trim()).filter(s => s.length > 2);
       function buildChunks(L) {
+        // 42.9f: «Verifica» = solo le domande della lezione (prima si riapriva il testo da leggere)
+        if (verifyOnly && (L.quiz || []).length) return [...L.quiz.map(q => ({ t: 'quiz', d: q })), { t: 'end' }];
         const S = K.settings;
         const size = K.settings._short === dayKey() ? 1 : S.chunkSize;
         const out = [];
@@ -636,10 +640,11 @@
       let P = null; // sessione del lettore
       SCREENS.player = (L) => {
         if (!L) return go('lessons');
-        if (!P || P.L.id !== L.id || P.L.updatedAt !== L.updatedAt) {
+        if (!P || P.L.id !== L.id || P.L.updatedAt !== L.updatedAt || !!P.verify !== verifyOnly) {
           const chunks = buildChunks(L);
-          const startAt = Math.min(K.progress[L.id] || 0, chunks.length - 1);
-          P = { L, chunks, i: startAt, start: Date.now(), stars: 0, ok: 0, tot: 0, combo: 0, best: 0 };
+          const isV = verifyOnly && (L.quiz || []).length > 0;
+          const startAt = isV ? 0 : Math.min(K.progress[L.id] || 0, chunks.length - 1);
+          P = { L, chunks, i: startAt, start: Date.now(), stars: 0, ok: 0, tot: 0, combo: 0, best: 0, verify: isV };
         }
         renderChunk();
       };
@@ -650,12 +655,12 @@
       function restartLesson() {
         // si ricomincia dal primo pezzetto; le stelle del «bravo, hai finito» e il conteggio lezioni si prendono solo la prima volta
         P.i = 0; P.stars = 0; P.ok = 0; P.tot = 0; P.combo = 0; P.best = 0; P.seen = {}; P.again = (P.again || 0) + 1; P.finished = false; P.start = Date.now();
-        K.progress[P.L.id] = 0; save(); sfx.tap(); renderChunk();
+        if (!P.verify) { K.progress[P.L.id] = 0; save(); } sfx.tap(); renderChunk();
       }
       function renderChunk() {
         const c = P.chunks[P.i], L = P.L;
         hush();
-        if (c.t !== 'end') { K.progress[L.id] = P.i; save(); }
+        if (c.t !== 'end' && !P.verify) { K.progress[L.id] = P.i; save(); }
         const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
           <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;   // 41.35: via il pulsante «Voce»: la voce parte solo se tocchi «Leggi»
         let h = `<div class="k-wrap">${head}`;
@@ -688,16 +693,16 @@
           const min = Math.max(1, Math.round((Date.now() - P.start) / 60000));
           h += `<div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
             <div class="k-buddy happy has-card" style="width:140px;height:140px;">${buddyFace()}</div>
-            <h2 class="k-title">Lezione completata</h2>
+            <h2 class="k-title">${P.verify ? 'Verifica completata' : 'Lezione completata'}</h2>
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
             <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="shop">🎁 Premi</button></div>
-            <button class="k-btn ghost" id="kp-again" style="align-self:center;">↺ Rifai la lezione da capo</button>
+            <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
             <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
           if (!P.finished) {
-            P.finished = true; delete K.progress[L.id]; if (!P.again) K.lessonsDone++; save();
-            try { window.VSCore && window.VSCore.markStudied(L.id); } catch { }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
+            P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
+            if (!P.verify) { try { window.VSCore && window.VSCore.markStudied(L.id); } catch { } }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
             try { window.AlgorHub.addMinutes(min); } catch { }
             if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
             setTimeout(() => { sfx.done(); confetti(130); if (!P.again) addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
@@ -1275,12 +1280,13 @@
       // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti
       window.addEventListener('am:lesson-open', e => {
         if (!K.enabled) return;
+        const wantQuiz = window.__vsView === 'quiz';   // 42.9f: «Verifica» dal percorso apre solo le domande
         setTimeout(() => {
           const ml = $('modal-lesson'); if (ml) ml.classList.remove('open');
           const ms = $('modal-scan'); if (ms) ms.classList.remove('open');
           const sc = $('scan-cam'); if (sc) { const x = sc.querySelector('[data-c="cancel"]'); if (x) x.click(); else sc.remove(); }   // 41.35
           hush();
-          P = null; go('player', e.detail);
+          verifyOnly = wantQuiz; P = null; go('player', e.detail);
         }, 0);
       });
       // Logo → Modalità Bambini
