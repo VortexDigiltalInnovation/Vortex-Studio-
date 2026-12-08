@@ -68,28 +68,5 @@
     "standalone",
     "minimal-ui"
   ],
-  "prefer_related_applications": false,
-  "screenshots": [
-    {
-      "src": "screenshots/mobile-1.png",
-      "sizes": "540x960",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Mappa concettuale"
-    },
-    {
-      "src": "screenshots/mobile-2.png",
-      "sizes": "540x960",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Tutte le funzioni"
-    },
-    {
-      "src": "screenshots/wide-1.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Vortex Study sul computer"
-    }
-  ]
+  "prefer_related_applications": false
 }

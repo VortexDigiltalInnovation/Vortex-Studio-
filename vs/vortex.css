@@ -1443,3 +1443,49 @@ body.vs-shell, body.kids-on {
 #vs-intro .vsi-in { width: min(520px, calc(100% - 24px)); max-width: 100%; box-sizing: border-box; }
 #vs-intro .vsi-tiles { width: 100%; max-width: 100%; }
 #vs-intro .vsi-tile .vsi-card { max-width: 100%; }
+
+/* ============ 42.9f — controllo generale ============ */
+/* Guida iniziale: su telefoni bassi il riquadro (9 tutor) era più alto dello schermo e «Continua» non si raggiungeva.
+   Ora la finestra scorre, il riquadro si centra se c'è spazio e rispetta le safe-area. */
+#vs-onboard{
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  place-items:start center;
+  padding:max(18px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));
+}
+#vs-onboard .vs-ob-card{margin:auto}
+/* Il pulsante principale resta sempre in vista in fondo al riquadro */
+#vs-onboard .vs-ob-row{position:sticky;bottom:-22px;background:var(--vs-surface);padding:10px 0 4px;margin-top:6px}
+
+/* Target touch minimi 44px (schermi a dito) */
+@media (pointer:coarse){
+  body #kids-app .k-top .k-icon-btn{min-width:44px;min-height:44px;width:44px;height:44px}
+  body #kids-app .k-top #k-top-calm{width:auto;padding:0 12px}
+  body #btn-zoom-in,body #btn-zoom-out{min-width:44px;min-height:44px}
+  body #map-title,body .map-title-input{min-height:44px}
+}
+
+/* Skeleton: stessi riquadri in chiaro e scuro, niente animazione se l'utente la riduce */
+:root{--sk-a:#eef2f7;--sk-b:#dde4ee}
+@media (prefers-color-scheme:dark){:root{--sk-a:#1b2338;--sk-b:#2a3550}}
+body.vs-dark,[data-theme="dark"]{--sk-a:#1b2338;--sk-b:#2a3550}
+.vs-skel{display:block;border-radius:12px;min-height:14px;
+  background:linear-gradient(90deg,var(--sk-a),var(--sk-b),var(--sk-a));background-size:200% 100%;
+  animation:vs-skel 1.2s linear infinite}
+.vs-skel--line{height:14px;margin:8px 0}.vs-skel--title{height:22px;width:60%;margin:10px 0}
+.vs-skel--card{height:96px;border-radius:18px}.vs-skel--avatar{width:48px;height:48px;border-radius:50%}
+@keyframes vs-skel{from{background-position:200% 0}to{background-position:-200% 0}}
+.am-fig.am-sk{background:linear-gradient(90deg,var(--sk-a),var(--sk-b),var(--sk-a));background-size:200% 100%}
+@media (prefers-reduced-motion:reduce){.vs-skel,.am-fig.am-sk{animation:none}}
+
+/* 42.9f — Modalità Bambini in tema scuro + dettagli visti sul telefono */
+/* Barra in basso e testata Bambini seguono il tema (prima restavano bianche: «Ciao» e le etichette quasi illeggibili al buio) */
+body.vs-kid #vs-nav{background:var(--vs-surface)}
+body.kids-on #kids-app .k-top{background:var(--vs-surface) !important;color:var(--vs-text);border-bottom-color:var(--vs-line) !important}
+/* Scheda attiva «Home» sempre viola pieno con testo bianco (nei Bambini era bianco su lilla chiaro) */
+body.vs-kid #vs-nav .vs-home-btn[aria-current="page"],
+body.vs-kid #vs-nav .vs-tab[data-dest="home"][aria-current="page"]{background:linear-gradient(145deg,#4338ca,#6d28d9);color:#fff !important}
+/* Mascotte del Tutor: il badge «99+» veniva tagliato dal riquadro (overflow:hidden) */
+#vs-fab.vs-card-fab{overflow:visible}
+#vs-fab .vs-fab-badge{top:-6px;right:-6px;z-index:2;box-shadow:0 0 0 2px var(--vs-surface,#fff)}
+/* Nel pannello Motore AI la mascotte copriva le ultime righe: si nasconde finché è aperto */
+body:has(.modal-backdrop.open #aieng-diag) #vs-fab{display:none !important}

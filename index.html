@@ -22,8 +22,9 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
 <script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;window.dispatchEvent(new Event('vs:installable'))});window.addEventListener('appinstalled',function(){window.__bip=null})</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- 42.9f: font esterni NON bloccanti (prima bloccavano il primo disegno della pagina con rete lenta). Atkinson e Unbounded sono già locali in vs/fonts. -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@400;600;800&display=swap" rel="stylesheet" /></noscript>
   <style>
     :root {
       --bg-app: #f8fafc;
