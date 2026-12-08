@@ -1,0 +1,1231 @@
+/* Stylista · Studio trucco su foto — interfaccia editor
+   Foto → rilevamento → analisi → rendering a strati (js/makeup-engine.js).
+   Barra superiore (indietro, cambia foto, annulla/ripeti, Salva), vista con cursore verticale di intensità,
+   confronto Prima/Dopo (cerchio, pressione prolungata, divisione), finish, modalità colore, swatch 3D,
+   barra categorie, LOOK, trasferimento da riferimento, pittura su viso, ritocco manuale dei punti. */
+(function () {
+  'use strict';
+  const E = window.StylistaMakeupEngine;
+  if (!E) return;
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html !== undefined) n.innerHTML = html; return n; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const U = E.util, clamp = U.clamp;
+  const LS_LOOKS = 'stylista_makeup_photo_looks';
+  const MAX_FULL = (navigator.deviceMemory && navigator.deviceMemory <= 2) ? 1280 : 1600, MAX_PREV = 820;
+
+  /* ---------- Icone ---------- */
+  const ICONS = {
+    back: '<path d="M15 5l-7 7 7 7"/>', person: '<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
+    adjust: '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .3c0 1.7-2.5 2-2.5 3.7"/><circle cx="12" cy="17" r=".6"/>',
+    notes: '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M8 9h8M8 13h8M8 17h5"/>', split: '<rect x="4" y="5" width="16" height="14"/><path d="M12 5v14"/><path d="M7 9l-2 3 2 3M17 9l2 3-2 3"/>',
+    heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',
+    look: '<path d="M12 4a8 8 0 100 16c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 003-3c0-4-4-9-8-9z"/><circle cx="8" cy="11" r=".8"/><circle cx="11" cy="8" r=".8"/><circle cx="15" cy="8.5" r=".8"/>',
+    base: '<ellipse cx="12" cy="12" rx="6" ry="8"/><path d="M9 10.5h1M14 10.5h1M10 15c1 .8 3 .8 4 0"/>', concealer: '<path d="M12 4c3 4 5 6.5 5 9a5 5 0 01-10 0c0-2.5 2-5 5-9z"/>',
+    contour: '<path d="M5 8c3 1 5 3 6 7M19 8c-3 1-5 3-6 7"/><path d="M12 4v4"/>', highlight: '<path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>',
+    blush: '<ellipse cx="12" cy="12" rx="7" ry="4.5" transform="rotate(-20 12 12)"/>', lips: '<path d="M4 12c2.5-3 5-3.5 8-1.5 3-2 5.5-1.5 8 1.5-2 4.5-5 6-8 6s-6-1.5-8-6z"/><path d="M4 12h16"/>',
+    shadow: '<path d="M3 12c3-5 15-5 18 0-3 5-15 5-18 0z"/><circle cx="12" cy="12" r="2.5"/>', liner: '<path d="M3 13c4-5 13-5 18-1"/><path d="M19 12l2-2"/><path d="M5 15c4 3 10 3 13-1"/>',
+    lashes: '<path d="M4 15c4-4 12-4 16 0"/><path d="M6 12l-1-3M9 10.5L8.3 7M12 10V6.5M15 10.5l.7-3.5M18 12l1-3"/>', brows: '<path d="M3 14c3-4 10-6 18-3"/><path d="M3 14c4-2 10-3.5 18-2.5"/>',
+    eyeColor: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/>', transfer: '<path d="M5 19L16 8"/><path d="M15 5l.8 1.7 1.7.8-1.7.8L15 10l-.8-1.7-1.7-.8 1.7-.8z"/><path d="M19 12l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
+    paint: '<path d="M15 4l5 5-8 8-5-5z"/><path d="M7 12c-3 1-3 5-4 7 3 0 6-1 7-4"/>', camera: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    upload: '<path d="M12 16V5M7 9l5-5 5 5"/><path d="M5 19h14"/>', chev: '<path d="M14 6l-6 6 6 6"/>',
+    hair: '<path d="M12 3c-3 0-6 2.5-6 7 0 2 .8 3.5 2 4.5V20h8v-5.5c1.2-1 2-2.5 2-4.5 0-4.5-3-7-6-7z"/><path d="M9 20h6"/>'
+  };
+  const svg = (n, s) => '<svg viewBox="0 0 24 24" width="' + (s || 20) + '" height="' + (s || 20) + '" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>';
+
+  const CATS = [
+    { id: 'look', name: 'Look' },
+    { id: 'pelle', name: 'Pelle', subs: [
+      { id: 'base', name: 'Base' }, { id: 'concealer', name: 'Correttore' }
+    ]},
+    { id: 'viso', name: 'Viso', subs: [
+      { id: 'contour', name: 'Contorno' }, { id: 'highlight', name: 'Luce' }, { id: 'blush', name: 'Rossore' }
+    ]},
+    { id: 'occhi', name: 'Occhi', subs: [
+      { id: 'shadow', name: 'Ombretto' }, { id: 'liner', name: 'Matita' }, { id: 'lashes', name: 'Ciglia' },
+      { id: 'brows', name: 'Sopracciglia' }, { id: 'eyeColor', name: 'Iride' }
+    ]},
+    { id: 'lips', name: 'Labbra' },
+    { id: 'hair', name: 'Capelli' },
+    { id: 'extra', name: 'Extra', subs: [
+      { id: 'transfer', name: 'Da foto' }, { id: 'paint', name: 'Disegno' }
+    ]}
+  ];
+  const CAT_BY_ID = {};
+  CATS.forEach(c => { CAT_BY_ID[c.id] = c; (c.subs || []).forEach(s => { CAT_BY_ID[s.id] = c; }); });
+  function resolveTool(cat) {
+    const g = CATS.find(c => c.id === cat);
+    if (g && g.subs) return S.sub || g.subs[0].id;
+    if (g) return cat;
+    return cat;
+  }
+  const SWKEY = { contour: 'contour', highlight: 'highlight', blush: 'blush', liner: 'liner', brows: 'brows', eyeColor: 'eyeColor' };
+  const DEFAULT_AMT = { base: 40, concealer: 40, contour: 30, highlight: 35, blush: 40, lips: 55, shadow: 50, liner: 50, lashes: 50, brows: 45, eyeColor: 60 };
+  const HINT = {
+    base: 'Uniforma l\u2019incarnato in modo leggero e lo tinge in soft-light, senza cancellare i pori.', concealer: 'Illumina le occhiaie e attenua i rossori vicino al naso con il tono della tua pelle.',
+    contour: 'Modella zigomi, mascella, tempie e lati del naso con tonalità opache in multiply.', highlight: 'Punti luce in screen su zigomi, dorso del naso, arco di Cupido, mento e arcata.',
+    blush: 'Ellisse orientata verso la tempia, adattata alla forma del tuo viso.', liner: 'Tratto sulla rima ciliare con codina; l\u2019intensità allunga la linea.',
+    lashes: 'Rima più piena e ciuffetti irregolari che si curvano verso l\u2019esterno.', brows: 'Riempimento e peli diagonali, più intensi verso la coda.',
+    lips: 'Pigmento in modalità colore con riflesso separato in screen: scegli finish e colore.', shadow: 'Gradiente dall\u2019angolo esterno verso l\u2019interno; con 2 colori la palpebra e la piega hanno tinte diverse.',
+    eyeColor: 'Colora l\u2019iride mantenendo pupilla e riflessi naturali della luce.', paint: 'Disegna sul viso: il tratto resta dentro il contorno e si annulla con Annulla.',
+    hair: 'Scegli stile → colore opzionale → Applica AI.'
+  };
+  const hexName = hex => { for (const k of Object.keys(E.SW)) for (const s of E.SW[k]) if (s[1] && s[1].toLowerCase() === String(hex).toLowerCase()) return s[0]; return (window.StylistaColorName && window.StylistaColorName(hex)) || hex; };
+
+  /* ---------- Stato ---------- */
+  const NEUTRAL_ADAPT = { k: 1, hl: 1, cb: 1, blushAngle: 1, blushWide: 1, shape: 'ovale', note: [] };
+  const S = { src: null, prev: null, pts: null, ptsP: null, an: null, engine: '', W: 0, H: 0, k: 1, look: E.defaultLook(), strength: 1, adjust: {}, cat: 'look', sub: 'base', undo: [], redo: [], autoAdapt: true,
+    showOrig: false, hold: false, split: false, splitPos: 0.5, adjusting: false, selGroup: 'lips', collapsed: false, eraser: false, brush: { size: 0.025, soft: 0.4 }, ref: null, pendingLook: null, busy: false, q: '',
+    hair: { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 }, activeLookId: null,
+    zoom: 1, panX: 0, panY: 0 };
+  const snap = () => JSON.stringify({ look: S.look, strength: S.strength, adjust: S.adjust, hair: S.hair });
+  const restore = j => { const o = JSON.parse(j); S.look = o.look; S.strength = o.strength; S.adjust = o.adjust || {}; if (o.hair) S.hair = o.hair; };
+  const scaledLook = () => { const l = U.clone(S.look), k = S.strength; for (const key of Object.keys(l)) if (l[key] && typeof l[key].amt === 'number') l[key].amt = clamp(l[key].amt * k, 0, 100); return l; };
+  const adaptNow = () => S.an ? (S.autoAdapt ? S.an.adapt : NEUTRAL_ADAPT) : NEUTRAL_ADAPT;
+  const pushUndo = before => { if (S.undo[S.undo.length - 1] !== before) { S.undo.push(before); if (S.undo.length > 60) S.undo.shift(); } S.redo = []; };
+  function change(fn) { const before = snap(); fn(); if (snap() !== before) { pushUndo(before); } schedule(); refreshTop(); }
+  let pendingSnap = null; const beginDrag = () => { pendingSnap = snap(); }; const endDrag = () => { if (pendingSnap && snap() !== pendingSnap) pushUndo(pendingSnap); pendingSnap = null; refreshTop(); };
+
+  /* ---------- Costruzione dell'interfaccia ---------- */
+  function build() {
+    const panel = $('panel-makeup'); if (!panel || $('mkStudio')) return;
+    const sec = el('section', 'card mk-studio'); sec.id = 'mkStudio'; sec.setAttribute('aria-label', 'Studio trucco su foto');
+    sec.innerHTML =
+      '<div class="mk-empty" id="mkEmpty"><span class="ui-kicker">Trucco su foto</span><h3>Prova il trucco su una tua foto</h3>' +
+      '<p class="sub">Carica un selfie frontale e ben illuminato, oppure scattane uno. Il viso viene analizzato sul dispositivo e il trucco è applicato con luce e ombre reali. La foto non viene salvata né inviata.</p>' +
+      '<div class="mk-empty-actions"><label class="primary mk-file">' + svg('upload', 18) + ' Carica foto<input type="file" accept="image/*" id="mkFileInput" hidden></label>' +
+      '<label class="secondary mk-file">' + svg('camera', 18) + ' Scatta<input type="file" accept="image/*" capture="user" id="mkCamInput" hidden></label></div>' +
+      '<p class="sub mk-status" id="mkEmptyStatus" role="status"></p></div>' +
+      '<div class="mk-editor" id="mkEditor" hidden>' +
+      '<div class="mk-top"><button type="button" class="mk-ic" id="mkBack" aria-label="Chiudi l\u2019editor">' + svg('back') + '</button>' +
+      '<label class="mk-ic" aria-label="Cambia foto" title="Cambia foto">' + svg('person') + '<input type="file" accept="image/*" id="mkChangeInput" hidden></label>' +
+      '<span class="mk-grow"></span><button type="button" class="mk-ic" id="mkUndo" aria-label="Annulla">' + svg('undo') + '</button><button type="button" class="mk-ic" id="mkRedo" aria-label="Ripeti">' + svg('redo') + '</button>' +
+      '<button type="button" class="primary mk-save" id="mkSave">Salva</button></div>' +
+      '<div class="mk-tools"><button type="button" class="mk-ic" id="mkAdjust" aria-pressed="false" aria-label="Ritocca i punti del viso" title="Ritocca i punti">' + svg('adjust') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkHelp" aria-label="Aiuto" title="Aiuto">' + svg('help') + '</button><button type="button" class="mk-ic" id="mkNotes" aria-label="Riepilogo del look" title="Riepilogo">' + svg('notes') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkSplitBtn" aria-pressed="false" aria-label="Confronto diviso" title="Confronto diviso">' + svg('split') + '</button>' +
+      '<button type="button" class="mk-ic" id="mkFav" aria-pressed="false" aria-label="Salva tra i preferiti" title="Salva il look">' + svg('heart') + '</button></div>' +
+      '<div class="mk-stage" id="mkStage"><canvas id="mkCanvas" aria-label="Foto con il trucco applicato"></canvas><canvas id="mkOrigOverlay" aria-hidden="true"></canvas>' +
+      '<div class="mk-split" id="mkSplit" hidden><span></span></div><div class="mk-handles" id="mkHandles" hidden></div>' +
+      '<button type="button" class="mk-before" id="mkBeforeBtn" aria-label="Prima: tocca per vedere l\u2019originale, tieni premuto per confrontare"><canvas id="mkBefore" width="120" height="120"></canvas><span>Prima</span></button>' +
+      '<div class="mk-vs" id="mkVs" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-label="Intensità"><div class="mk-vs-track"><div class="mk-vs-fill"></div><div class="mk-vs-knob"><b id="mkVsVal">50</b></div></div></div></div>' +
+      '<p class="mk-status" id="mkStatus" role="status" aria-live="polite"></p><div class="mk-controls" id="mkControls"></div>' +
+      '<div class="mk-catwrap"><button type="button" class="mk-collapse" id="mkCollapse" aria-label="Chiudi o apri il pannello" aria-expanded="true">' + svg('chev', 18) + '</button><nav class="mk-catbar" id="mkCatbar" aria-label="Categorie"></nav></div>' +
+      '<div class="mk-sheet" id="mkSheet" hidden></div>' +
+      '<details class="mk-analysis" id="mkAnalysis"><summary>Analisi del viso: luce, sottotono, morfologia</summary><div id="mkAnalysisBody"></div></details></div>';
+    const adviser = panel.querySelector('.makeup-adviser, .makeup-match-card, #makeupEvent') ;
+    const anchor = adviser ? (adviser.closest('.card') || adviser) : null;
+    if (anchor) anchor.insertAdjacentElement('afterend', sec); else panel.appendChild(sec);
+    wire();
+    buildCatbar();
+  }
+  function status(msg) { const a = $('mkStatus'), b = $('mkEmptyStatus'); if (a) a.textContent = msg || ''; if (b) b.textContent = msg || ''; }
+  function toast(m) { if (window.stylistaToast) return window.stylistaToast(m); let t = $('mkToast'); if (!t) { t = el('div', 'shopping-toast'); t.id = 'mkToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); }
+
+  /* ---------- Caricamento foto ---------- */
+  async function fileToCanvas(file, maxSide) {
+    let bmp = null;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { try { bmp = await createImageBitmap(file); } catch (e2) { bmp = null; } }
+    let w, h, drawable;
+    if (bmp) { w = bmp.width; h = bmp.height; drawable = bmp; }
+    else { const url = URL.createObjectURL(file), img = new Image(); img.src = url; await img.decode(); w = img.naturalWidth; h = img.naturalHeight; drawable = img; setTimeout(() => URL.revokeObjectURL(url), 8000); }
+    const k = Math.min(1, maxSide / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(drawable, 0, 0, c.width, c.height); if (bmp && bmp.close) bmp.close(); return c;
+  }
+  const scaledCopy = (c, k) => { const o = document.createElement('canvas'); o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k)); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o; };
+  const MAX_BIG = (navigator.deviceMemory && navigator.deviceMemory <= 2) ? 1600 : 2400, MAX_DET = 1280;
+  // Se il viso occupa poco spazio, ritaglio attorno al viso dalla copia ad alta risoluzione (più dettaglio per il trucco)
+  function cropAroundFace(big, pts) {
+    const fw = U.dist(pts[234], pts[454]), fh = U.dist(pts[10], pts[152]);
+    if (fw / big.width >= 0.36) return null;
+    const cx = (pts[10].x + pts[152].x + pts[234].x + pts[454].x) / 4, cy = (pts[10].y + pts[152].y + pts[234].y + pts[454].y) / 4;
+    const side = Math.min(Math.max(fw * 2.5, fh * 2.1), Math.min(big.width, big.height));
+    const x0 = clamp(cx - side / 2, 0, big.width - side), y0 = clamp(cy - side / 2, 0, big.height - side);
+    const up = Math.min(4, Math.max(1, 720 / side)); // crop piccolo: lo porto ad almeno ~720 px per lavorare con più precisione
+    const c = document.createElement('canvas'); c.width = Math.round(side * up); c.height = Math.round(side * up);
+    const cx2 = c.getContext('2d'); cx2.imageSmoothingEnabled = true; cx2.imageSmoothingQuality = 'high'; cx2.drawImage(big, x0, y0, side, side, 0, 0, c.width, c.height);
+    return { canvas: c, pts: pts.map(p => ({ x: (p.x - x0) * up, y: (p.y - y0) * up })) };
+  }
+  async function openPhoto(file) {
+    if (!file) return;
+    try {
+      status('Carico la foto…');
+      const big = await fileToCanvas(file, MAX_BIG);
+      status('Cerco il viso…');
+      const detCanvas = Math.max(big.width, big.height) > MAX_DET ? scaledCopy(big, MAX_DET / Math.max(big.width, big.height)) : big;
+      const det = await E.detect(detCanvas, status);
+      let canvas = big, pts = E.toPixels(det.landmarks, big.width, big.height), cropped = false;
+      const cr = cropAroundFace(big, pts); if (cr) { canvas = cr.canvas; pts = cr.pts; cropped = true; }
+      const longSide = Math.max(canvas.width, canvas.height);
+      if (longSide > MAX_FULL) { const k = MAX_FULL / longSide; canvas = scaledCopy(canvas, k); pts = pts.map(p => ({ x: p.x * k, y: p.y * k })); }
+      const an = E.analyze(canvas, pts);
+      Object.assign(S, { src: canvas, pts, an, engine: det.engine, W: canvas.width, H: canvas.height, k: Math.min(1, MAX_PREV / Math.max(canvas.width, canvas.height)), adjust: {}, undo: [], redo: [], showOrig: false, hold: false, split: false, adjusting: false, ref: null, zoom: 1, panX: 0, panY: 0, activeLookId: null });
+      S.prev = scaledCopy(canvas, S.k); S.ptsP = pts.map(p => ({ x: p.x * S.k, y: p.y * S.k }));
+      S.look = E.defaultLook(); S.strength = 1;
+      if (S.pendingLook) { applyPending(); }
+      $('mkEmpty').hidden = true; $('mkEditor').hidden = false; $('mkBeforeBtn').classList.remove('on');
+      layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); renderControls(); refreshTop(); renderPreview(); schedule();
+      status('Viso rilevato (' + det.engine + ')' + (cropped ? ', foto inquadrata sul viso per più dettaglio' : '') + '. Scegli un look o personalizza.');
+    } catch (e) {
+      console.warn('Trucco su foto', e);
+      const m = e && /Nessun viso/.test(e.message) ? 'Non trovo un viso nella foto: usa un selfie frontale, ben illuminato e senza il viso troppo coperto.' : 'Impossibile analizzare la foto' + (e && e.details ? ' (' + e.details + ')' : '') + '. Controlla la connessione per il primo avvio e riprova.';
+      status(m);
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+  let raf = 0, idleT = 0;
+  function schedule() { if (!S.src) return; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; renderPreview(); clearTimeout(idleT); idleT = setTimeout(renderFull, 380); }); }
+  function paintTo(c, srcCanvas, pts) {
+    const W = srcCanvas.width, H = srcCanvas.height; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    if (S.showOrig || S.hold) { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(srcCanvas, 0, 0); }
+    else E.render(c, srcCanvas, pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
+    // Roadmap: simulazione tinta capelli (zona superiore stimata dai landmark)
+    if (!(S.showOrig || S.hold)) { try { applyHairTint(c, pts, W, H, srcCanvas); } catch (e) {} }
+  }
+  /* Maschera dei capelli: pixel simili al colore reale dei capelli, fuori dall'ovale del viso (niente più ellissi sulla fronte) */
+  const FACE_OVAL_IDX = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  let _hairMaskCache = null, _hairLayer = null;
+  function hairMask(srcCanvas, pts, W, H) {
+    const top = pts[10], Lc = pts[234] || pts[127], Rc = pts[454] || pts[356];
+    if (!top || !Lc || !Rc) return null;
+    const fw = Math.hypot(Rc.x - Lc.x, Rc.y - Lc.y) || W * 0.4;
+    if (!srcCanvas._hk) srcCanvas._hk = Math.random().toString(36).slice(2);
+    const key = [srcCanvas._hk, W, H, Math.round(top.x), Math.round(top.y), Math.round(fw)].join(':');
+    if (_hairMaskCache && _hairMaskCache.key === key) return _hairMaskCache.canvas;
+    const cx = (Lc.x + Rc.x) / 2;
+    const x0 = Math.max(0, Math.floor(cx - fw * 1.3)), x1 = Math.min(W, Math.ceil(cx + fw * 1.3));
+    const y0 = Math.max(0, Math.floor(top.y - fw * 1.2)), y1 = Math.min(H, Math.ceil(top.y + fw * 1.05));
+    const w = x1 - x0, h = y1 - y0; if (w < 16 || h < 16) return null;
+    const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+    const tc = tmp.getContext('2d', { willReadFrequently: true });
+    tc.drawImage(srcCanvas, x0, y0, w, h, 0, 0, w, h);
+    const d = tc.getImageData(0, 0, w, h).data;
+    // ovale del viso (esclude pelle e fronte)
+    const oc = document.createElement('canvas'); oc.width = w; oc.height = h;
+    const o = oc.getContext('2d', { willReadFrequently: true });
+    o.fillStyle = '#fff'; o.beginPath();
+    FACE_OVAL_IDX.forEach((i, k) => { const p = pts[i]; if (!p) return; if (k === 0) o.moveTo(p.x - x0, p.y - y0); else o.lineTo(p.x - x0, p.y - y0); });
+    o.closePath(); o.fill();
+    const ov = o.getImageData(0, 0, w, h).data;
+    const med = (arr) => { arr.sort((a, b) => a - b); return arr[arr.length >> 1] || 0; };
+    const sample = (px, py, r) => {
+      const R = [], G = [], B = [];
+      for (let yy = Math.max(0, Math.round(py - y0) - r); yy <= Math.min(h - 1, Math.round(py - y0) + r); yy++)
+        for (let xx = Math.max(0, Math.round(px - x0) - r); xx <= Math.min(w - 1, Math.round(px - x0) + r); xx++) { const k = (yy * w + xx) * 4; R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); }
+      return [R, G, B];
+    };
+    const gather = (list, r) => { const R = [], G = [], B = []; list.forEach(([px, py]) => { const s = sample(px, py, r); R.push(...s[0]); G.push(...s[1]); B.push(...s[2]); }); return [R, G, B]; };
+    const hs = gather([[cx, top.y - fw * 0.16], [cx - fw * 0.22, top.y - fw * 0.14], [cx + fw * 0.22, top.y - fw * 0.14], [cx - fw * 0.42, top.y + fw * 0.02], [cx + fw * 0.42, top.y + fw * 0.02]], Math.max(2, Math.round(fw * 0.02)));
+    const hair = [med(hs[0].slice()), med(hs[1].slice()), med(hs[2].slice())];
+    const cheekL = pts[205] || pts[50] || Lc, cheekR = pts[425] || pts[280] || Rc, brow = pts[9] || top;
+    const ss = gather([[cheekL.x, cheekL.y], [cheekR.x, cheekR.y], [brow.x, brow.y]], 3);
+    const skin = [med(ss[0].slice()), med(ss[1].slice()), med(ss[2].slice())];
+    const dist = (r, g, b, ref) => { const dr = r - ref[0], dg = g - ref[1], db = b - ref[2]; return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); };
+    // dispersione del campione → tolleranza
+    let spread = 0; for (let i = 0; i < hs[0].length; i++) spread += dist(hs[0][i], hs[1][i], hs[2][i], hair); spread /= Math.max(1, hs[0].length);
+    const T = clamp(55 + spread * 1.6, 65, 105);
+    const out = tc.createImageData(w, h), od = out.data;
+    // zona plausibile: ellisse intorno alla testa con bordo morbido
+    const ecx = cx - x0, ecy = top.y + fw * 0.42 - y0, erx = fw * 0.98, ery = fw * 0.92;
+    const A = new Float32Array(w * h);
+    for (let yy = 0; yy < h; yy++) {
+      const fade = yy > h * 0.82 ? clamp(1 - (yy - h * 0.82) / (h * 0.18), 0, 1) : 1;
+      for (let xx = 0; xx < w; xx++) {
+        const k = (yy * w + xx) * 4;
+        if (ov[k + 3] > 100) continue;
+        const nx = (xx - ecx) / erx, ny = (yy - ecy) / ery, rr = Math.sqrt(nx * nx + ny * ny);
+        if (rr >= 1) continue;
+        const env = rr < 0.82 ? 1 : 1 - (rr - 0.82) / 0.18;
+        const dh = dist(d[k], d[k + 1], d[k + 2], hair), ds = dist(d[k], d[k + 1], d[k + 2], skin);
+        let a = 1 - clamp((dh - T * 0.5) / (T * 0.5), 0, 1);
+        if (ds < dh * 0.8) a *= 0.15;
+        A[yy * w + xx] = a * env * fade;
+      }
+    }
+    // tieni solo la regione collegata ai punti campione (scarta sfondo scuro isolato)
+    const keep = new Uint8Array(w * h), stack = [];
+    [[cx, top.y - fw * 0.16], [cx - fw * 0.22, top.y - fw * 0.14], [cx + fw * 0.22, top.y - fw * 0.14], [cx - fw * 0.42, top.y + fw * 0.02], [cx + fw * 0.42, top.y + fw * 0.02]].forEach(([px, py]) => {
+      const sx = Math.round(px - x0), sy = Math.round(py - y0);
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = sx + dx, yy = sy + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && A[yy * w + xx] > 0.4 && !keep[yy * w + xx]) { keep[yy * w + xx] = 1; stack.push(yy * w + xx); } }
+    });
+    while (stack.length) {
+      const p = stack.pop(), px = p % w, py = (p / w) | 0;
+      if (px > 0 && !keep[p - 1] && A[p - 1] > 0.3) { keep[p - 1] = 1; stack.push(p - 1); }
+      if (px < w - 1 && !keep[p + 1] && A[p + 1] > 0.3) { keep[p + 1] = 1; stack.push(p + 1); }
+      if (py > 0 && !keep[p - w] && A[p - w] > 0.3) { keep[p - w] = 1; stack.push(p - w); }
+      if (py < h - 1 && !keep[p + w] && A[p + w] > 0.3) { keep[p + w] = 1; stack.push(p + w); }
+    }
+    let kept = 0; for (let i = 0; i < keep.length; i++) kept += keep[i];
+    const useKeep = kept > w * h * 0.01;
+    for (let i = 0; i < A.length; i++) { const a = (useKeep && !keep[i]) ? 0 : A[i]; const k = i * 4; od[k] = od[k + 1] = od[k + 2] = 255; od[k + 3] = Math.round(a * 255); }
+    const m1 = document.createElement('canvas'); m1.width = w; m1.height = h; m1.getContext('2d').putImageData(out, 0, 0);
+    const full = document.createElement('canvas'); full.width = W; full.height = H;
+    const fx = full.getContext('2d'); try { fx.filter = 'blur(' + Math.max(1, fw * 0.006).toFixed(1) + 'px)'; } catch (e) {}
+    fx.drawImage(m1, x0, y0);
+    _hairMaskCache = { key: key, canvas: full };
+    return full;
+  }
+  function applyHairTint(c, pts, W, H, srcCanvas) {
+    const Hs = S.hair;
+    // solo con «Tinta» attiva e un colore scelto; se l'AI ha già applicato il colore non si sovrappone nulla
+    if (!Hs || Hs.mode !== 'tinta' || !Hs.color || Hs.baked || !pts || !pts[10]) return;
+    const mask = hairMask(srcCanvas || c, pts, W, H); if (!mask) return;
+    const amt = clamp((Hs.amt || 60) / 100, 0.15, 0.95);
+    const [r, g, b] = (function (h) { h = String(h || '#4a2f20').replace('#', ''); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(Hs.color);
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, isLight = lum > 0.45, isVeryLight = lum > 0.62;
+    const x = c.getContext('2d');
+    if (!_hairLayer) _hairLayer = document.createElement('canvas');
+    if (_hairLayer.width !== W || _hairLayer.height !== H) { _hairLayer.width = W; _hairLayer.height = H; }
+    const lx = _hairLayer.getContext('2d');
+    const flat = 'rgb(' + r + ',' + g + ',' + b + ')';
+    function paint(alpha, comp, fill) {
+      lx.globalCompositeOperation = 'source-over'; lx.globalAlpha = 1; lx.clearRect(0, 0, W, H);
+      lx.fillStyle = fill; lx.fillRect(0, 0, W, H);
+      lx.globalCompositeOperation = 'destination-in'; lx.drawImage(mask, 0, 0);
+      x.globalCompositeOperation = comp; x.globalAlpha = alpha; x.drawImage(_hairLayer, 0, 0);
+    }
+    x.save();
+    if (isLight) {
+      paint(amt * (isVeryLight ? 0.72 : 0.55), 'screen', isVeryLight ? 'rgba(255,248,235,0.85)' : 'rgba(255,248,235,0.65)');
+      paint(amt * 0.4, 'soft-light', 'rgba(255,250,240,0.9)');
+      paint(amt * 0.88, 'color', flat);
+      paint(amt * 0.22, 'overlay', flat);
+    } else {
+      paint(amt * 0.9, 'color', flat);
+      paint(amt * 0.28, 'multiply', flat);
+      paint(amt * 0.2, 'soft-light', flat);
+    }
+    x.restore();
+  }
+  function renderPreview() { if (!S.src) return; const c = $('mkCanvas'); paintTo(c, S.prev, S.ptsP); S.q = 'prev'; if (S.adjusting) placeHandles(); }
+  function renderFull() { if (!S.src || S.busy || pendingSnap) return; const c = $('mkCanvas'); paintTo(c, S.src, S.pts); S.q = 'full'; }
+  function layoutStage() {
+    const st = $('mkStage'), r = S.W / S.H; st.style.aspectRatio = S.W + ' / ' + S.H; st.style.setProperty('--r', (S.W / S.H).toFixed(4)); st.style.width = 'min(100%, ' + (70 * r).toFixed(1) + 'vh)';
+    $('mkCanvas').width = S.prev.width; $('mkCanvas').height = S.prev.height;
+    applyViewTransform();
+  }
+  function applyViewTransform() {
+    const z = S.zoom, x = S.panX, y = S.panY;
+    const t = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')';
+    const origin = 'center center';
+    ['mkCanvas', 'mkOrigOverlay'].forEach(id => {
+      const c = $(id); if (!c) return;
+      c.style.transform = t;
+      c.style.transformOrigin = origin;
+    });
+    const st = $('mkStage');
+    if (st) st.classList.toggle('zoomed', z > 1.01);
+  }
+  function clampPan() {
+    if (S.zoom <= 1) { S.panX = 0; S.panY = 0; return; }
+    const st = $('mkStage'); if (!st) return;
+    const r = st.getBoundingClientRect();
+    const maxX = (r.width * (S.zoom - 1)) / 2;
+    const maxY = (r.height * (S.zoom - 1)) / 2;
+    S.panX = clamp(S.panX, -maxX, maxX);
+    S.panY = clamp(S.panY, -maxY, maxY);
+  }
+  function setZoom(z, cx, cy) {
+    const st = $('mkStage'); if (!st) return;
+    const r = st.getBoundingClientRect();
+    const prev = S.zoom;
+    z = clamp(z, 1, 4);
+    if (cx == null) cx = r.width / 2;
+    if (cy == null) cy = r.height / 2;
+    // keep the point under the finger stable
+    const ox = (cx - r.width / 2 - S.panX) / prev;
+    const oy = (cy - r.height / 2 - S.panY) / prev;
+    S.zoom = z;
+    S.panX = cx - r.width / 2 - ox * z;
+    S.panY = cy - r.height / 2 - oy * z;
+    clampPan();
+    applyViewTransform();
+  }
+  function resetZoom() {
+    S.zoom = 1; S.panX = 0; S.panY = 0;
+    applyViewTransform();
+  }
+  function drawBefore() {
+    const vb = (S.hairState === 'preview' && S.hairBase) ? S.hairBase : S;
+    const c = $('mkBefore'), x = c.getContext('2d'), p = vb.pts, xs = [p[234].x, p[454].x], ys = [p[10].y, p[152].y];
+    const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2, sz = Math.max(Math.abs(xs[1] - xs[0]), Math.abs(ys[1] - ys[0])) * 1.25;
+    x.clearRect(0, 0, 120, 120); x.drawImage(vb.src, cx - sz / 2, cy - sz / 2, sz, sz, 0, 0, 120, 120);
+  }
+  function renderOrigOverlay() { const c = $('mkOrigOverlay'); c.width = S.prev.width; c.height = S.prev.height; c.getContext('2d').drawImage(S.prev, 0, 0); applySplit(); }
+  function applySplit() {
+    const c = $('mkOrigOverlay'), sp = $('mkSplit'); c.hidden = !S.split; sp.hidden = !S.split;
+    if (S.split) { c.style.clipPath = 'inset(0 ' + ((1 - S.splitPos) * 100).toFixed(1) + '% 0 0)'; sp.style.left = (S.splitPos * 100).toFixed(1) + '%'; }
+    $('mkSplitBtn').setAttribute('aria-pressed', S.split ? 'true' : 'false');
+  }
+
+  /* ---------- Barra superiore ---------- */
+  function refreshTop() {
+    if (!$('mkUndo')) return;
+    $('mkUndo').disabled = !S.undo.length; $('mkRedo').disabled = !S.redo.length;
+    const saved = loadSaved().some(x => JSON.stringify(x.look) === JSON.stringify(S.look) && x.strength === S.strength);
+    $('mkFav').setAttribute('aria-pressed', saved ? 'true' : 'false'); $('mkAdjust').setAttribute('aria-pressed', S.adjusting ? 'true' : 'false');
+  }
+  function doUndo() { if (!S.undo.length) return; S.redo.push(snap()); restore(S.undo.pop()); renderControls(); schedule(); refreshTop(); }
+  function doRedo() { if (!S.redo.length) return; S.undo.push(snap()); restore(S.redo.pop()); renderControls(); schedule(); refreshTop(); }
+  function exportPNG() {
+    if (!S.src) return; status('Preparo l\u2019immagine ad alta definizione…');
+    setTimeout(() => {
+      const c = document.createElement('canvas'); c.width = S.W; c.height = S.H; E.render(c, S.src, S.pts, scaledLook(), S.an, { adjust: S.adjust, adapt: adaptNow() });
+      c.toBlob(blob => { if (!blob) { status('Esportazione non riuscita.'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'stylista-trucco.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); status('Immagine salvata (' + S.W + '×' + S.H + ' px, PNG senza perdita).'); }, 'image/png');
+    }, 30);
+  }
+  function loadSaved() { try { const v = JSON.parse(localStorage.getItem(LS_LOOKS) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function storeSaved(a) { try { localStorage.setItem(LS_LOOKS, JSON.stringify(a.slice(0, 12))); } catch (e) { toast('Spazio del browser pieno: impossibile salvare il look.'); } }
+  function toggleFav() {
+    const list = loadSaved(), i = list.findIndex(x => JSON.stringify(x.look) === JSON.stringify(S.look) && x.strength === S.strength);
+    if (i >= 0) { list.splice(i, 1); storeSaved(list); toast('Look rimosso dai preferiti.'); }
+    else { list.unshift({ id: 'l' + Date.now().toString(36), name: 'Look ' + (list.length + 1), look: U.clone(S.look), strength: S.strength, date: new Date().toISOString() }); storeSaved(list); toast('Look salvato nei preferiti.'); }
+    refreshTop(); if (S.cat === 'look') renderControls();
+  }
+
+  /* ---------- Cursore verticale di intensità ---------- */
+  const hasSlider = () => { const t = resolveTool(S.cat); return !['transfer', 'hair'].includes(t); };
+  function getVal() {
+    const t = resolveTool(S.cat);
+    if (t === 'look' || S.cat === 'look') return clamp(S.strength / 1.5 * 100, 0, 100);
+    if (t === 'paint') return clamp((S.brush.alpha == null ? 0.9 : S.brush.alpha) * 100, 5, 100);
+    const o = S.look[t]; return o ? o.amt : 0;
+  }
+  function setVal(v) {
+    v = clamp(Math.round(v), 0, 100);
+    const t = resolveTool(S.cat);
+    if (t === 'look' || S.cat === 'look') S.strength = +(v / 100 * 1.5).toFixed(2);
+    else if (t === 'paint') S.brush.alpha = Math.max(0.05, v / 100);
+    else if (S.look[t]) S.look[t].amt = v;
+  }
+  function paintSlider() {
+    const vs = $('mkVs'); vs.hidden = !hasSlider(); if (vs.hidden) return;
+    const v = getVal();
+    const t = resolveTool(S.cat);
+    vs.setAttribute('aria-valuenow', Math.round(v));
+    vs.querySelector('.mk-vs-fill').style.height = v + '%';
+    vs.querySelector('.mk-vs-knob').style.bottom = v + '%';
+    $('mkVsVal').textContent = (t === 'look' || S.cat === 'look') ? Math.round(S.strength * 100) + '%' : Math.round(v);
+  }
+  function wireSlider() {
+    const vs = $('mkVs'); let active = false;
+    const fromEvent = ev => { const r = vs.querySelector('.mk-vs-track').getBoundingClientRect(); return clamp(100 * (1 - (ev.clientY - r.top) / r.height), 0, 100); };
+    vs.addEventListener('pointerdown', ev => { active = true; vs.setPointerCapture(ev.pointerId); beginDrag(); setVal(fromEvent(ev)); paintSlider(); schedule(); ev.preventDefault(); });
+    vs.addEventListener('pointermove', ev => { if (!active) return; setVal(fromEvent(ev)); paintSlider(); schedule(); });
+    const end = () => { if (!active) return; active = false; endDrag(); };
+    vs.addEventListener('pointerup', end); vs.addEventListener('pointercancel', end);
+    vs.addEventListener('keydown', ev => { const d = ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 5 : ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' ? -5 : 0; if (!d) return; ev.preventDefault(); change(() => setVal(getVal() + d)); paintSlider(); });
+  }
+
+  /* ---------- Barra categorie e pannello contestuale ---------- */
+  function buildCatbar() {
+    const bar = $('mkCatbar'); bar.innerHTML = '';
+    const iconOf = c => ({ pelle: 'base', viso: 'blush', occhi: 'shadow', extra: 'paint' }[c.id] || c.id);
+    CATS.forEach(c => {
+      const b = el('button', 'mk-cat', svg(iconOf(c), 22) + '<span>' + c.name + '</span>');
+      b.type = 'button'; b.dataset.cat = c.id; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => selectCat(c.id));
+      bar.appendChild(b);
+    });
+    paintCatbar();
+  }
+  function paintCatbar() {
+    const bar = $('mkCatbar');
+    const left = bar ? bar.scrollLeft : 0;
+    document.querySelectorAll('#mkCatbar .mk-cat').forEach(b => {
+      const on = b.dataset.cat === S.cat;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (bar) bar.scrollLeft = left; // preserve scroll position (anti-reset bug)
+  }
+  function selectCat(id) {
+    const bar = $('mkCatbar');
+    if (bar) S._catScroll = bar.scrollLeft;
+    const group = CATS.find(c => c.id === id) || CAT_BY_ID[id];
+    S.cat = group ? group.id : id;
+    if (group && group.subs) {
+      if (!group.subs.some(s => s.id === S.sub)) S.sub = group.subs[0].id;
+    }
+    S.adjusting = false;
+    const tool = resolveTool(S.cat);
+    $('mkStage').classList.toggle('painting', tool === 'paint');
+    S.collapsed = false;
+    paintCatbar();
+    renderControls();
+    paintSlider();
+    $('mkHandles').hidden = true;
+    refreshTop();
+    requestAnimationFrame(() => {
+      const on = $('mkCatbar') && $('mkCatbar').querySelector('.mk-cat.on');
+      if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      else if (bar && typeof S._catScroll === 'number') bar.scrollLeft = S._catScroll;
+    });
+  }
+
+  function swatch(hex, name, on, fn, fin) {
+    const b = el('button', 'mk-sw' + (on ? ' on' : '')); b.type = 'button'; b.style.setProperty('--c', hex); b.dataset.fin = fin || ''; b.title = name; b.setAttribute('aria-label', name + (on ? ' (selezionato)' : '')); b.addEventListener('click', fn); return b;
+  }
+  const cname = (hex, label) => el('p', 'mk-colorname', (label || 'Colore') + ': <b>' + esc(hexName(hex)) + '</b>');
+  const row = (cls, ...kids) => { const r = el('div', cls); kids.forEach(k => k && r.appendChild(k)); return r; };
+  function pills(items, current, fn, cls) { const r = el('div', cls || 'mk-pills'); items.forEach(([id, label]) => { const b = el('button', 'mk-pill' + (id === current ? ' on' : ''), esc(label)); b.type = 'button'; b.setAttribute('aria-pressed', id === current ? 'true' : 'false'); b.addEventListener('click', () => fn(id)); r.appendChild(b); }); return r; }
+  const ensureAmt = key => { if (S.look[key] && S.look[key].amt === 0) S.look[key].amt = DEFAULT_AMT[key] || 40; };
+
+  function saveControlScrolls() {
+    const out = {};
+    document.querySelectorAll('#mkControls .mk-looks, #mkControls .mk-sw-row, #mkControls .mk-hair-presets, #mkControls .mk-pills').forEach((el, i) => {
+      if (el.scrollWidth > el.clientWidth + 4) out[i + ':' + (el.className || '')] = el.scrollLeft;
+    });
+    S._ctlScroll = out;
+  }
+  function restoreControlScrolls() {
+    const saved = S._ctlScroll || {};
+    requestAnimationFrame(() => {
+      document.querySelectorAll('#mkControls .mk-looks, #mkControls .mk-sw-row, #mkControls .mk-hair-presets, #mkControls .mk-pills').forEach((el, i) => {
+        const key = i + ':' + (el.className || '');
+        if (typeof saved[key] === 'number') el.scrollLeft = saved[key];
+        // Also center the selected item if present
+        const on = el.querySelector('.on, .mk-look.on, .mk-sw.on, .mk-pill.on');
+        if (on && on.scrollIntoView && el.scrollWidth > el.clientWidth + 4) {
+          try { on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }); } catch (e) {}
+        }
+      });
+    });
+  }
+  function renderControls() {
+    saveControlScrolls();
+    const box = $('mkControls'); if (!box) return; box.innerHTML = ''; box.hidden = S.collapsed;
+    paintSlider();
+    if (S.adjusting) { renderAdjust(box); restoreControlScrolls(); return; }
+    const group = CATS.find(c => c.id === S.cat) || CAT_BY_ID[S.cat];
+    if (group && group.subs) {
+      const subRow = el('div', 'mk-pills mk-subs');
+      group.subs.forEach(s => {
+        const b = el('button', 'mk-pill' + (S.sub === s.id ? ' on' : ''), s.name);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', S.sub === s.id ? 'true' : 'false');
+        b.addEventListener('click', () => { S.sub = s.id; renderControls(); paintSlider(); });
+        subRow.appendChild(b);
+      });
+      box.appendChild(subRow);
+    }
+    const cat = resolveTool(S.cat);
+    const L = S.look[cat] || {};
+    if (S.cat === 'look' || cat === 'look') { renderLooks(box); restoreControlScrolls(); return; }
+    if (cat === 'transfer') { renderTransfer(box); restoreControlScrolls(); return; }
+    if (cat === 'paint') { renderPaint(box); restoreControlScrolls(); return; }
+    if (S.cat === 'hair' || cat === 'hair') { renderHair(box); restoreControlScrolls(); return; }
+    const title = (group && group.subs ? (group.subs.find(s => s.id === cat) || {}).name : (group || {}).name) || cat;
+    box.appendChild(row('mk-ctl-head', el('b', '', esc(title)), el('span', 'sub', esc(HINT[cat] || ''))));
+    // Stili matita (modello) e ciglia — selezione persistente
+    if (cat === 'liner' && E.LINER_STYLES) {
+      const styles = Object.keys(E.LINER_STYLES).map(k => [k, E.LINER_STYLES[k].name]);
+      if (!L.style) L.style = 'classic';
+      box.appendChild(pills(styles, L.style, id => { change(() => { L.style = id; ensureAmt('liner'); }); renderControls(); }, 'mk-pills mk-styles'));
+      box.appendChild(el('p', 'sub', 'Modello: ' + (E.LINER_STYLES[L.style] || {}).name));
+    }
+    if (cat === 'lashes' && E.LASH_STYLES) {
+      const styles = Object.keys(E.LASH_STYLES).map(k => [k, E.LASH_STYLES[k].name]);
+      if (!L.style) L.style = 'natural';
+      box.appendChild(pills(styles, L.style, id => { change(() => { L.style = id; ensureAmt('lashes'); }); renderControls(); }, 'mk-pills mk-styles'));
+      box.appendChild(el('p', 'sub', 'Stile ciglia: ' + (E.LASH_STYLES[L.style] || {}).name));
+    }
+    if (cat === 'lips' || cat === 'shadow') {
+      box.appendChild(pills(Object.keys(E.FINISH).map(k => [k, E.FINISH[k].name]), L.finish, id => { change(() => { L.finish = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-finish'));
+      box.appendChild(pills([['solid', 'Un colore'], ['two', '2 colori'], ['gradient', 'Sfumatura']], L.mode, id => { change(() => { L.mode = id; ensureAmt(cat); }); renderControls(); }, 'mk-pills mk-modes'));
+      const mk = (key, label) => { const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', label)); E.SW[cat].forEach(([n, h]) => r.appendChild(swatch(h, n, L[key].toLowerCase() === h, () => { change(() => { L[key] = h; ensureAmt(cat); }); renderControls(); }, L.finish))); const w = el('div', 'mk-sw-group'); w.appendChild(r); w.appendChild(cname(L[key], label)); return w; };
+      box.appendChild(mk('color', L.mode === 'solid' ? 'Colore' : 'Colore 1'));
+      if (L.mode !== 'solid') box.appendChild(mk('color2', 'Colore 2'));
+      restoreControlScrolls();
+      return;
+    }
+    if (cat === 'base') {
+      const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Tono'));
+      E.SW.base.forEach(([k, name]) => r.appendChild(swatch(E.baseTone(S.an.skinRGB, k), name, L.tone === k, () => { change(() => { L.tone = k; ensureAmt('base'); }); renderControls(); }, 'matte'))); box.appendChild(r); restoreControlScrolls(); return;
+    }
+    if (SWKEY[cat]) {
+      const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Colore'));
+      E.SW[SWKEY[cat]].forEach(([n, h]) => r.appendChild(swatch(h, n, (L.color || '').toLowerCase() === h, () => { change(() => { L.color = h; ensureAmt(cat); }); renderControls(); }, 'satin'))); box.appendChild(r); box.appendChild(cname(L.color)); restoreControlScrolls(); return;
+    }
+    const b = el('button', 'secondary mk-small', L && L.amt ? 'Azzera ' + title.toLowerCase() : 'Applica ' + title.toLowerCase()); b.type = 'button';
+    b.addEventListener('click', () => { change(() => { L.amt = L.amt ? 0 : DEFAULT_AMT[cat] || 40; }); renderControls(); }); box.appendChild(b);
+    restoreControlScrolls();
+  }
+
+  /* --- LOOK --- */
+  function lookDots(l) { return [l.lips.color, l.shadow.color, l.blush.color].map(c => '<i style="background:' + c + '"></i>').join(''); }
+  function applyLook(look, strength) { change(() => { S.look = U.clone(look); S.look.paint = S.look.paint || { strokes: [] }; S.look.paint.strokes = (S.look.paint.strokes || []); if (strength != null) S.strength = strength; }); renderControls(); }
+  function currentCode() {
+    const D = window.StylistaDressCode; const txt = ($('makeupEvent') && $('makeupEvent').value) || '';
+    const det = D ? D.detect(txt || 'smart casual') : { id: 'smart_casual', flags: {} };
+    return { codeId: det.id, evening: !!(det.flags && det.flags.evening), label: det.label || '' };
+  }
+  function seasonNow() { const D = window.StylistaDressCode; let s = null; try { s = D && typeof state !== 'undefined' && state.profile ? D.seasonOf(state.profile) : null; } catch (e) { s = null; } return s || (S.an && S.an.season) || 'autunno'; }
+
+  /* --- STILE CAPELLI (Roadmap Fase 3 §15) --- */
+  const HC = window.StylistaHairCatalog;
+  const HAIR_TABS = HC ? HC.tabs : [{ id: 'stili', label: 'Stili' }];
+  const HAIR_PRESETS = HC ? HC.presets : { stili: [{ id: 's1', name: 'Lisci medi', desc: 'Spalle' }] };
+  const findPreset = id => { for (const k of Object.keys(HAIR_PRESETS)) { const f = HAIR_PRESETS[k].find(p => p.id === id); if (f) return f; } return null; };
+  const HAIR_FAMILIES = [
+    { id: 'neri', label: 'Neri e castani', colors: [
+      ['Nero corvino', '#14100e'], ['Nero blu', '#1b1b24'], ['Nero caldo', '#241713'], ['Castano molto scuro', '#2e1b12'],
+      ['Castano scuro', '#3b2418'], ['Castano cioccolato', '#4a2c1a'], ['Castano medio', '#5c3a24'], ['Castano cenere', '#5a4a40'],
+      ['Castano dorato', '#7a5230'], ['Castano chiaro', '#8a5a34'], ['Castano nocciola', '#94683f'], ['Castano caffè', '#43291d'] ] },
+    { id: 'biondi', label: 'Biondi', colors: [
+      ['Biondo scuro', '#9a7448'], ['Biondo caramello', '#b07840'], ['Biondo dorato', '#c9a15a'], ['Biondo miele', '#d4b06a'],
+      ['Biondo sabbia', '#cdb48a'], ['Biondo cenere', '#c2b49a'], ['Biondo beige', '#d6c3a0'], ['Biondo champagne', '#e3d0a8'],
+      ['Biondo chiaro', '#e9d9a8'], ['Biondo platino', '#eee3c6'], ['Biondo ghiaccio', '#ece8dc'], ['Biondo fragola', '#d9a080'] ] },
+    { id: 'rossi', label: 'Rossi e rame', colors: [
+      ['Rame', '#c45a30'], ['Rame chiaro', '#d27a46'], ['Ramato intenso', '#a8441f'], ['Rosso mogano', '#6e2418'],
+      ['Rosso', '#7a2a1c'], ['Rosso fuoco', '#b3261a'], ['Rosso ciliegia', '#8a1a2a'], ['Borgogna', '#5a1228'],
+      ['Rosso viola', '#6a1f45'], ['Bordeaux', '#481420'], ['Zenzero', '#c8682c'], ['Rosso rubino', '#9c1830'] ] },
+    { id: 'grigi', label: 'Grigi e bianchi', colors: [
+      ['Grigio antracite', '#4e4e54'], ['Grigio', '#7a7a7e'], ['Grigio perla', '#a8a8b0'], ['Grigio argento', '#c4c4ca'],
+      ['Bianco', '#eeeeee'], ['Sale e pepe', '#8a8680'], ['Argento caldo', '#bdb6aa'], ['Grigio fumo', '#62626c'] ] },
+    { id: 'fantasia', label: 'Fantasia', colors: [
+      ['Viola', '#5a3a6a'], ['Lavanda', '#a898c8'], ['Lilla', '#c3a8d6'], ['Rosa', '#c9959a'],
+      ['Rosa pastello', '#e8bcc6'], ['Rosa confetto', '#e48aa6'], ['Fucsia', '#c42a78'], ['Corallo', '#e8705a'],
+      ['Blu notte', '#1c2a58'], ['Blu elettrico', '#2a5ad0'], ['Azzurro ghiaccio', '#9cc4e0'], ['Turchese', '#27a3a0'],
+      ['Verde smeraldo', '#1d7a54'], ['Verde menta', '#9ad4b4'], ['Verde bosco', '#254a34'], ['Pesca', '#f0b090'] ] }
+  ];
+  const HAIR_COLORS = [].concat(...HAIR_FAMILIES.map(f => f.colors));
+
+
+  /* Anteprima taglio: si parte sempre dalla foto originale; «Accetta» la rende definitiva */
+  const HAIR_SNAP_KEYS = ['src', 'pts', 'an', 'engine', 'W', 'H', 'k', 'prev', 'ptsP'];
+  function hairSnapshot() { const o = {}; HAIR_SNAP_KEYS.forEach(k => { o[k] = S[k]; }); return o; }
+  function hairRestore(silent) {
+    if (!S.hairBase) return;
+    const keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
+    Object.assign(S, S.hairBase); S.hairBase = null; S.hairState = null;
+    if (S.hair) S.hair.baked = false;
+    S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
+    try { layoutStage(); drawBefore(); renderOrigOverlay(); renderAnalysis(); refreshTop(); renderControls(); renderPreview(); schedule(); } catch (e) {}
+    if (!silent) { status('Foto originale ripristinata.'); toast('Foto originale ripristinata'); }
+  }
+  function hairAccept() {
+    S.hairBase = null; S.hairState = null;
+    try { drawBefore(); renderControls(); } catch (e) {}
+    status('Taglio accettato. Ora puoi continuare con il trucco o salvare.'); toast('Taglio accettato');
+  }
+
+  /* Applica taglio capelli via Gemini Image (proxy condiviso o chiave personale) */
+  async function applyHaircutViaAI() {
+    const H = S.hair || {};
+    const preset = findPreset(H.selectedId);
+    if (!preset && H.mode !== 'tinta') {
+      status('Scegli prima un taglio o una tinta.');
+      toast('Scegli un taglio prima di applicare');
+      return;
+    }
+    if (!S.src) {
+      status('Carica prima una foto.');
+      return;
+    }
+    if (S.hairState === 'preview' && S.hairBase) hairRestore(true); // il nuovo taglio parte dalla foto originale, non dal precedente
+    let key = '';
+    try {
+      const inp = document.getElementById('apiKeyInput');
+      key = (inp && inp.value.trim())
+        || (typeof state !== 'undefined' && state.apiKey)
+        || localStorage.getItem('wardrobe_mvp_api_key')
+        || localStorage.getItem('stylista_api_key')
+        || '';
+    } catch (e) {}
+    const allow = document.getElementById('allowAiTransfer');
+    if (allow && !allow.checked) {
+      status('Nelle Impostazioni attiva «Consenti invio alle AI».');
+      toast('Attiva invio alle AI nelle Impostazioni');
+      return;
+    }
+
+    const colorName = (HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()) || ['', ''])[0];
+    const styleParts = [];
+    if (preset) {
+      styleParts.push(preset.en || preset.name);
+    }
+    let prompt = 'Edit this photo of a real person. Change ONLY the hair. ';
+    if (styleParts.length) prompt += 'New hairstyle: ' + styleParts.join(', ') + '. ';
+    if (colorName) prompt += 'Hair color: ' + colorName + '. ';
+    else if (preset && preset.color) {
+      const cn = (HAIR_COLORS.find(x => x[1].toLowerCase() === preset.color.toLowerCase()) || ['', ''])[0];
+      if (cn) prompt += 'Hair color: ' + cn + '. ';
+    }
+    prompt += 'Keep the exact same face, identity, skin tone, eyes, expression, makeup, body, clothing, pose, background and lighting. '
+      + 'Keep the natural hairline exactly where it is: do NOT raise it, do NOT make the forehead taller or expose more forehead than in the original photo; for pulled-back, braided or tied styles the hair must still start at the same hairline position. Natural photorealistic hair, realistic volume and texture. No text, no logos, no extra people, no face morphing. '
+      + 'Return one edited photorealistic image.';
+
+    status('Applico il taglio con AI… fino a un minuto.');
+    toast('Generazione taglio in corso…');
+    S.busy = true;
+    try {
+      const c = document.createElement('canvas');
+      const maxSide = 1280;
+      const sc = Math.min(1, maxSide / Math.max(S.src.width, S.src.height));
+      c.width = Math.round(S.src.width * sc);
+      c.height = Math.round(S.src.height * sc);
+      c.getContext('2d').drawImage(S.src, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', 0.9);
+      const b64 = dataUrl.split(',')[1];
+      // copia ≤512 px per i motori gratuiti (Cloudflare FLUX.2 accetta immagini fino a 512x512)
+      const sc2 = Math.min(1, 500 / Math.max(S.src.width, S.src.height));
+      const c2 = document.createElement('canvas');
+      c2.width = Math.max(2, Math.round(S.src.width * sc2));
+      c2.height = Math.max(2, Math.round(S.src.height * sc2));
+      c2.getContext('2d').drawImage(S.src, 0, 0, c2.width, c2.height);
+      const b64Small = c2.toDataURL('image/jpeg', 0.9).split(',')[1];
+
+      const preferred = (localStorage.getItem('stylista_tryon_model') || '').trim();
+      const modelsToTry = [
+        preferred,
+        'gemini-3.1-flash-image',
+        'gemini-3.1-flash-image-preview',
+        'gemini-2.5-flash-image',
+        'gemini-3-pro-image-preview'
+      ].filter((m, i, a) => m && a.indexOf(m) === i);
+
+      let out = null, lastErr = null, usedModel = '';
+
+      // Proxy Cloudflare Worker (stesso protocollo dello Studio)
+      const tryProxy = async () => {
+        const cfg = window.STYLISTA_CONFIG || {};
+        const proxyUrl = String(cfg.proxyUrl || '').trim();
+        if (!proxyUrl) return null;
+        status('Invio al proxy Stylista…');
+        const token = String(cfg.token || '').trim();
+        const headers = { 'Content-Type': 'application/json' };
+        // Header come in app.js → proxyJson
+        if (token) headers['X-Stylista-Token'] = token;
+        try {
+          let uid = localStorage.getItem('stylista_uid');
+          if (!uid) {
+            uid = ((crypto.randomUUID && crypto.randomUUID()) || (Date.now().toString(36) + Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9_-]/g, '');
+            localStorage.setItem('stylista_uid', uid);
+          }
+          if (uid) headers['X-Stylista-User'] = uid;
+        } catch (e) {}
+        const res = await fetch(proxyUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            provider: 'gemini-image',
+            prompt: prompt,
+            images: [b64],
+            imagesSmall: [b64Small],
+            model: modelsToTry[0] || 'gemini-2.5-flash-image'
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.message || ('Proxy HTTP ' + res.status));
+        }
+        if (data.image && data.image.data) {
+          return { mime: data.image.mime || 'image/png', data: data.image.data, model: 'proxy' };
+        }
+        throw new Error("Il proxy non ha restituito un\u2019immagine");
+      };
+
+      // Chiave Gemini personale (fallback)
+      const tryKey = async () => {
+        if (!key) return null;
+        for (const m of modelsToTry) {
+          try {
+            status('Provo ' + m + '…');
+            const body = {
+              contents: [{ role: 'user', parts: [
+                { text: prompt },
+                { inlineData: { mimeType: 'image/jpeg', data: b64 } }
+              ] }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+            };
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+              body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+            const cand = data.candidates && data.candidates[0];
+            if (!cand) throw new Error('Nessun risultato');
+            if (cand.finishReason && /SAFETY|BLOCK/i.test(String(cand.finishReason))) {
+              throw new Error('Bloccato dal filtro sicurezza');
+            }
+            const ps = (cand.content && cand.content.parts) || [];
+            const im = ps.find(p => p.inlineData || p.inline_data);
+            if (im) {
+              const v = im.inlineData || im.inline_data;
+              return { mime: v.mimeType || v.mime_type || 'image/png', data: v.data, model: m };
+            }
+            throw new Error('Nessuna immagine restituita');
+          } catch (e) {
+            lastErr = e;
+            if (/not found|404|not supported|no longer/i.test((e && e.message) || '')) continue;
+          }
+        }
+        return null;
+      };
+
+      // Priorità: proxy Cloudflare (accesso ufficiale) → poi chiave personale
+      try {
+        out = await tryProxy();
+      } catch (e) {
+        lastErr = e;
+        out = null;
+      }
+      if (!out) {
+        try {
+          out = await tryKey();
+        } catch (e) {
+          lastErr = e;
+          out = null;
+        }
+      }
+      if (!out) {
+        const detail = (lastErr && lastErr.message) ? lastErr.message : 'proxy o modelli immagine non disponibili';
+        throw new Error(detail);
+      }
+      usedModel = out.model || '';
+
+      const resultUrl = 'data:' + out.mime + ';base64,' + out.data;
+      const blob = await (await fetch(resultUrl)).blob();
+      const file = new File([blob], 'haircut.jpg', { type: out.mime || 'image/jpeg' });
+      const keepHair = JSON.parse(JSON.stringify(H));
+      const base = hairSnapshot(), keepLook = S.look, keepStrength = S.strength, keepAdjust = S.adjust;
+      await openPhoto(file);
+      if (S.src === base.src) { status('Il taglio generato non mostra un viso riconoscibile: riprova o scegli un altro taglio.'); toast('Taglio non applicato'); return; }
+      S.hairBase = base; S.hairState = 'preview';
+      S.look = keepLook; S.strength = keepStrength; S.adjust = keepAdjust;
+      if (S.hair) {
+        S.hair.selectedId = keepHair.selectedId;
+        S.hair.tab = keepHair.tab;
+        S.hair.mode = keepHair.mode;
+        S.hair.color = keepHair.color;
+        S.hair.amt = keepHair.amt;
+        S.hair.baked = true; // il colore è già nell'immagine generata: niente tinta locale sopra
+      }
+      status('Anteprima' + (preset ? ': ' + preset.name : '') + (colorName ? ' · ' + colorName : '') + '. Accetta il taglio o torna alla foto originale.');
+      toast('Anteprima taglio pronta');
+      try { drawBefore(); schedule(); } catch (e) {}
+      try { renderControls(); } catch (e) {}
+    } catch (e) {
+      const msg = (e && e.message) ? e.message : 'errore';
+      // Messaggio chiaro e azionabile
+      let tip = 'Controlla Impostazioni: chiave Gemini con modelli immagine, oppure proxy attivo.';
+      if (/Nessun motore immagine/i.test(msg)) tip = 'Nel Worker servono OPENROUTER_API_KEY e/o il binding Workers AI «AI» (vedi intestazione di stylista-proxy-worker.js).';
+      else if (/API key|API_KEY|invalid|permission|403/i.test(msg)) tip = 'Chiave Gemini non valida o senza accesso ai modelli immagine. Aggiornala in Impostazioni.';
+      else if (/quota|rate|429/i.test(msg)) tip = 'Quota Gemini esaurita. Riprova più tardi o usa un altro account.';
+      else if (/not found|404/i.test(msg)) tip = 'Modello immagine non disponibile su questo account. Serve un modello tipo gemini-2.5-flash-image.';
+      status('Taglio AI non riuscito: ' + msg.slice(0, 320) + '. ' + tip);
+      toast('Errore taglio AI — vedi messaggio sopra');
+    } finally {
+      S.busy = false;
+    }
+  }
+
+  function renderHair(box) {
+    const H = S.hair || (S.hair = { mode: 'mine', tab: 'stili', selectedId: null, color: '#4a2f20', amt: 60, variant: 0 });
+    if (!HAIR_PRESETS[H.tab]) { let per = ''; try { per = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.tab = per === 'uomo' ? 'uomo' : (HAIR_TABS[0] && HAIR_TABS[0].id) || 'stili'; }
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Capelli'), el('span', 'sub', 'Taglio → colore (opzionale) → Applica AI')));
+
+    const modeRow = el('div', 'mk-pills mk-hair-mode');
+    [['mine', 'Mio colore'], ['tinta', 'Tinta']].forEach(([id, label]) => {
+      const b = el('button', 'mk-pill' + (H.mode === id ? ' on' : ''), label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', H.mode === id ? 'true' : 'false');
+      b.addEventListener('click', () => { H.mode = id; if (id === 'tinta') H.baked = false; renderControls(); schedule(); });
+      modeRow.appendChild(b);
+    });
+    box.appendChild(modeRow);
+
+    if (!H.gender) { let per2 = ''; try { per2 = localStorage.getItem('stylista_persona') || ''; } catch (e) {} H.gender = per2 === 'uomo' || H.tab === 'uomo' ? 'm' : 'f'; }
+    const genRow = el('div', 'mk-pills mk-hair-gender');
+    [['f', 'Femminile'], ['m', 'Maschile']].forEach(([gid, glabel]) => {
+      const gb = el('button', 'mk-pill' + (H.gender === gid ? ' on' : ''), glabel);
+      gb.type = 'button'; gb.setAttribute('aria-pressed', H.gender === gid ? 'true' : 'false');
+      gb.addEventListener('click', () => { H.gender = gid; H.tab = gid === 'm' ? 'uomo' : ((HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi'); renderControls(); });
+      genRow.appendChild(gb);
+    });
+    box.appendChild(genRow);
+    if (H.gender === 'm' && H.tab !== 'uomo') H.tab = 'uomo';
+    if (H.gender === 'f' && H.tab === 'uomo') H.tab = (HAIR_TABS.find(t => t.id !== 'uomo') || {}).id || 'lunghi';
+    const tabRow = el('div', 'mk-pills mk-hair-tabs');
+    HAIR_TABS.filter(t => H.gender === 'm' ? t.id === 'uomo' : t.id !== 'uomo').forEach(t => {
+      const b = el('button', 'mk-pill' + (H.tab === t.id ? ' on' : ''), t.label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', H.tab === t.id ? 'true' : 'false');
+      b.addEventListener('click', () => { H.tab = t.id; renderControls(); });
+      tabRow.appendChild(b);
+    });
+    if (tabRow.children.length > 1) box.appendChild(tabRow);
+
+    const presets = HAIR_PRESETS[H.tab] || [];
+    const strip = el('div', 'mk-looks mk-hair-presets');
+    presets.forEach(p => {
+      const on = H.selectedId === p.id;
+      const card = el('button', 'mk-look' + (on ? ' on' : ''));
+      card.type = 'button';
+      card.setAttribute('aria-pressed', on ? 'true' : 'false');
+      card.innerHTML = (HC ? '<span class="hc-th">' + HC.thumb(p) + '</span>' : '') + (p.isNew ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(p.name) + '</b><small>' + esc(p.desc) + '</small>' + (on ? '<span class="mk-hair-check" aria-hidden="true">✓</span>' : '');
+      card.title = p.name + ' — ' + p.desc;
+      card.addEventListener('click', () => {
+        if (S.hairState === 'preview' && H.selectedId !== p.id) hairRestore(true); // cambio taglio: la foto torna all'originale
+        H.selectedId = p.id; H.variant = 0;
+        status(p.name + ' — premi Applica taglio AI');
+        renderControls(); schedule();
+      });
+      strip.appendChild(card);
+    });
+    box.appendChild(strip);
+
+    if (H.mode === 'tinta') {
+      if (!H.fam) { const cf = HAIR_FAMILIES.find(f => f.colors.some(c => c[1].toLowerCase() === (H.color || '').toLowerCase())); H.fam = cf ? cf.id : 'neri'; }
+      box.appendChild(pills(HAIR_FAMILIES.map(f => [f.id, f.label]), H.fam, id => { H.fam = id; renderControls(); }, 'mk-pills mk-hair-fam'));
+      const r = el('div', 'mk-sw-row mk-sw-wrap');
+      (HAIR_FAMILIES.find(f => f.id === H.fam) || HAIR_FAMILIES[0]).colors.forEach(([n, h]) => {
+        r.appendChild(swatch(h, n, (H.color || '').toLowerCase() === h.toLowerCase(), () => {
+          H.color = h; H.baked = false; renderControls(); schedule();
+        }, 'matte'));
+      });
+      box.appendChild(r); { const hc = HAIR_COLORS.find(x => x[1].toLowerCase() === (H.color || '').toLowerCase()); box.appendChild(el('p', 'mk-colorname', 'Colore capelli: <b>' + esc(hc ? hc[0] : hexName(H.color || '#000000')) + '</b>')); }
+      const w = el('label', 'mk-range', '<span>Intensità</span>');
+      const i = el('input'); i.type = 'range'; i.min = 20; i.max = 90; i.value = H.amt || 60;
+      const v = el('b', '', (H.amt || 60) + '%');
+      i.addEventListener('input', () => { H.amt = +i.value; v.textContent = H.amt + '%'; schedule(); });
+      w.appendChild(i); w.appendChild(v); box.appendChild(w);
+    }
+
+    const actions = el('div', 'mk-hair-actions');
+    const preview = S.hairState === 'preview' && !!S.hairBase;
+    const ok = el('button', (preview ? 'secondary' : 'primary') + ' mk-small', preview ? 'Rigenera' : 'Applica taglio AI');
+    ok.type = 'button';
+    ok.addEventListener('click', async () => {
+      if (!H.selectedId) { status('Scegli uno stile.'); toast('Scegli uno stile'); return; }
+      pushUndo(snap());
+      try { S.look._hair = JSON.parse(JSON.stringify(H)); } catch (e) {}
+      if (H.mode === 'tinta') schedule();
+      await applyHaircutViaAI();
+    });
+    if (preview) {
+      const acc = el('button', 'primary mk-small', '✓ Accetta taglio'); acc.type = 'button'; acc.id = 'mkHairAccept';
+      acc.addEventListener('click', hairAccept);
+      const rev = el('button', 'secondary mk-small', 'Foto originale'); rev.type = 'button'; rev.id = 'mkHairRevert';
+      rev.addEventListener('click', () => hairRestore(false));
+      actions.appendChild(acc); actions.appendChild(rev);
+    }
+    actions.appendChild(ok);
+    box.appendChild(actions);
+    box.appendChild(el('p', 'sub', 'Taglio reale via proxy AI. La tinta locale è solo anteprima.'));
+  }
+
+  const isNewLook = id => { const l = E.LOOKS.find(x => x.id === id); return !!(l && l.isNew); };
+  function renderLooks(box) {
+    const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode()));
+    const strip = el('div', 'mk-looks');
+    const card = (id, name, mood, dots, fn, extra) => {
+      const isOn = S.activeLookId === id;
+      const b = el('button', 'mk-look' + (extra ? ' ' + extra : '') + (isOn ? ' on' : ''), '<span class="mk-look-dots">' + dots + '</span>' + (isNewLook(id) ? '<span class="hc-new">Nuovo</span>' : '') + '<b>' + esc(name) + '</b><small>' + esc(mood) + '</small>');
+      b.type = 'button'; b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      b.addEventListener('click', () => { S.activeLookId = id; fn(); renderControls(); });
+      return b;
+    };
+    strip.appendChild(card('rec', 'Consigliato per te', rec.label, lookDots(rec.look), () => { applyLook(rec.look, 1); toast('Look consigliato applicato. Colori e finish elencati nel riepilogo.'); }, 'is-rec'));
+    const LCATS = ['Tutti', 'Giorno', 'Sera', 'Occhi', 'Labbra', 'Tendenze'];
+    if (!S.lookCat) S.lookCat = 'Tutti';
+    E.LOOKS.filter(l => S.lookCat === 'Tutti' || l.cat === S.lookCat).forEach(l => strip.appendChild(card(l.id, l.name, l.mood, lookDots(l.look), () => applyLook(l.look, 1))));
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Look'), el('span', 'sub', E.LOOKS.length + ' look · poi ritocca da Pelle → Occhi → Labbra → Capelli.')));
+    box.appendChild(pills(LCATS.map(c => [c, c]), S.lookCat, id => { S.lookCat = id; renderControls(); }, 'mk-pills mk-look-cats'));
+    box.appendChild(strip);
+    // Elenco colori e materiali del look attivo / consigliato
+    const activeLook = (S.activeLookId === 'rec' ? rec.look : (E.LOOKS.find(x => x.id === S.activeLookId) || {}).look) || rec.look;
+    const recipe = buildRecipeList(activeLook || S.look);
+    box.appendChild(el('div', 'mk-recipe-box', '<h4>Colori e materiali usati</h4>' + recipe));
+    try { if (window.StylistaMakeupShop) { const bx = window.StylistaMakeupShop.box(activeLook || S.look); const dd = el('details', 'mk-buy'); dd.appendChild(el('summary', '', 'Dove comprare i prodotti di questo look')); dd.appendChild(bx); box.appendChild(dd); } } catch (e) { /* facoltativo */ }
+    box.appendChild(el('p', 'sub mk-rec-reason', esc(rec.reason)));
+    const saved = loadSaved();
+    if (saved.length) {
+      box.appendChild(el('b', 'mk-mini', 'I tuoi look'));
+      const s2 = el('div', 'mk-looks');
+      saved.forEach(x => { const b = card(x.id || x.name, x.name, new Date(x.date).toLocaleDateString('it-IT'), lookDots(x.look), () => { S.activeLookId = x.id || x.name; applyLook(x.look, x.strength); }); const d = el('span', 'mk-look-del', '×'); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Elimina ' + x.name); d.addEventListener('click', ev => { ev.stopPropagation(); storeSaved(loadSaved().filter(y => y.id !== x.id)); renderControls(); }); b.appendChild(d); s2.appendChild(b); });
+      box.appendChild(s2);
+    }
+    const clear = el('button', 'secondary mk-small', 'Togli tutto il trucco'); clear.type = 'button'; clear.addEventListener('click', () => { change(() => { S.look = E.defaultLook(); S.strength = 1; S.activeLookId = null; S.adjust = {}; if (S.look.paint) S.look.paint.strokes = []; }); renderControls(); paintSlider(); toast('Tutti i trucchi rimossi, anche i consigliati.'); }); box.appendChild(clear);
+  }
+
+  /* --- Pittura su viso --- */
+  function renderPaint(box) {
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Pittura su viso'), el('span', 'sub', esc(HINT.paint))));
+    const r = el('div', 'mk-sw-row'); r.appendChild(el('span', 'mk-sw-label', 'Colore'));
+    E.SW.paint.forEach(([n, h]) => r.appendChild(swatch(h, n, !S.eraser && (S.brush.color || '#e02727') === h, () => { S.brush.color = h; S.eraser = false; renderControls(); }, 'satin'))); box.appendChild(r); if (!S.eraser) box.appendChild(cname(S.brush.color || '#e02727'));
+    const rg = (label, key, min, max, step, fmt) => { const w = el('label', 'mk-range', '<span>' + label + '</span>'); const i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = S.brush[key]; i.addEventListener('input', () => { S.brush[key] = +i.value; v.textContent = fmt(+i.value); }); const v = el('b', '', fmt(S.brush[key])); w.appendChild(i); w.appendChild(v); return w; };
+    box.appendChild(rg('Spessore', 'size', 0.006, 0.07, 0.001, v => Math.round(v * 1000) / 10 + '%'));
+    box.appendChild(rg('Sfumatura', 'soft', 0, 1, 0.05, v => Math.round(v * 100) + '%'));
+    box.appendChild(pills([['draw', 'Pennello'], ['erase', 'Gomma']], S.eraser ? 'erase' : 'draw', id => { S.eraser = id === 'erase'; renderControls(); }));
+    const clr = el('button', 'secondary mk-small', 'Cancella la pittura'); clr.type = 'button'; clr.addEventListener('click', () => { change(() => { S.look.paint.strokes = []; }); }); box.appendChild(clr);
+    box.appendChild(el('p', 'sub', 'Disegna direttamente sulla foto. Il cursore verticale regola l\u2019opacità.'));
+  }
+  function wirePaint() {
+    const c = $('mkCanvas'); let cur = null;
+    const pos = ev => { const r = c.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; };
+    c.addEventListener('pointerdown', ev => {
+      if (S.cat !== 'paint' || S.adjusting || !S.src) return;
+      c.setPointerCapture(ev.pointerId); beginDrag();
+      cur = { color: S.brush.color || '#e02727', size: S.brush.size, soft: S.brush.soft, alpha: S.brush.alpha == null ? 0.9 : S.brush.alpha, erase: S.eraser, p: [pos(ev)] };
+      S.look.paint.strokes.push(cur); schedule(); ev.preventDefault();
+    });
+    c.addEventListener('pointermove', ev => { if (!cur) return; cur.p.push(pos(ev)); schedule(); });
+    const end = () => { if (!cur) return; cur = null; endDrag(); };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  }
+
+  /* --- Trasferimento da riferimento (calcolo locale) --- */
+  function renderTransfer(box) {
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Trasferimento da riferimento'), el('span', 'sub', 'Scegli una foto con il trucco che ti piace: stimo colori e intensità di labbra, guance, palpebre e sopracciglia direttamente sul dispositivo e li applico al tuo viso.')));
+    const lab = el('label', 'secondary mk-file', svg('upload', 18) + ' Scegli la foto di riferimento<input type="file" accept="image/*" hidden>');
+    lab.querySelector('input').addEventListener('change', ev => loadRef(ev.target.files && ev.target.files[0]));
+    box.appendChild(lab);
+    if (!S.ref) return;
+    const r = S.ref, sw = el('div', 'mk-sw-row'); sw.appendChild(el('span', 'mk-sw-label', 'Stimati'));
+    [['lips', 'Labbra'], ['blush', 'Guance'], ['shadow', 'Palpebre'], ['brows', 'Sopracciglia']].forEach(([k, n]) => { if (r.colors[k]) sw.appendChild(swatch(r.colors[k].hex, n + ' · ' + hexName(r.colors[k].hex), false, () => { }, 'satin')); });
+    box.appendChild(sw);
+    const w = el('label', 'mk-range', '<span>Intensità del trasferimento</span>'); const i = el('input'); i.type = 'range'; i.min = 0; i.max = 100; i.value = r.k; const v = el('b', '', r.k + '%'); i.addEventListener('input', () => { r.k = +i.value; v.textContent = r.k + '%'; }); w.appendChild(i); w.appendChild(v); box.appendChild(w);
+    const ck = el('label', 'checkbox-row mk-check', '<input type="checkbox" ' + (r.snap ? 'checked' : '') + '><span>Riapplica le regole armocromiche (colori della tua stagione: ' + esc(seasonNow()) + ')</span>');
+    ck.querySelector('input').addEventListener('change', e => { r.snap = e.target.checked; }); box.appendChild(ck);
+    const ap = el('button', 'primary mk-small', 'Applica al mio viso'); ap.type = 'button'; ap.addEventListener('click', applyTransfer); box.appendChild(ap);
+  }
+  async function loadRef(file) {
+    if (!file) return;
+    try {
+      status('Analizzo la foto di riferimento…');
+      const c = await fileToCanvas(file, 1100), det = await E.detect(c, status), pts = E.toPixels(det.landmarks, c.width, c.height), ex = E.extractLook(c, pts);
+      S.ref = Object.assign(ex, { k: 70, snap: true }); status('Riferimento analizzato: scegli l\u2019intensità e applica.'); renderControls();
+    } catch (e) { status(e && /Nessun viso/.test(e.message) ? 'Nel riferimento non trovo un viso.' : 'Riferimento non analizzabile.'); }
+  }
+  function applyTransfer() {
+    const r = S.ref; if (!r) return; const season = seasonNow();
+    change(() => {
+      const put = (key, swk) => { const c = r.colors[key]; if (!c) return; const hex = r.snap ? E.snapToPalette(c.hex, swk, season) : c.hex, a = Math.round(c.amt * r.k / 100);
+        S.look[key].color = hex; S.look[key].amt = key === 'brows' ? clamp(a, 0, 100) : a; };
+      put('lips', 'lips'); put('blush', 'blush'); put('shadow', 'shadow'); put('brows', 'brows');
+      if (S.look.lips.amt && S.look.lips.finish === 'sheer') S.look.lips.finish = 'satin';
+    });
+    toast('Trasferimento applicato.'); S.cat = 'look'; paintCatbar(); renderControls();
+  }
+
+  /* --- Ritocco manuale dei punti --- */
+  const GROUP_NAMES = { lips: 'Labbra', eyeR: 'Occhio sinistro', eyeL: 'Occhio destro', browR: 'Sopracciglio sinistro', browL: 'Sopracciglio destro' };
+  function renderAdjust(box) {
+    box.appendChild(row('mk-ctl-head', el('b', '', 'Ritocca i punti'), el('span', 'sub', 'Se il rilevamento non è preciso, trascina i punti sul volto per spostare labbra, occhi e sopracciglia. Il cursore sotto li ingrandisce o li riduce.')));
+    box.appendChild(pills(Object.keys(GROUP_NAMES).map(k => [k, GROUP_NAMES[k]]), S.selGroup, id => { S.selGroup = id; renderControls(); placeHandles(); }, 'mk-pills'));
+    const a = S.adjust[S.selGroup] || { dx: 0, dy: 0, s: 1 };
+    const w = el('label', 'mk-range', '<span>Dimensione</span>'); const i = el('input'); i.type = 'range'; i.min = 0.7; i.max = 1.4; i.step = 0.01; i.value = a.s || 1; const v = el('b', '', Math.round((a.s || 1) * 100) + '%');
+    i.addEventListener('pointerdown', beginDrag); i.addEventListener('change', endDrag);
+    i.addEventListener('input', () => { S.adjust[S.selGroup] = Object.assign({ dx: 0, dy: 0 }, S.adjust[S.selGroup], { s: +i.value }); v.textContent = Math.round(+i.value * 100) + '%'; schedule(); });
+    w.appendChild(i); w.appendChild(v); box.appendChild(w);
+    const rs = el('button', 'secondary mk-small', 'Ripristina i punti'); rs.type = 'button'; rs.addEventListener('click', () => { change(() => { S.adjust = {}; }); renderControls(); placeHandles(); }); box.appendChild(rs);
+  }
+  function placeHandles() {
+    const h = $('mkHandles'); h.hidden = !S.adjusting; if (!S.adjusting) return; h.innerHTML = '';
+    const pts = E.applyAdjust(S.pts, S.adjust);
+    Object.keys(E.GROUPS).forEach(g => {
+      const c = U.centroid(pts, E.GROUPS[g]), b = el('button', 'mk-handle' + (g === S.selGroup ? ' on' : '')); b.type = 'button'; b.style.left = (c.x / S.W * 100) + '%'; b.style.top = (c.y / S.H * 100) + '%'; b.setAttribute('aria-label', 'Sposta ' + GROUP_NAMES[g]); b.dataset.g = g;
+      let last = null;
+      b.addEventListener('pointerdown', ev => { S.selGroup = g; b.setPointerCapture(ev.pointerId); last = { x: ev.clientX, y: ev.clientY }; beginDrag(); ev.preventDefault(); });
+      b.addEventListener('pointermove', ev => {
+        if (!last) return; const r = $('mkStage').getBoundingClientRect(), fx = S.W / r.width, fw = U.dist(S.pts[234], S.pts[454]);
+        const a = S.adjust[g] = Object.assign({ dx: 0, dy: 0, s: 1 }, S.adjust[g]); a.dx += (ev.clientX - last.x) * fx / fw; a.dy += (ev.clientY - last.y) * fx / fw; last = { x: ev.clientX, y: ev.clientY };
+        const c2 = U.centroid(E.applyAdjust(S.pts, S.adjust), E.GROUPS[g]); b.style.left = (c2.x / S.W * 100) + '%'; b.style.top = (c2.y / S.H * 100) + '%'; schedule();
+      });
+      const end = () => { if (!last) return; last = null; endDrag(); renderControls(); placeHandles(); };
+      b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); h.appendChild(b);
+    });
+  }
+
+  /* --- Analisi del viso --- */
+  function renderAnalysis() {
+    const a = S.an, box = $('mkAnalysisBody'); if (!a) return; const sc = E.SEASON_COLORS[a.season], prof = (() => { try { const D = window.StylistaDressCode; return D && typeof state !== 'undefined' && state.profile ? D.seasonOf(state.profile) : null; } catch (e) { return null; } })();
+    const bar = (label, val, txt) => '<div class="mk-metric"><span>' + label + '</span><i style="--v:' + clamp(val, 0, 1) + '"></i><b>' + txt + '</b></div>';
+    box.innerHTML = bar('Luminosità', a.L, Math.round(a.L * 100) + '%') + bar('Contrasto', a.contrast / 0.6, a.contrastLevel) + bar('Sottotono (R/B)', (a.rb - 1) / 1.2, a.undertone + ' · ' + a.rb.toFixed(2)) +
+      '<p class="sub">Proporzioni: viso <b>' + a.shape + '</b> (altezza/larghezza ' + a.ratio.toFixed(2) + '). Terzi ' + a.thirds.map(t => Math.round(t * 100) + '%').join(' · ') + '.</p>' +
+      '<p class="sub">Stagione indicativa dalla foto: <b>' + a.season + '</b>' + (prof ? ' · dal tuo profilo: <b>' + prof + '</b>' : '') + '. Metalli e luci consigliati: ' + sc.metals + '. L\u2019analisi è una stima sulla foto, non una diagnosi.</p>' +
+      (a.adapt.note.length ? '<ul class="mk-notes">' + a.adapt.note.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '<p class="sub">Luce e proporzioni nella norma: nessun adattamento necessario.</p>') +
+      '<label class="checkbox-row mk-check"><input type="checkbox" id="mkAdaptChk" ' + (S.autoAdapt ? 'checked' : '') + '><span>Adattamento automatico a luce, contrasto e forma del viso</span></label>' +
+      '<div class="mk-analysis-actions"><button type="button" class="primary mk-small" id="mkApplyRec">Applica il look consigliato</button></div><p class="sub mk-engine">Rilevatore: ' + esc(S.engine) + '</p>';
+    $('mkAdaptChk').addEventListener('change', e => { S.autoAdapt = e.target.checked; schedule(); });
+    $('mkApplyRec').addEventListener('click', () => { const rec = E.recommend(S.an, Object.assign({ season: seasonNow() }, currentCode())); applyLook(rec.look, 1); toast('Look «' + rec.label + '» applicato.'); });
+  }
+
+  /* --- Riepilogo e aiuto --- */
+  function sheet(html) { const s = $('mkSheet'); if (!html || (s.dataset.open === html)) { s.hidden = true; s.dataset.open = ''; return; } s.hidden = false; s.dataset.open = html; s.innerHTML = '<button type="button" class="mk-sheet-close" aria-label="Chiudi">×</button>' + html; s.querySelector('.mk-sheet-close').addEventListener('click', () => { s.hidden = true; s.dataset.open = ''; }); }
+  
+  function buildRecipeList(look) {
+    if (!look) look = S.look;
+    const l = look;
+    const lines = [];
+    const fin = (k) => (E.FINISH[k] && E.FINISH[k].name) || k || '';
+    const hx = (c) => hexName(c) || c || '';
+    const lv = (a) => a >= 66 ? 'intenso' : a >= 34 ? 'medio' : 'leggero';
+    if (l.base && l.base.amt > 0) lines.push('<li><b>Base</b> · ' + hx(l.base.tone || l.base.color) + '</li>');
+    if (l.concealer && l.concealer.amt > 0) lines.push('<li><b>Correttore</b> · ' + lv(l.concealer.amt) + '</li>');
+    if (l.contour && l.contour.amt > 0) lines.push('<li><b>Contorno</b> · ' + hx(l.contour.color) + '</li>');
+    if (l.highlight && l.highlight.amt > 0) lines.push('<li><b>In evidenza</b> · ' + hx(l.highlight.color) + '</li>');
+    if (l.blush && l.blush.amt > 0) lines.push('<li><b>Blush</b> · ' + hx(l.blush.color) + '</li>');
+    if (l.lips && l.lips.amt > 0) lines.push('<li><b>Labbra</b> · ' + hx(l.lips.color) + (l.lips.mode !== 'solid' ? ' + ' + hx(l.lips.color2) : '') + ' · finish ' + fin(l.lips.finish) + '</li>');
+    if (l.shadow && l.shadow.amt > 0) lines.push('<li><b>Ombretto</b> · ' + hx(l.shadow.color) + (l.shadow.mode !== 'solid' ? ' + ' + hx(l.shadow.color2) : '') + ' · finish ' + fin(l.shadow.finish) + '</li>');
+    if (l.liner && l.liner.amt > 0) lines.push('<li><b>Matita occhi</b> · ' + hx(l.liner.color) + '</li>');
+    if (l.lashes && l.lashes.amt > 0) lines.push('<li><b>Ciglia</b> · ' + lv(l.lashes.amt) + '</li>');
+    if (l.brows && l.brows.amt > 0) lines.push('<li><b>Sopracciglia</b> · ' + hx(l.brows.color) + '</li>');
+    if (l.eyeColor && l.eyeColor.amt > 0) lines.push('<li><b>Colore occhi</b> · ' + hx(l.eyeColor.color) + '</li>');
+    return lines.length ? '<ul class="mk-notes mk-recipe-list">' + lines.join('') + '</ul>' : '<p class="sub">Nessun prodotto attivo.</p>';
+  }
+
+  function summaryHtml() {
+    const l = scaledLook();
+    const c = currentCode();
+    return '<h4>Colori e materiali usati</h4>' + buildRecipeList(l) +
+      (l.paint && l.paint.strokes && l.paint.strokes.length ? '<p class="sub">Pittura: ' + l.paint.strokes.length + ' tratti</p>' : '') +
+      '<p class="sub">Forza del look ' + Math.round(S.strength * 100) + '% · adattamento ' + (S.autoAdapt ? 'attivo' : 'disattivato') + (S.an ? ' (' + S.an.shape + ', contrasto ' + S.an.contrastLevel + ')' : '') + '.</p>' + (c.label ? '<p class="sub">Occasione indicata: ' + esc(c.label) + '.</p>' : '');
+  }
+  const HELP_HTML = '<h4>Come si usa</h4><ul class="mk-notes"><li><b>Look</b>: un tocco applica un trucco completo; il cursore verticale ne regola la forza.</li><li><b>Categorie</b>: scegli un distretto in basso, poi colore, finish e intensità (cursore verticale).</li><li><b>Zoom</b>: pizzica con due dita o doppio tocco sulla foto per ingrandire e vedere meglio il trucco; trascina per spostarti, doppio tocco di nuovo per tornare a 1×.</li><li><b>Prima</b>: tocca il cerchio per vedere l\u2019originale, tienilo premuto per confrontare al volo, oppure usa il confronto diviso.</li><li><b>Togli tutto</b>: nel pannello Look, «Togli tutto il trucco» rimuove anche i look consigliati.</li><li><b>Annulla/Ripeti</b>: tornano indietro anche di più modifiche.</li><li><b>Ritocca i punti</b>: sposta labbra, occhi e sopracciglia se il rilevamento è impreciso.</li><li><b>Salva</b>: esporta la foto in PNG alla massima definizione.</li></ul>';
+
+  /* ---------- Collegamenti ---------- */
+  function wire() {
+    $('mkFileInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
+    $('mkCamInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
+    $('mkChangeInput').addEventListener('change', e => { openPhoto(e.target.files && e.target.files[0]); e.target.value = ''; });
+    $('mkBack').addEventListener('click', () => { if (S.undo.length && !confirm('Chiudere l\u2019editor? Le modifiche non salvate andranno perse.')) return; $('mkEditor').hidden = true; $('mkEmpty').hidden = false; S.src = null; status(''); });
+    $('mkUndo').addEventListener('click', doUndo); $('mkRedo').addEventListener('click', doRedo); $('mkSave').addEventListener('click', exportPNG);
+    $('mkFav').addEventListener('click', toggleFav);
+    $('mkHelp').addEventListener('click', () => sheet(HELP_HTML)); $('mkNotes').addEventListener('click', () => sheet(summaryHtml()));
+    $('mkSplitBtn').addEventListener('click', () => { S.split = !S.split; applySplit(); });
+    $('mkAdjust').addEventListener('click', () => { S.adjusting = !S.adjusting; $('mkHandles').hidden = !S.adjusting; if (S.adjusting) placeHandles(); renderControls(); refreshTop(); });
+    $('mkCollapse').addEventListener('click', () => { S.collapsed = !S.collapsed; $('mkControls').hidden = S.collapsed; $('mkCollapse').setAttribute('aria-expanded', S.collapsed ? 'false' : 'true'); $('mkCollapse').classList.toggle('flip', S.collapsed); });
+    // Prima: tocco = inverte; pressione prolungata = mostra l'originale finché tieni premuto
+    const bb = $('mkBeforeBtn'); let ht = 0;
+    bb.addEventListener('pointerdown', ev => { ev.preventDefault(); ht = setTimeout(() => { S.hold = true; renderPreview(); }, 260); });
+    const rel = () => { clearTimeout(ht); if (S.hold) { S.hold = false; renderPreview(); } else if (ht) { S.showOrig = !S.showOrig; bb.classList.toggle('on', S.showOrig); renderPreview(); } ht = 0; };
+    bb.addEventListener('pointerup', rel); bb.addEventListener('pointercancel', () => { clearTimeout(ht); ht = 0; if (S.hold) { S.hold = false; renderPreview(); } });
+    // divisore del confronto
+    const sp = $('mkSplit'); let drag = false; const mv = ev => { const r = $('mkStage').getBoundingClientRect(); S.splitPos = clamp((ev.clientX - r.left) / r.width, 0.03, 0.97); applySplit(); };
+    sp.addEventListener('pointerdown', ev => { drag = true; sp.setPointerCapture(ev.pointerId); ev.preventDefault(); }); sp.addEventListener('pointermove', ev => { if (drag) mv(ev); }); sp.addEventListener('pointerup', () => { drag = false; }); sp.addEventListener('pointercancel', () => { drag = false; });
+    wireSlider(); wirePaint(); wireZoom();
+  }
+
+  function wireZoom() {
+    const st = $('mkStage');
+    if (!st || st._zoomWired) return;
+    st._zoomWired = true;
+    let pointers = new Map();
+    let lastDist = 0, lastMid = null, lastTap = 0, lastTapX = 0, lastTapY = 0;
+    let panning = false, lastPan = null;
+
+    const getMid = () => {
+      const pts = [...pointers.values()];
+      if (pts.length < 2) return null;
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    };
+    const getDist = () => {
+      const pts = [...pointers.values()];
+      if (pts.length < 2) return 0;
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    };
+
+    st.addEventListener('pointerdown', ev => {
+      if (ev.target.closest('.mk-vs, .mk-before, .mk-split, .mk-handles')) return;
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      try { st.setPointerCapture(ev.pointerId); } catch (e) {}
+      if (pointers.size === 2) {
+        lastDist = getDist();
+        lastMid = getMid();
+        panning = false;
+        lastPan = null;
+      } else if (pointers.size === 1 && S.zoom > 1.01) {
+        panning = true;
+        lastPan = { x: ev.clientX, y: ev.clientY };
+      }
+    });
+
+    st.addEventListener('pointermove', ev => {
+      if (!pointers.has(ev.pointerId)) return;
+      const prevPt = pointers.get(ev.pointerId);
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pointers.size === 2) {
+        const d = getDist(), mid = getMid();
+        if (lastDist > 0 && d > 0) {
+          const factor = d / lastDist;
+          const r = st.getBoundingClientRect();
+          setZoom(S.zoom * factor, mid.x - r.left, mid.y - r.top);
+        }
+        lastDist = d;
+        lastMid = mid;
+        ev.preventDefault();
+      } else if (panning && pointers.size === 1 && S.zoom > 1.01 && lastPan) {
+        S.panX += ev.clientX - lastPan.x;
+        S.panY += ev.clientY - lastPan.y;
+        lastPan = { x: ev.clientX, y: ev.clientY };
+        clampPan();
+        applyViewTransform();
+        ev.preventDefault();
+      }
+    });
+
+    const endPtr = ev => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size < 2) { lastDist = 0; lastMid = null; }
+      if (pointers.size === 0) { panning = false; lastPan = null; }
+      else if (pointers.size === 1 && S.zoom > 1.01) {
+        panning = true;
+        const p = [...pointers.values()][0];
+        lastPan = { x: p.x, y: p.y };
+      }
+    };
+    st.addEventListener('pointerup', endPtr);
+    st.addEventListener('pointercancel', endPtr);
+
+    // Double-tap to zoom 2x / reset
+    st.addEventListener('pointerup', ev => {
+      if (ev.target.closest('.mk-vs, .mk-before, .mk-split, .mk-handles')) return;
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      if (pointers.size > 0) return;
+      const now = Date.now();
+      const r = st.getBoundingClientRect();
+      const x = ev.clientX - r.left, y = ev.clientY - r.top;
+      if (now - lastTap < 320 && Math.hypot(x - lastTapX, y - lastTapY) < 40) {
+        if (S.zoom > 1.2) resetZoom();
+        else setZoom(2.2, x, y);
+        lastTap = 0;
+      } else {
+        lastTap = now; lastTapX = x; lastTapY = y;
+      }
+    });
+
+    // Mouse wheel zoom (desktop)
+    st.addEventListener('wheel', ev => {
+      if (S.adjusting || resolveTool(S.cat) === 'paint') return;
+      ev.preventDefault();
+      const r = st.getBoundingClientRect();
+      const factor = ev.deltaY < 0 ? 1.12 : 0.9;
+      setZoom(S.zoom * factor, ev.clientX - r.left, ev.clientY - r.top);
+    }, { passive: false });
+  }
+
+  /* ---------- Proposta dal consulente "Trucco per il tuo look" ---------- */
+  const PAL = { nude: { lips: '#c9857a', blush: '#f0a48a', shadow: '#e2c9a0' }, rose: { lips: '#e0788f', blush: '#e98aa0', shadow: '#d8a38e' }, peach: { lips: '#e99a80', blush: '#f0a48a', shadow: '#e2c9a0' }, plum: { lips: '#6b2a50', blush: '#b9708b', shadow: '#6a3f5c' } };
+  function lookFromAdviser(d) {
+    const p = PAL[d && d.palette] || PAL.nude, k = d && d.strength === 'bold' ? 1.25 : d && d.strength === 'soft' ? 0.7 : 1;
+    const l = U.clone(E.LOOKS.find(x => x.id === (d && d.strength === 'bold' ? 'cocktail' : 'naturale')).look);
+    l.lips.color = p.lips; l.blush.color = p.blush; l.shadow.color = p.shadow; return { look: l, strength: clamp(k, 0.4, 1.5) };
+  }
+  function applyPending() { const x = S.pendingLook; S.pendingLook = null; if (x) { S.look = x.look; S.strength = x.strength; } }
+  document.addEventListener('wardrobe:makeup-look', ev => {
+    const x = lookFromAdviser(ev.detail || {});
+    if (S.src) { applyLook(x.look, x.strength); toast('Proposta applicata alla tua foto.'); } else S.pendingLook = x;
+  });
+
+  build();
+  document.addEventListener('wardrobe:navigate', build);
+  window.StylistaMakeupStudio = { state: S, openPhoto, applyLook, exportPNG };
+})();
