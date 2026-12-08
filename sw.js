@@ -1,70 +1,43 @@
-const CACHE = 'stylista-shell-v114-4.1.2';
-const CDN_CACHE = 'stylista-cdn-v1';
-const CDN_HOSTS = ['cdn.jsdelivr.net','unpkg.com','esm.sh','storage.googleapis.com','staticimgly.com'];
-const CORE = ['index.html','styles.css','fashion.css','app.css','ux.css','home.css','js/config.js','js/colornames.js','js/standards.js','js/dresscode.js','js/shopping.js','js/outfit-engine.js','js/data-check.js','js/makeup-plus.js','js/home-compact.js','js/makeup-engine.js','js/hair-catalog.js','js/catalog-plus.js','js/makeup-shop.js','js/makeup-studio.js','fonts/bodoni-moda-latin-400-normal.woff2','fonts/bodoni-moda-latin-500-normal.woff2','fonts/bodoni-moda-latin-600-normal.woff2','fonts/bodoni-moda-latin-400-italic.woff2','fonts/bodoni-moda-latin-500-italic.woff2','fonts/jost-latin-300-normal.woff2','fonts/jost-latin-400-normal.woff2','fonts/jost-latin-500-normal.woff2','fonts/jost-latin-600-normal.woff2','js/install.js','js/router.js','js/app.js','js/wardrobe-extras.js','js/guide.js','js/choice-enhancer.js','js/updates.js','js/ux-restructure.js','js/ready.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
-const BASE = new URL('./', self.location.href);
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new URL(path, BASE).href))));
+/* Vortex Study — Service Worker (offline-first per la shell, rete per le AI) */
+const VERSION = 'vortex-study-v42.9j-sfondi';
+const SHELL = [
+  './', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo-symbol.png', './vs/vortex-base.css', './vs/reorg.js', './vs/icons.js', './vs/voice.js', './vs/modules/map-core.js', './vs/modules/curriculum.js', './vs/modules/scanner.js', './vs/modules/hub.js', './vs/modules/kids.js', './vs/modules/ai-engine.js', './vs/modules/lesson-library.js', './vs/modules/summary-lab.js', './vs/modules/images.js', './vs/modules/next-ai-voice.js', './vs/modules/math-lab.js', './vs/modules/grammar-lab.js', './vs/modules/legacy-shell.js', './vs/vortex.css', './vs/intro.js', './vs/modules/pagefigs.js', './vs/migrate.js', './vs/core.js', './vs/caps.js', './vs/level.js', './vs/tutor.js', './vs/shell.js', './vs/sync-config.js', './vs/gestures.js','./vs/studio.js', './vs/sync.js', './vs/syncui.js', './vs/vendor/jsonrepair-3.15.0.min.js',
+  './vs/fonts/unbounded-latin-500-normal.woff2', './vs/fonts/unbounded-latin-700-normal.woff2', './vs/fonts/unbounded-latin-800-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-400-normal.woff2', './vs/fonts/atkinson-hyperlegible-latin-700-normal.woff2',
+  './vs/chars/prof-leo.webp', './vs/chars/luna.webp', './vs/chars/uovo.webp', './vs/chars/gufo.webp', './vs/chars/drago.webp', './vs/chars/volpe.webp', './vs/chars/panda.webp', './vs/chars/robot.webp', './vs/chars/unicorno.webp', './vs/chars/gatto.webp', './vs/chars/drago-adulto.webp', './vs/chars/unicorno-adulto.webp'];
+const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'esm.sh', 'esm.run', 'js.puter.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
-self.addEventListener('message', event => { if (event.data?.type === 'ACTIVATE_UPDATE') self.skipWaiting(); });
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    for (const name of await caches.keys()) if ((name.startsWith('wardrobe-shell-') || name.startsWith('stylista-shell-')) && name !== CACHE) await caches.delete(name);
-    await self.clients.claim();
-  })());
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-self.addEventListener('fetch', event => {
-  const request = event.request, url = new URL(request.url);
-  // Rilevatore del viso incluso nell'app (~10 MB): scaricato solo quando serve e poi sempre disponibile offline
-  if (request.method === 'GET' && url.origin === BASE.origin && url.pathname.startsWith(BASE.pathname + 'vendor/')) {
-    event.respondWith((async () => {
-      const cache = await caches.open('stylista-vendor-v1');
-      const hit = await cache.match(request);
-      if (hit) return hit;
-      const res = await fetch(request);
-      if (res && res.ok && res.status === 200) cache.put(request, res.clone()).catch(() => {});
-      return res;
-    })());
+self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const same = url.origin === location.origin;
+  // pagina: prima la rete (così gli aggiornamenti arrivano), se offline la copia salvata
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); return r; })
+      .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
     return;
   }
-  if (request.method === 'GET' && CDN_HOSTS.includes(url.hostname)) {
-    // Librerie e modelli locali (trucco, scontorno): scaricati una volta, poi disponibili offline.
-    event.respondWith((async () => {
-      const cache = await caches.open(CDN_CACHE);
-      const hit = await cache.match(request);
-      if (hit) return hit;
-      const res = await fetch(request);
-      if (res && res.ok && res.type !== 'opaque') cache.put(request, res.clone()).catch(() => {});
-      return res;
-    })());
+  // script e stili di vs/: prima la rete (come la pagina), per non mescolare file nuovi e vecchi; offline la copia salvata
+  const isVS = same && url.pathname.indexOf('/vs/') !== -1 && !/\.woff2$/.test(url.pathname);
+  if (isVS) {
+    e.respondWith(fetch(req).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return r; })
+      .catch(() => caches.match(req)));
     return;
   }
-  if (request.method !== 'GET' || url.origin !== BASE.origin) return;
-  if (request.mode === 'navigate' && url.pathname.startsWith(BASE.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      const indexUrl = new URL('index.html', BASE).href;
-      try {
-        const fresh = await fetch(request);
-        if (fresh && fresh.ok) { cache.put(indexUrl, fresh.clone()); return fresh; }
-        throw new Error('risposta non valida');
-      } catch (e) { const stored = await cache.match(indexUrl); return stored || Response.error(); }
-    })());
-    return;
+  // file dell'app e librerie/font: dalla copia salvata, aggiornata in secondo piano
+  if (same || CDN.includes(url.hostname)) {
+    e.respondWith(caches.match(req).then(hit => {
+      const net = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return r; }).catch(() => hit);
+      return hit || net;
+    }));
   }
-  // CSS e JS dell'app: rete prima (così HTML e script restano sempre della stessa versione), cache se offline.
-  if (url.pathname.startsWith(BASE.pathname) && /\.(?:js|css)$/.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const fresh = await fetch(request);
-        if (fresh && fresh.ok) { cache.put(request, fresh.clone()); return fresh; }
-        throw new Error('risposta non valida');
-      } catch (e) { return (await cache.match(request, { ignoreSearch: true })) || Response.error(); }
-    })());
-    return;
-  }
-  const core = CORE.map(path => new URL(path, BASE).href);
-  if (!core.includes(url.href)) return;
-  event.respondWith((async () => { const cache = await caches.open(CACHE); return (await cache.match(request)) || fetch(request); })());
+  // tutto il resto (Gemini, Wikipedia, provider AI…) passa direttamente dalla rete
 });

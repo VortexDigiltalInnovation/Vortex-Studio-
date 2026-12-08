@@ -1,0 +1,32 @@
+# ATTENZIONE: il Worker pubblicato è UNICO (Vortex + Stylista) e si gestisce da ../cloudflare-worker/. Questo file resta solo per un Worker Vortex autonomo.
+name = "vortex-study-ai"
+main = "worker.js"
+compatibility_date = "2026-11-22"
+
+[vars]
+# Origine HTTPS esatta dell'app (più origini separate da virgola). NON lasciare "*" in produzione.
+ALLOWED_ORIGIN = "https://vortexdigiltalinnovation.github.io"
+# Ordine di preferenza: si usano solo i provider configurati; se uno fallisce si passa al successivo.
+PROVIDERS = "gemini,openai,workersai"
+# GEMINI_MODEL = "gemini-2.5-flash"
+# Qualsiasi servizio compatibile OpenAI (OpenRouter, Groq, OpenAI...). Chiave: wrangler secret put OPENAI_API_KEY
+# OPENAI_BASE_URL = "https://openrouter.ai/api/v1"
+# OPENAI_MODEL = "google/gemini-2.5-flash"
+# OPENAI_VISION = "1"          # solo se il modello legge le immagini
+# (nessun limite di richieste al minuto)
+
+# Facoltativo: provider gratuito di Cloudflare (solo testo). Decommenta per attivarlo.
+# [ai]
+# binding = "AI"
+
+# Segreti (non vanno qui):
+#   wrangler secret put VORTEX_ACCESS_TOKEN   (per ruotarlo: "nuovo,vecchio", poi togli il vecchio)
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put OPENAI_API_KEY
+
+# Sincronizzazione tra dispositivi: database D1 gratuito. Crealo con:  wrangler d1 create vortex-sync
+# poi incolla qui sotto il database_id che ti restituisce e decommenta. Le tabelle si creano da sole.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "vortex-sync"
+# database_id = "INCOLLA-QUI-L-ID"

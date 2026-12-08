@@ -1,0 +1,1351 @@
+/* Vortex Study v25 — modulo: Modalità Bambini */
+// =====================================================================
+    // MODULO 14 — MODALITÀ BAMBINI (pensata per bambini con ADHD e DOP)
+    // Principi: compiti a pezzetti, feedback immediato e positivo, scelte chiuse,
+    // timer visivi, pause di movimento, sistema a gettoni (stelle), angolo calma.
+    // =====================================================================
+    (function () {
+      const KEY = 'algormind_kids_v1';
+      const DIARY_KEY = 'algormind_diary_v1';
+      const $ = id => document.getElementById(id);
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      /* Toglie markdown leggero (**grassetto**, *corsivo*, `code`) per titoli UI */
+      const plain = s => String(s ?? '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/_{1,2}([^_]+)_{1,2}/g, '$1').trim();
+      const escPlain = s => esc(plain(s));
+      const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const pick = a => a[Math.floor(Math.random() * a.length)];
+      const uid = () => 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const app = $('kids-app'), main = $('k-main');
+
+      const BUDDIES = {
+        drago: { e: '🐲', n: 'Drago', a: 'il tuo' }, volpe: { e: '🦊', n: 'Volpe', a: 'la tua' }, panda: { e: '🐼', n: 'Panda', a: 'il tuo' },
+        robot: { e: '🤖', n: 'Robot', a: 'il tuo' }, unicorno: { e: '🦄', n: 'Unicorno', a: 'il tuo' }, gatto: { e: '🐱', n: 'Gatto', a: 'il tuo' }
+      };
+      // 41.32: ogni compagno ha la sua frase (prima c'era solo quella del Tutor)
+      const BUD_LINE = { drago: 'Io sono il Drago! Insieme siamo imbattibili.', volpe: 'Sono la Volpe: furba, ti aiuto a trovare la risposta.', panda: 'Sono il Panda: con calma si impara tutto.', robot: 'Bip bip! Sono il Robot, preciso come un orologio.', unicorno: 'Sono l\'Unicorno: con te lo studio diventa magia!', gatto: 'Miao! Sono il Gatto: ti faccio le fusa mentre studi.' };
+      const COLORS = ['#6c5ce7', '#12b886', '#ff922b', '#4dabf7', '#f06595', '#e8590c', '#2f9e44', '#1c7ed6'];
+      const STAGES = [
+        { min: 0, n: 'Uovo', acc: '' },
+        { min: 40, n: 'Cucciolo', acc: '' },
+        { min: 120, n: 'Piccolo', acc: '' },
+        { min: 260, n: 'Giovane', acc: '' },
+        { min: 450, n: 'Cresciuto', acc: '' },
+        { min: 700, n: 'Adulto', acc: '' },
+        { min: 1000, n: 'Grande', acc: '' },
+        { min: 1500, n: 'Maestoso', acc: '' },
+        { min: 2200, n: 'Gigante', acc: '' }
+      ];
+      const MOODS = [
+        { k: 'felice', e: '😄', n: 'Felice' }, { k: 'carico', e: '⚡', n: 'Carico' }, { k: 'cosi', e: '😐', n: 'Così così' },
+        { k: 'stanco', e: '😴', n: 'Stanco' }, { k: 'arrabbiato', e: '😠', n: 'Arrabbiato' }
+      ];
+      const PRAISE = ['Ce l\'hai fatta.', 'Grande lavoro.', 'Che concentrazione.', 'Un altro pezzetto fatto.', 'Continua così, vai fortissimo.', 'Super, il tuo cervello si allena.', 'Che forza.', 'Ottimo impegno.'];
+      const RETRY = ['Quasi. Prova un\'altra risposta.', 'Buon tentativo. Guarda le altre.', 'Quasi. Riprova, ce la puoi fare.', 'Ci siamo quasi. Scegline un\'altra.'];
+      const MOVES = [
+        { e: '🦘', t: 'Fai 10 salti da canguro' }, { e: '🙆', t: 'Allungati verso il cielo e conta fino a 5' },
+        { e: '🎈', t: 'Respira come un palloncino: gonfia la pancia, poi sgonfiala piano' }, { e: '🌀', t: 'Fai 5 giri con le braccia, avanti e indietro' },
+        { e: '🐸', t: 'Fai 5 salti da rana' }, { e: '🌳', t: 'Stai in equilibrio su un piede come un albero' },
+        { e: '🤖', t: 'Cammina come un robot fino alla porta e torna' }, { e: '💃', t: 'Balla per 30 secondi' },
+        { e: '🐢', t: 'Muoviti al rallentatore come una tartaruga' }, { e: '✊', t: 'Stringi forte i pugni, poi rilassa le mani' },
+        { e: '🧊', t: 'Gioco della statua: resta immobile mentre conti fino a 10' }, { e: '🐻', t: 'Cammina a quattro zampe come un orso' }
+      ];
+      const STRATS = [
+        { e: '🧸', t: 'Stringi forte un cuscino' }, { e: '💧', t: 'Bevi un bicchiere d\'acqua' }, { e: '🔢', t: 'Conta piano fino a 10' },
+        { e: '🖐️', t: '5 cose che vedi, 4 che tocchi, 3 che senti' }, { e: '🖍️', t: 'Disegna quello che senti' }, { e: '🗣️', t: 'Dillo a un adulto con parole tue' }
+      ];
+      const STEPS = ['Prepara il materiale', 'Leggi la consegna', 'Fai il primo pezzetto', 'Controlla e sistema'];
+      const OPT_STYLE = [{ c: '#e64980', s: '▲' }, { c: '#1c7ed6', s: '●' }, { c: '#f59f00', s: '■' }, { c: '#2f9e44', s: '◆' }];
+      const MAGIC_TIPS = [
+        'Prima di iniziare, metti sul tavolo solo quello che serve.',
+        'Un pezzetto alla volta: il cervello ama i traguardi piccoli.',
+        'Se ti distrai, va bene: respira e riparti dal punto in cui eri.'
+      ];
+
+      const DEFAULTS = {
+        enabled: true, onboarded: false, name: '', buddy: 'drago', color: '#6c5ce7', stars: 0, totalStars: 0, pin: '',
+        settings: { font: 'lexend', textSize: 1, spacing: false, contrast: false, sounds: true, reduceMotion: false, autoRead: false, lessonVoice: true, chunkSize: 2, breakEvery: 0, timerDefault: 10, dailyGoal: 15, starCap: 40, maxMissions: 3 },
+        rewards: [
+          { id: 'r1', ico: '🎮', text: '10 minuti di gioco', cost: 15 },
+          { id: 'r2', ico: '🍝', text: 'Scegli la cena', cost: 30 },
+          { id: 'r3', ico: '🛝', text: 'Uscita al parco', cost: 40 },
+          { id: 'r4', ico: '🎬', text: 'Film in famiglia', cost: 50 }
+        ],
+        requests: [], moods: [], routines: [{ id: 'rt1', ico: '🎒', text: 'Prepara lo zaino per domani' }],
+        routineDone: {}, custom: [], steps: {}, days: {}, progress: {}, firstThen: null, lessonsDone: 0
+      };
+      function load() {
+        try {
+          const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+          if (!s) return JSON.parse(JSON.stringify(DEFAULTS));
+          const o = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s, { settings: Object.assign({}, DEFAULTS.settings, s.settings || {}) });
+          return o;
+        } catch { return JSON.parse(JSON.stringify(DEFAULTS)); }
+      }
+      let K = load();
+      // Migrazione: le domande ora arrivano a fine capitolo (prima interrompevano ogni 4 pezzetti)
+      if (!K._v2) { if (+K.settings.breakEvery === 4) K.settings.breakEvery = 0; K._v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
+      // 41.67: mentre si legge una lezione NON si azzera la sessione (la salvataggio della copertina/foto lancia questo evento e «Ho capito»/«Indietro» smettevano di funzionare)
+      window.addEventListener('am:lessons-changed', () => { try { if (typeof P === 'undefined' || !P) return; if (cur === 'player' && lessons().some(x => x.id === P.L.id)) return; P = null; } catch { } });
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } };
+      const day = (k = dayKey()) => (K.days[k] = K.days[k] || { stars: 0, missions: 0, calm: 0, moves: 0, quizOk: 0, quizTot: 0 });
+
+      // ---------------------------------------------------------------
+      // Suoni (WebAudio) e voce
+      // ---------------------------------------------------------------
+      let actx = null;
+      function tone(notes, dur = .12, type = 'sine', vol = .12) {
+        if (!K.settings.sounds) return;
+        try {
+          actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+          notes.forEach((f, i) => {
+            const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * dur;
+            o.type = type; o.frequency.value = f;
+            g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur * 1.8);
+            o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur * 2);
+          });
+        } catch { }
+      }
+      const sfx = {
+        good: () => tone([523, 659, 784], .1, 'triangle'),
+        star: () => tone([880, 1175], .08, 'sine', .08),
+        retry: () => tone([392, 349], .14, 'sine', .07),
+        done: () => tone([523, 659, 784, 1047, 784, 1047], .11, 'triangle'),
+        chime: () => tone([1047, 784, 1047, 1319], .22, 'sine', .1),
+        tap: () => tone([660], .05, 'sine', .05)
+      };
+      let voice = null;
+      function say(text, rate = 0.95) {
+        if (!('speechSynthesis' in window) || !text) return;
+        // 41.20: cancel() subito seguito da speak() su Chrome/Android a volte butta via la frase → piccola pausa + resume(); si usa la voce scelta in Impostazioni se c'è
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(text).replace(/[⭐🔊🐢]/g, ''));
+        u.lang = 'it-IT'; u.rate = rate; u.pitch = 1.05;
+        try { const pv = window.AlgorNext && window.AlgorNext.pickVoice && window.AlgorNext.pickVoice(); if (pv) voice = pv; } catch { }
+        voice = voice || speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
+        if (voice) u.voice = voice;
+        setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { } }, 80);
+      }
+      const hush = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
+
+      // ---------------------------------------------------------------
+      // Stelle, coriandoli, compagno
+      // ---------------------------------------------------------------
+      const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
+      const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
+      const IMG_EGG = 'vs/chars/uovo.webp';
+      /* 42.9b — immagini HD locali (sempre, anche se VSCharArt non è ancora pronto) */
+      const BUDDY_IMG = {
+        drago: 'vs/chars/drago.webp', volpe: 'vs/chars/volpe.webp', panda: 'vs/chars/panda.webp',
+        robot: 'vs/chars/robot.webp', unicorno: 'vs/chars/unicorno.webp', gatto: 'vs/chars/gatto.webp'
+      };
+      const STAGE_IMG = {
+        drago:    { adult: 'vs/chars/drago-adulto.webp', maj: 'vs/chars/drago-adulto.webp' },
+        unicorno: { adult: 'vs/chars/unicorno-adulto.webp', maj: 'vs/chars/unicorno-adulto.webp' }
+      };
+      const buddyName = () => (BUDDIES[K.buddy] || BUDDIES.drago).n;
+      const buddyArt = () => (BUDDIES[K.buddy] || BUDDIES.drago).a;
+      const buddyImg = (id, stars) => {
+        try {
+          const bid = id || K.buddy;
+          const t = (stars != null ? stars : K.totalStars);
+          const m = window.VSCharArt || {};
+          const base = m[bid] || BUDDY_IMG[bid] || null;
+          if (!base) return null;
+          const st = STAGE_IMG[bid];
+          if (st && t >= 1500 && st.maj) return st.maj;
+          if (st && t >= 700 && st.adult) return st.adult;
+          return base;
+        } catch { return null; }
+      };
+      /* Preferisce sempre l'immagine vera; emoji solo come ultimo ripiego */
+      const buddyFace = () => {
+        const s = K.totalStars < STAGES[1].min ? IMG_EGG : buddyImg();
+        return s ? '<img src="' + s + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e;
+      };
+      const buddyFaceHtml = (id) => {
+        if (K.totalStars < STAGES[1].min && !id) return '<img src="' + IMG_EGG + '" alt="">';
+        const src = buddyImg(id || K.buddy);
+        if (src) return '<img src="' + src + '" alt="">';
+        return (BUDDIES[id || K.buddy] || BUDDIES.drago).e;
+      };
+      function addStars(n, fromEl) {
+        if (!n) return;
+        /* 41.99 — tetto giornaliero: oltre il limite le stelle non si accumulano (0 = nessun limite) */
+        const cap = +K.settings.starCap || 0;
+        if (cap > 0 && n > 0) {
+          const room = cap - (day().stars || 0);
+          if (room <= 0) {
+            if (day()._capSaid !== 1) { day()._capSaid = 1; save(); toast('Per oggi le stelle sono finite: bravissimo! Riposati, domani si riparte.'); }
+            return;
+          }
+          if (n > room) n = room;
+        }
+        const before = stageOf();
+        K.stars += n; K.totalStars += n; day().stars += n; save();
+        sfx.star();
+        try { window.AlgorHub && window.AlgorHub.addXp(n * 2); } catch { }
+        flyStar(fromEl, n);
+        const sEl = $('k-stars'); sEl.classList.remove('bump'); void sEl.offsetWidth; sEl.classList.add('bump');
+        renderTop();
+        const after = stageOf();
+        if (after !== before) { pendingStage = after; setTimeout(flushStage, 900); }
+      }
+      function flyStar(fromEl, n) {
+        if (K.settings.reduceMotion) return;
+        const target = $('k-stars').getBoundingClientRect();
+        const r = fromEl && fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+        const el = document.createElement('div');
+        el.className = 'k-star-fly'; el.textContent = n > 1 ? `⭐+${n}` : '⭐';
+        const x = r.left + r.width / 2 - 17, y = r.top + r.height / 2 - 17;
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+        el.style.setProperty('--dx', (target.left - x) + 'px'); el.style.setProperty('--dy', (target.top - y) + 'px');
+        document.body.appendChild(el); setTimeout(() => el.remove(), 950);
+      }
+      function confetti(n = 70) {
+        if (K.settings.reduceMotion) return;
+        const box = $('k-confetti');
+        const cols = ['#ffd43b', '#ff6b6b', '#4dabf7', '#69db7c', '#b197fc', '#ffa94d', K.color];
+        for (let i = 0; i < n; i++) {
+          const c = document.createElement('i');
+          c.style.left = Math.random() * 100 + 'vw';
+          c.style.background = pick(cols);
+          c.style.animationDuration = (1.6 + Math.random() * 1.6) + 's';
+          c.style.animationDelay = (Math.random() * .4) + 's';
+          c.style.transform = `rotate(${Math.random() * 360}deg)`;
+          box.appendChild(c); setTimeout(() => c.remove(), 3800);
+        }
+      }
+      function celebrateStage(s) {
+        sfx.done(); confetti(120);
+        const isHatch = s.min === STAGES[1].min;
+        overlayMsg(buddyImg() ? 'IMG:' + buddyImg() : (BUDDIES[K.buddy] || BUDDIES.drago).e,
+          isHatch ? `L'uovo si è schiuso. Ecco ${buddyArt()} ${buddyName()}.` : `Nuovo livello per ${buddyArt()} ${buddyName()}: ${s.n}.`,
+          'Grazie alle tue stelle sta crescendo. Continua così.');
+      }
+      function overlayMsg(ico, title, text, btn = 'Evviva') {
+        const prev = main.innerHTML, prevScroll = main.scrollTop;
+        main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;padding-top:30px;">
+          ${ico === 'PRIZE' ? '<div class="vs-prize vs-prize-big" role="img" aria-label="Premio speciale"></div>' : ico.indexOf('IMG:') === 0 ? `<div class="k-buddy happy has-card" style="width:150px;height:150px;"><img src="${ico.slice(4)}" alt=""></div>` : `<div class="k-buddy happy" style="width:150px;height:150px;font-size:80px;">${ico}</div>`}
+          <h2 class="k-title">${esc(title)}</h2><p class="k-sub" style="font-size:1.1em;">${esc(text)}</p>
+          <button class="k-btn good" id="k-ov-ok" style="min-width:220px;">${esc(btn)}</button></div>`;
+        say(title + '. ' + text);
+        $('k-ov-ok').onclick = () => { main.innerHTML = prev; main.scrollTop = prevScroll; rebind(); if (pendingStage) setTimeout(flushStage, 400); };
+      }
+      let rebind = () => go(cur);
+      let pendingStage = null;
+      function flushStage() {
+        if (!pendingStage || $('k-ov-ok') || ['player', 'review', 'onboard', 'parent'].includes(cur)) return;
+        const s = pendingStage; pendingStage = null; celebrateStage(s);
+      }
+
+      // ---------------------------------------------------------------
+      // Impostazioni visive
+      // ---------------------------------------------------------------
+      function applySettings() {
+        const s = K.settings;
+        app.classList.toggle('font-atkinson', s.font === 'atkinson');
+        app.classList.toggle('font-system', s.font === 'inter');
+        app.classList.toggle('contrast', !!s.contrast);
+        app.classList.toggle('no-motion', !!s.reduceMotion);
+        app.style.setProperty('--k-scale', s.textSize);
+        app.style.setProperty('--k-spacing', s.spacing ? 1 : 0);
+        app.style.setProperty('--k-accent', K.color);
+        app.style.setProperty('--k-accent-soft', K.color + '1f');
+      }
+      function renderTop() {
+        const tb = $('k-top-buddy');
+        const src = buddyImg();
+        tb.classList.add('has-card');
+        tb.innerHTML = K.totalStars >= STAGES[1].min && src ? '<img src="' + src + '" alt="">' : '<img src="' + IMG_EGG + '" alt="">';
+        tb.style.background = 'transparent';
+        const h = new Date().getHours();
+        const hi = h < 12 ? 'Buongiorno' : h < 18 ? 'Ciao' : 'Buonasera';
+        $('k-top-hello').innerHTML = `${hi}${K.name ? ', ' + esc(K.name) : ''}<small>${esc(stageOf().n)} · ${day().stars} stelle oggi</small>`;
+        $('k-stars-n').textContent = K.stars;
+      }
+
+      // ---------------------------------------------------------------
+      // Navigazione
+      // ---------------------------------------------------------------
+      let cur = 'home';
+      const SCREENS = {};
+      let verifyOnly = false; // 42.9f: il lettore sta facendo solo la Verifica (si spegne uscendo dal lettore)
+      function go(name, arg) {
+        hush();
+        if (cur === 'calm' && name !== 'calm') stopBreath();
+        if (cur === 'move' && name !== 'move') clearInterval(moveInt);
+        if (name !== 'player') verifyOnly = false;
+        cur = name;
+        document.body.classList.toggle('vs-reading', name === 'player');
+        document.body.classList.toggle('vs-kids-home', name === 'home');   // 42.9i: sfondo animato solo nella Home Bambini   // 41.18: mentre si legge la lezione la barra Tutor si riduce al gufo
+        rebind = () => go(cur, arg);
+        main.classList.remove('active'); void main.offsetWidth; main.classList.add('active');
+        (SCREENS[name] || SCREENS.home)(arg);
+        main.scrollTop = 0;
+        renderTop();
+        if (pendingStage) setTimeout(flushStage, 500);
+        if (K.settings.autoRead && name !== 'player' && name !== 'parent') setTimeout(readPage, 350);
+      }
+      function readPage() {
+        const el = main.querySelector('[data-read]') || main;
+        const t = [...el.querySelectorAll('.k-title, .k-sub, .k-bubble, .l-text, .k-q-text, .m-text')].map(x => x.textContent).join('. ');
+        say(t || el.textContent.slice(0, 400));
+      }
+      const back = (to = 'home', label = 'Torna alla casa') => `<button class="k-back" data-go="${to}">← ${label}</button>`;
+      function wire() {
+        main.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { sfx.tap(); go(b.dataset.go); }));
+      }
+
+      // ---------------------------------------------------------------
+      // Onboarding
+      // ---------------------------------------------------------------
+      let ob = { step: 0 };
+      SCREENS.onboard = () => {
+        const st = ob.step;
+        let h = `<div class="k-wrap" data-read><div class="k-path" style="justify-content:center;">${[0, 1, 2, 3].map(i => `<span class="k-dot ${i < st ? 'done' : i === st ? 'now' : ''}"></span>`).join('')}</div>`;
+        if (st === 0) {
+          h += `<div style="text-align:center;"><span class="k-egg"><img src="vs/chars/uovo.webp" alt=""></span></div><h2 class="k-title" style="text-align:center;">Ciao, benvenuto in Vortex Study</h2>
+            <p class="k-sub" style="text-align:center;">Qui i compiti diventano missioni a pezzetti. Come ti chiami?</p>
+            <input class="k-input" id="ob-name" maxlength="20" placeholder="Il tuo nome" value="${esc(K.name)}" autocomplete="off" />
+            <button class="k-btn" id="ob-next">Avanti →</button>`;
+        } else if (st === 1) {
+          h += `<h2 class="k-title">Scegli il tuo compagno di avventura</h2><p class="k-sub">Crescerà insieme a te con le stelle che guadagni.</p>
+            <div class="k-buddies">${Object.entries(BUDDIES).map(([k, b]) => {
+              const src = buddyImg(k);
+              const face = src ? `<span class="k-pick-card"><img src="${src}" alt=""></span>` : `<span>${b.e}</span>`;
+              return `<button class="k-buddy-pick ${K.buddy === k ? 'sel' : ''}" data-b="${k}">${face}${b.n}</button>`;
+            }).join('')}</div>
+            <button class="k-btn" id="ob-next">Avanti →</button>`;
+        } else if (st === 2) {
+          h += `<h2 class="k-title">Qual è il tuo colore preferito?</h2><p class="k-sub">Lo useremo per colorare la tua app.</p>
+            <div class="k-colors">${COLORS.map(c => `<button class="k-color ${K.color === c ? 'sel' : ''}" data-c="${c}" style="background:${c}" aria-label="colore"></button>`).join('')}</div>
+            <button class="k-btn" id="ob-next">Avanti →</button>`;
+        } else {
+          h += `<div style="text-align:center;font-size:72px;">🔐</div><h2 class="k-title">Per mamma, papà o insegnante</h2>
+            <p class="k-sub">Scegliete un codice di 4 cifre per l'Area genitori: lì si decidono i premi, si vede il diario dei progressi e si cambiano le impostazioni. Potete anche farlo dopo.</p>
+            <div class="k-pin">${[0, 1, 2, 3].map(i => `<input inputmode="numeric" maxlength="1" class="ob-pin" data-i="${i}" />`).join('')}</div>
+            <div class="k-row"><button class="k-btn ghost" id="ob-skip">Dopo</button><button class="k-btn good" id="ob-next">Iniziamo</button></div>`;
+        }
+        main.innerHTML = h + '</div>';
+        if (st === 0) { const i = $('ob-name'); setTimeout(() => i.focus(), 50); i.addEventListener('keydown', e => { if (e.key === 'Enter') $('ob-next').click(); }); }
+        main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.tap(); save(); SCREENS.onboard(); });
+        main.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { K.color = b.dataset.c; sfx.tap(); save(); applySettings(); SCREENS.onboard(); });
+        wirePin('ob-pin');
+        const finish = () => { K.onboarded = true; save(); sfx.done(); confetti(); go('home'); };
+        if ($('ob-skip')) $('ob-skip').onclick = finish;
+        $('ob-next').onclick = () => {
+          if (st === 0) { K.name = $('ob-name').value.trim().slice(0, 20); save(); }
+          if (st === 3) { const p = readPin('ob-pin'); if (p.length === 4) K.pin = p; else if (p.length) { toast('Il codice deve avere 4 cifre'); return; } finish(); return; }
+          ob.step++; sfx.tap(); SCREENS.onboard();
+        };
+      }
+      function wirePin(cls) {
+        const ins = [...main.querySelectorAll('.' + cls)];
+        ins.forEach((inp, i) => {
+          inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(-1); if (inp.value && ins[i + 1]) ins[i + 1].focus(); });
+          inp.addEventListener('keydown', e => { if (e.key === 'Backspace' && !inp.value && ins[i - 1]) ins[i - 1].focus(); });
+        });
+        if (ins[0]) setTimeout(() => ins[0].focus(), 60);
+      }
+      const readPin = cls => [...main.querySelectorAll('.' + cls)].map(i => i.value).join('');
+      const toast = m => { try { VSApp.toast(m); } catch { } };
+
+      // ---------------------------------------------------------------
+      // Casa
+      // ---------------------------------------------------------------
+      const todayMood = () => K.moods.filter(m => m.day === dayKey() && MOOD_TIP[m.k]).slice(-1)[0];
+      const MOOD_TIP = {
+        felice: { t: 'Che bello. Con questa energia buona facciamo una missione?', s: 'missions' },
+        carico: { t: 'Hai tanta energia. Prima la scarichiamo con una pausa movimento, poi si parte.', s: 'move' },
+        cosi: { t: 'Va bene così. Iniziamo con qualcosa di facile: il gioco del ripasso.', s: 'review' },
+        stanco: { t: 'Capito. Oggi facciamo pezzetti piccolissimi e un timer corto da 5 minuti.', s: 'timer' },
+        arrabbiato: { t: 'Succede a tutti. Andiamo un momento nell\'angolo calma, poi decidi tu.', s: 'calm' }
+      };
+      function missionsToday() {
+        const dk = dayKey();
+        const tomorrow = dayKey(new Date(Date.now() + 864e5));
+        let diary = [];
+        try { diary = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]'); } catch { }
+        const list = [];
+        K.routines.forEach(r => list.push({ key: 'rt:' + r.id + ':' + dk, ico: r.ico || '⭐', text: r.text, kind: 'routine', done: !!(K.routineDone[dk] || {})[r.id], rid: r.id }));
+        diary.filter(d => !d.done ? (!d.due || d.due <= tomorrow) : (d.doneDay === dk))
+          .forEach(d => list.push({ key: 'd:' + d.id, ico: subjIco(d.subject), text: d.text, kind: 'diary', done: !!d.done, id: d.id, sub: d.due ? (d.due < dk ? 'In ritardo' : d.due === dk ? 'Per oggi' : 'Per domani') : '' }));
+        K.custom.filter(c => c.day === dk).forEach(c => list.push({ key: 'c:' + c.id, ico: '🌟', text: c.text, kind: 'custom', done: !!c.done, id: c.id }));
+        return list;
+      }
+      function subjIco(s) { try { return (window.AlgorScanner.SUBJECTS[s] || {}).icon || '📘'; } catch { return '📘'; } }
+      const lessons = () => { try { return window.AlgorScanner.getLessons(); } catch { return []; } };
+      const dueCount = () => { try { return window.AlgorHub.dueCards().length; } catch { return 0; } };
+
+      // 41.16: la Home dei Bambini segue lo stesso percorso degli adulti (Crea → Studia → Fissa → Verifica → Ripasso), con le sue icone.
+      const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
+      const KNEXT = { tutor: '🦉', cards: '🃏', quiz: '🎯', hand: '✍️', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
+      function pathCard() {
+        const C = window.VSCore; let L = null, P = null, n = null;
+        try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
+        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const inner = `<i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${KPATH[x.k][1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
+        if (!L || !P) {
+          const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
+          return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
+            <p class="k-sub" style="margin:0 0 12px">Fotografa la pagina del libro: preparo lezione, mappa e carte.</p>${strip(st)}
+            <button class="k-btn k-route-go" data-kpath="scan">📸 Crea la tua prima lezione</button></div>`;
+        }
+        const go = n && n.act !== 'none';
+        return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Continua da dove eri</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 12px;">${subjIco(L.subject)} ${escPlain(L.topic)}</h3>${strip(P.stages, L.id)}
+          ${go ? `<button class="k-btn k-route-go" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>` : `<p class="k-sub" style="margin:0 0 8px;text-align:center">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`}</div>`;
+      }
+      function pathGo(kind, id) {
+        if (kind === 'scan') return openScanner();
+        try { if (window.VSShell && window.VSShell.runNext) return window.VSShell.runNext(id); } catch { }
+        go('lessons');
+      }
+      SCREENS.home = () => {
+        if (!K.onboarded) { ob.step = 0; return SCREENS.onboard(); }
+        const mood = todayMood();
+        const ms = missionsToday(), open = ms.filter(m => !m.done);
+        const L = lessons();
+        const ns = nextStage();
+        const st = stageOf();
+        const pct = ns ? Math.round((K.totalStars - st.min) / (ns.min - st.min) * 100) : 100;
+        const goal = K.settings.dailyGoal, got = day().stars;
+        const bubble = mood ? MOOD_TIP[mood.k].t : `Ciao${K.name ? ' ' + esc(K.name) : ''}. Come ti senti oggi?`;
+        const sug = mood ? MOOD_TIP[mood.k].s : '';
+        const first = open[0];
+        const rew = K.rewards.find(r => r.id === K.firstThen) || null;
+        const reached = got >= goal;
+        const buddyHtml = `<div class="k-card k-buddy-card">
+            <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">
+              <div class="k-bubble" id="k-home-bubble">${bubble}</div>
+              <div class="k-stage">${esc(st.n)}${ns ? ` · prossimo livello: ${esc(ns.n)} tra ${ns.min - K.totalStars} ⭐` : ' · livello massimo'}</div>
+              <div class="k-progress"><div style="width:${pct}%"></div></div>
+            </div>
+          </div>`;
+        /* 41.94 — un solo widget contestuale: Prima / Poi se c'è un compito aperto o un premio scelto, altrimenti il compagno */
+        const ftHtml = `<div class="k-card"><div class="k-firstthen">
+            <div class="k-ft-box first" data-go="missions"><small>Prima</small><span class="ft-ico">${first ? first.ico : '📸'}</span><b>${first ? esc(first.text) : 'Fotografa un compito'}</b></div>
+            <div class="k-ft-arrow">➜</div>
+            <div class="k-ft-box then" id="k-ft-then"><small>Poi</small><span class="ft-ico">${rew ? rew.ico : '🎁'}</span><b>${rew ? esc(rew.text) : 'Tocca e scegli il premio'}</b></div>
+          </div>
+          <div class="k-progress" style="margin-top:12px;"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
+          <p class="k-sub" style="margin-top:6px;font-size:.88em;">${reached ? `Obiettivo di oggi raggiunto 🎉 · ${got} ⭐ guadagnate` : `Obiettivo di oggi: ${got} di ${goal} stelle`}</p></div>`;
+        let h = `<div class="k-wrap">
+          ${pathCard()}
+          ${(first || rew) ? ftHtml : buddyHtml}`;
+        if (!mood) {
+          h += `<div class="k-card"><h3 class="k-title" style="font-size:1.2em;margin-bottom:12px;">Come ti senti adesso?</h3>
+            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
+        }
+        /* 41.74 — scansione fusa nella Home: CTA grande, poi le altre attività */
+        h += `<button type="button" class="k-scan-cta" data-act="scan" aria-label="Fotografa il compito">
+          <span class="k-scan-ico" aria-hidden="true">📸</span>
+          <span class="k-scan-txt"><b>${L.length ? 'Fotografa un nuovo compito' : 'Fotografa il primo compito'}</b>
+          <small>Dal libro alla lezione, mappa e carte</small></span>
+        </button>`;
+        /* 41.94 — Missioni, Negozio e Ripasso sono già nella barra in basso: qui restano solo gli strumenti, in 3 gruppi */
+        const groups = [
+          ['Studio', [
+            { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
+            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte in tutto' : 'Quiz veloci', badge: dueCount() },
+            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' }
+          ]],
+          ['Laboratori', [
+            { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
+            { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' }
+          ]],
+          ['Benessere', [
+            { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
+            { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
+            { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
+            { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
+          ]]
+        ];
+        h += groups.map(g => `<div><h3 class="k-title" style="font-size:1.1em;margin:14px 0 10px;">${g[0]}</h3><div class="k-tiles">${g[1].map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`).join('');
+        h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
+        main.innerHTML = h;
+        wire();
+        main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
+          const m = MOODS.find(x => x.k === b.dataset.mood);
+          K.moods.push({ day: dayKey(), at: Date.now(), k: m.k }); K.moods = K.moods.slice(-90); save();
+          sfx.good(); addStars(1, b);
+          if (m.k === 'stanco') K.settings._short = dayKey();
+          go('home'); say(MOOD_TIP[m.k].t);
+        });
+        main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { sfx.tap(); act(b.dataset.act); });
+        main.querySelectorAll('[data-kstep]').forEach(b => b.onclick = () => { sfx.tap(); try { window.VSShell.runStep(b.dataset.id, b.dataset.kstep); } catch { go('lessons'); } });
+        main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
+        const ftThen = $('k-ft-then'); if (ftThen) ftThen.onclick = () => chooseThen();
+      };
+      function act(a) {
+        if (a === 'scan') return openScanner();
+        if (a === 'hand') return window.AlgorHand && window.AlgorHand.open({});
+        if (a === 'mathlab') return window.AlgorMath && window.AlgorMath.open();
+        if (a === 'grammarlab') {
+          if (window.VSGrammarLab && typeof window.VSGrammarLab.open === 'function') return window.VSGrammarLab.open();
+          try { alert('Laboratorio analisi non caricato. Aggiorna l\'app con Ricarica pulita.'); } catch (e) { }
+          return;
+        }
+        if (a.startsWith('player:')) { const L = lessons().find(x => x.id === a.slice(7)); if (L) return go('player', L); }
+        if (a === 'timer' && K.settings._short === dayKey()) timerSet(5);
+        go(a);
+      }
+      function chooseThen() {
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Dopo il lavoro, cosa ti piacerebbe?</h2>
+          <p class="k-sub">Scegli il premio che vuoi raggiungere. Lo trovi nel negozio quando hai abbastanza stelle.</p>
+          <div class="k-shop">${K.rewards.map(r => `<button class="k-reward" data-r="${r.id}" style="cursor:pointer;"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><span class="r-cost">${r.cost} ⭐</span></button>`).join('')}</div></div>`;
+        wire();
+        main.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { K.firstThen = b.dataset.r; save(); sfx.good(); go('home'); });
+      }
+      function openScanner() {
+        const b = $('btn-open-scan');
+        if (b) b.click();
+      }
+
+      // ---------------------------------------------------------------
+      // Il compagno (pagina dedicata)
+      // ---------------------------------------------------------------
+      // 41.21: galleria a carte (scorrevole, con aura animata e fumetto)
+      const GAL_B = { drago: [265, 'coraggioso'], volpe: [25, 'furba'], panda: [160, 'tranquillo'], robot: [205, 'preciso'], unicorno: [320, 'magico'], gatto: [45, 'coccolone'] };
+      const GAL_T = { gufo: 35, roby: 205, micio: 45, dino: 140, astro: 250, luna: 330, leo: 215 };
+      function gallery(kind, items, cur) {
+        return `<div class="k-gal" role="listbox">${items.map(x => {
+          const src = buddyImg(x.id) || (window.VSCharArt && window.VSCharArt[x.id]);
+          const face = src ? `<span class="k-gface has-card"><img src="${src}" alt=""></span>` : `<span class="k-gface">${x.e}</span>`;
+          return `<button type="button" role="option" aria-selected="${x.id === cur}" class="k-gcard ${x.id === cur ? 'sel' : ''}" ${kind === 'b' ? 'data-b' : 'data-tchar'}="${x.id}" data-line="${esc(x.line)}" style="--h:${x.h}">
+          <i class="k-gaura"></i><i class="k-gspark s1">✦</i><i class="k-gspark s2">✦</i>${face}
+          <b>${esc(x.n)}</b><small>${esc(x.t)}</small><em>${x.id === cur ? '✓ Scelto' : 'Scegli'}</em></button>`;
+        }).join('')}</div>`;
+      }
+      function tutorChars() {
+        try {
+          const T = window.VSTutorChar, cur = T.emoji;
+          const cur2 = T.list.find(c => c.emoji === cur) || T.list[0];
+          return `<div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio Tutor</h3>
+            <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Chi ti aiuta quando studi. Ogni Tutor ha il suo modo di parlare.</p>
+            ${gallery('t', T.list.map(c => ({ id: c.id, e: c.emoji, n: c.name, t: c.tone, h: GAL_T[c.id] || 250, line: c.hi })), cur2.id)}
+            <div class="k-bubble">“${esc(cur2.hi)}”</div></div>`;
+        } catch { return ''; }
+      }
+      SCREENS.buddy = () => {
+        const st = stageOf();
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}
+          <div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
+            <div class="k-buddy happy has-card k-buddy--hero">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
+            <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
+            <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
+          </div>
+          <div class="k-card"><div class="k-lessons">${STAGES.map(s => { const src = s.min === 0 ? IMG_EGG : (buddyImg(null, s.min) || buddyImg()); return `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico li-img">${src ? '<img src="' + src + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b><span class="li-state ${K.totalStars >= s.min ? 'on' : 'off'}" role="img" aria-label="${K.totalStars >= s.min ? 'Raggiunto' : 'Da sbloccare'}"></span></div>`; }).join('')}</div></div>
+          <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
+          <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
+            <p class="k-sub" style="margin:0 0 6px;font-size:.85em;">Scorri e tocca per sceglierne un altro. Stelle e livello restano tuoi.</p>
+            ${gallery('b', Object.entries(BUDDIES).map(([k, b]) => ({ id: k, e: b.e, n: b.n, t: GAL_B[k][1], h: GAL_B[k][0], line: BUD_LINE[k] || (b.n + ' sarà con te in ogni lezione!') })), K.buddy)}
+            <div class="k-bubble" id="k-buddy-line">“${esc(BUD_LINE[K.buddy] || '')}”</div></div>
+          ${tutorChars()}
+          <div class="k-card k-reset"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Stelline</h3>
+            <p class="k-sub" style="margin:0 0 10px;font-size:.85em;">Ora ne hai <b>${K.stars}</b> da spendere e <b>${K.totalStars}</b> in tutto (fanno crescere il compagno).</p>
+            <div class="k-row" style="gap:8px;flex-wrap:wrap;">
+              <button class="k-speak" id="k-reset-spend">Azzera quelle da spendere</button>
+              <button class="k-speak" id="k-reset-all">Ricomincia da zero</button></div></div></div>`;
+        wire();
+        $('k-buddy-talk').onclick = () => { const p = pick(PRAISE); say(p); toast(p); };
+        const keep = () => { const g = main.querySelector('.k-gal'); return g ? g.scrollLeft : 0; };
+        main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.good(); save(); renderTop(); SCREENS.buddy(); say(b.dataset.line); });
+        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch { } sfx.good(); SCREENS.buddy(); say(b.dataset.line); });
+        // 41.21: azzerare le stelline (due tocchi di conferma; «da spendere» lascia intatta la crescita del compagno)
+        const arm = (id, label, fn) => { const bt = $(id); if (!bt) return; bt.onclick = () => {
+          if (!bt.dataset.sure) { bt.dataset.sure = '1'; bt.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (bt.isConnected) { delete bt.dataset.sure; bt.textContent = label; } }, 3500); return; }
+          fn(); save(); renderTop(); sfx.tap(); toast('Fatto!'); SCREENS.buddy(); }; };
+        arm('k-reset-spend', 'Azzera quelle da spendere', () => { K.stars = 0; });
+        arm('k-reset-all', 'Ricomincia da zero', () => { K.stars = 0; K.totalStars = 0; Object.values(K.days || {}).forEach(d => { d.stars = 0; }); });
+        // la galleria si apre già sul personaggio scelto
+        main.querySelectorAll('.k-gal').forEach(g => { const s = g.querySelector('.sel'); if (s) g.scrollLeft = s.offsetLeft - (g.clientWidth - s.offsetWidth) / 2; });
+      };
+
+      // ---------------------------------------------------------------
+      // Lezioni
+      // ---------------------------------------------------------------
+      SCREENS.lessons = () => {
+        const L = lessons();
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Le mie lezioni</h2>
+          <p class="k-sub">Ogni lezione è un racconto in pochi capitoli, con una domanda e una pausa alla fine di ciascuno.</p>
+          <button class="k-btn" data-act="scan">📸 Fotografa un nuovo compito</button>
+          <div class="k-lessons">${L.length ? (() => {
+          const groups = new Map();
+          L.forEach(x => { const g = x.unit || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); });
+          const keys = [...groups.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, 'it', { numeric: true }));
+          return keys.map(g => (keys.length > 1 || g ? `<div class="k-unit-title">${g ? '📁 ' + esc(g) : 'Altre lezioni'}</div>` : '') + groups.get(g).map(x => {
+            const p = K.progress[x.id];
+            return `<button class="k-lesson-item" data-l="${x.id}"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc((window.AlgorScanner.SUBJECTS[x.subject] || {}).name || '')}${p ? ' · riprendi da dove eri' : ''}</small></b><span style="font-size:24px;">▶️</span></button>`;
+          }).join('')).join('');
+        })() : `<div class="k-card" style="text-align:center;"><div style="font-size:56px;">📖</div><p class="k-sub">Ancora nessuna lezione. Fotografa la pagina del libro e la preparo io.</p></div>`}</div></div>`;
+        wire();
+        main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
+        main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.l); if (x) go('player', x); });
+      };
+
+      // ---------------------------------------------------------------
+      // Lettore a pezzetti
+      // ---------------------------------------------------------------
+      const splitSentences = t => String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?;])\s+(?=[A-ZÀ-Ý"«(0-9])/).map(s => s.trim()).filter(s => s.length > 2);
+      function buildChunks(L) {
+        // 42.9f: «Verifica» = solo le domande della lezione (prima si riapriva il testo da leggere)
+        if (verifyOnly && (L.quiz || []).length) return [...L.quiz.map(q => ({ t: 'quiz', d: q })), { t: 'end' }];
+        const S = K.settings;
+        const size = K.settings._short === dayKey() ? 1 : S.chunkSize;
+        const out = [];
+        const quiz = (L.quiz || []).slice();
+        const fun = [...(L.anecdotes || []).map(a => ({ ...a, k: 'Aneddoto' })), ...(L.curiosities || []).map(a => ({ ...a, k: 'Lo sapevi?' }))];
+        const terms = (L.keyTerms || []).slice();
+        // Pezzetti a misura di paragrafo (non frase per frase) e pause solo tra un capitolo e l'altro:
+        // il racconto resta unito e il bambino non perde il filo.
+        const maxChars = [0, 150, 260, 380][size] || 260;
+        const secs = (L.sections || []).filter(x => x && x.content);
+        const nSec = secs.length;
+        const every = +S.breakEvery || 0; // 0 = domande alla fine di ogni capitolo
+        if (L.intro || nSec > 1) out.push({ t: 'map', d: { intro: L.intro || '', titles: secs.map(x => x.title) } });
+        let sinceMove = 0;
+        secs.forEach((sec, si) => {
+          const ss = splitSentences(sec.content);
+          const parts = []; let cur = [];
+          ss.forEach(x => { if (cur.length && (cur.join(' ') + ' ' + x).length > maxChars) { parts.push(cur); cur = []; } cur.push(x); });
+          if (cur.length) parts.push(cur);
+          if (parts.length > 1 && parts[parts.length - 1].join(' ').length < 70) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
+          parts.forEach((p, pi) => {
+            out.push({ t: 'learn', si, title: sec.title, tag: (nSec > 1 ? `Capitolo ${si + 1} di ${nSec} · ` : '') + sec.title, ico: '📖', text: p.join(' '), part: parts.length > 1 ? `${pi + 1}/${parts.length}` : '' });
+            sinceMove++;
+            if (every && (pi + 1) % every === 0 && pi < parts.length - 1 && quiz.length) out.push({ t: 'quiz', d: quiz.shift() });
+          });
+          // Fine capitolo: parola magica, una domanda, una curiosità; movimento ogni 2 capitoli
+          if (terms.length) out.push({ t: 'word', d: terms.shift() });
+          const perSec = Math.min(2, Math.max(1, Math.ceil(quiz.length / (nSec - si + 1))));
+          for (let k = 0; k < perSec && quiz.length; k++) out.push({ t: 'quiz', d: quiz.shift() });
+          if (fun.length && si < nSec - 1) out.push({ t: 'fun', d: fun.shift() });
+          if (si < nSec - 1 && (si % 2 === 1 || sinceMove >= 6)) { out.push({ t: 'move', d: pick(MOVES) }); sinceMove = 0; }
+        });
+        terms.slice(0, 2).forEach(d => out.push({ t: 'word', d }));
+        fun.slice(0, 2).forEach(d => out.push({ t: 'fun', d }));
+        quiz.forEach((q, i) => { out.push({ t: 'quiz', d: q }); if (i === 2 && quiz.length > 4) out.push({ t: 'move', d: pick(MOVES) }); });
+        out.push({ t: 'end' });
+        return out;
+      }
+      function highlight(text, L) {
+        let h = esc(text);
+        const terms = (L.keyTerms || []).map(k => k.term).filter(t => t && t.length > 2).sort((a, b) => b.length - a.length).slice(0, 25);
+        terms.forEach(t => {
+          const re = new RegExp('(^|[^\\wÀ-ÿ])(' + esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\wÀ-ÿ])', 'gi');
+          h = h.replace(re, (m, a, b) => `${a}<mark>${b}</mark>`);
+        });
+        h = h.replace(/(^|[^\w>#&])((?:\d{1,3}(?:\.\d{3})+|\d{2,4})(?:\s?(?:a\.C\.|d\.C\.))?)(?![\w<])/g, (m, a, b) => `${a}<mark>${b}</mark>`);
+        return h;
+      }
+      let P = null; // sessione del lettore
+      SCREENS.player = (L) => {
+        if (!L) return go('lessons');
+        if (!P || P.L.id !== L.id || P.L.updatedAt !== L.updatedAt || !!P.verify !== verifyOnly) {
+          const chunks = buildChunks(L);
+          const isV = verifyOnly && (L.quiz || []).length > 0;
+          const startAt = isV ? 0 : Math.min(K.progress[L.id] || 0, chunks.length - 1);
+          P = { L, chunks, i: startAt, start: Date.now(), stars: 0, ok: 0, tot: 0, combo: 0, best: 0, verify: isV };
+        }
+        renderChunk();
+      };
+      function pathHtml() {
+        const n = P.chunks.length;
+        return `<div class="k-path">${P.chunks.map((c, j) => `<span class="k-dot ${c.t === 'quiz' ? 'quiz' : c.t === 'move' ? 'move' : ''} ${j < P.i ? 'done' : j === P.i ? 'now' : ''}" title="${j + 1}/${n}"></span>`).join('')}</div>`;
+      }
+      function restartLesson() {
+        // si ricomincia dal primo pezzetto; le stelle del «bravo, hai finito» e il conteggio lezioni si prendono solo la prima volta
+        P.i = 0; P.stars = 0; P.ok = 0; P.tot = 0; P.combo = 0; P.best = 0; P.seen = {}; P.again = (P.again || 0) + 1; P.finished = false; P.start = Date.now();
+        if (!P.verify) { K.progress[P.L.id] = 0; save(); } sfx.tap(); renderChunk();
+      }
+      function renderChunk() {
+        const c = P.chunks[P.i], L = P.L;
+        hush();
+        if (c.t !== 'end' && !P.verify) { K.progress[L.id] = P.i; save(); }
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
+          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;   // 41.35: via il pulsante «Voce»: la voce parte solo se tocchi «Leggi»
+        let h = `<div class="k-wrap">${head}`;
+        if (c.t === 'learn') {
+          h += `<div class="k-card k-learn"><div class="l-tag">${c.ico} ${esc(c.tag)}${c.part ? `<span style="margin-left:auto;opacity:.7;font-size:.9em;">${c.part}</span>` : ''}</div><div class="l-text">${highlight(c.text, L)}</div>
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button><button class="k-speak" id="kp-slow">🐢 Più piano</button></div></div>
+            <div class="k-row"><button class="k-btn ghost" id="kp-prev" ${P.i === 0 ? 'disabled' : ''}>← Indietro</button><button class="k-btn good" id="kp-next">Ho capito ⭐</button></div>`;
+        } else if (c.t === 'map') {
+          h += `<div class="k-card k-learn"><div class="l-tag">🗺️ La strada di oggi</div>
+            <div class="k-q-text" style="font-size:1.3em;">${esc(L.topic)}</div>
+            ${c.d.intro ? `<div class="l-text">${highlight(c.d.intro, L)}</div>` : ''}
+            ${c.d.titles.length > 1 ? `<ol class="k-roadmap">${c.d.titles.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
+            <div class="k-row"><button class="k-btn ghost" id="kp-prev" ${P.i === 0 ? 'disabled' : ''}>← Indietro</button><button class="k-btn good" id="kp-next">Partiamo ⭐</button></div>`;
+        } else if (c.t === 'fun') {
+          h += `<div class="k-card k-learn fun"><div class="l-tag" style="color:#d9480f;">${c.d.k === 'Aneddoto' ? '📜' : '✨'} ${esc(c.d.k)}</div>
+            <div class="k-q-text" style="font-size:1.25em;">${esc(c.d.title)}</div><div class="l-text" style="font-size:1.2em;">${esc(c.d.text)}</div>
+            <div class="k-row" style="gap:8px;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
+            <div class="k-row"><button class="k-btn ghost" id="kp-prev">← Indietro</button><button class="k-btn warm" id="kp-next">Wow, avanti ⭐</button></div>`;
+        } else if (c.t === 'word') {
+          h += `<div class="k-card k-learn word"><div class="l-tag" style="justify-content:center;color:#087f5b;">🪄 Parola magica</div>
+            <div class="w-term">${esc(c.d.term)}</div><div class="l-text" style="font-size:1.2em;">${esc(c.d.definition)}</div>
+            <div class="k-row" style="gap:8px;justify-content:center;"><button class="k-speak" id="kp-say">🔊 Leggi</button></div></div>
+            <div class="k-row"><button class="k-btn ghost" id="kp-prev">← Indietro</button><button class="k-btn good" id="kp-next">Me la ricordo ⭐</button></div>`;
+        } else if (c.t === 'quiz') {
+          h += quizHtml(c.d);
+        } else if (c.t === 'move') {
+          h += moveHtml(c.d, 45);
+        } else {
+          const min = Math.max(1, Math.round((Date.now() - P.start) / 60000));
+          h += `<div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
+            <div class="k-buddy happy has-card" style="width:140px;height:140px;">${buddyFace()}</div>
+            <h2 class="k-title">${P.verify ? 'Verifica completata' : 'Lezione completata'}</h2>
+            <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
+            <p class="k-sub">${esc(pick(PRAISE))}</p></div>
+            <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="shop">🎁 Premi</button></div>
+            <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
+            <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
+            <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
+          if (!P.finished) {
+            P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
+            if (!P.verify) { try { window.VSCore && window.VSCore.markStudied(L.id); } catch { } }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
+            try { window.AlgorHub.addMinutes(min); } catch { }
+            if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
+            setTimeout(() => { sfx.done(); confetti(130); if (!P.again) addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
+          }
+        }
+        main.innerHTML = h + '</div>';
+        main.scrollTop = 0;
+        wire();
+        // 41.17: le immagini dell'argomento anche nel lettore dei Bambini (filtro «rigido» già attivo ai Bambini)
+        try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch { }
+        const nx = $('kp-next'), pv = $('kp-prev');
+        // 41.19: tornare indietro in ogni pagina e ricominciare la lezione da capo (con un secondo tocco di conferma)
+        const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
+        const rs = $('kp-restart'); if (rs) rs.onclick = () => {
+          if (P.i === 0) return toast('Sei già all\'inizio');
+          if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = '↺ Da capo'; } }, 3500); return; }
+          restartLesson();
+        };
+        const vb = $('kp-voice'); if (vb) vb.onclick = () => { K.settings.lessonVoice = !K.settings.lessonVoice; save(); sfx.tap(); if (!K.settings.lessonVoice) hush(); renderChunk(); };
+        const ag = $('kp-again'); if (ag) ag.onclick = () => restartLesson();
+        if (pv) pv.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
+        if (nx) nx.onclick = () => { if (!P) return go('lessons'); if (!P.seen) P.seen = {}; if (!P.seen[P.i]) { P.seen[P.i] = 1; P.stars++; if (!P.again) addStars(1, nx); } sfx.good(); P.i++; renderChunk(); };
+        const txt = c.t === 'map' ? L.topic + '. ' + c.d.intro + (c.d.titles.length > 1 ? ' Oggi vediamo: ' + c.d.titles.join(', ') + '.' : '') : c.t === 'learn' ? c.text : c.t === 'fun' ? c.d.title + '. ' + c.d.text : c.t === 'word' ? c.d.term + '. ' + c.d.definition : '';
+        if ($('kp-say')) $('kp-say').onclick = () => say(txt);
+        if ($('kp-slow')) $('kp-slow').onclick = () => say(txt, 0.75);
+        if (c.t === 'quiz') wireQuiz(c.d, (first) => {
+          P.tot++; if (first) P.ok++;
+          window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: L.subject, done: false, score: P.ok, total: P.tot, lessonId: L.id, question: c.d, qIndex: P.i, kids: true } }));
+        }, () => { P.i++; renderChunk(); }, P);
+        if (c.t === 'move') wireMove(() => { P.i++; renderChunk(); });
+        if ($('kp-summary')) $('kp-summary').onclick = () => window.AlgorSummary && window.AlgorSummary.open(L);
+        if ($('kp-hand')) $('kp-hand').onclick = () => window.AlgorHand && window.AlgorHand.open({ lessonId: L.id });
+        if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);   // 41.35: la voce NON parte più da sola (solo se attivi «Lettura automatica» nelle impostazioni): si usa il pulsante «Leggi»
+      }
+
+      // ---------------------------------------------------------------
+      // Quiz per bambini: niente fretta, riprova sempre
+      // ---------------------------------------------------------------
+      function quizHtml(q) {
+        return `<div class="k-card" style="display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div class="l-tag" style="font-size:.8em;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--k-accent);">❓ Domanda${q.type ? ' · ' + esc(q.type) : ''}</div><span id="kq-combo"></span></div>
+          <div class="k-q-text">${esc(q.question)}</div>
+          <div class="k-opts">${window.AlgorMix.order(q, true).map((j, pos) => `<button class="k-opt" data-o="${j}"><span class="o-shape" style="background:${OPT_STYLE[pos % 4].c}">${OPT_STYLE[pos % 4].s}</span><span>${esc(q.options[j])}</span></button>`).join('')}</div>
+          <div class="k-feedback" id="kq-fb"></div>
+          <div class="k-row" style="gap:8px;"><button class="k-speak" id="kq-say">🔊 Leggi la domanda</button></div>
+        </div><button class="k-btn good" id="kq-next" style="display:none;">Avanti →</button>`;
+      }
+      function wireQuiz(q, onAnswer, onNext, ctx) {
+        let tries = 0, solved = false;
+        $('kq-say').onclick = () => say(q.question + '. ' + window.AlgorMix.order(q).map((j, pos) => `Risposta ${pos + 1}: ${q.options[j]}`).join('. '));
+        const comboEl = $('kq-combo');
+        const showCombo = () => { comboEl.innerHTML = ctx.combo >= 2 ? `<span class="k-combo">🔥 ${ctx.combo} di fila</span>` : ''; };
+        showCombo();
+        main.querySelectorAll('.k-opt').forEach(b => b.onclick = () => {
+          if (solved) return;
+          const j = +b.dataset.o, fb = $('kq-fb');
+          tries++;
+          if (j === q.answer) {
+            solved = true;
+            b.classList.add('right');
+            main.querySelectorAll('.k-opt').forEach(x => x.disabled = true);
+            const first = tries === 1;
+            const st = first ? 2 : 1;
+            ctx.combo = first ? ctx.combo + 1 : 0; ctx.best = Math.max(ctx.best || 0, ctx.combo);
+            ctx.stars = (ctx.stars || 0) + st + (first && ctx.combo > 0 && ctx.combo % 3 === 0 ? 2 : 0);
+            day().quizTot++; if (first) day().quizOk++;
+            const p = pick(PRAISE);
+            fb.className = 'k-feedback show good';
+            fb.innerHTML = `✅ ${esc(p)}${q.explanation ? `<div style="font-weight:500;margin-top:6px;font-size:.92em;">${esc(q.explanation)}</div>` : ''}`;
+            sfx.good(); addStars(st, b);
+            if (first && ctx.combo > 0 && ctx.combo % 3 === 0) { setTimeout(() => { addStars(2, comboEl); toast(`Serie da ${ctx.combo}: +2 stelle bonus`); }, 500); confetti(60); }
+            else if (!K.settings.reduceMotion) confetti(18);
+            showCombo();
+            onAnswer(first);
+            const n = $('kq-next'); n.style.display = ''; n.onclick = () => { sfx.tap(); onNext(); };
+            say(p);
+          } else {
+            b.classList.add('try'); b.disabled = true;
+            fb.className = 'k-feedback show retry';
+            fb.textContent = '🤔 ' + pick(RETRY);
+            sfx.retry();
+            if (tries === 1) { ctx.combo = 0; showCombo(); }
+          }
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // Ripasso (flashcard + quiz misti)
+      // ---------------------------------------------------------------
+      let R = null;
+      SCREENS.review = () => {
+        let cards = []; try { cards = window.AlgorHub.dueCards().slice(0, 6); } catch { }
+        const qs = [];
+        lessons().slice(0, 6).forEach(L => (L.quiz || []).forEach(q => qs.push({ q, L })));
+        qs.sort(() => Math.random() - .5);
+        const items = [...cards.map(c => ({ t: 'card', c })), ...qs.slice(0, Math.max(3, 8 - cards.length)).map(x => ({ t: 'quiz', ...x }))].slice(0, 8);
+        if (!items.length) {
+          main.innerHTML = `<div class="k-wrap" data-read>${back()}<div class="k-card" style="text-align:center;"><div style="font-size:64px;">🃏</div><h2 class="k-title">Il ripasso è vuoto</h2><p class="k-sub">Fotografa un compito: preparo io le carte e le domande.</p></div><button class="k-btn" data-act="scan">📸 Fotografa il compito</button></div>`;
+          wire(); main.querySelector('[data-act]').onclick = openScanner; return;
+        }
+        R = { items, i: 0, combo: 0, best: 0, stars: 0, ok: 0 };
+        renderReview();
+      };
+      function renderReview() {
+        const it = R.items[R.i];
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center;">${back()}<span class="k-sub" style="font-weight:700;">${R.i + 1} / ${R.items.length}</span></div>
+          <div class="k-path">${R.items.map((x, j) => `<span class="k-dot ${j < R.i ? 'done' : j === R.i ? 'now' : ''}"></span>`).join('')}</div>`;
+        if (!it) {
+          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;"><div class="k-buddy happy has-card" style="width:140px;height:140px;">${buddyFace()}</div>
+            <h2 class="k-title">Ripasso finito</h2><p class="k-sub" style="font-size:1.1em;">${esc(pick(PRAISE))} Hai raccolto ${R.stars} stelle.</p>
+            <div class="k-row" style="width:100%;"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">Ancora</button></div></div>`;
+          wire(); sfx.done(); confetti(100); addStars(2, $('k-stars')); return;
+        }
+        if (it.t === 'card') {
+          main.innerHTML = `<div class="k-wrap">${head}
+            <div class="k-card k-learn" id="kr-card" style="text-align:center;cursor:pointer;"><div class="l-tag" style="justify-content:center;">🃏 Carta del ripasso</div>
+              <div class="l-text" id="kr-face">${esc(it.c.front)}</div><p class="k-sub" id="kr-hint">Pensa alla risposta, poi tocca la carta per girarla.</p></div>
+            <div class="k-row" id="kr-act" style="display:none;"><button class="k-btn warm" data-g="0">🤔 Non ancora</button><button class="k-btn good" data-g="2">😄 La sapevo</button></div></div>`;
+          wire();
+          $('kr-card').dataset.cid = it.c.id; if (it.c.lessonId) $('kr-card').dataset.lid = it.c.lessonId;
+          $('kr-card').onclick = () => {
+            if ($('kr-act').style.display === '') return;   // già girata
+            let P; try { P = window.AlgorHub.cardParts(it.c); } catch { P = { q: it.c.front, a: it.c.back, why: '' }; }
+            // la domanda resta visibile sopra la risposta, così si capisce a cosa risponde
+            $('kr-face').innerHTML = `<small class="kr-q">${esc(P.q)}</small><span class="kr-a">${esc(P.a)}</span>${P.why ? `<span class="kr-why">${esc(P.why)}</span>` : ''}`;
+            $('kr-hint').textContent = 'Era questa la risposta. Com\'è andata?'; $('kr-act').style.display = ''; sfx.tap();
+          };
+          main.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+            const g = +b.dataset.g;
+            try { window.AlgorHub.gradeCard(it.c, g); } catch { }
+            const st = g ? 2 : 1; R.stars += st; addStars(st, b);
+            if (g) sfx.good(); else toast('Va benissimo: la rivediamo presto');
+            R.i++; renderReview();
+          });
+        } else {
+          main.innerHTML = `<div class="k-wrap">${head}<p class="k-sub" style="font-weight:700;">${subjIco(it.L.subject)} ${esc(it.L.topic)}</p>${quizHtml(it.q)}</div>`;
+          wire();
+          wireQuiz(it.q, first => { if (first) R.ok++; window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: it.L.subject, done: false, score: 0, total: 0, lessonId: it.L.id, question: it.q, kids: true } })); }, () => { R.i++; renderReview(); }, R);
+        }
+      }
+
+      // ---------------------------------------------------------------
+      // Missioni (dal diario + routine + missioni personali)
+      // ---------------------------------------------------------------
+      SCREENS.missions = () => {
+        const allMs = missionsToday();
+        /* 41.99 — al massimo N missioni aperte per volta (le altre aspettano): una cosa alla volta */
+        const maxM = Math.max(1, +K.settings.maxMissions || 3);
+        const openAll = allMs.filter(m => !m.done);
+        const hidden = Math.max(0, openAll.length - maxM);
+        const shownOpen = new Set(openAll.slice(0, maxM).map(m => m.key));
+        const ms = allMs.filter(m => m.done || shownOpen.has(m.key));
+        const open = Math.min(openAll.length, maxM);
+        let h = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Missioni di oggi</h2>
+          <p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
+        ms.forEach(m => {
+          const steps = K.steps[m.key] || [];
+          const nextI = STEPS.findIndex((_, i) => !steps[i]);
+          h += `<div class="k-mission ${m.done ? 'done' : ''}"><div class="k-mission-head"><span class="mh-ico">${m.done ? '✅' : m.ico}</span><b>${esc(m.text)}${m.sub ? `<small style="display:block;color:var(--k-muted);font-weight:500;font-size:.78em;">${esc(m.sub)}</small>` : ''}</b><span class="mh-stars">+${m.kind === 'routine' ? 3 : 7} ⭐</span></div>`;
+          if (!m.done) {
+            if (m.kind === 'routine') h += `<div class="k-row"><button class="k-btn good small" data-done="${esc(m.key)}">Fatto ✓</button></div>`;
+            else h += `<div class="k-steps">${STEPS.map((s, i) => `<button class="k-step ${steps[i] ? 'done' : ''} ${i === nextI ? 'next' : ''}" data-step="${esc(m.key)}" data-i="${i}"><span class="s-box">${steps[i] ? '✓' : ''}</span><span>${i + 1}. ${s}</span></button>`).join('')}</div>
+              <div class="k-row"><button class="k-btn small ghost" data-timer="${esc(m.text)}">⏳ Usa il timer</button></div>`;
+          }
+          h += `</div>`;
+        });
+        if (openAll.length < maxM) h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
+          <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div>`;
+        h += `</div>`;
+        main.innerHTML = h;
+        wire();
+        main.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+          const key = b.dataset.step, i = +b.dataset.i;
+          const st = K.steps[key] = K.steps[key] || [];
+          if (st[i]) return;
+          st[i] = true; save(); sfx.good(); addStars(1, b);
+          if (STEPS.every((_, j) => st[j])) completeMission(key, b);
+          else go('missions');
+        });
+        main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => completeMission(b.dataset.done, b));
+        main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
+        const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
+        if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
+      };
+      function completeMission(key, el) {
+        const dk = dayKey();
+        const [kind, id] = key.split(':');
+        let bonus = 3;
+        if (kind === 'rt') { K.routineDone[dk] = K.routineDone[dk] || {}; K.routineDone[dk][id] = true; }
+        else if (kind === 'c') { const c = K.custom.find(x => x.id === id); if (c) c.done = true; }
+        else if (kind === 'd') {
+          try {
+            const d = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]');
+            const it = d.find(x => x.id === id);
+            if (it) { it.done = true; it.doneDay = dk; it.rewarded = true; localStorage.setItem(DIARY_KEY, JSON.stringify(d)); }
+            const hd = window.AlgorHub.state.diary; const h2 = hd && hd.find(x => x.id === id); if (h2) { h2.done = true; h2.doneDay = dk; h2.rewarded = true; }
+            window.AlgorHub.state.hub.homeworkDone++; window.AlgorHub.saveDiary();
+          } catch { }
+        }
+        day().missions++; save();
+        sfx.done(); confetti(110); addStars(bonus, el);
+        const rew = K.rewards.find(r => r.id === K.firstThen);
+        overlayMsg('PRIZE', 'Missione compiuta', rew ? `${pick(PRAISE)} Ti stai avvicinando al premio: ${rew.text}.` : pick(PRAISE), 'Grazie');
+        rebind = () => go('missions');
+      }
+
+      // ---------------------------------------------------------------
+      // Timer magico (stile Time Timer)
+      // ---------------------------------------------------------------
+      const T = { total: 0, left: 0, running: false, int: null, task: '', warned: false };
+      function timerSet(min) { clearInterval(T.int); T.running = false; T.total = T.left = min * 60; T.warned = false; }
+      const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      function timerTick() {
+        if (!T.running) return;
+        T.left--;
+        if (!T.warned && T.total >= 240 && T.left === 120) { T.warned = true; say('Mancano due minuti'); }
+        if (T.left <= 0) { T.left = 0; T.running = false; clearInterval(T.int); timerDone(); }
+        paintTimer();
+      }
+      function paintTimer() {
+        const d = $('kt-disk'); if (d) d.style.setProperty('--p', T.total ? T.left / T.total : 0);
+        const l = $('kt-label'); if (l) l.textContent = fmt(T.left);
+        const tb = $('k-top-timer');
+        tb.style.display = T.running && cur !== 'timer' ? '' : 'none';
+        tb.textContent = '⏳ ' + fmt(T.left);
+      }
+      function timerDone() {
+        sfx.chime(); setTimeout(sfx.chime, 700);
+        try { window.AlgorHub.addMinutes(Math.round(T.total / 60)); } catch { }
+        confetti(90);
+        const n = Math.max(2, Math.round(T.total / 300));
+        addStars(n, $('k-stars'));
+        say('Tempo finito. Ottimo lavoro. Ora ti meriti una pausa.');
+        go('timer');
+        main.querySelector('#kt-end').style.display = '';
+      }
+      SCREENS.timer = () => {
+        if (!T.total) timerSet(K.settings.timerDefault);
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Timer magico</h2>
+          <p class="k-sub">Il rosso si rimpicciolisce mentre il tempo passa. Lavora finché c'è il rosso, poi pausa.</p>
+          ${T.task ? `<div class="k-focus-task">🎯 ${esc(T.task)}</div>` : ''}
+          <div class="k-timer-wrap">
+            <div class="k-presets">${[5, 10, 15, 20].map(m => `<button class="k-preset ${T.total === m * 60 ? 'active' : ''}" data-m="${m}" ${T.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div>
+            <div class="k-timer" id="kt-disk"></div>
+            <div class="k-timer-label" id="kt-label">${fmt(T.left)}</div>
+            <div class="k-row" style="width:100%;max-width:440px;">
+              <button class="k-btn ghost" id="kt-reset">↺ Ricomincia</button>
+              <button class="k-btn ${T.running ? 'warm' : 'good'}" id="kt-go">${T.running ? '⏸ Pausa' : '▶ Via'}</button>
+            </div>
+          </div>
+          <div class="k-card" id="kt-end" style="display:none;text-align:center;"><h3 class="k-title" style="font-size:1.25em;">Tempo finito, grande lavoro</h3><p class="k-sub">Cosa fai adesso?</p>
+            <div class="k-row" style="margin-top:10px;"><button class="k-btn warm" data-go="move">🤸 Pausa movimento</button><button class="k-btn calm" data-go="calm">🫧 Respiro</button></div></div></div>`;
+        wire(); paintTimer();
+        main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { timerSet(+b.dataset.m); sfx.tap(); SCREENS.timer(); });
+        $('kt-go').onclick = () => {
+          if (T.left <= 0) timerSet(T.total / 60 || K.settings.timerDefault);
+          T.running = !T.running; clearInterval(T.int);
+          if (T.running) { T.int = setInterval(timerTick, 1000); sfx.tap(); say('Via. Si parte.'); }
+          SCREENS.timer();
+        };
+        $('kt-reset').onclick = () => { timerSet(T.total / 60 || K.settings.timerDefault); T.task = T.task; SCREENS.timer(); };
+      };
+      $('k-top-timer').onclick = () => go('timer');
+
+      // ---------------------------------------------------------------
+      // Pausa movimento
+      // ---------------------------------------------------------------
+      let moveInt = null;
+      function moveHtml(m, sec) {
+        return `<div class="k-card k-move" data-read><div class="l-tag" style="font-weight:800;color:#e8590c;text-transform:uppercase;letter-spacing:.08em;font-size:.8em;">🤸 Pausa movimento</div>
+          <div class="m-ico">${m.e}</div><div class="m-text">${esc(m.t)}</div><div class="k-count" id="kmv-count">${sec}</div>
+          <div class="k-row" style="width:100%;"><button class="k-btn ghost" id="kmv-other">🔀 Un'altra</button><button class="k-btn good" id="kmv-done">Fatto ⭐</button></div></div>`;
+      }
+      function wireMove(onDone) {
+        clearInterval(moveInt);
+        let s = 45;
+        const tick = () => { s--; const c = $('kmv-count'); if (!c) { clearInterval(moveInt); return; } c.textContent = Math.max(0, s); if (s === 0) { clearInterval(moveInt); sfx.chime(); } };
+        moveInt = setInterval(tick, 1000);
+        say(main.querySelector('.m-text').textContent);
+        $('kmv-done').onclick = () => { clearInterval(moveInt); day().moves++; save(); sfx.good(); addStars(1, $('kmv-done')); onDone(); };
+        $('kmv-other').onclick = () => {
+          const m = pick(MOVES);
+          main.querySelector('.m-ico').textContent = m.e; main.querySelector('.m-text').textContent = m.t; s = 46; tick(); say(m.t);
+        };
+      }
+      SCREENS.move = () => {
+        main.innerHTML = `<div class="k-wrap">${back()}${moveHtml(pick(MOVES), 45)}</div>`;
+        wire(); wireMove(() => overlayMsg('🤸', 'Pausa fatta', 'Il corpo si è mosso, ora il cervello è più pronto. Torniamo al lavoro quando vuoi.', 'Torna alla casa'));
+        rebind = () => go('home');
+      };
+
+      // ---------------------------------------------------------------
+      // Angolo calma
+      // ---------------------------------------------------------------
+      let breathT = [], calmBefore = 0;
+      function stopBreath() { breathT.forEach(clearTimeout); breathT = []; }
+      const THERMO = ['#69db7c', '#a9e34b', '#ffd43b', '#ffa94d', '#ff6b6b'];
+      SCREENS.calm = (phase) => {
+        stopBreath();
+        if (phase === 'breath') {
+          main.innerHTML = `<div class="k-wrap" style="align-items:center;text-align:center;">${back('calm', 'Indietro')}
+            <h2 class="k-title">Respira con il palloncino</h2><p class="k-sub">Quando si gonfia, prendi aria dal naso. Quando si sgonfia, soffia piano dalla bocca.</p>
+            <div class="k-breath"><div class="ball" id="kb-ball"></div><div class="b-label" id="kb-label">Pronti</div></div>
+            <p class="k-sub" id="kb-round">Respiro 1 di 5</p>
+            <button class="k-btn calm" id="kb-end" style="min-width:240px;">Ho finito</button></div>`;
+          wire();
+          let r = 0;
+          const ball = $('kb-ball'), lab = $('kb-label');
+          const cycle = () => {
+            if (r >= 5) { lab.textContent = 'Ben fatto'; return; }
+            $('kb-round').textContent = `Respiro ${r + 1} di 5`;
+            ball.className = 'ball in'; lab.textContent = 'Inspira'; if (r < 2) say('Inspira', .85);
+            breathT.push(setTimeout(() => { ball.className = 'ball hold'; lab.textContent = 'Trattieni'; }, 4000));
+            breathT.push(setTimeout(() => { ball.className = 'ball out'; lab.textContent = 'Soffia piano'; if (r < 2) say('Soffia piano', .85); }, 5500));
+            breathT.push(setTimeout(() => { r++; cycle(); }, 11500));
+          };
+          breathT.push(setTimeout(cycle, 600));
+          $('kb-end').onclick = () => { stopBreath(); SCREENS.calm('after'); };
+          return;
+        }
+        if (phase === 'after') {
+          main.innerHTML = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Come va adesso?</h2><p class="k-sub">Tocca il colore che va bene per te ora.</p>
+            <div class="k-thermo">${THERMO.map((c, i) => `<button style="background:${c}" data-t="${i + 1}">${i + 1}</button>`).join('')}</div>
+            <p class="k-sub" style="font-size:.85em;">1 = calmo come un lago · 5 = forte come un vulcano</p></div>`;
+          wire();
+          main.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+            const v = +b.dataset.t;
+            day().calm++; K.moods.push({ day: dayKey(), at: Date.now(), k: 'calma', before: calmBefore, after: v }); save();
+            addStars(2, b); sfx.good();
+            const better = calmBefore && v < calmBefore;
+            overlayMsg('🫧', better ? 'Ti senti meglio' : 'Hai preso un momento per te', better ? 'Hai calmato il vulcano. Prendersi cura di sé è da campioni.' : 'Fermarsi e respirare è una cosa da campioni. Se serve, chiedi aiuto a un adulto.', 'Torna alla casa');
+            rebind = () => go('home');
+          });
+          return;
+        }
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Angolo calma</h2>
+          <p class="k-sub">Va bene sentirsi così. Qui ti fermi un momento: nessuna fretta, nessun compito.</p>
+          <div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Quanto è forte quello che senti?</h3>
+            <div class="k-thermo">${THERMO.map((c, i) => `<button style="background:${c}" data-t="${i + 1}">${i + 1}</button>`).join('')}</div>
+            <p class="k-sub" style="font-size:.85em;margin-top:8px;">1 = calmo come un lago · 5 = forte come un vulcano</p></div>
+          <button class="k-btn calm" id="kc-breath">🎈 Respira con il palloncino</button>
+          <div><h3 style="margin:0 0 10px;font-size:1.05em;">Altre idee che aiutano</h3>
+            <div class="k-strats">${STRATS.map(s => `<button class="k-tile" data-s="${esc(s.t)}" style="padding:14px 8px;"><span class="t-ico" style="font-size:34px;">${s.e}</span><small style="font-size:.88em;color:var(--k-ink);font-weight:600;">${esc(s.t)}</small></button>`).join('')}</div></div>
+          <button class="k-btn ghost" id="kc-done">Mi sento meglio</button></div>`;
+        wire();
+        main.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { calmBefore = +b.dataset.t; main.querySelectorAll('[data-t]').forEach(x => x.style.outline = ''); b.style.outline = '4px solid #1f2544'; sfx.tap(); say(calmBefore >= 4 ? 'Grazie per avermelo detto. Respiriamo insieme.' : 'Grazie per avermelo detto.'); });
+        main.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { say(b.dataset.s); sfx.tap(); });
+        $('kc-breath').onclick = () => SCREENS.calm('breath');
+        $('kc-done').onclick = () => SCREENS.calm('after');
+      };
+      $('k-top-calm').onclick = () => { sfx.tap(); go('calm'); };
+
+      // ---------------------------------------------------------------
+      // Negozio premi
+      // ---------------------------------------------------------------
+      SCREENS.shop = () => {
+        const sorted = K.rewards.slice().sort((a, b) => a.cost - b.cost);
+        const target = sorted.find(r => r.cost > K.stars);
+        const mine = K.requests.filter(r => r.status !== 'rejected' && !r.seen).slice(-6).reverse();
+        let h = `<div class="k-wrap" data-read>${back()}<div class="vs-prize vs-prize-hero" role="img" aria-label="Premi speciali"></div><h2 class="k-title">Negozio premi</h2>
+          <p class="k-sub">Hai <b>${K.stars} stelle</b>. Scegli un premio: un adulto lo conferma.</p>`;
+        if (target) h += `<div class="k-card"><p class="k-sub" style="margin-bottom:8px;">Prossimo premio: <b>${target.ico} ${esc(target.text)}</b> · ancora ${target.cost - K.stars} ⭐</p><div class="k-progress"><div style="width:${Math.round(K.stars / target.cost * 100)}%"></div></div></div>`;
+        h += `<div class="k-shop">${sorted.map(r => `<div class="k-reward"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><span class="r-cost">${r.cost} ⭐</span>
+          <button class="k-btn small ${K.stars >= r.cost ? 'good' : 'ghost'}" data-buy="${r.id}" ${K.stars >= r.cost ? '' : 'disabled'}>${K.stars >= r.cost ? 'Lo voglio' : 'Non ancora'}</button></div>`).join('')}</div>`;
+        if (mine.length) h += `<div><h3 style="margin:6px 0 10px;font-size:1.05em;">I miei premi</h3><div class="k-shop">${mine.map(r => `<div class="k-reward ${r.status}"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><small>${r.status === 'pending' ? 'Aspetta la conferma di un adulto' : 'Confermato. Goditelo'}</small></div>`).join('')}</div></div>`;
+        main.innerHTML = h + '</div>';
+        wire();
+        main.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+          const r = K.rewards.find(x => x.id === b.dataset.buy); if (!r || K.stars < r.cost) return;
+          K.stars -= r.cost;
+          K.requests.push({ id: uid(), rid: r.id, ico: r.ico, text: r.text, cost: r.cost, at: Date.now(), status: 'pending' });
+          if (K.firstThen === r.id) K.firstThen = null;
+          save(); sfx.done(); confetti(80);
+          overlayMsg('PRIZE', 'Premio richiesto', `Hai scelto: ${r.text}. Ora un adulto lo conferma nell'Area genitori.`, 'Ok');
+          rebind = () => go('shop');
+        });
+      };
+
+      // ---------------------------------------------------------------
+      // Area genitori
+      // ---------------------------------------------------------------
+      let parentOk = false, ptab = 'report';
+      $('k-top-parent').onclick = () => { sfx.tap(); go('parent'); };
+      SCREENS.parent = () => {
+        if (!parentOk) {
+          const creating = !K.pin;
+          main.innerHTML = `<div class="k-wrap" style="max-width:460px;text-align:center;">${back()}<div style="font-size:64px;">🔐</div>
+            <h2 class="k-title">Area genitori</h2><p class="k-sub">${creating ? 'Create un codice di 4 cifre per proteggere premi e impostazioni.' : 'Inserisci il codice di 4 cifre.'}</p>
+            <div class="k-pin">${[0, 1, 2, 3].map(i => `<input type="password" inputmode="numeric" maxlength="1" class="pp-pin" />`).join('')}</div>
+            <button class="k-btn" id="pp-ok">${creating ? 'Salva codice' : 'Entra'}</button>
+            ${creating ? '' : '<p class="k-sub" style="font-size:.8em;">Codice dimenticato? Esci dalla Modalità Bambini dal menu Esporta e impostazioni della versione completa e reimpostalo da lì.</p>'}</div>`;
+          wire(); wirePin('pp-pin');
+          const ok = () => {
+            const p = readPin('pp-pin');
+            if (p.length !== 4) { toast('Servono 4 cifre'); return; }
+            if (creating) { K.pin = p; save(); parentOk = true; go('parent'); }
+            else if (p === K.pin) { parentOk = true; go('parent'); }
+            else { toast('Codice non corretto'); main.querySelectorAll('.pp-pin').forEach(i => i.value = ''); main.querySelector('.pp-pin').focus(); }
+          };
+          $('pp-ok').onclick = ok;
+          main.querySelectorAll('.pp-pin')[3].addEventListener('input', () => setTimeout(ok, 80));
+          return;
+        }
+        const pend = K.requests.filter(r => r.status === 'pending').length;
+        const tabs = [['report', 'Diario progressi'], ['rewards', 'Premi' + (pend ? ` (${pend})` : '')], ['routine', 'Routine'], ['settings', 'Impostazioni'], ['tips', 'Consigli']];
+        let h = `<div class="k-wrap k-parent"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">${back()}<button class="k-btn small ghost" id="pp-lock">🔒 Esci</button></div>
+          <h2 class="k-title" style="font-size:22px;">Area genitori</h2>
+          <div class="k-tabs">${tabs.map(([k, n]) => `<button class="k-tab ${ptab === k ? 'active' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+        h += ({ report: parentReport, rewards: parentRewards, routine: parentRoutine, settings: parentSettings, tips: parentTips })[ptab]();
+        h += `<p style="font-size:12px;color:var(--k-muted);line-height:1.5;">Vortex Study è uno strumento di studio, non un dispositivo medico: non fa diagnosi e non sostituisce il percorso con pediatra, neuropsichiatra infantile o psicologo.</p></div>`;
+        main.innerHTML = h;
+        wire();
+        $('pp-lock').onclick = () => { parentOk = false; go('home'); };
+        main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ptab = b.dataset.tab; SCREENS.parent(); });
+        ({ report: wireReport, rewards: wireRewards, routine: wireRoutine, settings: wireSettings, tips: () => { } })[ptab]();
+      };
+      function last7() { const a = []; for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); a.push({ k: dayKey(d), l: d.toLocaleDateString('it-IT', { weekday: 'short' }).slice(0, 3) }); } return a; }
+      function stats7() {
+        const ds = last7(); let hub = {};
+        try { hub = window.AlgorHub.state.hub; } catch { }
+        const s = { stars: 0, min: 0, missions: 0, calm: 0, moves: 0, ok: 0, tot: 0 };
+        ds.forEach(d => { const x = K.days[d.k] || {}; s.stars += x.stars || 0; s.missions += x.missions || 0; s.calm += x.calm || 0; s.moves += x.moves || 0; s.ok += x.quizOk || 0; s.tot += x.quizTot || 0; s.min += ((hub.days || {})[d.k] || {}).min || 0; });
+        return { ds, s };
+      }
+      function parentReport() {
+        const { ds, s } = stats7();
+        const max = Math.max(1, ...ds.map(d => (K.days[d.k] || {}).stars || 0));
+        const moodRows = K.moods.slice(-8).reverse().map(m => {
+          const mm = MOODS.find(x => x.k === m.k);
+          const when = new Date(m.at).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          return `<div class="k-list-row"><span style="font-size:22px;">${mm ? mm.e : '🫧'}</span><div class="lr-main">${mm ? mm.n : `Angolo calma: da ${m.before || '?'} a ${m.after}`}</div><small style="color:var(--k-muted)">${when}</small></div>`;
+        }).join('');
+        return `<div class="k-card"><h3>Ultimi 7 giorni</h3><div class="k-report-grid">
+            <div><b>${s.stars}</b><span>stelle guadagnate</span></div><div><b>${s.min}</b><span>minuti di studio</span></div>
+            <div><b>${s.missions}</b><span>missioni completate</span></div><div><b>${s.tot ? Math.round(s.ok / s.tot * 100) + '%' : '–'}</b><span>risposte giuste al primo colpo</span></div>
+            <div><b>${s.calm}</b><span>visite all'angolo calma</span></div><div><b>${s.moves}</b><span>pause movimento</span></div>
+            <div><b>${K.lessonsDone}</b><span>lezioni finite</span></div><div><b>${K.stars}</b><span>stelle da spendere</span></div></div></div>
+          <div class="k-card"><h3>Stelle per giorno</h3><div class="k-mini-bars">${ds.map(d => { const v = (K.days[d.k] || {}).stars || 0; return `<div><span>${v}</span><i style="height:${Math.round(v / max * 70)}px"></i>${d.l}</div>`; }).join('')}</div></div>
+          <div class="k-card"><h3>Umore e autoregolazione</h3>${moodRows || '<p style="color:var(--k-muted)">Nessun dato ancora.</p>'}</div>
+          <div class="k-card"><h3>Scheda giornaliera</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Un foglio da stampare con obiettivi, stelle e spazio per le note dell'insegnante, per condividere i progressi tra casa e scuola.</p>
+            <button class="k-btn small" id="pp-print">🖨️ Stampa la scheda di oggi</button></div>
+          <div class="k-card"><h3>Riepilogo della settimana</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Un messaggio breve da mandare ai genitori o all'insegnante (WhatsApp, e-mail): solo numeri tuoi, nessun dato esce dal telefono finché non lo condividi tu.</p>
+            <button class="k-btn small good" id="pp-share">📤 Condividi il riepilogo</button></div>`;
+      }
+      function weeklyText() {
+        const { s } = stats7(); let cards = [], L = [];
+        try { cards = window.AlgorHub.state.cards || []; } catch { }
+        try { L = JSON.parse(localStorage.getItem('algormind_lessons_v1') || '[]'); } catch { }
+        const wk = Date.now() - 7 * 864e5, newL = L.filter(l => (l.createdAt || 0) >= wk).length;
+        const due = cards.filter(c => c.due <= Date.now()).length, weak = cards.filter(c => (c.missed || 0) > 0).sort((a, b) => b.missed - a.missed).slice(0, 3).map(c => '«' + String(c.front).replace(/^Spiega:\s*/, '').slice(0, 50) + '»');
+        const pct = s.tot ? Math.round(s.ok / s.tot * 100) + '% di risposte giuste al primo colpo (' + s.ok + '/' + s.tot + ')' : 'nessun quiz svolto';
+        return ['📚 Settimana di ' + (K.name || 'studio') + ' — Vortex Study', '• Studio: ' + s.min + ' minuti', '• Lezioni nuove: ' + newL + ' (finite in tutto: ' + K.lessonsDone + ')', '• Quiz: ' + pct,
+          '• Stelle: ' + s.stars + ' · missioni: ' + s.missions + ' · pause movimento: ' + s.moves, '• Da ripassare: ' + due + ' schede' + (weak.length ? ' (più difficili: ' + weak.join(', ') + ')' : '')].join('\n');
+      }
+      function wireReport() {
+        $('pp-print').onclick = printDaily;
+        $('pp-share').onclick = async () => {
+          const t = weeklyText();
+          try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+          try { await navigator.clipboard.writeText(t); VSApp.toast('Riepilogo copiato: incollalo dove vuoi'); } catch { prompt('Copia il riepilogo:', t); }
+        };
+      }
+      function printDaily() {
+        const d = day(), ms = missionsToday();
+        const mood = todayMood(); const mm = mood && MOODS.find(x => x.k === mood.k);
+        const goals = ['Ho iniziato i compiti quando era il momento', 'Ho lavorato a pezzetti fino alla fine', 'Ho chiesto una pausa quando serviva', 'Ho rispettato le regole della classe'];
+        let h = `<h1>Scheda giornaliera di ${esc(K.name || 'studio')}</h1><div class="p-sub">${new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · Vortex Study</div>
+          <h2>Oggi in numeri</h2><p>Stelle guadagnate: <strong>${d.stars}</strong> · Missioni completate: <strong>${d.missions}</strong> · Risposte giuste al primo colpo: <strong>${d.quizOk}/${d.quizTot}</strong> · Pause movimento: <strong>${d.moves}</strong> · Umore di partenza: <strong>${mm ? mm.n : 'non indicato'}</strong></p>
+          <h2>Missioni</h2><ul>${ms.map(m => `<li>${m.done ? '☑' : '☐'} ${esc(m.text)}</li>`).join('') || '<li>Nessuna missione registrata</li>'}</ul>
+          <h2>Obiettivi del giorno</h2><table style="width:100%;border-collapse:collapse;font-size:13px;">${goals.map(g => `<tr><td style="border:1px solid #999;padding:8px;">${g}</td><td style="border:1px solid #999;padding:8px;width:230px;text-align:center;white-space:nowrap;">☐ Sì &nbsp; ☐ Quasi &nbsp; ☐ Non ancora</td></tr>`).join('')}</table>
+          <h2>Note dell'insegnante</h2><div style="border:1px solid #999;height:90px;"></div>
+          <h2>Note della famiglia</h2><div style="border:1px solid #999;height:70px;"></div>`;
+        $('print-area').innerHTML = h;
+        document.body.classList.add('printing');
+        const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+        window.addEventListener('afterprint', done);
+        setTimeout(() => { window.print(); setTimeout(done, 1500); }, 60);
+      }
+      function parentRewards() {
+        const pend = K.requests.filter(r => r.status === 'pending');
+        return `<div class="k-card"><h3>Richieste da confermare</h3>${pend.length ? pend.map(r => `<div class="k-list-row"><span style="font-size:24px;">${r.ico}</span><div class="lr-main"><b>${esc(r.text)}</b><br><small style="color:var(--k-muted)">${r.cost} stelle · ${new Date(r.at).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
+            <button class="k-btn small good" data-ap="${r.id}">Conferma</button><button class="k-btn small ghost" data-rj="${r.id}" title="Le stelle tornano al bambino">Rimanda</button></div>`).join('') : '<p style="color:var(--k-muted);margin:0;">Nessuna richiesta in attesa.</p>'}</div>
+          <div class="k-card"><h3>Premi del negozio</h3><p style="margin:0 0 8px;color:var(--k-muted);line-height:1.5;">Meglio premi piccoli e frequenti, decisi insieme. Le stelle si guadagnano e non si tolgono mai.</p>
+            ${K.rewards.map(r => `<div class="k-list-row"><input type="text" value="${esc(r.ico)}" data-ico="${r.id}" style="width:46px;text-align:center;font-size:18px;padding:5px;border-radius:8px;border:1px solid #cbd5e1;"/><input type="text" value="${esc(r.text)}" data-txt="${r.id}" style="flex:1;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;font-family:inherit;"/><input type="number" min="1" max="999" value="${r.cost}" data-cost="${r.id}" style="width:70px;padding:7px;border-radius:8px;border:1px solid #cbd5e1;"/>⭐<button class="k-icon-btn" data-del="${r.id}" style="width:36px;height:36px;font-size:15px;">🗑️</button></div>`).join('')}
+            <div class="k-row" style="margin-top:10px;"><button class="k-btn small" id="pp-addr">+ Aggiungi premio</button><button class="k-btn small ghost" id="pp-gift">🎁 Regala 5 stelle</button></div></div>`;
+      }
+      function wireRewards() {
+        main.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => { const r = K.requests.find(x => x.id === b.dataset.ap); r.status = 'approved'; save(); toast('Premio confermato'); SCREENS.parent(); });
+        main.querySelectorAll('[data-rj]').forEach(b => b.onclick = () => { const r = K.requests.find(x => x.id === b.dataset.rj); r.status = 'rejected'; K.stars += r.cost; save(); toast('Rimandato: stelle restituite'); SCREENS.parent(); });
+        const upd = (attr, fn) => main.querySelectorAll(`[${attr}]`).forEach(i => i.addEventListener('change', () => { const r = K.rewards.find(x => x.id === i.getAttribute(attr)); if (r) { fn(r, i.value); save(); } }));
+        upd('data-ico', (r, v) => r.ico = v.trim() || '🎁'); upd('data-txt', (r, v) => r.text = v.trim() || r.text); upd('data-cost', (r, v) => r.cost = Math.max(1, Math.min(999, parseInt(v) || r.cost)));
+        main.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { K.rewards = K.rewards.filter(x => x.id !== b.dataset.del); save(); SCREENS.parent(); });
+        $('pp-addr').onclick = () => { K.rewards.push({ id: uid(), ico: '🎁', text: 'Nuovo premio', cost: 20 }); save(); SCREENS.parent(); };
+        $('pp-gift').onclick = () => { addStars(5, $('pp-gift')); toast('5 stelle regalate per l\'impegno'); };
+      }
+      const ROUTINE_SUG = [['🎒', 'Prepara lo zaino per domani'], ['📖', 'Leggi 10 minuti'], ['✖️', 'Ripassa le tabelline'], ['🧹', 'Metti in ordine la scrivania'], ['🦷', 'Lavati i denti'], ['🛏️', 'Prepara i vestiti per domani']];
+      function parentRoutine() {
+        return `<div class="k-card"><h3>Routine di ogni giorno</h3><p style="margin:0 0 8px;color:var(--k-muted);line-height:1.5;">Compaiono ogni giorno tra le missioni. Le routine visive aiutano a sapere cosa viene dopo.</p>
+          ${K.routines.map(r => `<div class="k-list-row"><span style="font-size:22px;">${r.ico}</span><div class="lr-main">${esc(r.text)}</div><button class="k-icon-btn" data-rdel="${r.id}" style="width:36px;height:36px;font-size:15px;">🗑️</button></div>`).join('') || '<p style="color:var(--k-muted)">Nessuna routine.</p>'}
+          <div style="display:flex;gap:8px;margin-top:10px;"><input type="text" id="pp-rt" placeholder="Nuova routine" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-family:inherit;"/><button class="k-btn small" id="pp-rt-add">Aggiungi</button></div>
+          <p style="margin:12px 0 6px;font-weight:600;">Suggerimenti</p><div class="k-row" style="gap:6px;">${ROUTINE_SUG.map(([i, t]) => `<button class="k-tab" data-sug="${esc(i + '|' + t)}">${i} ${esc(t)}</button>`).join('')}</div></div>`;
+      }
+      function wireRoutine() {
+        main.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => { K.routines = K.routines.filter(x => x.id !== b.dataset.rdel); save(); SCREENS.parent(); });
+        $('pp-rt-add').onclick = () => { const v = $('pp-rt').value.trim(); if (!v) return; K.routines.push({ id: uid(), ico: '⭐', text: v }); save(); SCREENS.parent(); };
+        main.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const [i, t] = b.dataset.sug.split('|'); if (!K.routines.some(r => r.text === t)) { K.routines.push({ id: uid(), ico: i, text: t }); save(); } SCREENS.parent(); });
+      }
+      function parentSettings() {
+        const S = K.settings;
+        const sw = (k, label, sub) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><button class="k-switch ${S[k] ? 'on' : ''}" data-sw="${k}" aria-label="${label}"></button></div>`;
+        const sel = (k, label, sub, opts) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><select data-sel="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+        return `<div class="k-card"><h3>Profilo</h3>
+            <div class="k-set-row"><label>Nome del bambino</label><input type="text" id="pp-name" value="${esc(K.name)}" maxlength="20"/></div>
+            <div class="k-set-row"><label>Compagno</label><select id="pp-buddy">${Object.entries(BUDDIES).map(([k, b]) => `<option value="${k}" ${K.buddy === k ? 'selected' : ''}>${b.n}</option>`).join('')}</select></div>
+            <div class="k-set-row"><label>Nuovo codice<small>4 cifre</small></label><input type="text" id="pp-newpin" inputmode="numeric" maxlength="4" placeholder="••••" style="width:90px;"/></div></div>
+          <div class="k-card"><h3>Lettura</h3>
+            ${sel('font', 'Carattere', 'Lexend e Atkinson sono pensati per una lettura più facile', [['lexend', 'Lexend'], ['atkinson', 'Atkinson Hyperlegible'], ['inter', 'Standard']])}
+            ${sel('textSize', 'Grandezza testo', '', [[0.9, 'Piccolo'], [1, 'Normale'], [1.15, 'Grande'], [1.3, 'Molto grande']])}
+            ${sw('spacing', 'Testo più spaziato', 'Più spazio tra lettere e parole')}
+            ${sw('contrast', 'Contrasto alto', 'Bordi e testo più marcati')}
+            ${sw('autoRead', 'Lettura automatica', 'Legge ad alta voce ogni pezzetto')}</div>
+          <div class="k-card"><h3>Ritmo di studio</h3>
+            ${sel('chunkSize', 'Grandezza dei pezzetti', 'Quanto testo per schermata', [[1, 'Corto (1-2 frasi)'], [2, 'Medio (un paragrafo breve)'], [3, 'Lungo (un paragrafo)']])}
+            ${sel('breakEvery', 'Quando arrivano le domande', 'Alla fine del capitolo il racconto resta unito', [[0, 'Alla fine di ogni capitolo'], [2, 'Anche ogni 2 pezzetti'], [3, 'Anche ogni 3 pezzetti']])}
+            ${sel('timerDefault', 'Timer predefinito', 'Sessioni brevi aiutano la concentrazione', [[5, '5 minuti'], [10, '10 minuti'], [15, '15 minuti'], [20, '20 minuti']])}
+            ${sel('dailyGoal', 'Obiettivo stelle al giorno', '', [[10, '10'], [15, '15'], [20, '20'], [30, '30']])}
+            ${sel('starCap', 'Massimo stelle al giorno', 'Oltre il limite non se ne guadagnano altre', [[20, '20'], [40, '40'], [60, '60'], [0, 'Nessun limite']])}
+            ${sel('maxMissions', 'Missioni aperte per volta', 'Le altre aspettano il loro turno', [[2, '2'], [3, '3'], [5, '5']])}</div>
+          <div class="k-card"><h3>Sensi</h3>
+            ${sw('sounds', 'Suoni', 'Suoni brevi di conferma')}
+            ${sw('reduceMotion', 'Meno animazioni', 'Niente coriandoli e movimenti')}</div>
+          <div class="k-card"><h3>Intelligenza artificiale</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Scegli un'AI gratuita che lavora sul dispositivo, senza chiavi: i testi del bambino restano qui.</p>
+            <button class="k-btn small" id="pp-ai">🧠 Motore AI</button><button class="k-btn small" id="pp-lib">📚 Gestisci lezioni</button></div>
+          <div class="k-card"><h3>Versione completa</h3><p style="margin:0 0 10px;color:var(--k-muted);line-height:1.5;">Mappe concettuali, Studio, Tutor e tutte le funzioni avanzate. Per tornare qui: logo in alto a sinistra oppure menu Esporta e impostazioni (icona di download).</p>
+            <div class="k-row"><button class="k-btn small" id="pp-full">Apri app completa</button><button class="k-btn small ghost" id="pp-reset">Azzera le stelle</button></div>
+            <button class="k-btn" id="pp-update" style="width:100%;margin-top:10px;">🔄 Aggiornamenti e cache</button></div>`;
+      }
+      function wireSettings() {
+        main.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; K.settings[k] = !K.settings[k]; save(); applySettings(); SCREENS.parent(); });
+        main.querySelectorAll('[data-sel]').forEach(s => s.onchange = () => { const k = s.dataset.sel; K.settings[k] = k === 'font' ? s.value : +s.value; save(); applySettings(); P = null; });
+        $('pp-name').onchange = e => { K.name = e.target.value.trim(); save(); renderTop(); };
+        $('pp-buddy').onchange = e => { K.buddy = e.target.value; save(); renderTop(); };
+        $('pp-newpin').onchange = e => { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { K.pin = v; save(); toast('Codice aggiornato'); e.target.value = ''; } else toast('Il codice deve avere 4 cifre'); };
+        $('pp-full').onclick = () => { parentOk = true; setKids(false, true); try { window.VSShell && window.VSShell.go('home'); } catch (e) { } };
+        $('pp-ai').onclick = () => window.AlgorAI && window.AlgorAI.open();
+        $('pp-lib').onclick = () => window.AlgorLib && window.AlgorLib.open();
+        $('pp-reset').onclick = () => { if (confirm('Azzerare le stelle da spendere? Il compagno resta al suo livello.')) { K.stars = 0; save(); renderTop(); } };
+        const pu = $('pp-update'); if (pu) pu.onclick = () => { try { window.VSShell && window.VSShell.openCapability('vs-update'); } catch (e) { } };
+      }
+      function parentTips() {
+        const T2 = [
+          ['Lodi specifiche e subito', 'Dite esattamente cosa ha fatto bene ("hai finito il primo pezzetto da solo") appena succede. Il feedback immediato e positivo funziona meglio della critica.', 'https://www.cdc.gov/adhd/treatment/classroom.html', 'CDC'],
+          ['Premi da guadagnare', 'Un sistema a punti o a gettoni con premi concordati aiuta la motivazione: meglio guadagnare privilegi che toglierli.', 'https://www.mayoclinic.org/diseases-conditions/oppositional-defiant-disorder/diagnosis-treatment/drc-20375837', 'Mayo Clinic'],
+          ['Scelte su quando, non su se', 'Con l\'oppositività aiuta offrire due opzioni chiuse ("prima matematica o prima lettura?") e istruzioni brevi e positive.', 'https://raisingchildren.net.au/school-age/health-daily-care/school-age-mental-health-concerns/odd', 'Raising Children Network'],
+          ['Compiti a pezzetti', 'Spezzare il lavoro in parti piccole e ridurre i tempi morti limita frustrazione e conflitti.', 'https://hermes.cde.state.co.us/islandora/object/co:25917/datastream/OBJ/download/Oppositional_defiant_disorder.pdf', 'Colorado Department of Education'],
+          ['Prima / Poi e pause', 'Tabelle "Prima… Poi…", pause di movimento, liste di controllo, timer e la possibilità di chiedere una pausa sono strategie consigliate a scuola.', 'https://www.elft.nhs.uk/sites/default/files/2026-10/Supporting%20ADHD%20in%20Schools.docx', 'NHS East London'],
+          ['Segmenti brevi con timer', 'Sessioni da 10–15 minuti con un timer visibile e lodi specifiche aiutano a mantenere l\'attenzione.', 'https://www.naset.com/publications/adhd-series/teaching-students-with-adhd-14-questions-answers-for-supporting-educators/', 'NASET'],
+          ['Un posto per calmarsi', 'Uno spazio tranquillo e pause per il cervello aiutano a gestire la rabbia senza punizioni.', 'https://educationgateshead.org/wp-content/uploads/2021/09/3535h-JH-Supporting-Children-with-Oppositionally-Defiant-Behaviours.pdf', 'Gateshead Council'],
+          ['Gettoni anche in digitale', 'I sistemi a gettoni digitali sono studiati come supporto per i bambini con ADHD.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12561863/', 'PMC']
+        ];
+        return `<div class="k-card"><h3>Come usare Vortex Study a casa</h3><div style="display:flex;flex-direction:column;gap:10px;">${T2.map(([t, d, u, s]) => `<div class="k-tip"><b>${t}</b><br>${d} <a href="${u}" target="_blank" rel="noopener">${s}</a></div>`).join('')}</div></div>`;
+      }
+
+      // ---------------------------------------------------------------
+      // Ingresso / uscita e collegamenti con il resto dell'app
+      // ---------------------------------------------------------------
+      function setKids(on, announce) {
+        K.enabled = on; save();
+        document.body.classList.toggle('kids-on', on);
+        hush();
+        if (on) { applySettings(); go('home'); }
+        // 41.9: il messaggio compariva a OGNI avvio dell'app da adulti e copriva la barra in basso: solo quando l'adulto sceglie «Versione completa» dall'Area genitori (non all'avvio)
+        else { parentOk = false; if (announce) toast('Versione completa. Per tornare alla Modalità Bambini tocca «Bambini» in alto nella Home'); }
+      }
+      // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti
+      window.addEventListener('am:lesson-open', e => {
+        if (!K.enabled) return;
+        const wantQuiz = window.__vsView === 'quiz';   // 42.9f: «Verifica» dal percorso apre solo le domande
+        setTimeout(() => {
+          const ml = $('modal-lesson'); if (ml) ml.classList.remove('open');
+          const ms = $('modal-scan'); if (ms) ms.classList.remove('open');
+          const sc = $('scan-cam'); if (sc) { const x = sc.querySelector('[data-c="cancel"]'); if (x) x.click(); else sc.remove(); }   // 41.35
+          hush();
+          verifyOnly = wantQuiz; P = null; go('player', e.detail);
+        }, 0);
+      });
+      // Logo → Modalità Bambini
+      const logo = document.querySelector('.brand-logo');
+      if (logo) { logo.style.cursor = 'pointer'; logo.title = 'Apri la Modalità Bambini'; logo.addEventListener('click', () => setKids(true)); }
+      // Riquadro nel menu Esporta e impostazioni
+      const exBody = document.querySelector('#modal-export .modal-body');
+      if (exBody) {
+        const box = document.createElement('div');
+        box.className = 'form-group';
+        box.style.cssText = 'background:#fff9db;padding:12px;border-radius:10px;border:1px solid #ffe066;';
+        box.innerHTML = `<label style="color:#7c5e00;">Modalità Bambini (ADHD e DOP)</label>
+          <p class="hint-text" style="margin:0 0 8px 0;">Interfaccia semplice con lezioni a pezzetti, stelle, timer visivo, pause di movimento, angolo calma e Area genitori.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><button class="btn btn-primary" id="btn-kids-on">Apri Modalità Bambini</button><button class="btn" id="btn-kids-pin">Azzera codice genitori</button></div>`;
+        exBody.insertBefore(box, exBody.firstChild);
+        $('btn-kids-on').onclick = () => { $('modal-export').classList.remove('open'); setKids(true); };
+        $('btn-kids-pin').onclick = () => { K.pin = ''; save(); toast('Codice rimosso: impostatene uno nuovo dall\'Area genitori'); };
+      }
+      $('k-top-buddy').onclick = () => { sfx.tap(); go('buddy'); };   // 41.19: il compagno in alto apre «Il mio compagno», dove si può cambiare compagno e Tutor
+      $('k-top-read').onclick = () => {
+        const c = P && cur === 'player' ? P.chunks[P.i] : null;
+        if (c && c.t === 'learn') return say(c.text);
+        if (c && c.t === 'quiz') return say(c.d.question);
+        readPage();
+      };
+      // Aggiorna quando cambia lo stato altrove
+      window.addEventListener('am:lesson', () => { if (K.enabled && cur === 'lessons') go('lessons'); });
+      { const again = () => { if (K.enabled && cur === 'home' && K.onboarded && window.VSCore) go('home'); }; if (document.readyState === 'complete') setTimeout(again, 0); else window.addEventListener('load', () => setTimeout(again, 50)); }   // 41.16: all'avvio il core del percorso può caricarsi dopo la Home Bambini
+      window.addEventListener('vs:lesson-changed', () => { if (K.enabled && cur === 'home' && K.onboarded) setTimeout(() => { if (cur === 'home') go('home'); }, 60); });   // 41.16: il percorso in Home si aggiorna da solo
+      setInterval(() => { if (K.enabled) paintTimer(); }, 5000);
+
+      // 42.9h: «Verifica» di una lezione SENZA domande. Prima passava al Tutor, che nei Bambini è il lettore: si rivedeva il testo.
+      // Ora: domande fatte con le parole chiave della lezione (almeno 3 con definizione), altrimenti un avviso chiaro.
+      function termQuestions(L) {
+        const cut = t => { t = String(t).replace(/\s+/g, ' ').trim(); return t.length > 120 ? t.slice(0, 117).replace(/\s+\S*$/, '') + '…' : t; };
+        const terms = (L.keyTerms || []).filter(k => k && k.term && k.definition && String(k.definition).trim().length > 3);
+        const uniq = []; terms.forEach(k => { if (!uniq.some(u => u.definition === k.definition)) uniq.push(k); });
+        if (uniq.length < 3) return [];
+        const mix = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+        return mix(uniq).slice(0, 5).map(k => {
+          const wrong = mix(uniq.filter(o => o !== k)).slice(0, 2).map(o => cut(o.definition));
+          const right = cut(k.definition);
+          const options = mix([right, ...wrong]);
+          return { question: 'Che cosa significa «' + k.term + '»?', options, answer: options.indexOf(right), explanation: k.term + ': ' + right, type: 'Parole della lezione' };
+        });
+      }
+      function verifyNoQuiz(id) {
+        const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id));
+        if (!L || (L.quiz || []).length) return false;   // con le domande della lezione si va per la strada normale
+        const qs = termQuestions(L);
+        if (!qs.length) { toast('Questa lezione non ha ancora domande per la verifica. Prova «Ripasso» o «Studia».'); return true; }
+        try { window.VSShell && window.VSShell.hideLayers(); } catch { }
+        if (!K.enabled) setKids(true);
+        verifyOnly = true; P = null; go('player', Object.assign({}, L, { quiz: qs }));
+        return true;
+      }
+      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch { } if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids.verify = verifyNoQuiz;
+      applySettings();
+      if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }
+    })();
