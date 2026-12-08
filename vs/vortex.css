@@ -1555,3 +1555,6 @@ html body .vs-top .vs-top-guide{background:linear-gradient(135deg,#0369a1,#0277b
 #kids-app .k-route-steps li.todo{opacity:.7}                                         /* passi «da fare» a 12 px erano a 4.15:1 */
 @media (prefers-color-scheme: light){:root:not([data-vs-theme="dark"]) #kids-app .k-stars,:root:not([data-vs-theme="dark"]) #kids-app .k-stars *{color:#7a5200}}
 :root[data-vs-theme="light"] #kids-app .k-stars,:root[data-vs-theme="light"] #kids-app .k-stars *{color:#7a5200}   /* contatore stelle: oro su oro chiaro = 3:1 */
+
+/* 42.9i — barra in basso: «Home» attiva era bianca (regola con !important) su fondo chiaro quasi trasparente → ora ha il fondo viola pieno in ogni tema e modalità */
+html body #vs-nav .vs-tab.vs-home-btn[aria-current="page"],html body #vs-nav .vs-tab[data-dest="home"][aria-current="page"]{background:linear-gradient(145deg,#4338ca,#6d28d9) !important;color:#fff !important;box-shadow:0 6px 16px -8px rgba(67,56,202,.7) !important}
