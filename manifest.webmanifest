@@ -1,32 +1,72 @@
 {
+  "name": "Vortex Study — Mappe Concettuali & AI",
+  "short_name": "Vortex Study",
+  "description": "Piattaforma intelligente per mappe concettuali, tutor AI, scansione dei compiti, lezioni, matematica e ripasso personalizzato.",
   "id": "./",
-  "name": "Stylista",
-  "short_name": "Stylista",
-  "lang": "it",
-  "description": "Armadio digitale, outfit, meteo e assistente di stile.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#14110f",
-  "theme_color": "#f6f2ea",
+  "orientation": "any",
+  "lang": "it",
+  "background_color": "#f9f1e1",
+  "theme_color": "#15598a",
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-maskable-512.png",
+      "src": "icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Scansiona",
+      "short_name": "Scansiona",
+      "url": "./index.html?a=scan",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Matematica",
+      "short_name": "Matematica",
+      "url": "./index.html?a=math",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false
 }
