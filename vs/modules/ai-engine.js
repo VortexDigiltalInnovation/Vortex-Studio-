@@ -643,7 +643,16 @@
               /* 42.4 — il Worker pubblicato è più vecchio di quello incluso nell'app: va ripubblicato per avere le correzioni (modelli Gemini/Workers AI) */
               try { const cmp = (x, y) => { const p = String(x || '0').split('.').map(Number), q = String(y).split('.').map(Number); for (let n = 0; n < 3; n++) { const d = (p[n] || 0) - (q[n] || 0); if (d) return d; } return 0; }; if (h.ok && hj.ok && cmp(hj.version, '18.17') < 0) add('warn', 'Server protetto · da aggiornare', 'Il Worker pubblicato è la versione ' + (hj.version || 'vecchia') + ', l’app include la 18.17: ripubblicalo (cartella cloudflare-worker) per correggere gli errori 503 di Gemini e il modello Workers AI dismesso.'); } catch (e) { }
               if (h.ok && hj.ok) {
-                const d = await proxyFetch(base + '/v1/diag', { headers: { Authorization: 'Bearer ' + proxyTok() } });
+                /* v42.9k — /health è una richiesta semplice, /v1/diag no (ha Authorization → preflight CORS) e interroga i provider uno dopo l'altro: se fallisce a livello di rete NON vuol dire che il server è irraggiungibile. Provo prima la versione completa (con timeout), poi quella senza ping dei provider. */
+                const diagGet = async (q, ms) => { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), ms); try { return await proxyFetch(base + '/v1/diag' + q, { headers: { Authorization: 'Bearer ' + proxyTok() }, signal: ac.signal }); } finally { clearTimeout(tm); } };
+                let d, pingSkipped = false;
+                try { d = await diagGet('', 30000); }
+                catch (e1) {
+                  try { d = await diagGet('?ping=0', 10000); pingSkipped = true; }
+                  catch (e2) { d = null; add('fail', 'Server protetto · diagnostica', 'Il server risponde su /health ma la diagnostica non arriva (rete, timeout o intestazioni CORS sull’endpoint /v1/diag). Le richieste AI possono comunque funzionare: guarda “Ultima richiesta al server”.'); }
+                }
+                if (d) {
+                if (pingSkipped) add('warn', 'Server protetto · test provider', 'Il test dei provider è andato in timeout: mostro solo la configurazione, senza verificare se rispondono.');
                 const dj = await d.json().catch(() => ({}));
                 if (d.status === 401) add('fail', 'Server protetto · token', 'Il token non è accettato dal server.');
                 else if (d.status === 403) add('fail', 'Server protetto · origine', `Il server non autorizza ${location.origin}: aggiungila in ALLOWED_ORIGIN.`);
@@ -660,6 +669,7 @@
                   else if (live.length === 1) add('warn', 'Server protetto · ridondanza', 'C’è un solo provider: se ha un problema non c’è alternativa sul server.');
                   if (dj.security && !dj.security.originRestricted) add('warn', 'Server protetto · sicurezza', 'ALLOWED_ORIGIN è "*": qualunque sito può provare a usare il tuo server (serve comunque il token). Indica l’indirizzo esatto dell’app.');
                   else if (dj.security) add('ok', 'Server protetto · sicurezza', `Origine limitata, ${dj.security.tokens} token, nessun limite di richieste.`);
+                }
                 }
               }
             } catch (e) { add('fail', 'Server protetto · raggiungibile', e.message); }
