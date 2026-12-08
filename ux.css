@@ -1,0 +1,98 @@
+/* Stylista · ux.css — ristrutturazione schermate (audit v3.9.2) */
+.mk-tabs{display:flex;gap:0;margin:0 0 14px;border:1px solid var(--border,#d8d0c2);border-radius:999px;overflow:hidden;background:transparent}
+.mk-tabs button{flex:1;padding:11px 8px;font:500 .78rem/1 'Jost',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:transparent;color:inherit;border:0;cursor:pointer;min-height:44px}
+.mk-tabs button.on{background:var(--text,#1c1a17);color:var(--surface,#f6f2ea)}
+.mk-tab-hidden{display:none!important}
+.profile-summary-text{margin:10px 0 0;font-size:.92rem;line-height:1.5}
+.profile-rules{margin-top:10px;font-size:.86rem}
+.profile-rules summary{cursor:pointer;font-weight:500;min-height:32px}
+.profile-rules ul{margin:8px 0 0 18px;padding:0}
+#panel-settings .menu-card{margin-bottom:14px}
+/* Prova capi: nomi su due righe, mai troncati con puntini */
+#stGrid .st-name{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;font-size:.66rem;padding-top:18px}
+
+
+.profile-editor{padding:0}
+.profile-editor>summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;margin:0;border:0;box-shadow:none;background:transparent;font:500 .8rem 'Jost',sans-serif;letter-spacing:.1em;text-transform:uppercase;list-style:none;min-height:48px}
+.profile-editor>summary::after{content:'+';font-size:1.2rem}.profile-editor[open]>summary::after{content:'–'}
+.profile-editor>summary::-webkit-details-marker{display:none}
+.profile-editor>*:not(summary){margin-left:16px;margin-right:16px}
+.profile-editor>*:last-child{margin-bottom:16px}
+#profileEditBtn{margin-top:6px}
+.danger-zone{margin-top:18px;padding-top:12px;border-top:1px solid var(--border)}
+.danger-zone>summary{cursor:pointer;font-weight:500;min-height:36px}
+.danger-zone .danger{margin-top:10px}
+.mk-why{margin-top:8px;font-size:.86rem}.mk-why>summary{cursor:pointer;min-height:32px}
+
+/* Prova capi: sottotitolo al posto del banner, barra solo con azioni, anteprima compatta */
+.st-subtitle{margin:0 0 10px;font-size:.82rem;line-height:1.35}
+.st-subtitle.err{color:var(--err)}.st-subtitle.ok{color:var(--ok)}
+#panel-fitting .st-bar p{display:none}
+#panel-fitting .st-bar{grid-template-columns:1fr 1fr}
+#panel-fitting .st-bar.ux-idle{display:none}
+#panel-fitting.has-photo .st-view{aspect-ratio:auto!important;height:min(30vh,260px)!important;max-height:min(30vh,260px)!important}
+.mk-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid var(--border)}
+
+/* Armadio */
+.wd-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.wd-chips::-webkit-scrollbar{display:none}
+.wd-chips button{flex:0 0 auto;padding:8px 12px;min-height:36px;font:500 .72rem 'Jost',sans-serif;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:inherit;border:1px solid var(--border);border-radius:999px;cursor:pointer}
+.wd-chips button.on{background:var(--text);color:var(--surface);border-color:var(--text)}
+.add-hub .ux-toggle{cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.add-hub .ux-toggle::after{content:'–';font-size:1.2rem}
+.add-hub.ux-collapsed .ux-toggle::after{content:'+ Aggiungi'}
+.add-hub.ux-collapsed .ux-toggle::after{font:500 .72rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.add-hub.ux-collapsed>*:not(:first-child){display:none!important}
+.item-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.item-more{margin-top:8px}.item-more>summary{cursor:pointer;font-size:.8rem;min-height:36px;color:var(--gold)}
+.item-more .card-actions{margin-top:10px}
+/* Oggi */
+.home-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.home-shortcuts a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px;text-align:center;text-decoration:none;font:500 .74rem 'Jost',sans-serif;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);color:inherit}
+
+/* Studio trucco: editor a tutto schermo su telefono (foto grande + controlli in basso) */
+@media (max-width:759px){
+  #panel-makeup.mk-fs{transform:none!important;animation:none!important;filter:none!important}
+  html.mk-fs-open,html.mk-fs-open body{overflow:hidden}
+  html.mk-fs-open .tabs,html.mk-fs-open .assistant-fab,html.mk-fs-open .assistant-panel{display:none!important}
+  #mkEditor:not([hidden]){position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;background:var(--surface);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  #mkEditor .mk-top,#mkEditor .mk-tools{flex:0 0 auto;margin:0;padding:8px 12px;gap:8px}
+  #mkEditor .mk-tools{padding-top:0;padding-bottom:8px;overflow-x:auto}
+  #mkEditor .mk-stagebox{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;background:#0c0b0a}
+  #mkEditor .mk-stage{position:relative!important;top:auto!important;width:min(100cqw,calc(100cqh * var(--r,.75)))!important;height:auto!important;max-height:none!important;aspect-ratio:var(--r,.75)!important;flex:0 0 auto;border:0}
+  #mkEditor .mk-dock{flex:0 0 auto;display:flex;flex-direction:column;max-height:46dvh;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 24px -16px rgba(0,0,0,.4)}
+  #mkEditor .mk-dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0}
+  #mkEditor .mk-status{margin:.35rem 0 0;font-size:.74rem;min-height:0}
+  #mkEditor .mk-controls{margin-top:.2rem}
+  #mkEditor .mk-ctl-head{display:none!important}
+  #mkEditor .mk-dock{max-height:50dvh}
+  #mkEditor .mk-catwrap{flex:0 0 auto;margin:0;background:var(--surface);border-top:1px solid var(--border)}
+  #mkEditor .mk-analysis{margin:.4rem 0 .6rem}
+}
+
+/* Catalogo tagli: griglia con miniatura */
+#mkControls .mk-hair-presets{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible!important;flex-wrap:wrap}
+#mkControls .mk-hair-presets .mk-look{min-width:0!important;width:auto!important;padding:.5rem .3rem .55rem!important;align-items:center;text-align:center;gap:2px}
+.hc-th{display:block;width:100%}
+.hc-svg{display:block;width:50px;height:62px;margin:0 auto}
+#mkControls .mk-hair-presets .mk-look b{font-size:.74rem;line-height:1.15}
+#mkControls .mk-hair-presets .mk-look small{font-size:.62rem;line-height:1.2;opacity:.8}
+#mkControls .mk-hair-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+#mkControls .mk-hair-tabs::-webkit-scrollbar{display:none}
+#mkControls .mk-hair-tabs .mk-pill{flex:0 0 auto}
+.mk-hair-presets .mk-look.on .hc-svg{filter:drop-shadow(0 0 0 var(--gold-line))}
+#mkEditor .mk-hair-actions{position:sticky;bottom:0;z-index:2;background:var(--surface);padding:8px 0 6px;margin-top:6px}
+
+/* Prova capi: comprimi i menù e allarga la foto */
+.st-collapse{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:36px;margin:0;padding:6px 10px;background:transparent;border:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);color:inherit;font:500 .68rem 'Jost',sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.st-collapse-ico{width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-135deg) translate(-2px,-2px)}
+.st-collapse[aria-expanded="false"] .st-collapse-ico{transform:rotate(45deg) translate(-2px,-2px)}
+#panel-fitting.st-collapsed .st-dock,#panel-fitting.st-collapsed .st-zones,#panel-fitting.st-collapsed #stTray{display:none!important}
+#panel-fitting.st-collapsed .st-view,#panel-fitting.st-collapsed.has-photo .st-view{aspect-ratio:auto!important;height:min(68dvh,640px)!important;max-height:min(68dvh,640px)!important}
+#mkEditor .mk-hair-actions{display:flex;flex-wrap:wrap;gap:8px}#mkEditor .mk-hair-actions button{flex:1 1 40%;min-height:44px}
+
+/* Motore outfit: lacune, controlla dati, avvisi */
+.data-row{border:1px solid rgba(120,110,95,.25);border-radius:12px;padding:12px;margin:10px 0}
+.data-row.is-warn{border-color:#b7791f}
+.data-row .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.gap-list{margin:8px 0 0;padding-left:18px}.gap-list li.is-optional{opacity:.75}
+.vet-note,.daily-warn{font-size:.92em}
