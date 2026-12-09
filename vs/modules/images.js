@@ -95,11 +95,14 @@ const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx
    Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
    per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
 let _act=0,netFails=0;const _q=[];
-/* 42.9s — Wikipedia tramite il Worker: se la richiesta diretta fallisce (limite per IP di Wikimedia: 429 senza CORS) si passa dal Worker dell'utente, e per il resto della sessione si usa solo quello. */
-let viaW=0;try{viaW=+sessionStorage.getItem('am_wiki_w')||0}catch{}
+/* 42.9t — Wikipedia SEMPRE tramite il Worker (obbligatorio): niente più richiesta diretta a it/en.wikipedia.org (limite per IP di Wikimedia: 429 senza CORS).
+   La via diretta resta solo se il Worker non è configurato oppure è una versione vecchia senza la rotta /v1/wiki (risposta 404). Commons e upload.wikimedia.org restano diretti. */
+let noWikiRoute=0;
 const wkW=u=>{const m=/^https:\/\/((?:it|en)\.wikipedia\.org)\/(w\/api\.php\?|api\/rest_v1\/page\/summary\/)(.*)$/.exec(u);const w=pixWorker();if(!m||!w)return null;return m[2][0]==='w'?w.u+'/v1/wiki?host='+m[1]+'&kind=api&'+m[3]:w.u+'/v1/wiki?host='+m[1]+'&kind=rest&title='+m[3]};
-async function wfetch(url,opts){const u=viaW&&wkW(url);if(u)return fetch(u,opts);
-  try{return await fetch(url,opts)}catch(e){if(e&&e.name==='AbortError')throw e;const w=wkW(url);if(!w)throw e;viaW=1;try{sessionStorage.setItem('am_wiki_w','1')}catch{}return fetch(w,opts)}}
+async function wfetch(url,opts){const u=!noWikiRoute&&wkW(url);if(!u)return fetch(url,opts);
+  const r=await fetch(u,opts);
+  if(r.status===404){noWikiRoute=1;return fetch(url,opts)}   // Worker non aggiornato: ripiego diretto per questa sessione
+  return r}
 const slot=()=>new Promise(res=>{const go=()=>{_act++;res()};_act<4?go():_q.push(go)});
 const slotFree=()=>{_act--;const n=_q.shift();n&&n()};
 async function gf(url,ms){await slot();try{

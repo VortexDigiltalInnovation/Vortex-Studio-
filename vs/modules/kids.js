@@ -456,7 +456,7 @@
           h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
             <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
         }
-        /* 41.94 — Missioni, Negozio e Ripasso sono già nella barra in basso: qui restano solo gli strumenti, in 3 gruppi */
+        /* 41.94 / 42.x — Missioni&Premi e Ripasso sono già nella barra in basso: qui restano solo gli strumenti */
         const groups = [
           ['Studio', [
             { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
@@ -712,7 +712,7 @@
             <h2 class="k-title">${P.verify ? 'Verifica completata' : 'Lezione completata'}</h2>
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
-            <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="shop">🎁 Premi</button></div>
+            <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="missions">🎁 Premi</button></div>
             <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
             <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
@@ -865,43 +865,85 @@
       // ---------------------------------------------------------------
       SCREENS.missions = () => {
         const allMs = missionsToday();
-        /* 41.99 — al massimo N missioni aperte per volta (le altre aspettano): una cosa alla volta */
+        /* 41.99 — al massimo N missioni aperte per volta */
         const maxM = Math.max(1, +K.settings.maxMissions || 3);
         const openAll = allMs.filter(m => !m.done);
         const hidden = Math.max(0, openAll.length - maxM);
         const shownOpen = new Set(openAll.slice(0, maxM).map(m => m.key));
         const ms = allMs.filter(m => m.done || shownOpen.has(m.key));
         const open = Math.min(openAll.length, maxM);
-        let h = `<div class="k-wrap" data-read>${back()}<h2 class="k-title">Missioni di oggi</h2>
-          <p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
-        ms.forEach(m => {
-          const steps = K.steps[m.key] || [];
-          const nextI = STEPS.findIndex((_, i) => !steps[i]);
-          h += `<div class="k-mission ${m.done ? 'done' : ''}"><div class="k-mission-head"><span class="mh-ico">${m.done ? '✅' : m.ico}</span><b>${esc(m.text)}${m.sub ? `<small style="display:block;color:var(--k-muted);font-weight:500;font-size:.78em;">${esc(m.sub)}</small>` : ''}</b><span class="mh-stars">+${m.kind === 'routine' ? 3 : 7} ⭐</span></div>`;
-          if (!m.done) {
-            if (m.kind === 'routine') h += `<div class="k-row"><button class="k-btn good small" data-done="${esc(m.key)}">Fatto ✓</button></div>`;
-            else h += `<div class="k-steps">${STEPS.map((s, i) => `<button class="k-step ${steps[i] ? 'done' : ''} ${i === nextI ? 'next' : ''}" data-step="${esc(m.key)}" data-i="${i}"><span class="s-box">${steps[i] ? '✓' : ''}</span><span>${i + 1}. ${s}</span></button>`).join('')}</div>
-              <div class="k-row"><button class="k-btn small ghost" data-timer="${esc(m.text)}">⏳ Usa il timer</button></div>`;
-          }
-          h += `</div>`;
-        });
-        if (openAll.length < maxM) h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
-          <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div>`;
+        const tab = (K._msTab === 'premi') ? 'premi' : 'missioni';
+
+        const sorted = K.rewards.slice().sort((a, b) => a.cost - b.cost);
+        const target = sorted.find(r => r.cost > K.stars);
+        const mine = K.requests.filter(r => r.status !== 'rejected' && !r.seen).slice(-6).reverse();
+
+        let h = `<div class="k-wrap" data-read>${back()}
+          <h2 class="k-title">Sfide</h2>
+          <div class="k-tabs k-tabs-pill" role="tablist">
+            <button type="button" class="k-tab ${tab === 'missioni' ? 'on' : ''}" data-mst="missioni" role="tab" aria-selected="${tab === 'missioni'}">🚩 Missioni${open ? ` <span class="k-tab-badge">${open}</span>` : ''}</button>
+            <button type="button" class="k-tab ${tab === 'premi' ? 'on' : ''}" data-mst="premi" role="tab" aria-selected="${tab === 'premi'}">🎁 Premi · ${K.stars}⭐</button>
+          </div>`;
+
+        if (tab === 'missioni') {
+          h += `<p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
+          ms.forEach(m => {
+            const steps = K.steps[m.key] || [];
+            const nextI = STEPS.findIndex((_, i) => !steps[i]);
+            h += `<div class="k-mission ${m.done ? 'done' : ''}"><div class="k-mission-head"><span class="mh-ico">${m.done ? '✅' : m.ico}</span><b>${esc(m.text)}${m.sub ? `<small style="display:block;color:var(--k-muted);font-weight:500;font-size:.78em;">${esc(m.sub)}</small>` : ''}</b><span class="mh-stars">+${m.kind === 'routine' ? 3 : 7} ⭐</span></div>`;
+            if (!m.done) {
+              if (m.kind === 'routine') h += `<div class="k-row"><button class="k-btn good small" data-done="${esc(m.key)}">Fatto ✓</button></div>`;
+              else h += `<div class="k-steps">${STEPS.map((s, i) => `<button class="k-step ${steps[i] ? 'done' : ''} ${i === nextI ? 'next' : ''}" data-step="${esc(m.key)}" data-i="${i}"><span class="s-box">${steps[i] ? '✓' : ''}</span><span>${i + 1}. ${s}</span></button>`).join('')}</div>
+                <div class="k-row"><button class="k-btn small ghost" data-timer="${esc(m.text)}">⏳ Usa il timer</button></div>`;
+            }
+            h += `</div>`;
+          });
+          if (openAll.length < maxM) h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
+            <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div>`;
+        } else {
+          /* tab Premi */
+          h += `<div class="vs-prize vs-prize-hero" role="img" aria-label="Premi speciali" style="margin:4px auto 0;"></div>
+            <p class="k-sub">Hai <b>${K.stars} stelle</b>. Scegli un premio: un adulto lo conferma.</p>`;
+          if (target) h += `<div class="k-card"><p class="k-sub" style="margin-bottom:8px;">Prossimo premio: <b>${target.ico} ${esc(target.text)}</b> · ancora ${target.cost - K.stars} ⭐</p><div class="k-progress"><div style="width:${Math.round(K.stars / target.cost * 100)}%"></div></div></div>`;
+          h += `<div class="k-shop">${sorted.map(r => `<div class="k-reward"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><span class="r-cost">${r.cost} ⭐</span>
+            <button class="k-btn small ${K.stars >= r.cost ? 'good' : 'ghost'}" data-buy="${r.id}" ${K.stars >= r.cost ? '' : 'disabled'}>${K.stars >= r.cost ? 'Lo voglio' : 'Non ancora'}</button></div>`).join('')}</div>`;
+          if (mine.length) h += `<div><h3 style="margin:6px 0 10px;font-size:1.05em;">I miei premi</h3><div class="k-shop">${mine.map(r => `<div class="k-reward ${r.status}"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><small>${r.status === 'pending' ? 'In attesa di conferma' : 'Pronto da usare'}</small></div>`).join('')}</div></div>`;
+        }
+
         h += `</div>`;
         main.innerHTML = h;
         wire();
-        main.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
-          const key = b.dataset.step, i = +b.dataset.i;
-          const st = K.steps[key] = K.steps[key] || [];
-          if (st[i]) return;
-          st[i] = true; save(); sfx.good(); addStars(1, b);
-          if (STEPS.every((_, j) => st[j])) completeMission(key, b);
-          else go('missions');
+
+        main.querySelectorAll('[data-mst]').forEach(b => b.onclick = () => {
+          K._msTab = b.dataset.mst;
+          sfx.tap();
+          go('missions');
         });
-        main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => completeMission(b.dataset.done, b));
-        main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
-        const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
-        if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
+
+        if (tab === 'missioni') {
+          main.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+            const key = b.dataset.step, i = +b.dataset.i;
+            const st = K.steps[key] = K.steps[key] || [];
+            if (st[i]) return;
+            st[i] = true; save(); sfx.good(); addStars(1, b);
+            if (STEPS.every((_, j) => st[j])) completeMission(key, b);
+            else go('missions');
+          });
+          main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => completeMission(b.dataset.done, b));
+          main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
+          const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
+          if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
+        } else {
+          main.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+            const r = K.rewards.find(x => x.id === b.dataset.buy); if (!r || K.stars < r.cost) return;
+            K.stars -= r.cost;
+            K.requests.push({ id: uid(), rid: r.id, ico: r.ico, text: r.text, cost: r.cost, at: Date.now(), status: 'pending' });
+            if (K.firstThen === r.id) K.firstThen = null;
+            save(); sfx.done(); confetti(80);
+            overlayMsg('PRIZE', 'Premio richiesto', `Hai scelto: ${r.text}. Ora un adulto lo conferma nell'Area genitori.`, 'Ok');
+            rebind = () => go('missions');
+          });
+        }
       };
       function completeMission(key, el) {
         const dk = dayKey();
@@ -1072,30 +1114,9 @@
       /* 42.9o: «Pausa» (angolo calma) tolto dalla barra in alto: resta nella Home → Benessere */
 
       // ---------------------------------------------------------------
-      // Negozio premi
+      // Negozio premi (ora fuso in SCREENS.missions)
       // ---------------------------------------------------------------
-      SCREENS.shop = () => {
-        const sorted = K.rewards.slice().sort((a, b) => a.cost - b.cost);
-        const target = sorted.find(r => r.cost > K.stars);
-        const mine = K.requests.filter(r => r.status !== 'rejected' && !r.seen).slice(-6).reverse();
-        let h = `<div class="k-wrap" data-read>${back()}<div class="vs-prize vs-prize-hero" role="img" aria-label="Premi speciali"></div><h2 class="k-title">Negozio premi</h2>
-          <p class="k-sub">Hai <b>${K.stars} stelle</b>. Scegli un premio: un adulto lo conferma.</p>`;
-        if (target) h += `<div class="k-card"><p class="k-sub" style="margin-bottom:8px;">Prossimo premio: <b>${target.ico} ${esc(target.text)}</b> · ancora ${target.cost - K.stars} ⭐</p><div class="k-progress"><div style="width:${Math.round(K.stars / target.cost * 100)}%"></div></div></div>`;
-        h += `<div class="k-shop">${sorted.map(r => `<div class="k-reward"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><span class="r-cost">${r.cost} ⭐</span>
-          <button class="k-btn small ${K.stars >= r.cost ? 'good' : 'ghost'}" data-buy="${r.id}" ${K.stars >= r.cost ? '' : 'disabled'}>${K.stars >= r.cost ? 'Lo voglio' : 'Non ancora'}</button></div>`).join('')}</div>`;
-        if (mine.length) h += `<div><h3 style="margin:6px 0 10px;font-size:1.05em;">I miei premi</h3><div class="k-shop">${mine.map(r => `<div class="k-reward ${r.status}"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><small>${r.status === 'pending' ? 'In attesa di conferma' : 'Pronto da usare'}</small></div>`).join('')}</div></div>`;
-        main.innerHTML = h + '</div>';
-        wire();
-        main.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
-          const r = K.rewards.find(x => x.id === b.dataset.buy); if (!r || K.stars < r.cost) return;
-          K.stars -= r.cost;
-          K.requests.push({ id: uid(), rid: r.id, ico: r.ico, text: r.text, cost: r.cost, at: Date.now(), status: 'pending' });
-          if (K.firstThen === r.id) K.firstThen = null;
-          save(); sfx.done(); confetti(80);
-          overlayMsg('PRIZE', 'Premio richiesto', `Hai scelto: ${r.text}. Ora un adulto lo conferma nell'Area genitori.`, 'Ok');
-          rebind = () => go('shop');
-        });
-      };
+      SCREENS.shop = () => { go('missions'); };
 
       // ---------------------------------------------------------------
       // Area genitori
