@@ -1054,7 +1054,7 @@
         $('kc-breath').onclick = () => SCREENS.calm('breath');
         $('kc-done').onclick = () => SCREENS.calm('after');
       };
-      $('k-top-calm').onclick = () => { sfx.tap(); go('calm'); };
+      /* 42.9o: «Pausa» (angolo calma) tolto dalla barra in alto: resta nella Home → Benessere */
 
       // ---------------------------------------------------------------
       // Negozio premi

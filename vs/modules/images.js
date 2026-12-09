@@ -378,7 +378,9 @@ const ikey=c=>{const u=String(c&&c.src||'');const m=u.match(/\/thumb\/[0-9a-f]\/
 const FLAGRX=/\b(flag|flags|bandiera|bandiere|coat of arms|stemma|stemmi|logo|logotipo|icon|icona|symbol|simbolo|emblem|emblema|gonfalone|seal|sigillo)\b/i;
 const MAPOKRX=/\b(regione|regioni|confin\w*|posizion\w*|territor\w*|cartina|cartine|situat\w*|si trova|impero|espansion\w*|conquist\w*|regni|invasion\w*|migrazion\w*|rotta|rotte)\b/i;
 const mapish=c=>isMap(c)||isMap({file:ikey(c),desc:c&&c.desc});   // la scelta rapida (pagina Wikipedia) non porta il nome del file: lo si ricava dall'indirizzo
+const ACCEPT_FILTER=false;   // 42.9o: filtro di accettazione SPENTO (resta il filtro di sicurezza per i minori). Per riaccenderlo: true
 function accept(entry,ctx){
+  if(!ACCEPT_FILTER)return entry;
   if(!entry||!entry.list||!entry.list.length||!ctx||!ctx.L||!ctx.L.id)return entry;
   const L=ctx.L,dg=r=>{ctx.dg=ctx.dg||{};ctx.dg[r]=(ctx.dg[r]||0)+1};
   const mine=phLoad(L.id),usedHere=new Set();let mapsHere=0;
@@ -538,6 +540,26 @@ function schemeFig(sc){
     if(sc.kind==='ciclo')f.appendChild(mk('div','as-back','↻ poi si ricomincia dall’inizio'))}
   f.appendChild(mk('figcaption',null,'Schema'));
   return f}
+/* 42.9o — NUMERO DI FOTO IN BASE ALLA LEZIONE (da zero, senza filtri di accettazione).
+   Una foto ogni ~120 parole di lezione, con minimo 2 e massimo 12, e mai più di una per punto (introduzione + un capitolo ciascuno).
+   L'introduzione c'è sempre; gli altri posti vanno ai capitoli più ricchi: più parole, soggetti indicati dall'AI, ruolo «esempio» (il ruolo «astratto» pesa meno ma non esclude).
+   Le foto già salvate per la lezione restano sempre. Calcolo stabile: usa solo testo e dati della lezione (L.visuals), mai la rete. */
+const wantMem=new Map();
+function wantSlots(L){
+  if(!L||!L.id)return new Set(['intro']);
+  const secs=(L.sections||[]),words=t=>(String(t||'').match(/\S+/g)||[]).length;
+  const sig=L.id+'|'+secs.length+'|'+words(L.intro)+'|'+secs.reduce((a,s)=>a+words(s&&s.content),0);
+  const m=wantMem.get(L.id);if(m&&m.sig===sig)return m.set;
+  const vf=(()=>{try{return visFrom(L)}catch{return null}})();
+  const rows=secs.map((s,i)=>{if(!s||!s.title)return null;
+    const ro=vf&&(vf.roles||[])[i]||'',subj=vf&&(vf.chapters||[])[i]&&vf.chapters[i].length;
+    return{i,slot:'s'+i+'_'+hash(s.title),score:words(s.content)+(subj?40:0)+(ro==='esempio'?40:0)-(ro==='astratto'?30:0)}}).filter(Boolean);
+  const total=words(L.intro)+secs.reduce((a,s)=>a+words(s&&s.content),0);
+  const n=Math.max(2,Math.min(Math.round(total/120),rows.length+1,12));
+  const set=new Set(['intro']);
+  rows.slice().sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,Math.max(0,n-1)).forEach(r=>set.add(r.slot));
+  try{Object.keys(phLoad(L.id)).forEach(k=>set.add(k))}catch{}
+  wantMem.set(L.id,{sig,set});return set}
 const roleAt=(L,i)=>{const a=L&&(aiCache[L.id]||visFrom(L));return a?{role:(a.roles||[])[i]||'',scheme:(a.schemes||[])[i]||null}:{role:'',scheme:null}};
 function visFrom(L){
   if(!L||!L.id||!L.visuals||typeof L.visuals!=='object')return null;if(aiCache[L.id])return aiCache[L.id];
@@ -575,7 +597,7 @@ async function prepare(L){
   if(!L||!L.id||!on()||prepared.has(L.id))return;prepared.add(L.id);
   try{await wait(L,8000)}catch{}
   const ai=aiCache[L.id],jobs=[()=>resolveSlot(L,'intro',introQ(L,ai),slotCtx(L,'','',L.intro))];
-  (L.sections||[]).forEach((s,i)=>{const ro=roleAt(L,i);if(ro.role==='astratto'||(ro.role==='struttura'&&ro.scheme))return;if(s&&s.title)jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
+  const want=wantSlots(L);(L.sections||[]).forEach((s,i)=>{if(s&&s.title&&want.has('s'+i+'_'+hash(s.title)))jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
   let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch{}}};
   await Promise.all([worker(),worker()])}
 addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch{}});
@@ -585,7 +607,7 @@ async function decorate(L){
   const had=!!(aiCache[L.id]||visFrom(L));
   if(!had)warm(L).then(v=>{if(v&&aiCache[L.id]&&document.getElementById('modal-lesson').classList.contains('open')&&window.AlgorScanner.current===L&&!pane.querySelector('.am-fig img'))decorate(L)});
   if(!document.getElementById('modal-lesson').classList.contains('open'))return;{const ai=aiCache[L.id];place(pane.querySelector('.lesson-intro'),'after',introQ(L,ai),'',null,slotCtx(L,'','',L.intro),true)}
-  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num')){const ro=roleAt(L,i);if(ro.role==='astratto')return;if(ro.role==='struttura'&&ro.scheme){h.insertAdjacentElement('afterend',schemeFig(ro.scheme));return}place(h,'after',qs(s.title,L,s.content,i),'',null,slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content),true)}});
+  pane.querySelectorAll('.lesson-section').forEach((el,i)=>{const s=(L.sections||[])[i],h=el.querySelector('h3');if(s&&h&&h.querySelector('.num')){const ro=roleAt(L,i);if(ro.role==='struttura'&&ro.scheme)h.insertAdjacentElement('afterend',schemeFig(ro.scheme));if(!wantSlots(L).has('s'+i+'_'+hash(s.title)))return;place(h,'after',qs(s.title,L,s.content,i),'',null,slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content),true)}});
 }
 addEventListener('am:lesson-open',e=>{prepare(e.detail);decorate(e.detail)});
 // Modalità Bambini
@@ -603,6 +625,7 @@ if(km)new MutationObserver(()=>{
     /* 42.9k — Bambini: la foto è quella già preparata per l'introduzione / il capitolo (stesso punto della lezione normale) e, se nessuna fonte risponde, compare comunque l'illustrazione col pulsante 🔄 (prima il riquadro spariva in silenzio) */
     const cx=lctx(L,title,card.textContent);let sl='';
     if(!term){try{const t=clean(title).toLowerCase(),secs=L.sections||[],ix=secs.findIndex(x=>x&&clean(x.title).toLowerCase()===t);sl=ix>=0?'s'+ix+'_'+hash(secs[ix].title):(t===clean(L.topic).toLowerCase()?'intro':'')}catch{}}
+    if(sl&&sl!=='intro'&&!wantSlots(L).has(sl))return;   // 42.9o: il capitolo non è tra i punti con foto di questa lezione
     if(cx&&sl)cx.slot=sl;
     place(anchor,'after',q,cls,null,cx,!!sl||(!term&&!qt))});   // 42.9m: anche le carte «Lo sapevi?» (senza capitolo) hanno sempre un riquadro: foto, o illustrazione con 🔄
   });
@@ -633,7 +656,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 // Stampa: immagini precaricate
 async function forPrint(L){
   if(!on())return null;const out={topic:null,sec:[]};const get=async(qq,cx)=>{const r=await find(qq,0,cx);return r?cur(r.entry):null};
-  const jobs=[get([L.topic],lctx(L,'',L.intro)).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>get(qs(s.title,L,s.content,i),lctx(L,s.title,s.content)).then(v=>{out.sec[i]=v}))];
+  const jobs=[get([L.topic],lctx(L,'',L.intro)).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>(s&&s.title&&wantSlots(L).has('s'+i+'_'+hash(s.title)))?get(qs(s.title,L,s.content,i),lctx(L,s.title,s.content)).then(v=>{out.sec[i]=v}):Promise.resolve())];
   await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,6500))]);return out}
 const pfig=v=>v&&OKSRC.test(v.src)?`<figure><img src="${esc(fixW(v.src))}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · ${esc(srcLabel(v))}</figcaption></figure>`:'';
 async function waitImgs(root){const im=[...root.querySelectorAll('img')];await Promise.race([Promise.all(im.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))])}

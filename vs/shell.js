@@ -3,14 +3,14 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.9n';
+  window.AlgorShell.version = '42.9o';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
 
   // v18.5: famiglia unica — griglia 24, tratto 1.9 arrotondato, riempimento tinto (classe .fl) sulla forma principale.
   var ICON = {
-    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',   // 42.9n: ingranaggio vero (prima sembrava un sole, come il tema)
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',   // 42.9o: ingranaggio vero (prima sembrava un sole, come il tema)
     cloud: '<path d="M7.5 18.5a4.2 4.2 0 01-.7-8.3 5.600 5.600 0 0110.600 1.400 3.500 3.500 0 01-.4 6.900z"/>',
     refresh: '<path d="M20 11a8 8 0 00-14.500-3.500M4 4v4h4M4 13a8 8 0 0014.500 3.500M20 20v-4h-4"/>',
     home: '<path class="fl" d="M6 10.2V19a1 1 0 001 1h3.5v-5h3v5H17a1 1 0 001-1v-8.8L12 5z"/><path d="M3.5 11.5L11 4.6a1.4 1.4 0 012 0l7.500 6.900"/><path d="M6 10v9a1 1 0 001 1h3.500v-5h3v5H17a1 1 0 001-1v-9"/>',
@@ -159,8 +159,8 @@
     ['Strumenti', [
       ['toggle-tutor', 'Narratore della mappa', 'Il professore legge e spiega la mappa a voce', 'ak'],
       ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordarli e li scopri toccando', 'ak'],
-      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'ak'],
-      ['open-grammarlab', 'Analisi grammaticale e logica', 'Laboratorio con voce: parti del discorso e funzioni logiche', 'ak']]],
+      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'a'],   // 42.9o: ai Bambini i laboratori sono già nella Home (gruppo «Laboratori»): non si ripetono in Altro
+      ['open-grammarlab', 'Analisi grammaticale e logica', 'Laboratorio con voce: parti del discorso e funzioni logiche', 'a']]],
     ['Le mie lezioni', [
       ['open-scan', 'Scansiona compito', 'Fotografa la pagina e creo la lezione', 'k'],
       ['open-lib', 'Tutte le lezioni', 'Elenco, diario e lezioni salvate', 'k'],
@@ -204,7 +204,7 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Laboratori, lezioni e strumenti. Le impostazioni sono nell’ingranaggio in alto.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Lezioni e strumenti. Le impostazioni sono nell’ingranaggio in alto.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
   }
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
