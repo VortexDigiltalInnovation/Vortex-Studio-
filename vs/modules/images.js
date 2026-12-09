@@ -678,7 +678,8 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch{}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
   ex1.addEventListener('change',exChange);ex2.addEventListener('change',exChange);
   const pxi=box.querySelector('#am-pix');pxi.value=pixKey();pxi.addEventListener('change',()=>{try{localStorage.setItem('am_pixabay_key',pxi.value.trim())}catch{}ovMemo.clear()});
-  box.querySelector('#am-img-test').onclick=async()=>{const o=box.querySelector('#am-img-test-out');o.textContent='Provo…';
+  /* 42.9p — il test è richiamabile anche dalla Diagnostica immagini (Impostazioni), non solo da Esporta */
+  const runImgTest=async()=>{
     const T=async(n,url,cnt,hd)=>{const t0=performance.now();try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);const r=await fetch(url,hd?{signal:ac.signal,headers:hd}:{signal:ac.signal});clearTimeout(to);const j=r.ok?await r.json():null;return (r.ok?'✅ ':'❌ ')+n+' — '+(r.ok?cnt(j)+' risultati':'errore '+r.status)+' ('+Math.round(performance.now()-t0)+' ms)'}catch(e){return '❌ '+n+' — '+(e&&e.name==='AbortError'?'nessuna risposta in 9 s':'bloccato o senza rete')}};
     const lines=await Promise.all([
       T('Wikipedia italiana','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=Porto+di+Genova&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=300',j=>((j.query||{}).pages||[]).filter(p=>p.thumbnail).length),
@@ -691,7 +692,9 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
       if(pg){const u=pg.thumbnail.source,a=await loadImg(fixW(u)),b=THUMB.test(u)?await loadImg(thumbW(u,640)):'(non applicabile)';
         lines.push((a&&a!==null&&/^ok/.test(a)?'✅ ':'❌ ')+'Caricamento foto (larghezza ammessa) — '+(a||'errore'));lines.push((/^ok/.test(b)?'✅ ':'➖ ')+'Prova con 640 px (non ammessa) — '+(b||'rifiutata da Wikimedia'))}
       else lines.push('❌ Caricamento foto — nessuna foto trovata da provare')}catch(e){lines.push('❌ Caricamento foto — bloccato o senza rete')}
-    o.textContent=lines.join('\n')};
+    return lines.join('\n')};
+  window.VSImgDiag.test=runImgTest;
+  box.querySelector('#am-img-test').onclick=async()=>{const o=box.querySelector('#am-img-test-out');o.textContent='Provo…';o.textContent=await runImgTest()};
 })();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>{
   /* 42.9k — Modalità Bambini: la foto si prende dal punto già preparato per la lezione (intro / capitolo), così compare subito e non si ricerca da zero a ogni pezzetto. */

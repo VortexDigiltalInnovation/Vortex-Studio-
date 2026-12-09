@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.9o';
+  window.AlgorShell.version = '42.9p';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -367,18 +367,25 @@
     return { head: head, body: body, text: 'Diagnostica immagini — ' + head + '\n' + body };
   }
   function openImgDiag() {
-    var r = imgDiagReport();
+    var r; try { r = imgDiagReport(); } catch (err) { r = { head: 'Impossibile leggere i dati.', body: String(err && err.message || err), text: 'Diagnostica immagini: errore di lettura.' }; }
     var old = document.getElementById('vs-update-panel'); if (old) old.remove();
     var el = document.createElement('div');
     el.id = 'vs-update-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Diagnostica immagini');
     el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet"><header><b>Diagnostica immagini</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
       '<p class="vs-upd-hint"><b>' + esc(r.head) + '</b></p><pre class="vs-diag">' + esc(r.body) + '</pre>' +
-      '<div class="vs-upd-actions"><button type="button" class="vs-btn vs-btn--primary" data-ch="copy">' + ic('save') + '<span>Copia il report</span></button><button type="button" class="vs-btn" data-ch="clear">' + ic('x') + '<span>Azzera i dati</span></button></div></div>';
+      '<div class="vs-upd-actions"><button type="button" class="vs-btn vs-btn--primary" data-ch="test">' + ic('refresh') + '<span>Prova ora le fonti di foto</span></button><button type="button" class="vs-btn" data-ch="copy">' + ic('save') + '<span>Copia il report</span></button><button type="button" class="vs-btn" data-ch="clear">' + ic('x') + '<span>Azzera i dati</span></button></div></div>';
     document.body.appendChild(el);
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ch]'); if (!b) return;
       if (b.dataset.ch === 'close') { el.remove(); return; }
       if (b.dataset.ch === 'clear') { try { window.VSImgDiag.clear(); } catch (x) { } el.remove(); return; }
+      if (b.dataset.ch === 'test') {   /* 42.9p: prova dal vivo di Wikipedia, Commons, Openverse e del caricamento di una foto */
+        var sp = b.querySelector('span'), pre = el.querySelector('.vs-diag');
+        if (!window.VSImgDiag || !window.VSImgDiag.test) { pre.textContent = 'Il modulo delle immagini non è ancora pronto: riprova tra un istante.'; return; }
+        sp.textContent = 'Provo…'; b.disabled = true;
+        window.VSImgDiag.test().then(function (t) { r.text += '\n\nProva fonti:\n' + t; pre.textContent = 'Prova delle fonti (adesso):\n' + t + '\n\n' + r.body; }, function (er) { pre.textContent = 'Prova non riuscita: ' + (er && er.message || er); }).then(function () { sp.textContent = 'Riprova le fonti'; b.disabled = false; });
+        return;
+      }
       if (b.dataset.ch === 'copy') { try { navigator.clipboard.writeText(r.text); b.querySelector('span').textContent = 'Copiato ✓'; } catch (x) { b.querySelector('span').textContent = 'Copia non riuscita'; } }
     });
     return true;
@@ -387,10 +394,11 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
-      { icon: 'cog', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch (x) { } } },
+      { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch (x) { } } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
       { icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } },
       { icon: 'spark', label: 'Sfondi animati: ' + (bgPref() === 'on' ? 'attivi' : 'spenti'), run: function () { bgToggle(); openSettingsSheet(); } },
+      { icon: 'chart', label: 'Diagnostica immagini', run: function () { openImgDiag(); } },   // 42.9p: mancava nei Bambini
       { icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } },
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');

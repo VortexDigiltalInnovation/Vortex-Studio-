@@ -68,7 +68,10 @@
           { id: 'r1', ico: '🎮', text: '10 minuti di gioco', cost: 15 },
           { id: 'r2', ico: '🍝', text: 'Scegli la cena', cost: 30 },
           { id: 'r3', ico: '🛝', text: 'Uscita al parco', cost: 40 },
-          { id: 'r4', ico: '🎬', text: 'Film in famiglia', cost: 50 }
+          { id: 'r4', ico: '🎬', text: 'Film in famiglia', cost: 50 },
+          { id: 'r5', ico: '🎡', text: 'Gita speciale (obiettivo)', cost: 120 },
+          { id: 'r6', ico: '🎁', text: 'Un regalino (obiettivo)', cost: 200 },
+          { id: 'r7', ico: '🍕', text: 'Pizza con gli amici (obiettivo)', cost: 250 }
         ],
         requests: [], moods: [], routines: [{ id: 'rt1', ico: '🎒', text: 'Prepara lo zaino per domani' }],
         routineDone: {}, custom: [], steps: {}, days: {}, progress: {}, firstThen: null, lessonsDone: 0
@@ -84,6 +87,8 @@
       let K = load();
       // Migrazione: le domande ora arrivano a fine capitolo (prima interrompevano ogni 4 pezzetti)
       if (!K._v2) { if (+K.settings.breakEvery === 4) K.settings.breakEvery = 0; K._v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
+      // 42.9p: premi a fascia alta (obiettivi) AGGIUNTI a chi ha già i premi di base: nessun premio o prezzo esistente cambia; i genitori li modificano nell'Area genitori
+      if (!K._v3) { [{ id: 'r5', ico: '🎡', text: 'Gita speciale (obiettivo)', cost: 120 }, { id: 'r6', ico: '🎁', text: 'Un regalino (obiettivo)', cost: 200 }, { id: 'r7', ico: '🍕', text: 'Pizza con gli amici (obiettivo)', cost: 250 }].forEach(r => { if (!K.rewards.some(x => x.id === r.id)) K.rewards.push(r); }); K._v3 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
       // 41.67: mentre si legge una lezione NON si azzera la sessione (la salvataggio della copertina/foto lancia questo evento e «Ho capito»/«Indietro» smettevano di funzionare)
       window.addEventListener('am:lessons-changed', () => { try { if (typeof P === 'undefined' || !P) return; if (cur === 'player' && lessons().some(x => x.id === P.L.id)) return; P = null; } catch { } });
       const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } };
@@ -272,6 +277,7 @@
       let verifyOnly = false; // 42.9f: il lettore sta facendo solo la Verifica (si spegne uscendo dal lettore)
       function go(name, arg) {
         hush();
+        try { const cf = $('k-confetti'); if (cf) cf.textContent = ''; } catch { }   // 42.9p: niente coriandoli residui al cambio schermata
         if (cur === 'calm' && name !== 'calm') stopBreath();
         if (cur === 'move' && name !== 'move') clearInterval(moveInt);
         if (name !== 'player') verifyOnly = false;
@@ -376,6 +382,8 @@
       function subjIco(s) { try { return (window.AlgorScanner.SUBJECTS[s] || {}).icon || '📘'; } catch { return '📘'; } }
       const lessons = () => { try { return window.AlgorScanner.getLessons(); } catch { return []; } };
       const dueCount = () => { try { return window.AlgorHub.dueCards().length; } catch { return 0; } };
+      /* 42.9p — il bambino vede il carico della SESSIONE di oggi (come in SCREENS.review: al massimo 6 carte), non il totale grezzo (carte nuove incluse) */
+      const sessionCount = () => Math.min(6, dueCount());
 
       // 41.16: la Home dei Bambini segue lo stesso percorso degli adulti (Crea → Studia → Fissa → Verifica → Ripasso), con le sue icone.
       const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
@@ -422,32 +430,38 @@
             </div>
           </div>`;
         /* 41.94 — un solo widget contestuale: Prima / Poi se c'è un compito aperto o un premio scelto, altrimenti il compagno */
-        const ftHtml = `<div class="k-card"><div class="k-firstthen">
+        const ftHtml = `<div class="k-card k-ft-bar"><div class="k-firstthen k-firstthen--bar">
             <div class="k-ft-box first" data-go="missions"><small>Prima</small><span class="ft-ico">${first ? first.ico : '📸'}</span><b>${first ? esc(first.text) : 'Fotografa un compito'}</b></div>
             <div class="k-ft-arrow">➜</div>
-            <div class="k-ft-box then" id="k-ft-then"><small>Poi</small><span class="ft-ico">${rew ? rew.ico : '🎁'}</span><b>${rew ? esc(rew.text) : 'Tocca e scegli il premio'}</b></div>
+            <div class="k-ft-box then" id="k-ft-then"><small>Poi</small><span class="ft-ico">${rew ? rew.ico : '🎁'}</span><b>${rew ? esc(rew.text) : 'Scegli il premio'}</b></div>
           </div>
-          <div class="k-progress" style="margin-top:12px;"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
-          <p class="k-sub" style="margin-top:6px;font-size:.88em;">${reached ? `Obiettivo di oggi raggiunto 🎉 · ${got} ⭐ guadagnate` : `Obiettivo di oggi: ${got} di ${goal} stelle`}</p></div>`;
+          <div class="k-progress k-progress--thin"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
+          <p class="k-sub k-ft-note">${reached ? `Obiettivo di oggi raggiunto 🎉 · ${got} ⭐` : `Obiettivo di oggi: ${got} di ${goal} stelle`}</p></div>`;
+        /* 42.9p — se il bambino è Stanco o Arrabbiato, un suggerimento mirato subito sotto l'azione principale */
+        const moodHelp = (mood && (mood.k === 'stanco' || mood.k === 'arrabbiato') && K.settings._moodHide !== dayKey())
+          ? `<div class="k-card k-mood-help" role="status"><p class="k-sub" style="margin:0 0 10px"><b>${mood.k === 'arrabbiato' ? 'Facciamo 1 minuto di respiro nell\'Angolo calma prima di iniziare?' : 'Un minuto di pausa prima di iniziare?'}</b></p>
+            <div class="k-row"><button type="button" class="k-btn calm" data-act="calm">🫧 Angolo calma</button>${mood.k === 'stanco' ? '<button type="button" class="k-btn ghost" data-act="move">🤸 Pausa movimento</button>' : ''}<button type="button" class="k-btn ghost" data-mood-hide>Dopo</button></div></div>`
+          : '';
         let h = `<div class="k-wrap">
           ${pathCard()}
+          ${moodHelp}
           ${(first || rew) ? ftHtml : buddyHtml}`;
-        if (!mood) {
-          h += `<div class="k-card"><h3 class="k-title" style="font-size:1.2em;margin-bottom:12px;">Come ti senti adesso?</h3>
-            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
-        }
-        /* 41.74 — scansione fusa nella Home: CTA grande, poi le altre attività */
-        h += `<button type="button" class="k-scan-cta" data-act="scan" aria-label="Fotografa il compito">
+        /* 42.9p — un'unica azione dominante: se non ci sono lezioni, il percorso («Crea la tua prima lezione») è già l'azione principale e non si ripete la CTA;
+           con lezioni attive la scansione resta come azione secondaria, più piccola. Il check-in emotivo è una striscia compatta SOTTO l'azione principale. */
+        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan" aria-label="Fotografa il compito">
           <span class="k-scan-ico" aria-hidden="true">📸</span>
-          <span class="k-scan-txt"><b>${L.length ? 'Fotografa un nuovo compito' : 'Fotografa il primo compito'}</b>
-          <small>Dal libro alla lezione, mappa e carte</small></span>
+          <span class="k-scan-txt"><b>Fotografa un nuovo compito</b></span>
         </button>`;
+        if (!mood) {
+          h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
+            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
+        }
         /* 41.94 — Missioni, Negozio e Ripasso sono già nella barra in basso: qui restano solo gli strumenti, in 3 gruppi */
         const groups = [
           ['Studio', [
             { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
-            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: dueCount() ? dueCount() + ' carte pronte in tutto' : 'Quiz veloci', badge: dueCount() },
-            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa: lo valuta il Tutor' }
+            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: sessionCount() ? (sessionCount() === 1 ? '1 carta da ripassare oggi' : sessionCount() + ' carte da ripassare oggi') : 'Quiz veloci', badge: sessionCount() },
+            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa valutati dal Tutor' }
           ]],
           ['Laboratori', [
             { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
@@ -472,6 +486,7 @@
           go('home'); say(MOOD_TIP[m.k].t);
         });
         main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { sfx.tap(); act(b.dataset.act); });
+        main.querySelectorAll('[data-mood-hide]').forEach(b => b.onclick = () => { K.settings._moodHide = dayKey(); save(); go('home'); });
         main.querySelectorAll('[data-kstep]').forEach(b => b.onclick = () => { sfx.tap(); try { window.VSShell.runStep(b.dataset.id, b.dataset.kstep); } catch { go('lessons'); } });
         main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
         const ftThen = $('k-ft-then'); if (ftThen) ftThen.onclick = () => chooseThen();
@@ -1068,7 +1083,7 @@
         if (target) h += `<div class="k-card"><p class="k-sub" style="margin-bottom:8px;">Prossimo premio: <b>${target.ico} ${esc(target.text)}</b> · ancora ${target.cost - K.stars} ⭐</p><div class="k-progress"><div style="width:${Math.round(K.stars / target.cost * 100)}%"></div></div></div>`;
         h += `<div class="k-shop">${sorted.map(r => `<div class="k-reward"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><span class="r-cost">${r.cost} ⭐</span>
           <button class="k-btn small ${K.stars >= r.cost ? 'good' : 'ghost'}" data-buy="${r.id}" ${K.stars >= r.cost ? '' : 'disabled'}>${K.stars >= r.cost ? 'Lo voglio' : 'Non ancora'}</button></div>`).join('')}</div>`;
-        if (mine.length) h += `<div><h3 style="margin:6px 0 10px;font-size:1.05em;">I miei premi</h3><div class="k-shop">${mine.map(r => `<div class="k-reward ${r.status}"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><small>${r.status === 'pending' ? 'Aspetta la conferma di un adulto' : 'Confermato. Goditelo'}</small></div>`).join('')}</div></div>`;
+        if (mine.length) h += `<div><h3 style="margin:6px 0 10px;font-size:1.05em;">I miei premi</h3><div class="k-shop">${mine.map(r => `<div class="k-reward ${r.status}"><span class="r-ico">${r.ico}</span><b>${esc(r.text)}</b><small>${r.status === 'pending' ? 'In attesa di conferma' : 'Pronto da usare'}</small></div>`).join('')}</div></div>`;
         main.innerHTML = h + '</div>';
         wire();
         main.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {

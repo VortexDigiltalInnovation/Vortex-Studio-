@@ -1575,3 +1575,27 @@ html body header.topbar .vs-top-set{min-width:56px;min-height:56px}
 html body #kids-app .k-top .k-icon-btn{min-width:54px;min-height:54px;width:54px;height:54px;font-size:24px;border-radius:16px}
 html body #kids-app .k-top #k-top-calm{width:auto;padding:0 14px}
 html body #kids-app .k-top{gap:8px}
+
+/* 42.9p — Piano UX Bambini */
+html body .k-confetti{z-index:55}   /* sotto la barra in basso (z 60): i coriandoli non coprono più Missioni, Home, Altro */
+html body #kids-app .k-wrap{padding-bottom:calc(var(--vs-navbox,76px) + 28px + env(safe-area-inset-bottom,0px))}   /* l'ultima card non resta tagliata dalla barra */
+/* Home: Prima / Poi come barra compatta */
+#kids-app .k-ft-bar{padding:10px 12px}
+#kids-app .k-firstthen--bar{gap:6px}
+#kids-app .k-firstthen--bar .k-ft-box{flex-direction:row;gap:8px;padding:8px 10px;border-radius:14px;justify-content:flex-start;text-align:left;align-items:center;flex-wrap:nowrap}
+#kids-app .k-firstthen--bar .k-ft-box small{display:none}
+#kids-app .k-firstthen--bar .k-ft-box .ft-ico{font-size:22px;flex:none}
+#kids-app .k-firstthen--bar .k-ft-box b{font-size:.9em;line-height:1.2;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#kids-app .k-progress--thin{height:6px;margin-top:8px}
+#kids-app .k-ft-note{margin:4px 0 0;font-size:.8em}
+/* azione secondaria: fotografa */
+#kids-app .k-scan-cta--secondary{padding:10px 14px;min-height:56px}
+#kids-app .k-scan-cta--secondary .k-scan-ico{font-size:24px}
+/* check-in emotivo: striscia compatta */
+#kids-app .k-mood-strip{padding:10px 12px}
+#kids-app .k-mood-strip .k-moods{gap:4px}
+#kids-app .k-mood-strip .k-mood{padding:6px 2px;border-radius:16px;gap:2px}
+#kids-app .k-mood-strip .k-mood span{font-size:28px}
+#kids-app .k-mood-strip .k-mood b{font-size:.7em}
+#kids-app .k-mood-help .k-row{flex-wrap:wrap;gap:8px}
+#kids-app .k-mood-help .k-btn{min-height:48px;padding:8px 14px;flex:1 1 40%;font-size:.95em}
