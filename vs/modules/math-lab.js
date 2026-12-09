@@ -242,12 +242,21 @@
     let commaAt = -1; // indice in qDigs dove sta la virgola (prima cifra decimale)
     let explainedComma = false;
 
+    // Quoziente corrente formattato (sempre aggiornato visivamente)
+    function fmtQ() {
+      if (!qDigs.length) return '…';
+      const cAt = commaAt < 0 ? qDigs.length : commaAt;
+      const ip = strip0(qDigs.slice(0, cAt).join('')) || '0';
+      const dp = qDigs.slice(cAt).join('');
+      return dp ? `${ip},${dp}` : (commaAt >= 0 ? ip + ',' : ip);
+    }
+
     function maybeComma() {
       // virgola nel quoziente quando abbiamo finito di consumare le cifre intere del dividendo
       if (!explainedComma && pos === intLen) {
         explainedComma = true;
         commaAt = qDigs.length;
-        g.push(G('Metto la virgola', 'Ho finito le cifre prima della virgola del dividendo: metto la <b>virgola</b> nel quoziente.'));
+        g.push(G('Metto la virgola', `Ho finito le cifre prima della virgola del dividendo: metto la <b>virgola</b> nel quoziente. Quoziente finora: <b>${fmtQ()}</b>`));
         return true;
       }
       return false;
@@ -292,7 +301,7 @@
       qDigs.push('0');
       explainedComma = true;
       commaAt = qDigs.length;
-      g.push(G('Metto la virgola', 'Metto la <b>virgola</b> nel quoziente e continuo con le cifre decimali (o aggiungo zeri).'));
+      g.push(G('Metto la virgola', `Metto la <b>virgola</b> nel quoziente e continuo con le cifre decimali (o aggiungo zeri). Quoziente finora: <b>${fmtQ()}</b>`));
     } else if (cur >= B) {
       const firstLabel = tested.length
         ? `${il(B, 1)} non entra ${tested.map(t => nel(t)).join(' né ')}, quindi considero <b>${cur}</b>.`
@@ -300,7 +309,8 @@
       g.push(G('Prendi le prime cifre', firstLabel, 'Parte intera e resto'));
     }
 
-    // Loop principale: calcola cifre del quoziente
+    // Loop principale: calcola cifre del quoziente (max 6 cifre dopo la virgola)
+    const MAX_DEC = 6;
     let first = qDigs.length === 0;
     let guard = 0;
     while (guard++ < 40) {
@@ -315,10 +325,11 @@
           } else {
             lines.push({ t: `${il(B, 1)} non sta ${nel(cur.toString())}: scrivo 0 al quoziente`, lv: 1 });
           }
+          qDigs.push(q.toString());
           lines.push({ t: `Scrivo <b>${q}</b> al quoziente e calcolo il resto: ${cur} − ${pr} = <b>${rem}</b>`, lv: 1 });
+          lines.push({ t: `Quoziente finora: <b>${fmtQ()}</b>`, lv: 0 });
           g.push(G(first ? 'Prima cifra del quoziente' : 'Cifra successiva del quoziente', lines));
           first = false;
-          qDigs.push(q.toString());
           cur = rem;
         } else {
           cur = cur; // resta
@@ -341,19 +352,19 @@
         if (!explainedComma) {
           explainedComma = true;
           commaAt = qDigs.length;
-          g.push(G('Metto la virgola', `Il resto non è zero. Metto la <b>virgola</b> al quoziente e aggiungo uno zero al resto.`));
+          g.push(G('Metto la virgola', `Il resto non è zero. Metto la <b>virgola</b> al quoziente e aggiungo uno zero al resto. Quoziente finora: <b>${fmtQ()}</b>`));
         }
         cur = cur * 10n;
         // non spammare "aggiungo zero" ogni volta in modo pesante: messaggio solo la prima / nei decimali
         if (qDigs.length - (commaAt < 0 ? qDigs.length : commaAt) < 1) {
           g.push(G('Continuo con i decimali', `Aggiungo uno zero al resto: diventa <b>${cur}</b>.`, 'Parte decimale'));
         }
-        // periodo / limite
-        if (qDigs.length - (commaAt < 0 ? 0 : commaAt) >= 24) break;
+        // limite: 6 cifre dopo la virgola
+        if (qDigs.length - (commaAt < 0 ? 0 : commaAt) >= MAX_DEC) break;
       }
 
-      // sicurezza: se abbiamo abbastanza decimali
-      if (explainedComma && commaAt >= 0 && (qDigs.length - commaAt) >= 24) break;
+      // sicurezza: fermati alla 6ª cifra dopo la virgola
+      if (explainedComma && commaAt >= 0 && (qDigs.length - commaAt) >= MAX_DEC) break;
     }
 
     // Rileva periodo sui resti sarebbe meglio; semplifichiamo il risultato finale
@@ -368,7 +379,7 @@
       g.push(G('Resto zero: divisione esatta', `Il resto è 0, quindi il risultato è <b>${decDisp}</b>.`));
     } else {
       decDisp = `${intPart},${decPart}…`;
-      g.push(G('Mi fermo qui', 'Ho calcolato abbastanza cifre decimali: posso arrotondare se serve.'));
+      g.push(G('Mi fermo qui', `Mi fermo alla <b>6ª cifra</b> dopo la virgola. Quoziente: <b>${decDisp}</b> (posso arrotondare se serve).`));
     }
 
     const res = [];
