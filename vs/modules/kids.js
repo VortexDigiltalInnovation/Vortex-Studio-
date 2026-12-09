@@ -407,22 +407,7 @@
         try { if (window.VSShell && window.VSShell.runNext) return window.VSShell.runNext(id); } catch { }
         go('lessons');
       }
-      
-      /* Icone tile alta qualità (SVG colorati, stile app moderne) */
-      const TILE_ICO = {
-        lessons: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="kg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><rect x="8" y="10" width="28" height="32" rx="4" fill="url(#kg1)"/><rect x="12" y="6" width="28" height="32" rx="4" fill="#3b82f6"/><rect x="16" y="14" width="16" height="3" rx="1.5" fill="#fff" opacity=".9"/><rect x="16" y="20" width="12" height="3" rx="1.5" fill="#fff" opacity=".7"/><rect x="16" y="26" width="14" height="3" rx="1.5" fill="#fff" opacity=".55"/></svg>',
-        review: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="8" width="26" height="34" rx="4" fill="#f472b6"/><rect x="14" y="12" width="26" height="34" rx="4" fill="#ec4899"/><circle cx="27" cy="24" r="6" fill="#fde68a"/><path d="M24 22l2 2 4-4" stroke="#be185d" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
-        hand: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 22V14a3 3 0 016 0v6m0-4a3 3 0 016 0v6m0-2a3 3 0 016 0v10a10 10 0 01-10 10h-2A10 10 0 0114 30v-6a3 3 0 016 0v4" fill="#fbbf24" stroke="#d97706" stroke-width="1.5" stroke-linejoin="round"/></svg>',
-        mathlab: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="10" width="32" height="28" rx="4" fill="#a78bfa"/><rect x="8" y="10" width="32" height="8" rx="4" fill="#7c3aed"/><circle cx="16" cy="26" r="2.5" fill="#fde68a"/><circle cx="24" cy="26" r="2.5" fill="#fde68a"/><circle cx="32" cy="26" r="2.5" fill="#fde68a"/><circle cx="16" cy="33" r="2.5" fill="#c4b5fd"/><circle cx="24" cy="33" r="2.5" fill="#fde68a"/><circle cx="32" cy="33" r="2.5" fill="#c4b5fd"/><path d="M12 14h24" stroke="#ede9fe" stroke-width="2" stroke-linecap="round"/></svg>',
-        grammarlab: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="8" width="28" height="34" rx="3" fill="#e0f2fe"/><rect x="10" y="8" width="28" height="34" rx="3" fill="none" stroke="#38bdf8" stroke-width="2"/><path d="M18 18h12M18 24h12M18 30h8" stroke="#0ea5e9" stroke-width="2.2" stroke-linecap="round"/><path d="M32 28l4 8h-8l4-8z" fill="#fbbf24"/><path d="M32 28v-6" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>',
-        timer: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="26" r="14" fill="#fdba74"/><circle cx="24" cy="26" r="14" fill="none" stroke="#ea580c" stroke-width="2"/><circle cx="24" cy="26" r="2" fill="#9a3412"/><path d="M24 18v8l5 3" stroke="#9a3412" stroke-width="2.2" stroke-linecap="round"/><path d="M18 8h12" stroke="#ea580c" stroke-width="2.5" stroke-linecap="round"/><path d="M24 8v4" stroke="#ea580c" stroke-width="2" stroke-linecap="round"/></svg>',
-        move: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="12" r="5" fill="#4ade80"/><path d="M18 20c2 4 4 6 6 6s4-2 6-6" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round"/><path d="M20 26l-6 10M28 26l6 10M14 36h8M26 36h8" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round"/><path d="M24 18v8" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round"/></svg>',
-        calm: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="10" fill="#7dd3fc" opacity=".5"/><circle cx="24" cy="24" r="16" fill="none" stroke="#38bdf8" stroke-width="2" opacity=".4"/><circle cx="24" cy="24" r="6" fill="#0ea5e9"/><path d="M18 24h12" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/></svg>',
-        scan: '<svg class="k-tile-svg" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="12" width="28" height="24" rx="4" fill="#c7d2fe"/><path d="M10 16h28" stroke="#6366f1" stroke-width="2"/><circle cx="24" cy="26" r="6" fill="none" stroke="#4f46e5" stroke-width="2.2"/><path d="M28.5 30.5L33 35" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round"/></svg>'
-      };
-      const tico = (k, fallback) => TILE_ICO[k] || fallback || '⭐';
-
-SCREENS.home = () => {
+      SCREENS.home = () => {
         if (!K.onboarded) { ob.step = 0; return SCREENS.onboard(); }
         const mood = todayMood();
         const ms = missionsToday(), open = ms.filter(m => !m.done);
@@ -474,18 +459,18 @@ SCREENS.home = () => {
         /* 41.94 / 42.x — Missioni&Premi e Ripasso sono già nella barra in basso: qui restano solo gli strumenti */
         const groups = [
           ['Studio', [
-            { go: 'lessons', ico: tico('lessons'), t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
-            { go: 'review', ico: tico('review'), t: 'Gioco del ripasso', s: sessionCount() ? (sessionCount() === 1 ? '1 carta da ripassare oggi' : sessionCount() + ' carte da ripassare oggi') : 'Quiz veloci', badge: sessionCount() },
-            { go: 'hand', ico: tico('hand'), t: 'Scrivo a mano', s: 'Riassunto o mappa valutati dal Tutor' }
+            { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
+            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: sessionCount() ? (sessionCount() === 1 ? '1 carta da ripassare oggi' : sessionCount() + ' carte da ripassare oggi') : 'Quiz veloci', badge: sessionCount() },
+            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa valutati dal Tutor' }
           ]],
           ['Laboratori', [
-            { go: 'mathlab', ico: tico('mathlab'), t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
-            { go: 'grammarlab', ico: tico('grammarlab'), t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' }
+            { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
+            { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' }
           ]],
           ['Benessere', [
-            { go: 'timer', ico: tico('timer'), t: 'Timer magico', s: 'Il tempo che si vede' },
-            { go: 'move', ico: tico('move'), t: 'Pausa movimento', s: 'Muoviti un minuto' },
-            { go: 'calm', ico: tico('calm'), t: 'Angolo calma', s: 'Respira con me' },
+            { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
+            { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
+            { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
             { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
           ]]
         ];
