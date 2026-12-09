@@ -279,7 +279,7 @@
       img.className = 'vs-cover-img';
       img.alt = '';
       img.loading = 'lazy';
-      img.src = src;
+      img.src = (window.AlgorImages && window.AlgorImages.fixW) ? window.AlgorImages.fixW(src) : src; // 42.9l: larghezza di miniatura ammessa da Wikimedia
       img.onerror = function () { /* resta il fallback emoji */ };
       img.onload = function () {
         el.innerHTML = '';

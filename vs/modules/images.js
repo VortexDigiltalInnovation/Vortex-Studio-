@@ -6,6 +6,15 @@ const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* 42.9l — PERCHÉ NON COMPARIVA PIÙ NESSUNA FOTO: Wikimedia (da febbraio 2026) risponde 429 alle miniature con una larghezza NON standard. Le ricerche andavano a buon fine, ma l'indirizzo
+   della foto chiedeva 640px (non ammesso) e l'immagine non si caricava mai → tutte scartate → «nessuna foto». Larghezze ammesse: 20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840.
+   fixW() porta ogni miniatura a una larghezza ammessa (640 → 960); ladder() dà la scaletta di riserva (960, 500, 250, originale) se una larghezza non è disponibile (foto più piccola dell'originale). */
+const STEPS=[20,40,60,120,250,330,500,960,1280,1920,3840];
+const THUMB=/^(https:\/\/upload\.wikimedia\.org\/.+\/thumb\/.+\/)(\d+)px-([^\/?#]+)$/;
+const thumbW=(src,w)=>{const m=String(src||'').match(THUMB);return m?m[1]+w+'px-'+m[3]:String(src||'')};
+const fixW=src=>{const m=String(src||'').match(THUMB);if(!m)return String(src||'');const w=+m[2];if(STEPS.includes(w))return String(src);return thumbW(src,STEPS.find(x=>x>=w)||3840)};
+const origOf=src=>{const m=String(src||'').match(/^(https:\/\/upload\.wikimedia\.org\/[^\/]+\/[^\/]+)\/thumb\/([0-9a-f]\/[0-9a-f]{2}\/[^\/]+)\/[^\/?#]+$/);return m?m[1]+'/'+m[2]:''};
+const ladder=src=>{const a=[fixW(src),thumbW(fixW(src),960),thumbW(fixW(src),500),thumbW(fixW(src),250),origOf(src)].filter(Boolean);return a.filter((x,i)=>a.indexOf(x)===i)};
 const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).forEach(x=>delete cache[x]);try{localStorage.setItem(KEY,JSON.stringify(cache))}catch{}};
 /* 41.19 — le pagine di storia hanno quasi sempre una MAPPA come immagine principale: tra una mappa e una foto/dipinto/disegno si sceglie quello che non è una mappa.
    La mappa resta come ripiego (meglio una mappa di niente). */
@@ -97,7 +106,7 @@ async function gf(url,ms){await slot();try{
     catch{if(a===1){netFails++;return null}}
     finally{clearTimeout(to)}}
   return null}finally{slotFree()}}
-async function api(qs){const r=await gf('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=640&'+qs,7000);if(!r)throw 0;try{return((await r.json()).query||{}).pages||[]}catch{throw 0}}
+async function api(qs){const r=await gf('https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages|description|categories|extracts&exintro=1&explaintext=1&exsentences=2&exlimit=max&cllimit=max&clshow=!hidden&piprop=thumbnail|name&pithumbsize=960&'+qs,7000);if(!r)throw 0;try{return((await r.json()).query||{}).pages||[]}catch{throw 0}}
 const cc=new Map();
 /* 41.34 — Ripiego Wikimedia Commons: molte pagine di Wikipedia non hanno un'immagine in testa, ma su Commons ci sono migliaia di foto pertinenti.
    Si cerca tra i FILE (ricerca testuale su nome, descrizione e categorie), si tengono solo le foto il cui testo contiene i termini cercati e si passano per lo stesso filtro di sicurezza. */
@@ -105,7 +114,7 @@ const JUNK=/(^|[^a-z])(logo|icon|icona|stub|signature|firma|cover|copertina|post
 async function commonsSearch(q,lv,ctx,trust){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
-    const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
+    const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
     const r=await gf(url,8000);if(!r)return[];
     const pages=((await r.json()).query||{}).pages||[];
     const qt=ctxToks(q).map(stem);if(!qt.length)return[];
@@ -152,7 +161,7 @@ async function pageGallery_(q,lv,trust){
   const take=(list)=>(list||[]).forEach(im=>{const t=String(im.title||'').replace(/^[^:]+:/,'');if(!/\.(jpe?g|png|webp)$/i.test(t))return;const base=t.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
     if(JUNK.test(base)||UIJUNK.test(base)||seen.has(fkey(t)))return;seen.add(fkey(t));names.push(t)});
   pages.forEach(p=>take((p.images||[]).slice(0,14)));enPages.forEach(p=>take((p.images||[]).slice(0,14)));
-  const IIP='prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=640&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
+  const IIP='prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
   const order=new Map(names.map((n,i)=>[fkey(n),i]));
   const toCands=(info,base0)=>{const out=[];info.forEach(p=>{const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!ii.thumburl||!/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl))return;
     const w=ii.width||0,h=ii.height||0;if(w<400||h<250||w/h>3||h/w>2.2)return;
@@ -298,8 +307,9 @@ async function restThumb(q,ctx){
         if(!r.ok){if(ctx){ctx.dg=ctx.dg||{};ctx.dg['pagina inesistente']=(ctx.dg['pagina inesistente']||0)+1}return null}
         const j=await r.json();
         let src=(j.thumbnail&&j.thumbnail.source)||'';
-        if(src&&/\/\d+px-/.test(src))src=src.replace(/\/\d+px-/,'/640px-');
-        if(!src)src=(j.originalimage&&j.originalimage.source)||'';
+        const og=j.originalimage||{};
+        if(src&&THUMB.test(src)){src=(og.source&&og.width&&og.width<=960&&/^https:\/\/upload\.wikimedia\.org\//.test(og.source))?og.source:thumbW(src,960)}   // 42.9l: larghezza ammessa (960) o originale se è più piccolo
+        if(!src)src=og.source||'';
         if(!src||!/^https:\/\/upload\.wikimedia\.org\//.test(src)){if(ctx){ctx.dg=ctx.dg||{};ctx.dg['pagina senza foto']=(ctx.dg['pagina senza foto']||0)+1}return null}
         const label=(j.title||title)+' '+(j.description||'');
         if(SAFE&&SAFE.textOk&&!SAFE.textOk(label,'std'))return null;
@@ -327,7 +337,8 @@ async function findHeavy(todo,ctx){
     for(const o of out){if(o.r&&!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(o.r&&!fb)fb={entry:o.r,qi:o.k}}}
   if(fb)return fb;
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
-async function find(list,from=0,ctx){
+async function find(list,from,ctx){const r=await find0(list,from||0,ctx);if(r&&r.entry&&r.entry.list)r.entry.list.forEach(x=>{if(x&&x.src)x.src=fixW(x.src)});return r}   // 42.9l: ogni foto trovata esce con una larghezza ammessa da Wikimedia
+async function find0(list,from=0,ctx){
   const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
   if(!todo.length){find.why='nessuna immagine pertinente';return null}
   const fastP=restBatch(todo.slice(0,3),ctx);
@@ -406,7 +417,7 @@ function resolveSlot(L,slot,queries,ctx){
   slotP.set(k,p);return p}
 function fig(res,queries,cls='',ctx,onDead){
   let{entry,qi}=res;const f=document.createElement('figure');f.className='am-fig '+cls;
-  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){onDead?onDead(f):f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');const eager=!document.querySelector('#pane-lesson .am-fig img');f.innerHTML=`<img ${eager?'fetchpriority="high" loading="eager"':'loading="lazy"'} decoding="async" alt="${esc(cap)}" src="${esc(v.src)}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;f.querySelector('img').onerror=()=>swap(true)};
+  const draw=()=>{const v=cur(entry);if(!OKSRC.test(v.src)){onDead?onDead(f):f.remove();return}const cap=v.title+(v.desc?' — '+v.desc:'');const eager=!document.querySelector('#pane-lesson .am-fig img');const lad=ladder(v.src);f.innerHTML=`<img ${eager?'fetchpriority="high" loading="eager"':'loading="lazy"'} decoding="async" alt="${esc(cap)}" src="${esc(lad[0])}"><figcaption>${esc(cap)} · ${esc(srcLabel(v))}</figcaption><button type="button" class="am-no" title="Non c'entra: toglila" aria-label="Non c'entra: toglila">✕</button><button type="button" class="am-swap" title="Cambia immagine" aria-label="Cambia immagine">🔄</button>`;{let li=0;const im=f.querySelector('img');im.onerror=()=>{li++;if(li<lad.length){im.src=lad[li];return}swap(true)}}};   // 42.9l: prima le altre larghezze ammesse e l'originale, poi la foto successiva
   let busy=false;
   let deadN=0;
   async function swap(auto){if(busy)return;busy=true;if(auto)deadN++;
@@ -470,7 +481,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
       const src=r.entry&&r.entry.list&&r.entry.list[r.entry.i||0]&&r.entry.list[r.entry.i||0].src;
       if(src&&ctx&&ctx.L&&ctx.L.id&&window.AlgorCover&&!ctx._coverSaved){
         ctx._coverSaved=1;
-        window.AlgorCover.set(ctx.L.id,src,true);
+        window.AlgorCover.set(ctx.L.id,fixW(src),true);
       }
     }catch(e){}
     return;
@@ -624,7 +635,7 @@ async function forPrint(L){
   if(!on())return null;const out={topic:null,sec:[]};const get=async(qq,cx)=>{const r=await find(qq,0,cx);return r?cur(r.entry):null};
   const jobs=[get([L.topic],lctx(L,'',L.intro)).then(v=>{out.topic=v}),...(L.sections||[]).map((s,i)=>get(qs(s.title,L,s.content,i),lctx(L,s.title,s.content)).then(v=>{out.sec[i]=v}))];
   await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,6500))]);return out}
-const pfig=v=>v&&OKSRC.test(v.src)?`<figure><img src="${esc(v.src)}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · ${esc(srcLabel(v))}</figcaption></figure>`:'';
+const pfig=v=>v&&OKSRC.test(v.src)?`<figure><img src="${esc(fixW(v.src))}" alt="${esc(v.title)}"><figcaption>${esc(v.title)} · ${esc(srcLabel(v))}</figcaption></figure>`:'';
 async function waitImgs(root){const im=[...root.querySelectorAll('img')];await Promise.race([Promise.all(im.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))])}
 // Zoom
 const lb=document.createElement('div');lb.id='am-lightbox';lb.innerHTML='<img alt="">';document.body.appendChild(lb);
@@ -651,6 +662,12 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
       T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=categorymembers&gcmtitle=Category:Port+of+Genoa&gcmtype=file&gcmlimit=10',j=>((j.query||{}).pages||[]).length),
       T('Openverse','https://api.openverse.org/v1/images/?q=genova&page_size=3',j=>(j.results||[]).length),
       pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
+    /* 42.9l — prova vera del CARICAMENTO di una foto (non solo della ricerca): è il punto in cui falliva (larghezza non ammessa → errore 429) */
+    const loadImg=(u,ms)=>new Promise(res=>{const im=new Image(),t0=performance.now(),to=setTimeout(()=>{im.src='';res('nessuna risposta in '+Math.round((ms||9000)/1000)+' s')},ms||9000);im.onload=()=>{clearTimeout(to);res('ok ('+im.naturalWidth+'×'+im.naturalHeight+', '+Math.round(performance.now()-t0)+' ms)')};im.onerror=()=>{clearTimeout(to);res(null)};im.src=u});
+    try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genova&prop=pageimages&piprop=thumbnail&pithumbsize=960');const pg=(((await r.json()).query||{}).pages||[]).find(p=>p.thumbnail);
+      if(pg){const u=pg.thumbnail.source,a=await loadImg(fixW(u)),b=THUMB.test(u)?await loadImg(thumbW(u,640)):'(non applicabile)';
+        lines.push((a&&a!==null&&/^ok/.test(a)?'✅ ':'❌ ')+'Caricamento foto (larghezza ammessa) — '+(a||'errore'));lines.push((/^ok/.test(b)?'✅ ':'➖ ')+'Prova con 640 px (non ammessa) — '+(b||'rifiutata da Wikimedia'))}
+      else lines.push('❌ Caricamento foto — nessuna foto trovata da provare')}catch(e){lines.push('❌ Caricamento foto — bloccato o senza rete')}
     o.textContent=lines.join('\n')};
 })();
 const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>{
@@ -662,5 +679,5 @@ const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>{
     if(ctx.slot&&!ctx.L)ctx.L=L}}catch{}
   return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))})}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
-window.AlgorImages={prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();
