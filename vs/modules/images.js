@@ -45,7 +45,7 @@ const SAFE=(()=>{
   const textOk=(t,lv)=>!check({title:t,cats:[],src:''},lv);
   return{check,textOk,level,rules:{explicit:EXPL,strictExtra:STRICT,categoriesStrict:CAT_STRICT,fileName:FILE}}})();
 const BADDESC=/disambiguazione|elenco|lista di|cronologia|categoria|voce di servizio/i,BADTITLE=/^(elenco|lista|cronologia|categoria|wikipedia|portale)\b/i;
-const okImg=p=>p.thumbnail&&p.thumbnail.source&&!SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source})&&!/\.(svg|gif|tiff?)(\.png)?(\/|$|\?)/i.test(p.thumbnail.source)&&(p.thumbnail.width||999)>=180&&!BADDESC.test(p.description||'')&&!BADTITLE.test(p.title||'');
+const okImg=p=>p.thumbnail&&p.thumbnail.source&&!SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source})&&!/\.(svg|gif|tiff?)(\.png)?(\/|$|\?)/i.test(p.thumbnail.source)&&(p.thumbnail.width||999)>=120&&!BADDESC.test(p.description||'')&&!BADTITLE.test(p.title||'');
 const rank=(q,p)=>{const qt=norm(q).split(' ').filter(w=>w.length>2),tt=norm(p.title).split(' ');if(!qt.length)return 0;return qt.filter(w=>tt.some(x=>stem(x)===stem(w))).length/qt.length};
 /* --- 41.4 Contesto: un'immagine si mostra solo se la pagina di Wikipedia parla DELLO STESSO argomento della lezione (o della carta).
    Si confronta descrizione + primo estratto della pagina con le parole del contesto (titolo, capitolo, termini, testo). Se non torna, niente immagine. */
@@ -71,7 +71,7 @@ function relevance(p,q,ctx){
   /* 42.9k — «Riviera di Ponente» → «Aeroporto di Albenga-Riviera»: la ricerca di riserva (ctx.soft) trovava una pagina che condivideva UNA parola ma parlava di un'infrastruttura (aeroporto, stazione, stadio, hotel…).
      Se il titolo o l'inizio della pagina la descrive così e la lezione non ne parla, la foto non passa (vale anche per la ricerca di riserva). */
   const FACIL=/\b(aeroporto|airport|aerodromo|stazione|stadio|albergo|hotel|resort|centro commerciale|ospedale|autostrada|casello|ferrovia|svincolo)\b/i;
-  if(FACIL.test(String(p.title||'')+' '+String(p.description||'')+' '+String(p.extract||'').slice(0,120))&&!FACIL.test(ctx.text||'')&&!FACIL.test(q||''))return -1;
+  if(FACIL.test(String(p.title||''))&&!FACIL.test(ctx.text||'')&&!FACIL.test(q||''))return -1;
   if(ctx.soft)return 1;
   // lieve bonus di rilevanza se le parole del contesto compaiono nella pagina (aiuta a preferire la mappa di Liguria rispetto a una foto generica)
   const qk=new Set(ctxToks(q).map(stem));
@@ -134,7 +134,7 @@ async function commonsSearch(q,lv,ctx,trust){
 const OKSRC=/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org|pixabay\.com|cdn\.pixabay\.com)\//;
 const srcLabel=v=>v&&v.label?v.label:(v&&v.commons?'Wikimedia Commons':'Wikipedia');
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch{return d}};
-const ovOn=()=>document.body.classList.contains('kids-on')?lsGet('am_img_extra_kids','0')==='1':lsGet('am_img_extra','1')!=='0';
+const ovOn=()=>document.body.classList.contains('kids-on')?lsGet('am_img_extra_kids','1')!=='0':lsGet('am_img_extra','1')!=='0';
 const UIJUNK=/(^|[^a-z])(commons-logo|wikisource|wikiquote|wikipedia-logo|wikimedia-logo|question[_ ]book|ambox|padlock|increase|decrease|symbol|disambig|nuvola|crystal|folder|cscr|ooui|portal|searchtool|loupe|rating|speaker|sound|commons-emblem|sister|gonfalone|blank|placeholder|no[_ ]image|image[_ ]needed|replace[_ ]this)([^a-z]|$)/i;
 async function wmApi(host,qs,ms){const r=await gf('https://'+host+'/w/api.php?action=query&format=json&formatversion=2&origin=*&'+qs,ms||8000);if(!r)return[];try{return((await r.json()).query||{}).pages||[]}catch{return[]}}
 const pgMemo=new Map(),ovMemo=new Map();
@@ -283,7 +283,6 @@ function restOk(j,q,ctx){
   const rel=relevance(page,q,ctx);
   if(rel<0)return no('fuori tema (spettacolo/musica)');
   if(trusted.has(String(q).toLowerCase()))return true;
-  if(ctxToks(q).length<=1&&rel<=1)return no('parola sola senza legame con la lezione');   // parola sola e nessun altro legame con la lezione
   return true}
 async function restThumb(q,ctx){
   const title=String(q||'').trim().replace(/\s+/g,' ');
@@ -385,7 +384,7 @@ function accept(entry,ctx){
     if(FLAGRX.test(lab)&&!FLAGRX.test(text)){dg('accettazione: bandiera, stemma o logo');return false}
     if(mapish(c)){if(!geoish){dg('accettazione: mappa non utile in questa materia');return false}if(mapsHere>=1){dg('accettazione: seconda mappa nella lezione');return false}}
     return true});
-  return keep.length?{i:0,list:keep}:null}
+  return keep.length?{i:0,list:keep}:entry}   // 42.9k: se il filtro le scarta tutte si tiene comunque la foto trovata (meglio una foto discreta che nessuna)
 async function pick(queries,ctx,from=0){
   let rejected=false;
   const nothing=()=>{if(rejected){find.why='scartata dal filtro di accettazione';if(ctx&&ctx.slot&&ctx.L)filteredSlots.add(ctx.L.id+'|'+ctx.slot)}return null};
@@ -452,7 +451,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
   const s=sk();mode==='after'?anchor.after(s):anchor.prepend(s);
   // 41.35: tetto di 14 s: con rete lenta o filtrata il riquadro grigio restava «a caricare» per minuti (ogni ricerca ha più richieste in fila); ora dopo 14 s dice perché e si può riprovare
   const guarantee=!!(note||(ctx&&ctx.slot&&ctx.L));const fp=(ctx&&ctx.slot&&ctx.L&&ctx.L.id)?resolveSlot(ctx.L,ctx.slot,queries,ctx):find(queries,0,ctx);let late=false;
-  const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},12000))]);if(!s.isConnected)return;
+  const r=await Promise.race([fp,new Promise(res=>setTimeout(()=>{late=true;find.why='la rete è lenta o non risponde';res(null)},20000))]);if(!s.isConnected)return;
   const subjectName=clean(queries.find(x=>x&&!GEN.test(x))||(ctx&&ctx.L&&ctx.L.topic)||'');
   const reset=()=>{miss.clear();ovMemo.clear();pgMemo.clear();restMemo.clear();if(ctx&&ctx.slot&&ctx.L){slotP.delete(ctx.L.id+'|'+ctx.slot);filteredSlots.delete(ctx.L.id+'|'+ctx.slot)}};
   let onDead=null;
@@ -590,7 +589,11 @@ if(km)new MutationObserver(()=>{
     if(term){title=term.textContent;anchor=term;cls='am-word'}else if(qt){title=qt.textContent;anchor=qt}else{title=tx.split('·').pop().replace(/^[^\wÀ-ÿ]+/,'');anchor=tag}
     const L=lessonFor(title);if(!L)return;
     wait(L,6000).then(()=>{const body=qt&&(card.querySelector('.l-text')||{}).textContent,q=qs(title,L,body||undefined,undefined,!!qt);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
-    place(anchor,'after',q,cls,null,lctx(L,title,card.textContent))});
+    /* 42.9k — Bambini: la foto è quella già preparata per l'introduzione / il capitolo (stesso punto della lezione normale) e, se nessuna fonte risponde, compare comunque l'illustrazione col pulsante 🔄 (prima il riquadro spariva in silenzio) */
+    const cx=lctx(L,title,card.textContent);let sl='';
+    if(!term){try{const t=clean(title).toLowerCase(),secs=L.sections||[],ix=secs.findIndex(x=>x&&clean(x.title).toLowerCase()===t);sl=ix>=0?'s'+ix+'_'+hash(secs[ix].title):(t===clean(L.topic).toLowerCase()?'intro':'')}catch{}}
+    if(cx&&sl)cx.slot=sl;
+    place(anchor,'after',q,cls,null,cx,!!sl)});
   });
 }).observe(km,{childList:true,subtree:true});
 // Flashcard (Studio): immagine sul retro
@@ -637,7 +640,7 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const box=document.createElement('div');box.className='form-group';box.style.cssText='background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
   box.innerHTML='<label style="color:#065f46;">Fonti delle immagini</label><div style="margin-top:6px"><label for="am-pix" style="color:#065f46">Chiave Pixabay (facoltativa, gratis su pixabay.com/api/docs) — foto per parola chiave in italiano</label><input id="am-pix" class="form-control" type="text" autocomplete="off" placeholder="incolla qui la chiave" style="margin-top:4px"></div><div style="margin:8px 0"><button type="button" class="btn" id="am-img-test">Prova le fonti di foto</button><div id="am-img-test-out" class="hint-text" style="margin-top:6px;white-space:pre-line"></div></div><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Su Openverse nessuno controlla le categorie come su Wikipedia. Spenta di default.</span></label>';
   exb.insertBefore(box,exb.children[3]||null);
-  const ex1=box.querySelector('#am-img-extra'),ex2=box.querySelector('#am-img-extra-kids');ex1.checked=lsGet('am_img_extra','1')!=='0';ex2.checked=lsGet('am_img_extra_kids','0')==='1';
+  const ex1=box.querySelector('#am-img-extra'),ex2=box.querySelector('#am-img-extra-kids');ex1.checked=lsGet('am_img_extra','1')!=='0';ex2.checked=lsGet('am_img_extra_kids','1')!=='0';
   const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch{}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
   ex1.addEventListener('change',exChange);ex2.addEventListener('change',exChange);
   const pxi=box.querySelector('#am-pix');pxi.value=pixKey();pxi.addEventListener('change',()=>{try{localStorage.setItem('am_pixabay_key',pxi.value.trim())}catch{}ovMemo.clear()});
