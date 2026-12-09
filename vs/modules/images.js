@@ -680,10 +680,13 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const pxi=box.querySelector('#am-pix');pxi.value=pixKey();pxi.addEventListener('change',()=>{try{localStorage.setItem('am_pixabay_key',pxi.value.trim())}catch{}ovMemo.clear()});
   /* 42.9p — il test è richiamabile anche dalla Diagnostica immagini (Impostazioni), non solo da Esporta */
   const runImgTest=async()=>{
-    const T=async(n,url,cnt,hd)=>{const t0=performance.now();try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);const r=await fetch(url,hd?{signal:ac.signal,headers:hd}:{signal:ac.signal});clearTimeout(to);const j=r.ok?await r.json():null;return (r.ok?'✅ ':'❌ ')+n+' — '+(r.ok?cnt(j)+' risultati':'errore '+r.status)+' ('+Math.round(performance.now()-t0)+' ms)'}catch(e){return '❌ '+n+' — '+(e&&e.name==='AbortError'?'nessuna risposta in 9 s':'bloccato o senza rete')}};
+    const T=async(n,url,cnt,hd)=>{const t0=performance.now();try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);const r=await fetch(url,hd?{signal:ac.signal,headers:hd}:{signal:ac.signal});clearTimeout(to);const j=r.ok?await r.json():null;return (r.ok?'✅ ':'❌ ')+n+' — '+(r.ok?cnt(j)+' risultati':'errore '+r.status)+' ('+Math.round(performance.now()-t0)+' ms)'}catch(e){if(e&&e.name==='AbortError')return '❌ '+n+' — nessuna risposta in 9 s';
+      /* 42.9q — distingue «dominio irraggiungibile» (rete, DNS, VPN, blocco annunci) da «raggiungibile ma risposta rifiutata» (limite di richieste, CORS) */
+      let reach=false;try{const ac2=new AbortController(),t2=setTimeout(()=>ac2.abort(),6000);await fetch(new URL(url).origin+'/',{mode:'no-cors',signal:ac2.signal});clearTimeout(t2);reach=true}catch{}
+      return '❌ '+n+' — '+(reach?'il sito risponde ma la richiesta dati è rifiutata (limite di richieste o intestazioni)':'sito NON raggiungibile da questo dispositivo (rete, DNS, VPN o blocco annunci)')}};
     const lines=await Promise.all([
       T('Wikipedia italiana','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=Porto+di+Genova&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=300',j=>((j.query||{}).pages||[]).filter(p=>p.thumbnail).length),
-      T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=categorymembers&gcmtitle=Category:Port+of+Genoa&gcmtype=file&gcmlimit=10',j=>((j.query||{}).pages||[]).length),
+      T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=Porto+di+Genova&gsrlimit=10',j=>((j.query||{}).pages||[]).length),
       T('Openverse','https://api.openverse.org/v1/images/?q=genova&page_size=3',j=>(j.results||[]).length),
       pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
     /* 42.9l — prova vera del CARICAMENTO di una foto (non solo della ricerca): è il punto in cui falliva (larghezza non ammessa → errore 429) */
@@ -691,7 +694,12 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
     try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genova&prop=pageimages&piprop=thumbnail&pithumbsize=960');const pg=(((await r.json()).query||{}).pages||[]).find(p=>p.thumbnail);
       if(pg){const u=pg.thumbnail.source,a=await loadImg(fixW(u)),b=THUMB.test(u)?await loadImg(thumbW(u,640)):'(non applicabile)';
         lines.push((a&&a!==null&&/^ok/.test(a)?'✅ ':'❌ ')+'Caricamento foto (larghezza ammessa) — '+(a||'errore'));lines.push((/^ok/.test(b)?'✅ ':'➖ ')+'Prova con 640 px (non ammessa) — '+(b||'rifiutata da Wikimedia'))}
-      else lines.push('❌ Caricamento foto — nessuna foto trovata da provare')}catch(e){lines.push('❌ Caricamento foto — bloccato o senza rete')}
+      else lines.push('❌ Caricamento foto — nessuna foto trovata da provare')}
+    catch(e){/* 42.9q — Wikipedia irraggiungibile: la prova di caricamento si fa comunque con una foto di Commons (upload.wikimedia.org) */
+      try{const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=Colosseo&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=960');const pg=Object.values(((await r.json()).query||{}).pages||{}).find(p=>p.imageinfo&&p.imageinfo[0]&&p.imageinfo[0].thumburl);
+        if(pg){const a=await loadImg(pg.imageinfo[0].thumburl);lines.push((/^ok/.test(a||'')?'✅ ':'❌ ')+'Caricamento foto da Commons (upload.wikimedia.org) — '+(a||'errore'))}
+        else lines.push('❌ Caricamento foto — Commons non ha restituito foto da provare')}
+      catch(e2){lines.push('❌ Caricamento foto — Commons non raggiungibile')}}
     return lines.join('\n')};
   window.VSImgDiag.test=runImgTest;
   box.querySelector('#am-img-test').onclick=async()=>{const o=box.querySelector('#am-img-test-out');o.textContent='Provo…';o.textContent=await runImgTest()};
