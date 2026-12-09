@@ -1086,7 +1086,7 @@
       // Area genitori
       // ---------------------------------------------------------------
       let parentOk = false, ptab = 'report';
-      $('k-top-parent').onclick = () => { sfx.tap(); go('parent'); };
+      $('k-top-parent').onclick = () => { sfx.tap(); try { if (window.VSShell && window.VSShell.openSettings) { window.VSShell.openSettings(); return; } } catch (e) { } go('parent'); };   // 42.9m: ingranaggio = Impostazioni (l'Area genitori è la prima voce)
       SCREENS.parent = () => {
         if (!parentOk) {
           const creating = !K.pin;

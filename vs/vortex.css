@@ -1558,3 +1558,15 @@ html body .vs-top .vs-top-guide{background:linear-gradient(135deg,#0369a1,#0277b
 
 /* 42.9i — barra in basso: «Home» attiva era bianca (regola con !important) su fondo chiaro quasi trasparente → ora ha il fondo viola pieno in ogni tema e modalità */
 html body #vs-nav .vs-tab.vs-home-btn[aria-current="page"],html body #vs-nav .vs-tab[data-dest="home"][aria-current="page"]{background:linear-gradient(145deg,#4338ca,#6d28d9) !important;color:#fff !important;box-shadow:0 6px 16px -8px rgba(67,56,202,.7) !important}
+
+/* 42.9m — pulsanti della barra superiore più grandi (adulti e Bambini), con il titolo che cede spazio sui telefoni stretti */
+html body .vs-top{gap:8px}
+html body .vs-top .vs-kidbtn.vs-top-gear,html body .vs-top .vs-kidbtn.vs-top-kids,html body .vs-top .vs-kidbtn.vs-top-guide{width:56px;min-width:56px;height:56px;min-height:56px;padding:0;justify-content:center;border-radius:18px}
+html body .vs-top .vs-kidbtn .vs-ic{width:28px;height:28px}
+html body .vs-top .vs-top-guide{font-size:26px;font-weight:800}
+html body .vs-top .vs-vtag{min-height:36px;padding:0 12px;font-size:12px}
+html body header.topbar .vs-top-set{min-width:56px;min-height:56px}
+@media (max-width:440px){html body .vs-top>b{display:none}}
+html body #kids-app .k-top .k-icon-btn{min-width:54px;min-height:54px;width:54px;height:54px;font-size:24px;border-radius:16px}
+html body #kids-app .k-top #k-top-calm{width:auto;padding:0 14px}
+html body #kids-app .k-top{gap:8px}

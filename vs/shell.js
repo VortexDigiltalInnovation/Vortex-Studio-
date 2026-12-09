@@ -3,14 +3,14 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.9m';
+  window.AlgorShell.version = '42.9n';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
 
   // v18.5: famiglia unica — griglia 24, tratto 1.9 arrotondato, riempimento tinto (classe .fl) sulla forma principale.
   var ICON = {
-    cog: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',   // 42.9n: ingranaggio vero (prima sembrava un sole, come il tema)
     cloud: '<path d="M7.5 18.5a4.2 4.2 0 01-.7-8.3 5.600 5.600 0 0110.600 1.400 3.500 3.500 0 01-.4 6.900z"/>',
     refresh: '<path d="M20 11a8 8 0 00-14.500-3.500M4 4v4h4M4 13a8 8 0 0014.500 3.500M20 20v-4h-4"/>',
     home: '<path class="fl" d="M6 10.2V19a1 1 0 001 1h3.5v-5h3v5H17a1 1 0 001-1v-8.8L12 5z"/><path d="M3.5 11.5L11 4.6a1.4 1.4 0 012 0l7.500 6.900"/><path d="M6 10v9a1 1 0 001 1h3.500v-5h3v5H17a1 1 0 001-1v-9"/>',
@@ -121,7 +121,7 @@
       '<button type="button" class="vs-qbtn" data-act="due" style="grid-column:1/-1"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
       '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
       '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
-      (level() === 'adult' ? '<button type="button" class="vs-qbtn" data-act="pick-tutor" style="grid-column:1/-1"><span class="vs-qico">' + (charImg(charId()) ? '<img src="' + charImg(charId()) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover">' : ic('user')) + '</span><b>Cambia Tutor</b><small>Ora: ' + esc(charName()) + '</small></button>' : '') +
+      ''+
       '</section>';
 
     html += '</div>';
@@ -183,6 +183,7 @@
     function tile(id, lab, hint) { return '<button type="button" class="vs-panel vs-cap" data-cap="' + esc(id) + '">' + ic(CAPICON[id] || 'grid') + '<span class="vs-cap-t"><b>' + esc(lab) + '</b><small>' + esc(hint) + '</small></span></button>'; }
     MENU.forEach(function (g) {
       if (who === 'a' && (g[0] === 'Dati e profilo' || g[0] === 'Impostazioni e app')) return;   // 41.97: adulti → ⚙️
+      if (who === 'k' && (g[0] === 'Impostazioni e app' || g[0] === 'Aiuto' || g[0] === 'Genitori')) return;   // 42.9m: Bambini → ⚙️ (Impostazioni)
       var h = '';
       g[1].forEach(function (m) {
         if (m[3].indexOf(who) < 0) return;
@@ -203,7 +204,7 @@
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
     if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro e impostazioni' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Tutto ciò che non è nella barra: laboratori, dati, aggiornamenti.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
+    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Laboratori, lezioni e strumenti. Le impostazioni sono nell’ingranaggio in alto.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
   }
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
@@ -326,6 +327,14 @@
     });
     return true;
   }
+  /* 42.9m — scelta del laboratorio (Home adulti → Laboratori) */
+  function openLabsSheet() {
+    return openChoiceSheet('Laboratori', [
+      { icon: 'flask', label: 'Matematica e geometria', run: function () { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } } },
+      { icon: 'pen', label: 'Analisi grammaticale e logica', run: function () { openCapability('open-grammarlab'); } },
+      { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } }
+    ], 'Scegli il laboratorio: figure e formule, analisi con la voce, elaborati scritti a mano.');
+  }
   function openNewLessonSheet() {
     return openChoiceSheet('Nuova lezione', [
       { icon: 'scan', label: 'Da una foto del libro', run: function () { openCapability('open-scan'); } },
@@ -377,6 +386,14 @@
 
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
+    if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
+      { icon: 'cog', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch (x) { } } },
+      { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
+      { icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } },
+      { icon: 'spark', label: 'Sfondi animati: ' + (bgPref() === 'on' ? 'attivi' : 'spenti'), run: function () { bgToggle(); openSettingsSheet(); } },
+      { icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } },
+      { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
+    ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
       { icon: 'user', label: 'Scegli il Tutor', run: function () { openCharPicker(); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
@@ -666,7 +683,7 @@
     else if (act === 'lib') openCapability('open-lib');
     else if (act === 'tutor') go('tutor');
     else if (act === 'pick-tutor') openCharPicker();
-    else if (act === 'math') { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } }
+    else if (act === 'math') { openLabsSheet(); }   // 42.9m: «Laboratori» apre la scelta (prima apriva direttamente Matematica)
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openSettingsSheet(); }
     else if (act === 'all') { showAll(); }
@@ -1331,7 +1348,7 @@
       hideHome(); hideAll(); renderLesson();
       document.body.classList.add('vs-lesson-on'); current = 'lessons'; markNav();
       return true;
-    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch (e) { } }, openCapability: openCapability, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
+    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch (e) { } }, openCapability: openCapability, openSettings: openSettingsSheet, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
   window.VSShell = api;
 
   // v18.3: pulsante "Ferma la voce" sempre disponibile finché qualcosa sta parlando (Adulto, Bambini, Tutor, modali).
