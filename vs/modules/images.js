@@ -95,11 +95,16 @@ const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx
    Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
    per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
 let _act=0,netFails=0;const _q=[];
+/* 42.9s — Wikipedia tramite il Worker: se la richiesta diretta fallisce (limite per IP di Wikimedia: 429 senza CORS) si passa dal Worker dell'utente, e per il resto della sessione si usa solo quello. */
+let viaW=0;try{viaW=+sessionStorage.getItem('am_wiki_w')||0}catch{}
+const wkW=u=>{const m=/^https:\/\/((?:it|en)\.wikipedia\.org)\/(w\/api\.php\?|api\/rest_v1\/page\/summary\/)(.*)$/.exec(u);const w=pixWorker();if(!m||!w)return null;return m[2][0]==='w'?w.u+'/v1/wiki?host='+m[1]+'&kind=api&'+m[3]:w.u+'/v1/wiki?host='+m[1]+'&kind=rest&title='+m[3]};
+async function wfetch(url,opts){const u=viaW&&wkW(url);if(u)return fetch(u,opts);
+  try{return await fetch(url,opts)}catch(e){if(e&&e.name==='AbortError')throw e;const w=wkW(url);if(!w)throw e;viaW=1;try{sessionStorage.setItem('am_wiki_w','1')}catch{}return fetch(w,opts)}}
 const slot=()=>new Promise(res=>{const go=()=>{_act++;res()};_act<4?go():_q.push(go)});
 const slotFree=()=>{_act--;const n=_q.shift();n&&n()};
 async function gf(url,ms){await slot();try{
   for(let a=0;a<2;a++){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms||8000);
-    try{const r=await fetch(url,{signal:ac.signal});
+    try{const r=await wfetch(url,{signal:ac.signal});
       if(r.status===429||r.status>=500){if(a===0){await new Promise(z=>setTimeout(z,900));continue}netFails++;return null}
       if(!r.ok){netFails++;return null}
       return r}
@@ -302,7 +307,7 @@ async function restThumb(q,ctx){
     const one=host=>restGate(async()=>{
       try{
         const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
-        const r=await fetch('https://'+host+'/api/rest_v1/page/summary/'+encodeURIComponent(title.replace(/ /g,'_')),{signal:ac.signal});
+        const r=await wfetch('https://'+host+'/api/rest_v1/page/summary/'+encodeURIComponent(title.replace(/ /g,'_')),{signal:ac.signal});
         clearTimeout(to);
         if(!r.ok){if(ctx){ctx.dg=ctx.dg||{};ctx.dg['pagina inesistente']=(ctx.dg['pagina inesistente']||0)+1}return null}
         const j=await r.json();
@@ -686,9 +691,20 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
       return '❌ '+n+' — '+(reach?'il sito risponde ma la richiesta dati è rifiutata (limite di richieste o intestazioni)':'sito NON raggiungibile da questo dispositivo (rete, DNS, VPN o blocco annunci)')}};
     const lines=await Promise.all([
       T('Wikipedia italiana','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=Porto+di+Genova&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=300',j=>((j.query||{}).pages||[]).filter(p=>p.thumbnail).length),
-      T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=Porto+di+Genova&gsrlimit=10',j=>((j.query||{}).pages||[]).length),
+      T('Wikimedia Commons','https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=Porto+di+Genova&gsrlimit=10',j=>Object.keys((j.query||{}).pages||{}).length),
       T('Openverse','https://api.openverse.org/v1/images/?q=genova&page_size=3',j=>(j.results||[]).length),
       pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
+    /* 42.9r — se Wikipedia fallisce: varianti della stessa richiesta, per capire se è colpa dell'indirizzo, dei parametri o del sito */
+    if(/^❌/.test(lines[0]||'')){const nP=j=>Object.keys((j.query||{}).pages||{}).length;
+      const more=await Promise.all([
+        T('  it.wikipedia · richiesta minima','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genova',nP),
+        T('  it.wikipedia · formatversion=2','https://it.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&titles=Genova&prop=pageimages&piprop=thumbnail&pithumbsize=960',j=>((j.query||{}).pages||[]).length),
+        T('  it.wikipedia · REST (riassunto)','https://it.wikipedia.org/api/rest_v1/page/summary/Genova',j=>j&&j.title?1:0),
+        T('  it.m.wikipedia (mobile)','https://it.m.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genova',nP),
+        T('  en.wikipedia','https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genoa',nP)]);
+      const W=pixWorker();
+      if(W)more.push(await T('  Wikipedia tramite il tuo Worker (rotta /v1/wiki)',W.u+'/v1/wiki?host=it.wikipedia.org&kind=api&action=query&format=json&titles=Genova&prop=pageimages&piprop=thumbnail&pithumbsize=300',nP));
+      lines.push('Dettaglio Wikipedia:',...more)}
     /* 42.9l — prova vera del CARICAMENTO di una foto (non solo della ricerca): è il punto in cui falliva (larghezza non ammessa → errore 429) */
     const loadImg=(u,ms)=>new Promise(res=>{const im=new Image(),t0=performance.now(),to=setTimeout(()=>{im.src='';res('nessuna risposta in '+Math.round((ms||9000)/1000)+' s')},ms||9000);im.onload=()=>{clearTimeout(to);res('ok ('+im.naturalWidth+'×'+im.naturalHeight+', '+Math.round(performance.now()-t0)+' ms)')};im.onerror=()=>{clearTimeout(to);res(null)};im.src=u});
     try{const r=await fetch('https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=Genova&prop=pageimages&piprop=thumbnail&pithumbsize=960');const pg=(((await r.json()).query||{}).pages||[]).find(p=>p.thumbnail);

@@ -299,13 +299,14 @@ export default {
     const isChat = url.pathname === "/v1/chat/completions" && request.method === "POST";
     const isDiag = url.pathname === "/v1/diag" && request.method === "GET";
     const isPhotos = url.pathname === "/v1/photos" && request.method === "GET";
-    if (!isChat && !isDiag && !isSync && !isPhotos) return reply({ error: { message: "Endpoint non trovato" } }, 404);
+    const isWiki = url.pathname === "/v1/wiki" && request.method === "GET";
+    if (!isChat && !isDiag && !isSync && !isPhotos && !isWiki) return reply({ error: { message: "Endpoint non trovato" } }, 404);
 
     // 18.12: le FOTO non richiedono il token (non apre nulla di costoso: solo la chiave gratuita Pixabay, con safesearch e limite per IP). Così l'app non contiene alcun segreto
     // e funziona su ogni dispositivo senza configurazione. Servono però l'origine dell'app (già controllata sopra) e, in assenza di "*", la presenza dell'intestazione Origin.
     // Il token dell'AI e della sincronizzazione NON deve mai stare nel codice dell'app: è pubblico e chiunque potrebbe consumare Gemini/OpenRouter a tuo nome.
-    if (isPhotos && !origin && !isOpen(env)) return reply({ error: { message: "Disponibile solo dall'app" } }, 403);
-    const tokenIdx = isPhotos ? 0 : await matchToken(request.headers.get("Authorization"), env);
+    if ((isPhotos || isWiki) && !origin && !isOpen(env)) return reply({ error: { message: "Disponibile solo dall'app" } }, 403);
+    const tokenIdx = (isPhotos || isWiki) ? 0 : await matchToken(request.headers.get("Authorization"), env);
     if (tokenIdx < 0) return reply({ error: { message: "Accesso non autorizzato" } }, 401);
     // nessun limite di richieste al minuto (rimosso su richiesta)
 
@@ -325,6 +326,31 @@ export default {
         const hits = (j.hits || []).map(h => ({ id: h.id, webformatURL: h.webformatURL, webformatWidth: h.webformatWidth, webformatHeight: h.webformatHeight, tags: h.tags, user: h.user, pageURL: h.pageURL }));
         return reply({ hits }, 200, { "Cache-Control": "private, max-age=3600" });
       } catch (e) { return reply({ error: { message: "Pixabay non raggiungibile" } }, 502); }
+    }
+
+    // 42.9s — WIKIPEDIA tramite il Worker. Dal 2026 Wikimedia limita per indirizzo IP le richieste anonime dei browser e, oltre il limite, risponde 429 SENZA intestazioni CORS:
+    // il browser lo mostra come «richiesta rifiutata». Dal Worker le richieste escono con un User-Agent identificabile e il risultato resta in cache un'ora.
+    // Solo it/en.wikipedia.org e solo due forme: ricerca action=query e riassunto REST. Nessun token (come le foto): non apre nulla di costoso.
+    if (isWiki) {
+      const host = String(url.searchParams.get("host") || "");
+      if (!/^(it|en)\.wikipedia\.org$/.test(host)) return reply({ error: { message: "Sito non ammesso" } }, 400);
+      const kind = url.searchParams.get("kind") === "rest" ? "rest" : "api";
+      let target;
+      if (kind === "rest") {
+        const title = String(url.searchParams.get("title") || "").trim();
+        if (!title || title.length > 200) return reply({ error: { message: "Titolo mancante" } }, 400);
+        target = "https://" + host + "/api/rest_v1/page/summary/" + encodeURIComponent(title);
+      } else {
+        // si ripassa la query così com'è (le barre | restano barre), tolti i parametri del Worker
+        const qs = url.search.replace(/^\?/, "").split("&").filter(x => x && !/^(host|kind|origin)=/.test(x)).join("&");
+        if (!/(^|&)action=query(&|$)/.test(qs) || qs.length > 1500) return reply({ error: { message: "Richiesta non ammessa" } }, 400);
+        target = "https://" + host + "/w/api.php?" + qs;
+      }
+      try {
+        const r = await fetch(target, { headers: { "User-Agent": "VortexStudy/42 (app scolastica personale; foto per le lezioni)", "Api-User-Agent": "VortexStudy/42 (app scolastica personale)", "Accept": "application/json" }, cf: { cacheTtl: 3600, cacheEverything: true } });
+        const body = await r.text();
+        return new Response(body, { status: r.status, headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+      } catch (e) { return reply({ error: { message: "Wikipedia non raggiungibile" } }, 502); }
     }
 
     if (isSync) {
