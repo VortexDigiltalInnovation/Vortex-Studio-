@@ -604,7 +604,7 @@ if(km)new MutationObserver(()=>{
     const cx=lctx(L,title,card.textContent);let sl='';
     if(!term){try{const t=clean(title).toLowerCase(),secs=L.sections||[],ix=secs.findIndex(x=>x&&clean(x.title).toLowerCase()===t);sl=ix>=0?'s'+ix+'_'+hash(secs[ix].title):(t===clean(L.topic).toLowerCase()?'intro':'')}catch{}}
     if(cx&&sl)cx.slot=sl;
-    place(anchor,'after',q,cls,null,cx,!!sl)});
+    place(anchor,'after',q,cls,null,cx,!!sl||(!term&&!qt))});   // 42.9m: anche le carte «Lo sapevi?» (senza capitolo) hanno sempre un riquadro: foto, o illustrazione con 🔄
   });
 }).observe(km,{childList:true,subtree:true});
 // Flashcard (Studio): immagine sul retro
