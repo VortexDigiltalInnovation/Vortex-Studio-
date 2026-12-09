@@ -195,62 +195,199 @@
   }
   function divDetail(a, b) {
     const A0 = dstr(a), B0 = dstr(b); if (!A0 || !B0) return null;
-    const k = Math.max(A0.d.length, B0.d.length);
-    const A = BigInt(strip0(A0.i + A0.d.padEnd(k, '0'))), B = BigInt(strip0(B0.i + B0.d.padEnd(k, '0')));
+    if (BigInt(strip0(B0.i + (B0.d || '0')) || '0') === 0n) return null;
+
+    const g = [];
+    /* Metodo scolastico italiano:
+       - se il divisore ha la virgola: "sposto la virgola" (stessi posti su dividendo e divisore)
+       - NON si moltiplica "per eliminare le virgole"
+       - la virgola del quoziente si mette quando si passa quella del dividendo */
+
+    // 1) Divisore con decimali → sposto la virgola
+    let shift = B0.d.length;
+    let divDigits = B0.i + B0.d;
+    let numDigits = A0.i + A0.d;
+    let decCount = A0.d.length; // cifre dopo la virgola nel dividendo "lavorato"
+    if (shift) {
+      const need = shift - A0.d.length;
+      if (need > 0) { numDigits += '0'.repeat(need); decCount = 0; }
+      else { decCount = A0.d.length - shift; }
+      const newDiv = itn(strip0(divDigits) || '0', '');
+      const ni = numDigits.length - decCount;
+      const newNum = decCount > 0
+        ? itn(strip0(numDigits.slice(0, ni)) || '0', numDigits.slice(ni))
+        : itn(strip0(numDigits) || '0', '');
+      g.push(G('Sposto la virgola',
+        `Il divisore ha la virgola. Sposto la virgola di <b>${shift}</b> ${shift === 1 ? 'posto' : 'posti'} a destra nel divisore (così diventa intero) e dello stesso numero di posti anche nel dividendo: <b>${A0.s.replace('.', ',')} : ${B0.s.replace('.', ',')}</b> diventa <b>${newNum} : ${newDiv}</b>.`,
+        'Preparazione'));
+    }
+
+    const B = BigInt(strip0(divDigits) || '0');
     if (B === 0n) return null;
-    const g = [], dig = A.toString();
-    if (k) g.push(G('Elimina le virgole', `Moltiplico dividendo e divisore per ${'1' + '0'.repeat(k)} per avere un divisore intero: ${A0.s.replace('.', ',')} : ${B0.s.replace('.', ',')} diventa <b>${A} : ${B}</b>.`));
-    // --- parte intera ---
-    let i = 0, cur = 0n; const tested = [];
-    while (i < dig.length) { cur = cur * 10n + BigInt(dig[i]); i++; if (cur >= B) break; tested.push(cur.toString()); }
-    let qInt = '';
-    if (cur < B) {
-      g.push(G('Il divisore è più grande', `${il(B, 1)} non entra nemmeno in tutto ${A}: il quoziente intero è <b>0</b> e il resto è <b>${A}</b>.`, 'Parte intera e resto'));
-      qInt = '0'; cur = A;
-    } else {
-      g.push(G('Prendi le prime cifre', tested.length ? `${il(B, 1)} non entra ${tested.map(t => nel(t)).join(' né ')}, quindi considero <b>${cur}</b>.` : `${il(B, 1)} entra già ${nel(cur.toString())}: parto da <b>${cur}</b>.`, 'Parte intera e resto'));
-      let first = true;
-      while (true) {
-        const q = cur / B, pr = q * B, rem = cur - pr;
-        const lines = [{ t: `Quante volte sta ${il(B)} ${nel(cur.toString())}?`, lv: 0 }];
-        if (q > 0n) { lines.push({ t: `${B} × ${q} = ${pr}`, lv: 1 }); lines.push({ t: `${B} × ${q + 1n} = ${(q + 1n) * B} (troppo grande)`, lv: 1 }); }
-        else lines.push({ t: `${il(B, 1)} non sta ${nel(cur.toString())}: scrivo 0 al quoziente`, lv: 1 });
-        lines.push({ t: `Scrivo <b>${q}</b> al quoziente e calcolo il resto: ${cur} − ${pr} = <b>${rem}</b>`, lv: 1 });
-        g.push(G(first ? 'Prima cifra del quoziente' : 'Cifra successiva del quoziente', lines)); first = false;
-        qInt += q.toString();
-        if (i < dig.length) { cur = rem * 10n + BigInt(dig[i]); g.push(G('Abbassa la cifra successiva', `Abbasso il ${dig[i]}: ottengo <b>${cur}</b>.`)); i++; }
-        else { cur = rem; break; }
+
+    // Cifre del dividendo e dove sta la virgola (dopo intLen cifre)
+    let digs = numDigits.replace(/^0+(?=\d)/, '') || '0';
+    // riallinea decCount se abbiamo tolto zeri iniziali dalla parte intera
+    const rawIntLen = (A0.i + (shift ? B0.d.slice(0, Math.max(0, shift - A0.d.length)).replace(/./g, '') : '')).length;
+    // più semplice: intLen = totale cifre - decCount, usando numDigits non stripato per la posizione
+    let work = numDigits; // può avere zeri iniziali
+    let intLen = work.length - decCount;
+    // per l'algoritmo usiamo digs senza zeri inutili a sinistra, ma teniamo traccia di quante cifre intere "significative"
+    // Approccio robusto: lavora cifra per cifra su work, con indice della virgola = intLen
+
+    const digitsAll = work.split(''); // es. 32,5 → ['3','2','5'], intLen=2
+    let pos = 0; // prossima cifra da abbassare
+    let cur = 0n;
+    let qDigs = []; // cifre del quoziente
+    let commaAt = -1; // indice in qDigs dove sta la virgola (prima cifra decimale)
+    let explainedComma = false;
+
+    function maybeComma() {
+      // virgola nel quoziente quando abbiamo finito di consumare le cifre intere del dividendo
+      if (!explainedComma && pos === intLen) {
+        explainedComma = true;
+        commaAt = qDigs.length;
+        g.push(G('Metto la virgola', 'Ho finito le cifre prima della virgola del dividendo: metto la <b>virgola</b> nel quoziente.'));
+        return true;
+      }
+      return false;
+    }
+
+    // --- primi passi: forma un numero >= B, o esaurisci le intere ---
+    const tested = [];
+    while (pos < digitsAll.length) {
+      cur = cur * 10n + BigInt(digitsAll[pos]);
+      pos++;
+      if (cur >= B) break;
+      tested.push(cur.toString());
+      // se abbiamo appena finito le intere e ancora cur < B, la prossima sarà dopo virgola
+      if (pos === intLen && cur < B) break;
+    }
+
+    if (cur < B && pos >= digitsAll.length && pos <= intLen) {
+      // intero più piccolo del divisore e niente decimali da abbassare ancora
+      g.push(G('Il divisore è più grande',
+        `${il(B, 1)} non entra nemmeno in tutto ${itn(A0.i, A0.d)}: il quoziente intero è <b>0</b>.`,
+        'Parte intera e resto'));
+      qDigs.push('0');
+      if (decCount === 0) {
+        g.push(G('Resto', `Il resto è <b>${cur}</b>.`));
+        const res = [`Con resto: <b>0</b> con resto <b>${cur}</b>`, `In decimale: <b>0</b>`];
+        if (cur > 0n) {
+          const gg = gcdB(cur, B);
+          res.splice(1, 0, `In frazione: <b>${cur / gg}/${B / gg}</b>${gg > 1n ? ` (semplifico)` : ''}`);
+        }
+        g.push(G('Riassumendo', res, 'Risultato finale'));
+        return g;
       }
     }
-    qInt = strip0(qInt); const rInt = cur;
-    const intOnly = k === 0;
-    if (rInt === 0n) { g.push(G('Resto zero: divisione esatta', `Il resto è 0, quindi il risultato è <b>${qInt}</b>.<br>Verifica: ${qInt} × ${B} = ${BigInt(qInt) * B}.`)); return g; }
-    // --- parte decimale ---
-    const digits = [], seen = new Map(); seen.set(rInt.toString(), 0); let r = rInt, per = -1, cap = false;
-    g.push(G('Il resto non è zero: continuo con i decimali', `Il resto è ${rInt}. Metto la <b>virgola</b> al quoziente e aggiungo uno zero al resto (diventa ${rInt * 10n}).`, 'Parte decimale'));
-    for (let n = 0; n < 24; n++) {
-      const c = r * 10n, q = c / B, pr = q * B, rem = c - pr; digits.push(q.toString());
-      g.push(G(`Decimale ${n + 1}`, `${c} : ${B} → ${B} × ${q} = ${pr}, resto <b>${rem}</b> (quoziente: <b>${qInt},${digits.join('')}</b>)`));
-      if (rem === 0n) { r = 0n; break; }
-      if (seen.has(rem.toString())) { per = seen.get(rem.toString()); r = rem; break; }
-      seen.set(rem.toString(), n + 1); r = rem;
-      if (n === 23) cap = true;
+
+    // Se dopo le intere cur < B → quoziente intero 0 e virgola
+    if (cur < B && pos === intLen) {
+      g.push(G('La parte intera',
+        tested.length
+          ? `${il(B, 1)} non entra ${tested.map(t => nel(t)).join(' né ')}: la parte intera del quoziente è <b>0</b>.`
+          : `${il(B, 1)} non entra nella parte intera: scrivo <b>0</b>.`,
+        'Parte intera e resto'));
+      qDigs.push('0');
+      explainedComma = true;
+      commaAt = qDigs.length;
+      g.push(G('Metto la virgola', 'Metto la <b>virgola</b> nel quoziente e continuo con le cifre decimali (o aggiungo zeri).'));
+    } else if (cur >= B) {
+      const firstLabel = tested.length
+        ? `${il(B, 1)} non entra ${tested.map(t => nel(t)).join(' né ')}, quindi considero <b>${cur}</b>.`
+        : `${il(B, 1)} entra già ${nel(cur.toString())}: parto da <b>${cur}</b>.`;
+      g.push(G('Prendi le prime cifre', firstLabel, 'Parte intera e resto'));
     }
-    const ov = s => `<span style="text-decoration:overline">${s}</span>`;
-    let dec;
-    if (r === 0n) { dec = `${qInt},${digits.join('')}`; g.push(G('Resto zero: i decimali finiscono', `La divisione si ferma: i decimali sono finiti.`)); }
-    else if (per >= 0) { dec = `${qInt},${digits.slice(0, per).join('')}${ov(digits.slice(per).join(''))}`; g.push(G('Il resto si ripete', `Il resto torna a ${r}, già incontrato: le cifre decimali si ripetono sempre uguali (<b>periodo ${digits.slice(per).join('')}</b>).`)); }
-    else { dec = `${qInt},${digits.join('')}…`; g.push(G('Mi fermo qui', 'Ho calcolato abbastanza cifre: posso arrotondare.')); }
+
+    // Loop principale: calcola cifre del quoziente
+    let first = qDigs.length === 0;
+    let guard = 0;
+    while (guard++ < 40) {
+      if (cur >= B || qDigs.length === 0 || (explainedComma && cur > 0n)) {
+        const q = cur / B, pr = q * B, rem = cur - pr;
+        // evita di riscrivere se abbiamo già messo solo lo 0 intero e cur < B e non abbiamo ancora decimali
+        if (!(q === 0n && qDigs.length === 1 && qDigs[0] === '0' && !explainedComma)) {
+          const lines = [{ t: `Quante volte sta ${il(B)} ${nel(cur.toString())}?`, lv: 0 }];
+          if (q > 0n) {
+            lines.push({ t: `${B} × ${q} = ${pr}`, lv: 1 });
+            lines.push({ t: `${B} × ${q + 1n} = ${(q + 1n) * B} (troppo grande)`, lv: 1 });
+          } else {
+            lines.push({ t: `${il(B, 1)} non sta ${nel(cur.toString())}: scrivo 0 al quoziente`, lv: 1 });
+          }
+          lines.push({ t: `Scrivo <b>${q}</b> al quoziente e calcolo il resto: ${cur} − ${pr} = <b>${rem}</b>`, lv: 1 });
+          g.push(G(first ? 'Prima cifra del quoziente' : 'Cifra successiva del quoziente', lines));
+          first = false;
+          qDigs.push(q.toString());
+          cur = rem;
+        } else {
+          cur = cur; // resta
+        }
+      }
+
+      maybeComma();
+
+      // abbassa prossima cifra oppure zero per continuare i decimali
+      if (pos < digitsAll.length) {
+        const ch = digitsAll[pos];
+        cur = cur * 10n + BigInt(ch);
+        g.push(G('Abbasso la cifra successiva', `Abbasso il ${ch}: ottengo <b>${cur}</b>.`));
+        pos++;
+        maybeComma();
+      } else if (cur === 0n) {
+        break; // divisione esatta
+      } else {
+        // aggiungi zero (parte decimale extra)
+        if (!explainedComma) {
+          explainedComma = true;
+          commaAt = qDigs.length;
+          g.push(G('Metto la virgola', `Il resto non è zero. Metto la <b>virgola</b> al quoziente e aggiungo uno zero al resto.`));
+        }
+        cur = cur * 10n;
+        // non spammare "aggiungo zero" ogni volta in modo pesante: messaggio solo la prima / nei decimali
+        if (qDigs.length - (commaAt < 0 ? qDigs.length : commaAt) < 1) {
+          g.push(G('Continuo con i decimali', `Aggiungo uno zero al resto: diventa <b>${cur}</b>.`, 'Parte decimale'));
+        }
+        // periodo / limite
+        if (qDigs.length - (commaAt < 0 ? 0 : commaAt) >= 24) break;
+      }
+
+      // sicurezza: se abbiamo abbastanza decimali
+      if (explainedComma && commaAt >= 0 && (qDigs.length - commaAt) >= 24) break;
+    }
+
+    // Rileva periodo sui resti sarebbe meglio; semplifichiamo il risultato finale
+    const cAt = commaAt < 0 ? qDigs.length : commaAt;
+    const intPart = strip0(qDigs.slice(0, cAt).join('')) || '0';
+    let decPart = qDigs.slice(cAt).join('');
+    // togli zeri finali inutili se resto 0
+    if (cur === 0n) decPart = decPart.replace(/0+$/, '');
+
+    let decDisp = decPart ? `${intPart},${decPart}` : intPart;
+    if (cur === 0n) {
+      g.push(G('Resto zero: divisione esatta', `Il resto è 0, quindi il risultato è <b>${decDisp}</b>.`));
+    } else {
+      decDisp = `${intPart},${decPart}…`;
+      g.push(G('Mi fermo qui', 'Ho calcolato abbastanza cifre decimali: posso arrotondare se serve.'));
+    }
+
     const res = [];
-    if (intOnly && qInt !== '0') {
-      res.push(`Con resto: <b>${qInt}</b> con resto <b>${rInt}</b> (infatti ${qInt} × ${B} + ${rInt} = ${BigInt(qInt) * B + rInt})`);
-      const gg = gcdB(rInt, B); res.push(`In frazione: ${qInt} + ${rInt}/${B}${gg > 1n ? ` = ${qInt} + <b>${rInt / gg}/${B / gg}</b> (semplifico dividendo per ${gg})` : ''}`);
-    } else if (intOnly) { const gg = gcdB(rInt, B); res.push(`In frazione: <b>${rInt / gg}/${B / gg}</b>${gg > 1n ? ` (semplifico dividendo per ${gg})` : ''}`); }
-    res.push(`In decimale: <b>${dec}</b>${per >= 0 || cap ? ` (circa ${fmt(Math.round(a / b * 100) / 100)})` : ''}`);
+    const intOnly = (A0.d.length === 0 && B0.d.length === 0);
+    if (intOnly && cur !== 0n) {
+      res.push(`Con resto: <b>${intPart}</b> con resto <b>${cur}</b> (infatti ${intPart} × ${B} + ${cur} = ${BigInt(intPart) * B + cur})`);
+      const gg = gcdB(cur, B);
+      res.push(`In frazione: ${intPart} + ${cur}/${B}${gg > 1n ? ` = ${intPart} + <b>${cur / gg}/${B / gg}</b> (semplifico)` : ''}`);
+    }
+    try {
+      res.push(`In decimale: <b>${decDisp}</b>${cur !== 0n ? ` (circa ${fmt(Math.round(a / b * 100) / 100)})` : ''}`);
+    } catch (e) {
+      res.push(`In decimale: <b>${decDisp}</b>`);
+    }
     g.push(G('Riassumendo', res, 'Risultato finale'));
     return g;
   }
-  function makeDetail(kind, a, b) {
+
+function makeDetail(kind, a, b) {
     try {
       if (kind === 'add') return addDetail(a, b, false);
       if (kind === 'sub') return subDetail(a, b);

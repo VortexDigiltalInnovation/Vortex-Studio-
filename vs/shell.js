@@ -10,34 +10,38 @@
 
   // v18.5: famiglia unica — griglia 24, tratto 1.9 arrotondato, riempimento tinto (classe .fl) sulla forma principale.
   var ICON = {
-    cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',   // 42.9o: ingranaggio vero (prima sembrava un sole, come il tema)
-    cloud: '<path d="M7.5 18.5a4.2 4.2 0 01-.7-8.3 5.600 5.600 0 0110.600 1.400 3.500 3.500 0 01-.4 6.900z"/>',
-    refresh: '<path d="M20 11a8 8 0 00-14.500-3.500M4 4v4h4M4 13a8 8 0 0014.500 3.500M20 20v-4h-4"/>',
-    home: '<path class="fl" d="M6 10.2V19a1 1 0 001 1h3.5v-5h3v5H17a1 1 0 001-1v-8.8L12 5z"/><path d="M3.5 11.5L11 4.6a1.4 1.4 0 012 0l7.500 6.900"/><path d="M6 10v9a1 1 0 001 1h3.500v-5h3v5H17a1 1 0 001-1v-9"/>',
-    book: '<path class="fl" d="M12 7c-1.700-1.300-4-1.800-7.500-1.600V18c3.500-.2 5.800.3 7.500 1.600 1.700-1.300 4-1.800 7.500-1.600V5.400C16 5.200 13.700 5.700 12 7z"/><path d="M12 7c-1.700-1.300-4-1.800-7.500-1.600V18c3.500-.2 5.800.3 7.500 1.600 1.700-1.300 4-1.800 7.500-1.600V5.400C16 5.200 13.700 5.700 12 7zM12 7v12.600"/>',
-    chart: '<rect class="fl" x="4.500" y="12" width="4" height="8" rx="1.200"/><rect class="fl" x="10" y="7" width="4" height="13" rx="1.200"/><rect class="fl" x="15.500" y="4" width="4" height="16" rx="1.200"/><rect x="4.500" y="12" width="4" height="8" rx="1.200"/><rect x="10" y="7" width="4" height="13" rx="1.200"/><rect x="15.500" y="4" width="4" height="16" rx="1.200"/>',
-    scan: '<path d="M4 8.500V6a2 2 0 012-2h2.500M15.500 4H18a2 2 0 012 2v2.500M20 15.500V18a2 2 0 01-2 2h-2.500M8.500 20H6a2 2 0 01-2-2v-2.500"/><rect class="fl" x="7.500" y="9" width="9" height="6" rx="1.500"/><path d="M7.500 12h9"/>',
-    chat: '<rect class="fl" x="4" y="7.500" width="16" height="12" rx="4.500"/><rect x="4" y="7.500" width="16" height="12" rx="4.500"/><path d="M12 7.500V5M9 12.500h.01M15 12.500h.01M9.500 16c1.400 1 3.600 1 5 0"/><circle cx="12" cy="4" r="1"/>',
-    grid: '<rect class="fl" x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect class="fl" x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect class="fl" x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect class="fl" x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/>',
-    map: '<circle class="fl" cx="12" cy="12" r="2.800"/><circle cx="12" cy="12" r="2.800"/><circle cx="5" cy="5.500" r="1.900"/><circle cx="19" cy="6" r="1.900"/><circle cx="12" cy="20" r="1.900"/><path d="M10 10.300L6.400 6.900M14 10.500l3.700-3M12 14.800v3.300"/>',
-    cards: '<rect class="fl" x="3" y="8" width="13" height="12" rx="2.500"/><rect x="3" y="8" width="13" height="12" rx="2.500"/><path d="M8 8V6.500A2.500 2.500 0 0110.500 4H18a3 3 0 013 3v8a2.500 2.500 0 01-2.500 2.500H16"/>',
-    check: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>',
-    flag: '<path class="fl" d="M5.500 4.500h11l-2 4 2 4h-11z"/><path d="M5.500 21V4.500h11l-2 4 2 4h-11"/>',
-    bag: '<path class="fl" d="M5 8.500h14l-1 11.500H6z"/><path d="M5 8.500h14l-1 11.500H6zM9 8.500V8a3 3 0 016 0v.5"/>',
-    lock: '<rect class="fl" x="5" y="11" width="14" height="10" rx="2.800"/><rect x="5" y="11" width="14" height="10" rx="2.800"/><path d="M8 11V8a4 4 0 018 0v3M12 15v2"/>',
-    flask: '<path class="fl" d="M10 9.500L5.500 17.500A2.200 2.200 0 007.400 21h9.200a2.200 2.200 0 001.900-3.500L14 9.500z"/><path d="M9 3h6M10 3v6.500l-4.500 8A2.200 2.200 0 007.400 21h9.200a2.200 2.200 0 001.900-3.500L14 9.500V3M8 15h8"/>',
-    pen: '<path class="fl" d="M4.500 19.500l1-4L16 5a2.100 2.100 0 013 3L8.500 18.500z"/><path d="M4.500 19.500l1-4L16 5a2.100 2.100 0 013 3L8.500 18.500zM14 7l3 3"/>',
-    spark: '<path class="fl" d="M11 4l1.900 5.100L18 11l-5.100 1.900L11 18l-1.900-5.100L4 11l5.100-1.900z"/><path d="M11 4l1.900 5.100L18 11l-5.100 1.900L11 18l-1.900-5.100L4 11l5.100-1.900zM19 15.500l.8 2.200 2.200.8-2.200.8L19 21.500l-.8-2.200-2.200-.8 2.200-.8z"/>',
-    save: '<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14"/>',
-    chip: '<rect class="fl" x="6.500" y="6.500" width="11" height="11" rx="2.500"/><rect x="6.500" y="6.500" width="11" height="11" rx="2.500"/><path d="M9.500 2.500v4M14.500 2.500v4M9.500 17.500v4M14.500 17.500v4M2.500 9.500h4M2.500 14.500h4M17.500 9.500h4M17.500 14.500h4"/>',
-    smile: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8.500 14c1 1.600 2.300 2.400 3.500 2.400s2.500-.8 3.500-2.400M9 9.500h.01M15 9.500h.01"/>',
-    kids: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8.500 14c1 1.600 2.300 2.400 3.500 2.400s2.500-.8 3.500-2.400M9 9.500h.01M15 9.500h.01"/>',
-    user: '<circle class="fl" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.600-6 8-6s8 2 8 6"/>',
-    help: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M9.500 9.300a2.600 2.600 0 015 .9c0 1.700-2.500 2.200-2.500 3.700M12 17.300h.01"/>',
-    list: '<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+    cog: '<path d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
+    cloud: '<path d="M17.5 19a4.5 4.5 0 100-9 7 7 0 00-13.5 2A3.5 3.5 0 006.5 19z"/>',
+    refresh: '<path d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"/>',
+    home: '<path class="fl" d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/><path d="M4 10.5L12 4l8 6.5V20a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/>',
+    book: '<path class="fl" d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M8 7h8M8 11h6"/>',
+    chart: '<path d="M4 20h16"/><path class="fl" d="M6 16v4M10 10v10M14 13v7M18 7v13"/><path d="M6 16v4M10 10v10M14 13v7M18 7v13"/>',
+    scan: '<path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2"/><path d="M8 12h8"/><rect class="fl" x="8" y="9" width="8" height="6" rx="1"/>',
+    chat: '<path class="fl" d="M7.9 20A9 9 0 104 16.1L2 22z"/><path d="M7.9 20A9 9 0 104 16.1L2 22z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+    grid: '<rect class="fl" x="3" y="3" width="7" height="7" rx="1.5"/><rect class="fl" x="14" y="3" width="7" height="7" rx="1.5"/><rect class="fl" x="3" y="14" width="7" height="7" rx="1.5"/><rect class="fl" x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    map: '<circle class="fl" cx="6" cy="19" r="3"/><circle class="fl" cx="18" cy="5" r="3"/><circle class="fl" cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="6" cy="5" r="3"/><path d="M9 19h6a2 2 0 002-2V9M9 5h6a2 2 0 012 2v4"/>',
+    cards: '<rect class="fl" x="6" y="5" width="12" height="16" rx="2"/><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M10 3h8a2 2 0 012 2v12M9 10h6M9 14h4"/>',
+    check: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 5-5"/>',
+    flag: '<path class="fl" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22V15M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/>',
+    bag: '<path class="fl" d="M6 8h12l-1 12H7z"/><path d="M6 8h12l-1 12H7zM9 8V7a3 3 0 016 0v1"/>',
+    lock: '<rect class="fl" x="5" y="11" width="14" height="10" rx="2"/><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3M12 15v2"/>',
+    flask: '<path class="fl" d="M10 2v7.5L5.5 18A2.5 2.5 0 007.7 22h8.6a2.5 2.5 0 002.2-4L14 9.5V2"/><path d="M10 2v7.5L5.5 18A2.5 2.5 0 007.7 22h8.6a2.5 2.5 0 002.2-4L14 9.5V2M8.5 2h7M7 15h10"/>',
+    pen: '<path class="fl" d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L8 18l-4 1 1-4 11.5-11.5z"/>',
+    spark: '<path class="fl" d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+    save: '<path d="M12 3v12M8 11l4 4 4-4"/><path d="M5 19h14"/>',
+    chip: '<rect class="fl" x="6" y="6" width="12" height="12" rx="2"/><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    smile: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5M9 9h.01M15 9h.01"/>',
+    kids: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5M9 9h.01M15 9h.01"/>',
+    user: '<circle class="fl" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>',
+    help: '<circle class="fl" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 2.5-3 4.5M12 17h.01"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="18" r="1.2"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    network: '<circle class="fl" cx="12" cy="5" r="2.5"/><circle class="fl" cx="5" cy="19" r="2.5"/><circle class="fl" cx="19" cy="19" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v3.5M12 11l-5.5 5.5M12 11l5.5 5.5"/>',
+    abacus: '<rect class="fl" x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/><circle cx="7" cy="6.5" r="1.2"/><circle cx="12" cy="6.5" r="1.2"/><circle cx="17" cy="12" r="1.2"/><circle cx="7" cy="17.5" r="1.2"/><circle cx="12" cy="17.5" r="1.2"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>',
+    hand: '<path d="M18 11V7a2 2 0 00-4 0m0 4V5a2 2 0 00-4 0v8m0-6a2 2 0 00-4 0v7"/><path class="fl" d="M10 14v-3a2 2 0 00-4 0v5a6 6 0 006 6h2a6 6 0 006-6v-3a2 2 0 00-4 0"/><path d="M14 11V5a2 2 0 00-4 0"/>'
   };
-  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'vs-map': 'map', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
+  var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'hand', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'vs-map': 'network', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
