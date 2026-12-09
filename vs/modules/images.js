@@ -68,6 +68,10 @@ function relevance(p,q,ctx){
   const head=String(p.description||'')+' '+String(p.extract||'').slice(0,180);
   const offRx=(trusted.has(String(q).toLowerCase())||/geograf|storia|\barte\b|italiano|cittadinanza|religione/.test(ctx.text||''))?OFF_HARD:OFF;
   if(offRx.test(head)&&!offRx.test(ctx.text||''))return -1;
+  /* 42.9k — «Riviera di Ponente» → «Aeroporto di Albenga-Riviera»: la ricerca di riserva (ctx.soft) trovava una pagina che condivideva UNA parola ma parlava di un'infrastruttura (aeroporto, stazione, stadio, hotel…).
+     Se il titolo o l'inizio della pagina la descrive così e la lezione non ne parla, la foto non passa (vale anche per la ricerca di riserva). */
+  const FACIL=/\b(aeroporto|airport|aerodromo|stazione|stadio|albergo|hotel|resort|centro commerciale|ospedale|autostrada|casello|ferrovia|svincolo)\b/i;
+  if(FACIL.test(String(p.title||'')+' '+String(p.description||'')+' '+String(p.extract||'').slice(0,120))&&!FACIL.test(ctx.text||'')&&!FACIL.test(q||''))return -1;
   if(ctx.soft)return 1;
   // lieve bonus di rilevanza se le parole del contesto compaiono nella pagina (aiuta a preferire la mappa di Liguria rispetto a una foto generica)
   const qk=new Set(ctxToks(q).map(stem));
@@ -646,7 +650,14 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
       pixKey()?T('Pixabay','https://pixabay.com/api/?key='+encodeURIComponent(pixKey())+'&q=porto&lang=it&per_page=3',j=>(j.hits||[]).length):(pixWorker()?T('Pixabay (dal tuo Worker)',pixWorker().u+'/v1/photos?q=porto',j=>(j.hits||[]).length):Promise.resolve('➖ Pixabay — nessuna chiave nel telefono e Worker non configurato'))]);
     o.textContent=lines.join('\n')};
 })();
-const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>place(anchor,'after',qs(title,L,content,i,true),'',null,lctx(L,title,content),document.body.classList.contains('kids-on')))}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
+const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>{
+  /* 42.9k — Modalità Bambini: la foto si prende dal punto già preparato per la lezione (intro / capitolo), così compare subito e non si ricerca da zero a ogni pezzetto. */
+  const ctx=lctx(L,title,content);
+  try{if(ctx&&L&&L.id){const sec=(L.sections||[])[i];
+    if(sec&&sec.title&&clean(sec.title).toLowerCase()===clean(title).toLowerCase())ctx.slot='s'+i+'_'+hash(sec.title);
+    else if(clean(title).toLowerCase()===clean(L.topic).toLowerCase())ctx.slot='intro';
+    if(ctx.slot&&!ctx.L)ctx.L=L}}catch{}
+  return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))})}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
 window.AlgorImages={prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

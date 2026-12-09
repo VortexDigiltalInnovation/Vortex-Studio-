@@ -1415,7 +1415,7 @@ REGOLA PRINCIPALE: la lezione deve dire le STESSE cose del libro, nello stesso o
 1) Conferma o correggi la materia scegliendo UNA chiave tra: ${Object.keys(SUBJECTS).join(', ')}. Come titolo usa il titolo o l'argomento del libro.
 2) Scrivi UNA lezione unitaria che segue il filo del libro, in italiano semplice per un bambino. L'introduzione (2 frasi) dice di cosa parla la pagina. Poi 2 o 3 capitoli al massimo: ognuno è un paragrafo unico di 4-8 frasi collegate con connettivi (perché, quindi, infatti, poi) che riprende una parte del libro in ordine. Copri TUTTI i concetti importanti del testo, senza saltarne e senza inventarne.
 3) "keyTerms": le parole importanti che compaiono nel testo, con il significato preso dal testo.
-4) "anecdotes" e "curiosities": SOLO fatti interessanti che sono DENTRO il testo (scrivi "fromText": true), raccontati in modo curioso e legati all'argomento di questa pagina. Niente storie generiche sulla materia, niente fatti presi da fuori: se nel testo non c'è nulla di curioso, lascia l'elenco vuoto.
+4) "anecdotes" e "curiosities": fatti interessanti legati all'argomento di QUESTA pagina, raccontati in modo curioso per un bambino. Se nel testo c'è qualcosa di curioso, usalo ("fromText": true). Se nel testo non c'è nulla, scrivi comunque 1 aneddoto e 1 curiosità (non di più) su ciò che la pagina nomina (il luogo, la persona, l'animale, il fenomeno, l'oggetto), con "fromText": false: devono essere fatti NOTI e SICURI, di quelli che si trovano in un'enciclopedia per ragazzi, SENZA numeri, date o cifre, adatti ai minori. Se non sei sicuro al 100% di un fatto, non scriverlo. Niente storie generiche sulla materia.
 5) QUIZ di 8 domande a scelta multipla (4 opzioni, una sola corretta). NON ricopiare le frasi della lezione togliendo una parola: la verifica deve controllare se il bambino ha CAPITO. Varia il tipo: perché…, che cosa succede se…, qual è la differenza…, a cosa serve…, quale collegamento c'è tra…, e al massimo 1 vero/falso. Usa parole diverse da quelle dei capitoli. La risposta giusta deve comunque potersi ricavare dal testo; i 3 distrattori devono essere plausibili (stesso argomento, stessa lunghezza), mai assurdi. Nella spiegazione riporta la frase del libro che contiene la risposta. Cambia la posizione della risposta giusta da una domanda all'altra.
 5b) NIENTE RIPETIZIONI: ogni informazione compare UNA SOLA volta in tutta la lezione. Capitoli, aneddoti, curiosità e termini non devono dire due volte la stessa cosa; il riassunto è fatto di poche idee chiave scritte con parole diverse, non di frasi copiate dai capitoli. Contenuti sempre adatti ai minori.
 6) Se il testo contiene esercizi o un compito, aggiungi in "homeworkTips" consigli su come svolgerli (senza dare semplicemente le soluzioni).
@@ -1557,8 +1557,8 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
             if (!f || !f.text || !kwHit(f)) return;
             const inText = relOf(f) >= 0.55;
             const agreed = flat.some(g => g._from !== f._from && dSim(dToks(f.text), dToks(g.text), 3) >= 0.5);
-            if (!inText && !agreed) return;
-            if (!inText && mine.filter(x => !x.fromText).length >= 1) return;
+            if (!inText && !agreed && f.fromText !== false) return;   // 42.9k: un fatto esterno passa se parla delle parole chiave della pagina (anche proposto da una sola AI), max 2 per elenco
+            if (!inText && mine.filter(x => !x.fromText).length >= 2) return;
             const fk = dToks(f.text); if (usedF.some(p => dSim(fk, p, 3) >= 0.5)) return;
             usedF.push(fk); mine.push({ title: f.title, text: f.text, fromText: inText });
           });
@@ -1586,11 +1586,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         const seq = pair[0] === pair[1] && ['chrome', 'webllm', 'ollama'].includes(pair[0]);
         let res;
         if (seq) { res = [await one(pair[0], 0)]; onStep && onStep('Seconda versione…'); res.push(await one(pair[1], 1)); }
-        else if (pair[0] === pair[1]) {   // stesso motore due volte (es. AI gratuita in coda): se la prima richiesta fallisce non si aspetta la seconda
-          res = [await one(pair[0], 0)];
-          if (res[0].ok) { onStep && onStep('Seconda versione della lezione…'); res.push(await one(pair[1], 1)); }
-        }
-        else res = await Promise.all(pair.map(one));
+        else res = await Promise.all(pair.map(one));   // 42.9k: anche con lo stesso motore le due versioni partono INSIEME (prima la seconda aspettava la prima: tempo raddoppiato)
         const good = res.filter(r => r.ok);
         if (!good.length) throw res[0].error || new Error('Nessuna AI ha risposto');
         onStep && onStep(good.length > 1 ? 'Fondo le due risposte in un’unica lezione…' : 'Rifinisco la lezione…');
@@ -1640,13 +1636,13 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         });
         L.sections = L.sections.filter(x => x.content);
         ['intro', 'summary'].forEach(k => { if (L[k]) L[k] = split(L[k]).filter(numsOk).join(' '); });
-        // aneddoti/curiosità: niente numeri inventati; massimo 1 fatto esterno
+        // aneddoti/curiosità: niente numeri inventati; massimo 2 fatti esterni
         let ext = 0;
         const facts = arr => (arr || []).filter(f => numsOk(f.text + ' ' + f.title)).filter(f => {
           const inText = overlap(f.text) >= 0.6;
           f.fromText = inText;
           if (inText) return true;
-          return ext++ < 1;
+          return ext++ < 2;
         });
         L.anecdotes = facts(L.anecdotes); L.curiosities = facts(L.curiosities);
         L.keyTerms = (L.keyTerms || []).filter(k => k && k.term && overlap(k.term) >= 0.5);
