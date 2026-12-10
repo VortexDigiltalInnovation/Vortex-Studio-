@@ -206,7 +206,7 @@
         return http(cfg, id, 'PUT', { baseRev: rem.rev, data: enc });
       }).then(function (r) {
         if (r.status === 200) return finish(r.body.rev);
-        if (r.status === 409) { var e = new Error('conflitto'); e.conflict = true; throw e; }
+        if (r.status === 409) { var e = new Error('Conflitto: un altro dispositivo ha inviato dati nello stesso momento. Ricarico e riprovo…'); e.conflict = true; throw e; }
         throw new Error(errText(r));
       });
     });
@@ -228,7 +228,7 @@
       if (rerun) { rerun = false; schedule(1500); }
       return res;
     }, function (e) {
-      running = false; setState('error', e && e.message || 'errore'); if (rerun) { rerun = false; schedule(8000); } return null;
+      running = false; var em = (e && e.message) || 'errore di sincronizzazione'; if (e && e.conflict) em = 'Conflitto tra dispositivi: scarico i dati aggiornati e riprovo tra pochi secondi…'; setState('error', em); if (rerun || (e && e.conflict)) { rerun = false; schedule(e && e.conflict ? 2500 : 8000); } return null;
     });
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(function () { syncNow('change'); }, ms); }
@@ -244,11 +244,37 @@
     } catch (e) { /* senza sessionStorage si ricarica comunque */ }
     try { root.location.reload(); } catch (e) { /* ok */ }
   }
+  function pendingLabels() {
+    var LABELS = {
+      algormind_lessons_v1: 'lezioni',
+      algormind_cards_v1: 'flashcard',
+      algormind_kids_v1: 'modalità bambini',
+      algormind_hub_v1: 'progressi',
+      algormind_diary_v1: 'diario',
+      algormind_handwork_v1: 'compiti a mano',
+      algormind_maps_v1: 'mappe',
+      vs_core_v1: 'impostazioni studio'
+    };
+    try {
+      var p = parse(ls(PENDING));
+      if (!p || !p.snap || !p.m) return '';
+      var changed = [];
+      KEYS.forEach(function (k) {
+        if (p.snap[k] !== p.m[k]) changed.push(LABELS[k] || k.replace(/^algormind_/, '').replace(/_v1$/, ''));
+      });
+      if (!changed.length) return '';
+      return changed.slice(0, 4).join(', ') + (changed.length > 4 ? '…' : '');
+    } catch (e) { return ''; }
+  }
   function showBanner() {
     if (typeof document === 'undefined' || banner || !document.body) return;
     banner = document.createElement('div'); banner.id = 'vs-sync-banner'; banner.setAttribute('role', 'status');
     banner.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:400;background:#111827;color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.35);font:600 14px system-ui,sans-serif';
-    banner.innerHTML = '<span style="flex:1">Dati aggiornati da un altro dispositivo.</span><button type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#22d3ee;color:#04222a;font:700 14px system-ui,sans-serif">Aggiorna</button>';
+    var what = pendingLabels();
+    var msg = what
+      ? ('Dati aggiornati da un altro dispositivo: <b style="font-weight:800">' + what + '</b>.')
+      : 'Dati aggiornati da un altro dispositivo.';
+    banner.innerHTML = '<span style="flex:1">' + msg + '</span><button type="button" style="min-height:44px;padding:0 16px;border:0;border-radius:12px;background:#22d3ee;color:#04222a;font:700 14px system-ui,sans-serif">Aggiorna</button>';
     banner.querySelector('button').addEventListener('click', reloadNow);
     document.body.appendChild(banner);
     var bump = function () { clearTimeout(idleT); idleT = setTimeout(reloadNow, 20000); };   // se non tocchi nulla per 20 s, si aggiorna da sola
@@ -380,7 +406,7 @@
   function current() { var c = loadCfg(); return c && c.code ? { url: c.url, linked: !!c.linked, last: c.last || 0, profile: c.profile || '', link: c.profile ? '' : makeLink(c) } : null; }
 
   var api = {
-    version: '42.9v', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
+    version: '42.9y', status: function () { return { status: state.status, last: state.last || (loadCfg() || {}).last || 0, error: state.error }; },
     profiles: profiles, forgetProfile: forgetProfile, changeProfile: changeProfile, deleteProfile: deleteProfile, config: current, createNew: createNew, connect: connect, signIn: signIn, _profileCode: profileCode, _profileCheck: profileCheck, disconnect: disconnect, syncNow: function () { return syncNow('manual'); },
     onChange: function (f) { listeners.push(f); },
     hasBackup: function () { return !!ls(PRESYNC); }, hasPending: function () { return !!ls(PENDING); },

@@ -200,6 +200,9 @@
         renderRecent();
         $('modal-scan').classList.add('open');
       }
+      function closeScanModal() {
+        try { const m = $('modal-scan'); if (m) m.classList.remove('open'); } catch (e) {}
+      }
 
       // ------------------------------------------------------------------
       // Gestione immagini
@@ -629,6 +632,29 @@
         return vocabFix(out.join('\n\n'));
       }
 
+      function scanClassify(e) {
+        try {
+          if (window.AlgorAI && window.AlgorAI.classifyError) return window.AlgorAI.classifyError(e, window.AlgorAI.provider && window.AlgorAI.provider());
+        } catch {}
+        const m = String((e && e.message) || e || '');
+        if (/timeout|abort/i.test(m)) return { text: 'L’AI non ha risposto in tempo.' };
+        if (/failed to fetch|network/i.test(m)) return { text: 'Nessuna connessione o server non raggiungibile.' };
+        return { text: m.slice(0, 140) || 'Errore AI' };
+      }
+      async function timedFetch(url, init, ms) {
+        ms = ms || ((window.AlgorAI && window.AlgorAI.DEFAULT_TIMEOUT_MS) || 45000);
+        const ac = new AbortController();
+        const tm = setTimeout(() => ac.abort(), ms);
+        try {
+          const res = await fetch(url, Object.assign({}, init || {}, { signal: ac.signal }));
+          return res;
+        } catch (e) {
+          if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+            const err = new Error('timeout'); err.code = 'timeout'; throw err;
+          }
+          throw e;
+        } finally { clearTimeout(tm); }
+      }
       async function ocrWithGemini(apiKey) {
         const parts = [{ text: 'Trascrivi fedelmente tutto il testo presente in queste pagine di un libro scolastico, nell\'ordine di lettura. Mantieni titoli, elenchi e numerazione degli esercizi. Le formule matematiche scrivile in testo semplice. Restituisci SOLO il testo trascritto, senza commenti.' }];
         for (let i = 0; i < scan.images.length; i++) {
@@ -639,10 +665,13 @@
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
         }
         setProgress(55, window.AlgorAI.label(true) + ' sta leggendo le pagine...');
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } })
-        });
+        let res;
+        try {
+          res = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } })
+          }, 60000);
+        } catch (e) { throw new Error(scanClassify(e).text); }
         if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
         const data = await res.json();
         const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
@@ -667,10 +696,13 @@
       // Correzione del testo con l'AI (solo errori di lettura, niente riassunti)
       async function aiCorrect(text, apiKey) {
         const prompt = `Questo testo è stato letto da una foto di un libro scolastico con un OCR e contiene errori di riconoscimento (lettere scambiate, parole spezzate, simboli spuri). Correggi SOLO gli errori di lettura: non riassumere, non aggiungere frasi, non cambiare l'ordine, mantieni a capo, elenchi, numeri degli esercizi e formule. Restituisci solo il testo corretto.\n\nTESTO OCR:\n${text.slice(0, 30000)}`;
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } })
-        });
+        let res;
+        try {
+          res = await timedFetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0 } })
+          }, 45000);
+        } catch (e) { throw new Error(scanClassify(e).text); }
         if (!res.ok) throw new Error('AI non disponibile');
         const data = await res.json();
         let out = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^```\w*\s*/, '').replace(/```\s*$/, '').replace(/^(ecco|testo corretto)[^\n]*:\s*\n/i, '');
@@ -1017,17 +1049,133 @@
             </div>
           </div>`;
         const openLab = (mode) => {
-          if (window.VSGrammarLab && typeof VSGrammarLab.open === 'function') {
-            VSGrammarLab.open(text, { mode: mode || det.mode });
-          } else {
-            alert('Laboratorio analisi non caricato. Aggiorna l\'app (Ricarica pulita).');
-          }
+          const opts = { mode: mode || det.mode };
+          const go = () => {
+            if (window.VSLabLoader && typeof window.VSLabLoader.openGrammar === 'function') {
+              return window.VSLabLoader.openGrammar(text, opts);
+            }
+            if (window.VSGrammarLab && typeof VSGrammarLab.open === 'function') {
+              VSGrammarLab.open(text, opts);
+              return Promise.resolve();
+            }
+            alert('Laboratorio analisi non disponibile. Ricarica l\'app e riprova.');
+            return Promise.resolve();
+          };
+          Promise.resolve(go()).then(() => closeScanModal()).catch(() => {});
         };
         const b1 = box.querySelector('#scan-open-grammar');
         if (b1) b1.onclick = () => openLab(det.mode);
         const b2 = box.querySelector('#scan-open-grammar-alt');
         if (b2) b2.onclick = () => openLab(det.mode === 'log' ? 'gram' : 'log');
       }
+
+
+      /** Rileva esercizi di matematica da svolgere (non solo teoria) — v42.9aa */
+      function detectMathExercise(text) {
+        const raw = String(text || '');
+        const t = ' ' + raw.toLowerCase().replace(/[’`]/g, "'") + ' ';
+        let score = 0;
+        const cues = [
+          'calcola', 'calcolare', 'risolvi', 'risolvere', 'trova il valore', 'trova l\'area', 'trova il perimetro',
+          'trova l\'ampiezza', 'quanto misura', 'quanto fa', 'svolgi', 'esegui i seguenti', 'esegui le seguenti',
+          'completa la tabella', 'applica la formula', 'usa la formula', 'dimostra che', 'verifica che',
+          'equazione', 'disequazione', 'espressione', 'semplifica', 'riduci ai minimi termini',
+          'perimetro', 'area del', 'area di', 'volume', 'ipotenusa', 'cateto', 'raggio', 'diametro',
+          'frazione', 'percentuale', 'media aritmetica', 'm.c.m', 'm.c.d', 'massimo comune', 'minimo comune'
+        ];
+        cues.forEach(p => { if (t.includes(p)) score += p.length > 18 ? 3 : 2; });
+        // pattern operativi / equazioni
+        if (/\d+\s*[+\-×x*÷/:]\s*\d+/.test(raw)) score += 3;
+        if (/\b[a-z]\s*=\s*\d/i.test(raw) || /\d\s*[a-z]\s*[+\-=]/i.test(raw)) score += 3;
+        if (/\b\d+\s*\/\s*\d+\b/.test(raw)) score += 1;
+        if (/\b(cm|mm|m|km)\b/i.test(raw) && /(area|perimetro|volume|misur)/i.test(t)) score += 2;
+        // consegne da compito
+        if (/\b(eserciz[io]|problema)\s*\d/i.test(raw)) score += 1;
+        // evita falsi positivi su sola teoria narrativa senza numeri
+        const hasNum = /\d/.test(raw);
+        if (!hasNum && score < 6) score = Math.min(score, 2);
+        const conf = Math.max(0, Math.min(1, score / 10));
+        if (score < 3) return null;
+        // prova a estrarre una riga "da calcolare" per il lab
+        let seed = '';
+        const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          if (/\d/.test(line) && (/[+\-×x*÷/=]/.test(line) || /calcola|risolvi|trova|area|perimetro/i.test(line))) {
+            seed = line.length > 180 ? line.slice(0, 180) : line;
+            break;
+          }
+        }
+        if (!seed) {
+          const m = raw.match(/(?:calcola|risolvi|trova)[^.\n]{0,80}\d[^.\n]{0,60}/i);
+          if (m) seed = m[0].trim();
+        }
+        return { confidence: conf, score, seed: seed || raw.slice(0, 200).trim(), label: 'Matematica e geometria' };
+      }
+
+      function showMathExerciseBanner(text) {
+        const host = $('scan-curriculum-box') || $('scan-pane-2');
+        let box = $('scan-math-ex-box');
+        if (!box && host) {
+          box = document.createElement('div');
+          box.id = 'scan-math-ex-box';
+          box.style.cssText = 'display:none;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(14,165,233,.08),rgba(56,189,248,.10));border:1.5px solid rgba(14,165,233,.28);';
+          const gram = $('scan-grammar-ex-box');
+          if (gram && gram.parentNode) gram.parentNode.insertBefore(box, gram.nextSibling);
+          else if ($('scan-curriculum-box') && $('scan-curriculum-box').parentNode) {
+            $('scan-curriculum-box').parentNode.insertBefore(box, $('scan-curriculum-box'));
+          } else if (host) host.insertBefore(box, host.firstChild);
+        }
+        if (!box) return;
+        const det = detectMathExercise(text);
+        scan.mathEx = det;
+        // se c'è già un esercizio di analisi con confidenza alta, non sovrapporre math come primaria
+        const g = scan.grammarEx;
+        if (g && g.confidence >= 0.45 && (!det || det.confidence < 0.55)) {
+          box.style.display = 'none'; box.innerHTML = ''; return;
+        }
+        if (!det || det.confidence < 0.28) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        box.style.display = '';
+        const preview = esc((det.seed || '').slice(0, 90));
+        box.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:14px;line-height:1.4;">
+              <b>📐 Esercizio di ${det.label} riconosciuto</b>
+              <span style="opacity:.75;"> · affidabilità ${det.confidence > 0.5 ? 'alta' : 'media'}</span>
+              <div style="margin-top:4px;opacity:.8;font-size:13px;">Il testo sembra un compito da svolgere (calcoli, equazioni o geometria). Puoi aprirlo subito nel laboratorio.</div>
+              ${preview ? `<div style="margin-top:6px;font-size:12.5px;opacity:.7;font-family:ui-monospace,monospace;">${preview}${(det.seed || '').length > 90 ? '…' : ''}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-primary" id="scan-open-math" style="min-height:44px;">Apri laboratorio Matematica</button>
+            </div>
+          </div>`;
+        const b = box.querySelector('#scan-open-math');
+        if (b) b.onclick = () => {
+          let seed = det.seed || text;
+          try {
+            if (window.AMEngine && typeof window.AMEngine.analyze === 'function') {
+              const lines = String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+              for (const line of lines) {
+                if (!/\d/.test(line)) continue;
+                const r = window.AMEngine.analyze(line);
+                if (r && !r.error && (r.type === 'expr' || r.type === 'eq' || r.type === 'geo')) { seed = line; break; }
+              }
+            }
+          } catch (e) { /* seed euristico */ }
+          const open = () => {
+            if (window.VSLabLoader && typeof window.VSLabLoader.openMath === 'function') {
+              return window.VSLabLoader.openMath(seed);
+            }
+            if (window.AlgorMath && typeof window.AlgorMath.open === 'function') {
+              window.AlgorMath.open(seed);
+              return Promise.resolve();
+            }
+            alert('Laboratorio matematica non disponibile. Ricarica l\'app e riprova.');
+            return Promise.resolve();
+          };
+          Promise.resolve(open()).then(() => closeScanModal()).catch(() => {});
+        };
+      }
+
 
       function showCurriculumSuggestions(subjectKey, text) {
         const box = $('scan-curriculum-box');
@@ -1078,6 +1226,61 @@
         });
       }
 
+
+      /** Router di competenza sul testo scansionato (v42.9ab) */
+      function routeCompetence(text) {
+        const g = detectGrammarExercise(text);
+        const m = detectMathExercise(text);
+        scan.grammarEx = g;
+        scan.mathEx = m;
+        const gOk = g && g.confidence >= 0.28;
+        const mOk = m && m.confidence >= 0.28;
+        let kind = 'lesson';
+        if (gOk && mOk) kind = (g.confidence >= m.confidence && g.confidence >= 0.45) ? 'grammar' : (m.confidence >= 0.45 ? 'math' : (g.confidence >= m.confidence ? 'grammar' : 'math'));
+        else if (gOk) kind = 'grammar';
+        else if (mOk) kind = 'math';
+        return { kind, grammar: g, math: m };
+      }
+
+      function updateMakeLessonGuidance(text) {
+        const route = routeCompetence(text || $('scan-ocr-text') && $('scan-ocr-text').value || scan.text || '');
+        let tip = $('scan-competence-tip');
+        if (!tip) {
+          const footer = document.querySelector('#modal-scan .modal-footer');
+          const host = $('scan-pane-2');
+          tip = document.createElement('div');
+          tip.id = 'scan-competence-tip';
+          tip.setAttribute('role', 'status');
+          tip.style.cssText = 'display:none;margin:0 0 10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.4;';
+          if (host) host.appendChild(tip);
+          else if (footer) footer.parentNode.insertBefore(tip, footer);
+        }
+        const label = $('scan-make-label');
+        if (route.kind === 'grammar' && route.grammar) {
+          tip.style.display = '';
+          tip.style.background = 'linear-gradient(135deg,rgba(79,70,229,.08),rgba(124,92,255,.10))';
+          tip.style.border = '1px solid rgba(79,70,229,.25)';
+          tip.innerHTML = '<b>Consiglio:</b> questo testo sembra un esercizio di <b>' + esc(route.grammar.label) + '</b>. Usa il laboratorio sopra per svolgerlo; «Prepara la lezione» resta utile se vuoi anche teoria e ripasso.';
+          if (label && !label.querySelector('.spinner')) label.textContent = 'Prepara comunque la lezione';
+        } else if (route.kind === 'math' && route.math) {
+          tip.style.display = '';
+          tip.style.background = 'linear-gradient(135deg,rgba(14,165,233,.08),rgba(56,189,248,.10))';
+          tip.style.border = '1px solid rgba(14,165,233,.25)';
+          tip.innerHTML = '<b>Consiglio:</b> questo testo sembra un <b>compito di matematica da svolgere</b>. Aprilo nel laboratorio per calcoli e passaggi; «Prepara la lezione» se ti serve anche la teoria.';
+          if (label && !label.querySelector('.spinner')) label.textContent = 'Prepara comunque la lezione';
+        } else {
+          tip.style.display = 'none';
+          tip.innerHTML = '';
+          if (label && !label.querySelector('.spinner')) {
+            const attach = $('scan-attach');
+            const isAppend = attach && attach.value;
+            label.textContent = isAppend ? 'Aggiungi alla lezione' : 'Prepara la lezione';
+          }
+        }
+        return route;
+      }
+
+
       function showReview(text) {
         scan.text = text;
         const det = detectSubject(text);
@@ -1091,6 +1294,8 @@
         updateQuality(text);
         showCurriculumSuggestions(det.key, text);
         showGrammarExerciseBanner(text);
+        showMathExerciseBanner(text);
+        updateMakeLessonGuidance(text);
         goStep(2);
       }
 
@@ -1428,7 +1633,12 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       }
       // Valida la risposta di UN'AI (senza ancora togliere i doppioni: lo si fa dopo la fusione)
       function parseAiLesson(raw, text, subjectKey, topic) {
-        const L = JSON.parse(raw);
+        let L;
+        try {
+          L = (window.VSJson && window.VSJson.parse) ? window.VSJson.parse(raw) : JSON.parse(raw);
+        } catch (e) {
+          throw new Error('Risposta AI non leggibile come lezione (JSON non valido)');
+        }
         if (!L || !Array.isArray(L.sections)) throw new Error('Lezione non valida');
         L.subject = SUBJECTS[L.subject] ? L.subject : subjectKey;
         L.topic = L.topic || topic;
@@ -1934,6 +2144,13 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       async function makeLesson() {
         const text = $('scan-ocr-text').value.trim();
         if (text.length < 15) { VSApp.toast('Il testo è troppo corto per preparare una lezione'); return; }
+        const route = updateMakeLessonGuidance(text);
+        if (route && (route.kind === 'grammar' || route.kind === 'math') && !makeLesson._skipHint) {
+          const labName = route.kind === 'grammar' ? (route.grammar && route.grammar.label) : 'Matematica e geometria';
+          const ok = confirm('Questo testo sembra un esercizio di ' + labName + '.\n\n• Annulla e usa il laboratorio (consigliato per svolgerlo)\n• OK per preparare comunque una lezione di studio/ripasso');
+          if (!ok) return;
+        }
+        makeLesson._skipHint = false;
         const subjectKey = sel.value;
         const topic = $('scan-topic').value.trim() || guessTopic(text);
         const btn = $('scan-make-lesson'), label = $('scan-make-label');
@@ -2289,6 +2506,20 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       $('scan-run-ocr').addEventListener('click', runOcr);
       $('scan-ai-fix').addEventListener('click', manualAiFix);
       $('scan-make-lesson').addEventListener('click', makeLesson);
+      const ocrTa = $('scan-ocr-text');
+      if (ocrTa && !ocrTa.__vsCompWired) {
+        ocrTa.__vsCompWired = true;
+        let tmr;
+        ocrTa.addEventListener('input', () => {
+          clearTimeout(tmr);
+          tmr = setTimeout(() => {
+            const tx = ocrTa.value || '';
+            showGrammarExerciseBanner(tx);
+            showMathExerciseBanner(tx);
+            updateMakeLessonGuidance(tx);
+          }, 400);
+        });
+      }
       $('scan-back').addEventListener('click', () => goStep(1));
       $('scan-skip-ocr').addEventListener('click', () => {
         scan.ocrEngine = 'Testo inserito';
@@ -2313,7 +2544,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       sel.addEventListener('change', () => {
         renderSubjectBadge(sel.value, null, scan.ranking);
         fillUnitPickers(sel.value);
-        const _tx = $('scan-ocr-text').value || scan.text || ''; showCurriculumSuggestions(sel.value, _tx); showGrammarExerciseBanner(_tx);
+        const _tx = $('scan-ocr-text').value || scan.text || ''; showCurriculumSuggestions(sel.value, _tx); showGrammarExerciseBanner(_tx); showMathExerciseBanner(_tx); updateMakeLessonGuidance(_tx);
       });
       $('scan-topic').addEventListener('input', () => { $('scan-topic').dataset.touched = '1'; });
       $('scan-attach').addEventListener('change', () => {
@@ -2355,5 +2586,5 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       } catch { }
       // Esposto per test
       window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
-      window.AlgorScanner = { qualityGate, fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
+      window.AlgorScanner = { qualityGate, fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, detectGrammarExercise, detectMathExercise, routeCompetence, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
     })();

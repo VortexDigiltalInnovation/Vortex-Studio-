@@ -628,7 +628,7 @@
     return Promise.race([call, giveUp]).then(function (out) {
       var raw = String(out == null ? '' : out).trim(), t = raw, inL = null, imgQ = '';
       var jm = raw.match(/\{[\s\S]*\}/);
-      if (jm) { try { var j = JSON.parse(jm[0]); if (j && typeof j.answer === 'string' && j.answer.trim()) { t = j.answer.trim(); inL = j.inLesson !== false; imgQ = String(j.image || '').replace(/[^\wÀ-ÿ' -]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); } } catch (e) { /* testo semplice */ } }
+      if (jm) { try { var j = (window.VSJson && window.VSJson.parse) ? window.VSJson.parse(jm[0]) : JSON.parse(jm[0]); if (j && typeof j.answer === 'string' && j.answer.trim()) { t = j.answer.trim(); inL = j.inLesson !== false; imgQ = String(j.image || '').replace(/[^\wÀ-ÿ' -]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); } } catch (e) { /* testo semplice */ } }
       t = t.slice(0, 900);
       if (!t) throw new Error('vuota');
       clearTimeout(timer); asking = false;
@@ -727,7 +727,7 @@
       var lid = S && S.id;
       close();
       if (lid && window.AlgorHand) {
-        try { window.AlgorHand.open({ lessonId: lid }); } catch (e) { /* modulo non disponibile */ }
+        try { if (window.AlgorHand) window.AlgorHand.open({ lessonId: lid }); else if (window.VSLabLoader) window.VSLabLoader.openHand({ lessonId: lid }); } catch (e) { /* modulo non disponibile */ }
       }
     }
     else if (a === 'back') close();

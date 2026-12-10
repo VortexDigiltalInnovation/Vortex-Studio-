@@ -51,6 +51,17 @@
   }
   // chiude il livello in cima; restituisce true se ha fatto qualcosa
   function closeTop() {
+    // Android: primo "Indietro" chiude la tastiera, non la schermata (evita di perdere il testo OCR)
+    try {
+      if (isAndroid && body().classList.contains('vs-keyboard')) {
+        var ae = document.activeElement;
+        if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) {
+          ae.blur();
+          body().classList.remove('vs-keyboard');
+          return true;
+        }
+      }
+    } catch (e) { }
     trackOpened();
     if (opened.length) return closeWindow(opened[opened.length - 1]);
     if (kids()) { try { AlgorKids.go('home'); return true; } catch (e) { } }

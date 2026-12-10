@@ -417,24 +417,86 @@
         throw new Error('Risposta AI non in formato JSON');
       }
 
+      // API pubblica: riparazione JSON uniforme (usata da tutor/scanner se serve)
+      window.VSJson = {
+        async clean(t) { return cleanJson(t); },
+        parse(t) {
+          let s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+          const a = s.indexOf('{'), b = s.lastIndexOf('}');
+          if (a >= 0 && b > a) s = s.slice(a, b + 1);
+          try { return JSON.parse(s); } catch (e) {}
+          try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e) {}
+          try {
+            const fn = (window.JSONRepair && window.JSONRepair.jsonrepair) || null;
+            if (fn) return JSON.parse(fn(s));
+          } catch (e) {}
+          throw new Error('JSON non valido');
+        }
+      };
+
       // ---------------------------------------------------------------
       // Richiesta generica (usata dall'intercettore e dal pannello)
       // ---------------------------------------------------------------
+      // ---------------------------------------------------------------
+      // Timeout e classificazione errori (rete di sicurezza uniforme)
+      // ---------------------------------------------------------------
+      const DEFAULT_TIMEOUT_MS = 45000;
+      function withTimeout(promise, ms, label) {
+        ms = ms || DEFAULT_TIMEOUT_MS;
+        let timer;
+        const to = new Promise((_, rej) => {
+          timer = setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout', label: label || 'AI' })), ms);
+        });
+        return Promise.race([promise, to]).finally(() => { try { clearTimeout(timer); } catch {} });
+      }
+      function classifyAiError(e, provider) {
+        const code = String((e && (e.code || e.name)) || '');
+        const msg = String((e && (e.message || e.msg)) || e || '');
+        const all = (code + ' ' + msg).toLowerCase();
+        const name = (NAMES && NAMES[provider]) || provider || 'AI';
+        if (code === 'timeout' || /timeout|timed out|aborted|abort_error/.test(all))
+          return { kind: 'timeout', text: name + ' non ha risposto in tempo. Riprova o cambia motore.' };
+        if (/failed to fetch|networkerror|network error|offline|net::|load failed|err_network/.test(all))
+          return { kind: 'network', text: 'Nessuna connessione o server non raggiungibile. Controlla la rete e riprova.' };
+        if (/quota|rate|429|resource_exhausted|too many|insufficient|credit|billing/.test(all))
+          return { kind: 'quota', text: name + ': limite o crediti esauriti. Aspetta un momento o cambia motore.' };
+        if (/401|403|unauthor|forbidden|invalid.?api.?key|api.?key.?not|permission_denied|token/.test(all))
+          return { kind: 'auth', text: name + ': chiave o token non validi. Controlla in «Motore AI».' };
+        if (/json|parse|syntax|risposta ai non in formato/.test(all))
+          return { kind: 'json', text: name + ' ha risposto in un formato non leggibile. Riprovo spesso risolve; altrimenti semplifica la richiesta.' };
+        return { kind: 'other', text: name + ' non disponibile' + (msg ? ': ' + msg.slice(0, 140) : '') + '.' };
+      }
+
       let busyToast = 0;
       async function generate(req, provider = freeProvider()) {
         req.images = req.images || [];
         if (!provider) throw new Error('Nessun motore AI libero pronto');
         if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch { } }
+        const ms = (req && req.timeoutMs) || DEFAULT_TIMEOUT_MS;
         let out;
-        if (provider === 'chrome') out = await runChrome(req);
-        else if (provider === 'webllm') out = await runWebLLM(req);
-        else if (provider === 'ollama') out = await runOllama(req);
-        else if (provider === 'cloud') out = await runCloud(req);
-        else if (provider === 'puter') out = await runPuter(req);
-        else if (provider === 'proxy') out = await runProxy(req);
-        else throw new Error('Motore sconosciuto');
+        try {
+          if (provider === 'chrome') out = await withTimeout(runChrome(req), ms, 'Chrome');
+          else if (provider === 'webllm') out = await withTimeout(runWebLLM(req), Math.max(ms, 90000), 'WebLLM');
+          else if (provider === 'ollama') out = await withTimeout(runOllama(req), ms, 'Ollama');
+          else if (provider === 'cloud') out = await withTimeout(runCloud(req), ms, 'Gemini');
+          else if (provider === 'puter') out = await withTimeout(runPuter(req), ms, 'Puter');
+          else if (provider === 'proxy') out = await withTimeout(runProxy(req), ms, 'Server');
+          else throw new Error('Motore sconosciuto');
+        } catch (e) {
+          const c = classifyAiError(e, provider);
+          const err = new Error(c.text);
+          err.code = c.kind; err.provider = provider; err.cause = e;
+          throw err;
+        }
         lastUsed = provider; window.__aiRaw = out;
-        return req.json ? await cleanJson(out) : String(out || '').trim();
+        try {
+          return req.json ? await cleanJson(out) : String(out || '').trim();
+        } catch (e) {
+          const c = classifyAiError(e, provider);
+          const err = new Error(c.text);
+          err.code = c.kind; err.provider = provider; err.cause = e;
+          throw err;
+        }
       }
 
       // Intercetta le chiamate a Gemini fatte con il "gettone" del motore libero
@@ -746,20 +808,26 @@
         if (prov === 'gemini') {
           const key = realKey();
           if (!key) throw new Error('Manca la chiave Gemini');
-          const res = await window.fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: o.temperature ?? 0.2 }, o.json ? { responseMimeType: 'application/json' } : {}) })
-          });
-          if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
-          const d = await res.json();
-          const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          return o.json ? await cleanJson(raw) : String(raw).trim();
+          const ms = o.timeoutMs || DEFAULT_TIMEOUT_MS;
+          try {
+            const res = await withTimeout(window.fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: o.temperature ?? 0.2 }, o.json ? { responseMimeType: 'application/json' } : {}) })
+            }), ms, 'Gemini');
+            if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
+            const d = await res.json();
+            const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            return o.json ? await cleanJson(raw) : String(raw).trim();
+          } catch (e) {
+            const c = classifyAiError(e, 'cloud');
+            const err = new Error(c.text); err.code = c.kind; err.provider = 'gemini'; throw err;
+          }
         }
-        return generate({ prompt, images: [], json: !!o.json, temperature: o.temperature }, prov);
+        return generate({ prompt, images: [], json: !!o.json, temperature: o.temperature, timeoutMs: o.timeoutMs }, prov);
       }
       const nameOf = pv => pv === 'gemini' ? 'Gemini AI' : (NAMES[pv] || pv);
 
-      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck };
+      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
       // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
       if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch { } }).catch(() => { });
       chromeCheck();

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = '42.9v';
+  window.AlgorShell.version = '42.9ae';
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -61,6 +61,16 @@
     if (!cap) return false;
     if (cap.requires && !activate(byId[cap.requires])) return false;
     var a = cap.activate || {};
+    /* Lazy-load laboratori (math / hand / grammar) se non ancora in memoria */
+    if (a.click === '#btn-open-mathlab' && !(window.AlgorMath) && window.VSLabLoader) {
+      window.VSLabLoader.openMath(); return true;
+    }
+    if (a.click === '#btn-open-hand' && !(window.AlgorHand) && window.VSLabLoader) {
+      window.VSLabLoader.openHand({}); return true;
+    }
+    if (a.click === '#btn-open-grammarlab' && window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) {
+      window.VSLabLoader.openGrammar(); return true;
+    }
     if (a.click) { var el = $(a.click); if (!el) return false; el.click(); return true; }
     if (a.eval) return callPath(a.eval);
     return false;
@@ -330,8 +340,8 @@
   /* 42.9m — scelta del laboratorio (Home adulti → Laboratori) */
   function openLabsSheet() {
     return openChoiceSheet('Laboratori', [
-      { icon: 'flask', label: 'Matematica e geometria', run: function () { try { if (window.AlgorMath) window.AlgorMath.open(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } } },
-      { icon: 'pen', label: 'Analisi grammaticale e logica', run: function () { openCapability('open-grammarlab'); } },
+      { icon: 'flask', label: 'Matematica e geometria', run: function () { try { if (window.AlgorMath) window.AlgorMath.open(); else if (window.VSLabLoader) window.VSLabLoader.openMath(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } } },
+      { icon: 'pen', label: 'Analisi grammaticale e logica', run: function () { try { if (window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) window.VSLabLoader.openGrammar(); else openCapability('open-grammarlab'); } catch (x) { openCapability('open-grammarlab'); } } },
       { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } }
     ], 'Scegli il laboratorio: figure e formule, analisi con la voce, elaborati scritti a mano.');
   }
@@ -612,7 +622,7 @@
     else if (p.hwMap !== null) bestHw = p.hwMap;
     var verify = [
       ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta'), p.quizBest, 70],
-      window.AlgorHand ? ['hand', 'Fissa a mano', 'pen', bestHw !== null ? 'Voto ' + fmt10(bestHw) + '/10 · rifai' : 'Riassunto o mappa: scrivi e scansiona', bestHw === null ? null : bestHw * 10, 70] : null
+      ['hand', 'Fissa a mano', 'pen', bestHw !== null ? 'Voto ' + fmt10(bestHw) + '/10 · rifai' : 'Riassunto o mappa: scrivi e scansiona', bestHw === null ? null : bestHw * 10, 70]
     ].filter(Boolean);
     var rec = null; try { rec = window.VSCore.next(L.id); } catch (e) { }
     var recView = rec && rec.act !== 'none' ? (rec.act === 'mkcards' ? 'cards' : rec.act) : 'read';
@@ -666,8 +676,8 @@
     notice = null;
     if (v === 'cards' && !core.parts(sel).cardCount) { notice = 'cards'; renderLesson(); return; }
     if (v === 'quiz' && !core.parts(sel).hasQuiz) { notice = 'quiz'; renderLesson(); return; }
-    if (v === 'hand-summary' || v === 'hand-map') { renderLesson(); try { window.AlgorHand.open({ lessonId: sel, kind: v === 'hand-map' ? 'map' : 'summary' }); } catch (x) { /* modulo non disponibile */ } return; }
-    if (v === 'hand') { renderLesson(); try { window.AlgorHand.open({ lessonId: sel }); } catch (x) { /* scheda A mano non disponibile */ } return; }
+    if (v === 'hand-summary' || v === 'hand-map') { renderLesson(); try { var hop = { lessonId: sel, kind: v === 'hand-map' ? 'map' : 'summary' }; if (window.AlgorHand) window.AlgorHand.open(hop); else if (window.VSLabLoader) window.VSLabLoader.openHand(hop); } catch (x) { /* modulo non disponibile */ } return; }
+    if (v === 'hand') { renderLesson(); try { if (window.AlgorHand) window.AlgorHand.open({ lessonId: sel }); else if (window.VSLabLoader) window.VSLabLoader.openHand({ lessonId: sel }); } catch (x) { /* scheda A mano non disponibile */ } return; }
     if (v === 'tutor' && window.VSTutor && window.VSTutor.open(sel)) return; // studio guidato v15; il Prof. Leo v13 resta in VSCore.open(id,'tutor')
     renderLesson();
     if (v === 'map' || v === 'tutor') hideLesson();
@@ -702,13 +712,33 @@
     var w = window.innerWidth || document.documentElement.clientWidth || 0;
     var dev = w < 768 ? 'phone' : (w < 1200 ? 'tablet' : 'desktop');
     var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+    var ua = navigator.userAgent || '';
+    var os = /Android/i.test(ua) ? 'android'
+      : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)) ? 'ios'
+      : 'other';
+    var standalone = false;
+    try {
+      standalone = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))
+        || navigator.standalone === true;
+    } catch (e) { }
     var b = document.body;
     b.setAttribute('data-device', dev);
+    b.setAttribute('data-os', os);
     b.classList.toggle('vs-touch', touch);
     b.classList.toggle('vs-no-touch', !touch);
+    b.classList.toggle('vs-standalone', !!standalone);
+    b.classList.toggle('vs-android', os === 'android');
+    b.classList.toggle('vs-ios', os === 'ios');
   }
   window.addEventListener('resize', applyDevice);
-  window.addEventListener('orientationchange', applyDevice);
+  window.addEventListener('orientationchange', function () { setTimeout(applyDevice, 200); });
+  try {
+    if (window.matchMedia) {
+      var mm = matchMedia('(display-mode: standalone)');
+      if (mm.addEventListener) mm.addEventListener('change', applyDevice);
+      else if (mm.addListener) mm.addListener(applyDevice);
+    }
+  } catch (e) { }
 
   var ONBOARD_KEY = 'vs_onboard_v1';
   var CHAR_KEY = 'vs_tutor_character_v1';

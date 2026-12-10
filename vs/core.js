@@ -83,7 +83,7 @@
       if (view === 'map') { window.__vsMapOnly = true; try { click('#lesson-to-map'); } finally { window.__vsMapOnly = false; } }   // 41.5: solo la mappa, senza aprire il Prof. Leo
       else if (view === 'tutor') click('#lesson-to-map'); // la conversione apre già il Tutor
       else if (view === 'quiz') click('.lesson-tab[data-pane="quiz"]');
-      else if (view === 'math') window.AlgorMath.open(window.AlgorScanner.lessonAsText(L));
+      else if (view === 'math') { var tx = window.AlgorScanner.lessonAsText(L); if (window.AlgorMath) window.AlgorMath.open(tx); else if (window.VSLabLoader) window.VSLabLoader.openMath(tx); }
       return true;
     } catch (e) { return false; }
   }
