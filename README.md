@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9af
+# Vortex Study PWA — v42.9ah
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -17,11 +17,15 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
 
-## Novità 42.9af
+## Novità 42.9ah (foto nelle lezioni)
+
+- **Foto: il Worker non è più un punto unico di guasto.** Se la chiamata a `/v1/wiki` fallisce per qualunque motivo (origine diversa da `ALLOWED_ORIGIN`, 403, 429, 5xx, rete) l'app ripiega sulla richiesta diretta a Wikipedia. Prima il ripiego scattava solo con il 404. Dopo 3 fallimenti di fila il Worker non viene più riprovato per la sessione. Il motivo dell'ultimo fallimento è in `window.__vsWkWhy`.
+
+## Novità 42.9ag / 42.9af
 
 - **Versione unica**: `vs/version.js` è l'unico posto dove cambiare il numero. Lo usano app (VSCore, AlgorShell), service worker e nome della cache.
 - **Offline**: i laboratori Matematica/Geometria e Grammatica sono ora in precache (funzionano senza rete anche al primo uso).
 - **Rete lenta**: il service worker aspetta la rete al massimo 3 s, poi usa la copia in cache (e aggiorna in background).
-- **Sicurezza HTML**: tutti gli helper `esc` ora escapano anche l'apice singolo.
+- **Sicurezza HTML**: tutti gli helper `esc` ora escapano anche l'apice singolo; nel Tutor della mappa (`map-core.js`) spiegazione, domanda e messaggio finale sono ora escapati (prima il testo AI/titolo nodo finiva nell'HTML grezzo).
 
 Per rilasciare: modifica SOLO `vs/version.js`.

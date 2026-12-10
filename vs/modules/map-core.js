@@ -1694,7 +1694,7 @@ Rispondi SOLO in JSON valido:
           stepCounter.textContent = 'Completato 🎉';
           progressBar.style.width = '100%';
           const finishMsg = `Ottimo lavoro! Abbiamo completato tutta la mappa su "${state.title}". Puoi ora usare la modalità Verifica per metterti alla prova o farmi una domanda.`;
-          speechBox.innerHTML = finishMsg;
+          speechBox.innerHTML = vsEscHtml(finishMsg);   // 42.9ag: titolo mappa = testo utente/AI, non HTML
           renderMap();
           centerCamera();
           speakText(finishMsg, false);
@@ -1725,8 +1725,8 @@ Rispondi SOLO in JSON valido:
         if (state.tutor.currentStepIdx !== clampedIdx) return;
 
         speechBox.innerHTML = `
-          <div>${explanation.speech}</div>
-          ${explanation.question ? `<div class="tutor-quiz-box"><strong>Spunto di riflessione:</strong> ${explanation.question}</div>` : ''}
+          <div>${vsEscHtml(explanation.speech).replace(/\n/g, '<br>')}</div>
+          ${explanation.question ? `<div class="tutor-quiz-box"><strong>Spunto di riflessione:</strong> ${vsEscHtml(explanation.question)}</div>` : ''}
         `;
 
         speakText(explanation.speech, autoPlayNext);

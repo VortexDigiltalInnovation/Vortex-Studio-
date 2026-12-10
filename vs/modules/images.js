@@ -99,10 +99,19 @@ let _act=0,netFails=0;const _q=[];
    La via diretta resta solo se il Worker non è configurato oppure è una versione vecchia senza la rotta /v1/wiki (risposta 404). Commons e upload.wikimedia.org restano diretti. */
 let noWikiRoute=0;
 const wkW=u=>{const m=/^https:\/\/((?:it|en)\.wikipedia\.org)\/(w\/api\.php\?|api\/rest_v1\/page\/summary\/)(.*)$/.exec(u);const w=pixWorker();if(!m||!w)return null;return m[2][0]==='w'?w.u+'/v1/wiki?host='+m[1]+'&kind=api&'+m[3]:w.u+'/v1/wiki?host='+m[1]+'&kind=rest&title='+m[3]};
+/* 42.9ah — il Worker è la via PREFERITA, non l'unica: se risponde male per QUALSIASI motivo (404 rotta assente, 403/CORS per origine diversa da ALLOWED_ORIGIN, 429, 5xx, rete)
+   si ripiega sulla richiesta diretta a Wikipedia (l'API accetta origin=*). Prima il ripiego c'era solo per il 404: con un'origine non combaciante tutte le ricerche fallivano → «nessuna foto».
+   Dopo 3 fallimenti di fila il Worker non si riprova per il resto della sessione (si evita di raddoppiare ogni richiesta). */
+let wkFails=0;
 async function wfetch(url,opts){const u=!noWikiRoute&&wkW(url);if(!u)return fetch(url,opts);
-  const r=await fetch(u,opts);
-  if(r.status===404){noWikiRoute=1;return fetch(url,opts)}   // Worker non aggiornato: ripiego diretto per questa sessione
-  return r}
+  try{const r=await fetch(u,opts);
+    if(r.ok){wkFails=0;return r}
+    if(r.status===404)noWikiRoute=1;                       // Worker non aggiornato
+    else if(++wkFails>=3)noWikiRoute=1;
+    window.__vsWkWhy='Worker HTTP '+r.status}
+  catch(e){if(opts&&opts.signal&&opts.signal.aborted)throw e;   // timeout deciso da chi chiama: non raddoppiare
+    if(++wkFails>=3)noWikiRoute=1;window.__vsWkWhy='Worker non raggiungibile ('+(e&&e.message||e)+')'}
+  return fetch(url,opts)}
 const slot=()=>new Promise(res=>{const go=()=>{_act++;res()};_act<4?go():_q.push(go)});
 const slotFree=()=>{_act--;const n=_q.shift();n&&n()};
 async function gf(url,ms){await slot();try{
