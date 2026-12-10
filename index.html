@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Vortex Study — Mappe Concettuali & AI</title>
+  <script src="vs/version.js"></script>
   <script src="vs/migrate.js"></script>
   <script src="vs/sync-config.js"></script>
   <script src="vs/sync.js"></script>
@@ -3004,7 +3005,7 @@ body.am-fx :focus-visible{outline:3px solid #22d3ee;outline-offset:2px}
 (()=>{
 const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const kidsOn=()=>document.body.classList.contains('kids-on');
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=m=>{try{const c=$('toast-container'),t=document.createElement('div');t.className='toast';t.textContent=m;c.appendChild(t);setTimeout(()=>t.remove(),3500)}catch{}};
 /* ---- Lezioni più complete: capitoli, aneddoti, curiosità e battute extra generate dall'AI ---- */
 const key=()=>{try{return window.AlgorAI.effectiveKey()}catch{return null}};

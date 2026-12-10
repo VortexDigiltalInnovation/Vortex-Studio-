@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9ae (Android flow)
+# Vortex Study PWA — v42.9af
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -15,4 +15,13 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `data-device` + `data-os` + `vs-standalone` + `vs-keyboard` + `vs-scroll-lock`
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
-Cache SW: `vortex-study-v42.9ae-android-flow`
+Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9af
+
+- **Versione unica**: `vs/version.js` è l'unico posto dove cambiare il numero. Lo usano app (VSCore, AlgorShell), service worker e nome della cache.
+- **Offline**: i laboratori Matematica/Geometria e Grammatica sono ora in precache (funzionano senza rete anche al primo uso).
+- **Rete lenta**: il service worker aspetta la rete al massimo 3 s, poi usa la copia in cache (e aggiorna in background).
+- **Sicurezza HTML**: tutti gli helper `esc` ora escapano anche l'apice singolo.
+
+Per rilasciare: modifica SOLO `vs/version.js`.

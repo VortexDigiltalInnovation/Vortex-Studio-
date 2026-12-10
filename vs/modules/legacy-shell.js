@@ -45,7 +45,7 @@ const sp=document.createElement('div');sp.style.cssText='position:absolute;width
 sp.innerHTML='<svg xmlns="http://www.w3.org/2000/svg">'+Object.keys(P).map(k=>`<symbol id="i-${k}" viewBox="0 0 24 24">${P[k]}</symbol>`).join('')+'</svg>';
 document.body.appendChild(sp);
 const ic=(n,c)=>`<svg class="sh-ic ${c||''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 document.body.classList.add('sh');
 
 /* ---- Registro unico delle azioni: alimenta aiuto e scorciatoie ?a= ---- */
@@ -165,7 +165,7 @@ try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=
  // service worker + avviso di aggiornamento
  if('serviceWorker' in navigator&&secure){
   let had=!!navigator.serviceWorker.controller;
-  const reg=()=>navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  const reg=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   document.readyState==='complete'?reg():addEventListener('load',reg);
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}
    const u=document.createElement('div');u.className='vs-card upd';u.innerHTML=`<span class="vs-card-ic">${ic('wand')}</span><div class="tx"><b>Nuova versione pronta</b><small>Ricarica per usare le novità.</small></div><div class="bt"><button type="button" class="go">Aggiorna</button><button type="button" class="no">Dopo</button></div>`;

@@ -128,7 +128,7 @@
   });
 
   // 2) nella lezione: figure salvate + pulsante
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function render(L) {
     var pane = document.getElementById('pane-lesson'); if (!pane || !L) return;
     var old = document.getElementById('lesson-figs'); if (old) old.remove();

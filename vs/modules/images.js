@@ -5,7 +5,7 @@ const KEY='am_img_v10',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introd
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
 let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 42.9l — PERCHÉ NON COMPARIVA PIÙ NESSUNA FOTO: Wikimedia (da febbraio 2026) risponde 429 alle miniature con una larghezza NON standard. Le ricerche andavano a buon fine, ma l'indirizzo
    della foto chiedeva 640px (non ammesso) e l'immagine non si caricava mai → tutte scartate → «nessuna foto». Larghezze ammesse: 20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840.
    fixW() porta ogni miniatura a una larghezza ammessa (640 → 960); ladder() dà la scaletta di riserva (960, 500, 250, originale) se una larghezza non è disponibile (foto più piccola dell'originale). */

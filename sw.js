@@ -4,10 +4,15 @@
    - navigate + file /vs/ (js/css): network-first → niente mix vecchio/nuovo
    - font, avatar, icone, CDN: cache-first + aggiornamento in background
    - tutto il resto (Gemini, Worker, ecc.): solo rete
-   Laboratori math/grammar: NON in precache (lazy via vs/lab-loader.js).
-   Restano in cache runtime al primo uso grazie al network-first su /vs/.
+   Laboratori math/grammar: caricati lazy (vs/lab-loader.js) ma presenti in precache, quindi funzionano offline subito.
+   Network-first con timeout: con rete lenta si serve la copia in cache invece di restare bloccati.
 */
-const VERSION = 'vortex-study-v42.9ae-android-flow';
+// Versione: UNICA fonte in vs/version.js (importata anche dall'app). Il browser confronta anche i file importati,
+// quindi cambiare version.js basta per far installare un nuovo service worker.
+importScripts('./vs/version.js');
+const VERSION = 'vortex-study-v' + self.VS_VERSION;
+// Rete lenta: se esiste già una copia in cache, dopo questo tempo si usa quella (la rete continua e aggiorna la cache per la volta dopo).
+const NET_TIMEOUT_MS = 3000;
 
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
@@ -21,8 +26,9 @@ const SHELL = [
   './vs/modules/legacy-shell.js',
   './vs/intro.js', './vs/modules/pagefigs.js', './vs/migrate.js',
   './vs/core.js', './vs/caps.js', './vs/level.js', './vs/tutor.js', './vs/shell.js',
-  './vs/sync-config.js', './vs/gestures.js', './vs/studio.js', './vs/navhide.js',
+  './vs/version.js', './vs/sync-config.js', './vs/gestures.js', './vs/studio.js', './vs/navhide.js',
   './vs/sync.js', './vs/syncui.js',
+  './vs/modules/algor-math-engine.js', './vs/modules/math-lab.js', './vs/modules/grammar-lab.js',   // laboratori: ora disponibili offline anche al primo uso
   './vs/vendor/jsonrepair-3.15.0.min.js',
   './vs/fonts/unbounded-latin-500-normal.woff2',
   './vs/fonts/unbounded-latin-700-normal.woff2',
@@ -59,6 +65,22 @@ self.addEventListener('message', e => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
+function netFirst(fetchReq, keys) {
+  const net = fetch(fetchReq).then(r => {
+    if (r && r.ok) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(keys[0], cp)); }
+    return r;
+  });
+  net.catch(() => {});   // evita "unhandled rejection" se si risponde con la cache
+  const lookup = keys.reduce((p, k) => p.then(hit => hit || caches.match(k)), Promise.resolve());
+  return lookup.then(hit => {
+    if (!hit) return net;                                   // niente cache: tocca aspettare la rete
+    return Promise.race([
+      net.then(r => (r && r.ok) ? r : hit, () => hit),      // rete ok → fresca; errore/offline → cache
+      new Promise(res => setTimeout(() => res(hit), NET_TIMEOUT_MS))
+    ]);
+  });
+}
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -67,31 +89,13 @@ self.addEventListener('fetch', e => {
   const same = url.origin === location.origin;
 
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(new Request(req, { cache: 'no-cache' }))
-        .then(r => {
-          const cp = r.clone();
-          caches.open(VERSION).then(c => c.put('./index.html', cp));
-          return r;
-        })
-        .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
-    );
+    e.respondWith(netFirst(new Request(req, { cache: 'no-cache' }), ['./index.html', './']));
     return;
   }
 
   const isVS = same && url.pathname.indexOf('/vs/') !== -1 && !/\.woff2$/.test(url.pathname);
   if (isVS) {
-    e.respondWith(
-      fetch(new Request(req, { cache: 'no-cache' }))
-        .then(r => {
-          if (r && r.ok) {
-            const cp = r.clone();
-            caches.open(VERSION).then(c => c.put(req, cp));
-          }
-          return r;
-        })
-        .catch(() => caches.match(req))
-    );
+    e.respondWith(netFirst(new Request(req, { cache: 'no-cache' }), [req]));
     return;
   }
 
