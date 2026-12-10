@@ -95,7 +95,7 @@ const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx
    Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
    per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
 let _act=0,netFails=0;const _q=[];
-/* 42.9t — Wikipedia SEMPRE tramite il Worker (obbligatorio): niente più richiesta diretta a it/en.wikipedia.org (limite per IP di Wikimedia: 429 senza CORS).
+/* 42.9u — Wikipedia SEMPRE tramite il Worker (obbligatorio): niente più richiesta diretta a it/en.wikipedia.org (limite per IP di Wikimedia: 429 senza CORS).
    La via diretta resta solo se il Worker non è configurato oppure è una versione vecchia senza la rotta /v1/wiki (risposta 404). Commons e upload.wikimedia.org restano diretti. */
 let noWikiRoute=0;
 const wkW=u=>{const m=/^https:\/\/((?:it|en)\.wikipedia\.org)\/(w\/api\.php\?|api\/rest_v1\/page\/summary\/)(.*)$/.exec(u);const w=pixWorker();if(!m||!w)return null;return m[2][0]==='w'?w.u+'/v1/wiki?host='+m[1]+'&kind=api&'+m[3]:w.u+'/v1/wiki?host='+m[1]+'&kind=rest&title='+m[3]};

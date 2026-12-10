@@ -10,12 +10,12 @@
   function measure() {
     try {
       var vh = window.innerHeight, top = vh;
-      ['#vs-tutorbar', '#vs-nav'].forEach(function (s) {
+      ['#vs-tutorbar', '#vs-nav', '#vs-navgrip'].forEach(function (s) {
         var e = $(s); if (!e) return; var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
         var r = e.getBoundingClientRect(); if (r.height > 0 && r.top < top) top = r.top;
       });
       var h = Math.max(0, Math.round(vh - top));
-      if (h > 0 && h !== measure.h) { measure.h = h; document.body.style.setProperty('--dock-h', h + 'px'); }
+      if (h !== measure.h) { measure.h = h; document.body.style.setProperty('--dock-h', h + 'px'); }
     } catch (e) { }
   }
 

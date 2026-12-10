@@ -1599,3 +1599,15 @@ html body #kids-app .k-wrap{padding-bottom:calc(var(--vs-navbox,76px) + 28px + e
 #kids-app .k-mood-strip .k-mood b{font-size:.7em}
 #kids-app .k-mood-help .k-row{flex-wrap:wrap;gap:8px}
 #kids-app .k-mood-help .k-btn{min-height:48px;padding:8px 14px;flex:1 1 40%;font-size:.95em}
+
+/* 42.9u — barra inferiore a scomparsa */
+#vs-navgrip{display:none}
+@media (max-width:767px){
+:root{--vs-navfull:calc(var(--vs-nav-h) + env(safe-area-inset-bottom,0px))}
+#vs-nav{transition:transform .26s ease,visibility 0s}
+html.vs-nav-hidden,html.vs-nav-hidden body{--vs-navbox:calc(18px + env(safe-area-inset-bottom,0px));--vs-stack:var(--vs-navbox)}
+html.vs-nav-hidden #vs-nav{height:var(--vs-navfull);transform:translateY(calc(100% + 24px));visibility:hidden;pointer-events:none;transition:transform .26s ease,visibility 0s .26s}
+html.vs-nav-hidden #vs-navgrip{display:block;position:fixed;z-index:96;left:50%;bottom:env(safe-area-inset-bottom,0px);transform:translateX(-50%);width:120px;height:44px;border:0;padding:0;background:transparent;cursor:pointer}
+#vs-navgrip::after{content:"";position:absolute;left:36px;bottom:6px;width:48px;height:5px;border-radius:99px;background:#818cf8;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+}
+@media (prefers-reduced-motion:reduce){#vs-nav{transition:none!important}}
