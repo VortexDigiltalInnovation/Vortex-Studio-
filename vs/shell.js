@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = window.VS_VERSION || '42.9al';
+  window.AlgorShell.version = window.VS_VERSION || '42.9am';
   window.AlgorShell.openImgDiag = function () { return openImgDiag(); };   // 42.9ak: richiamabile anche da fuori (assistenza/test)
   var CAPS = window.VSCaps || [];
   var byId = {};

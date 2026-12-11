@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9al
+# Vortex Study PWA — v42.9am
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -16,6 +16,11 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9am
+
+- **Foto più pertinenti**: nella ricerca delle foto i titoli dei capitoli non portano più verbi coniugati (es. «Egizi · Credevano» diventa «Egizi»; «Contadini lavoravano» non cerca più nulla di sensato e viene scartato). Prima quelle ricerche finivano su pagine Wikipedia senza relazione con la lezione.
+- Nuovo test del percorso principale: `tests/e2e-percorso-principale.js` (testo → lezione → foto → quiz → flashcard, Adulti e Bambini).
 
 ## Novità 42.9al
 

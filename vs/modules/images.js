@@ -535,7 +535,12 @@ const VERB=/(are|ere|ire|ato|ata|ati|ate|ito|ita|iti|ite|uto|uta|uti|ono|ano|ava
 const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function visualQueries(title,L,content){
   const txt=clean(title)+'. '+String(content||''),out=[];const add=x=>{x=clean(x);if(x.length>=3&&!out.some(o=>o.toLowerCase()===x.toLowerCase()))out.push(x)};
-  const t=clean(title);if(t&&!GEN.test(t)&&t.split(' ').length<=3)add(t);
+  /* 42.9am — il titolo di un capitolo nasce dalle parole-chiave e può contenere un verbo («Egizi · Credevano», «Contadini lavoravano»):
+     cercare quel verbo su Wikipedia porta a pagine senza senso. Nella ricerca foto si tolgono le forme verbali di sicuro (-avano, -evano, -arono…) e le parole vuote; se non resta nulla il titolo non si usa. */
+  const t0=clean(title),VBF=/(avano|evano|ivano|arono|erono|irono|assero|essero)$/i;
+  const tw=t0.split(/\s+/).filter(w=>w&&w!=='·'&&w!==','),tk=tw.filter(w=>!VBF.test(w.replace(/[.,;:·]/g,''))&&!STOP.has(w.toLowerCase()));
+  const t=tk.length===tw.length?t0:tk.join(' ');
+  if(t&&!GEN.test(t)&&t.split(' ').length<=3)add(t);
   (L&&L.keyTerms||[]).map(k=>clean(k.term)).filter(k=>k&&txt.toLowerCase().includes(k.toLowerCase())).sort((a,b)=>b.length-a.length).slice(0,2).forEach(add);
   const props=new Map();txt.split(/(?<=[.!?])\s+/).forEach(s=>{const w=s.split(/\s+/);let run=[];const flush=()=>{if(run.length){const p=run.join(' ');props.set(p,(props.get(p)||0)+1)}run=[]};w.forEach((x,i)=>{const m=x.replace(/[.,;:!?()"«»]/g,'');if(i>0&&/^[A-ZÀ-Ý][\wà-ÿ'’-]{2,}$/.test(m)&&!STOP.has(m.toLowerCase()))run.push(m);else flush()});flush()});
   [...props].sort((a,b)=>b[1]*b[0].length-a[1]*a[0].length).slice(0,2).forEach(x=>add(x[0]));
