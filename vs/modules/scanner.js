@@ -564,6 +564,57 @@
         while (tk.length > 1 && junkTok(tk[tk.length - 1], false)) tk.pop();
         return tk.join(' ');
       }
+      // 42.9at — IMPAGINAZIONE: spezza le righe incollate tra colonne, toglie la pagina accanto, ricompone nell'ordine di lettura
+      function pageWords(data) {
+        const W = data.width; if (!W || !(data.lines || []).length) return data;
+        let segs = [];
+        for (const ln of data.lines) {
+          const ws = (ln.words || []).filter(w => w.bbox && w.text.trim());
+          if (!ws.length) continue;
+          const hs = ws.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b), h = hs[hs.length >> 1];
+          let cur = [ws[0]];
+          const push = () => {
+            const ok = cur.filter(w => w.confidence > 30); if (!ok.length) return;
+            segs.push({ words: ok, x0: cur[0].bbox.x0, x1: cur[cur.length - 1].bbox.x1, y0: Math.min(...ok.map(w => w.bbox.y0)), y1: Math.max(...ok.map(w => w.bbox.y1)), h,
+              text: ok.map(w => w.text).join(' '), confidence: ok.reduce((t, w) => t + w.confidence, 0) / ok.length });
+          };
+          for (let i = 1; i < ws.length; i++) {
+            if (ws[i].bbox.x0 - cur[cur.length - 1].bbox.x1 > h * 1.5) { push(); cur = []; }
+            cur.push(ws[i]);
+          }
+          push();
+        }
+        // pagina accanto: se più righe corte toccano un bordo, si toglie tutta quella striscia
+        const narrow = s => s.x1 - s.x0 < W * 0.22;
+        const L = segs.filter(s => s.x0 < W * 0.035 && narrow(s)).map(s => s.x1).sort((a, b) => a - b);
+        const R = segs.filter(s => s.x1 > W * 0.965 && narrow(s)).map(s => s.x0).sort((a, b) => a - b);
+        const lim = L.length > 3 ? L[Math.floor(L.length * 0.75)] : 0, rim = R.length > 3 ? R[Math.floor(R.length * 0.25)] : W;
+        segs = segs.filter(s => s.confidence > 45 && !(lim && s.x1 <= lim + s.h) && !(rim < W && s.x0 >= rim - s.h) && !((s.x0 < W * 0.025 || s.x1 > W * 0.975) && narrow(s)));
+        // taglio ricorsivo: prima le colonne (spazio verticale vuoto), poi i blocchi dall'alto in basso
+        function gap(list, a, b, min) {
+          const s = [...list].sort((p, q) => p[a] - q[a]); let end = s[0][b], best = null;
+          for (const p of s) { if (p[a] - end > min && (!best || p[a] - end > best.size)) best = { size: p[a] - end, at: p[a] }; end = Math.max(end, p[b]); }
+          return best;
+        }
+        function cut(list) {
+          if (list.length < 2) return list;
+          const h = list.reduce((t, p) => t + p.h, 0) / list.length;
+          const v = gap(list, 'x0', 'x1', h * 0.8);
+          if (v && list.filter(p => p.x0 < v.at).length > 2 && list.filter(p => p.x0 >= v.at).length > 2) return cut(list.filter(p => p.x0 < v.at)).concat(cut(list.filter(p => p.x0 >= v.at)));
+          const o = gap(list, 'y0', 'y1', h * 0.6);
+          if (o) return cut(list.filter(p => p.y0 < o.at)).concat(cut(list.filter(p => p.y0 >= o.at)));
+          // stessa riga (anche se inclinata) = sovrapposizione verticale: si legge da sinistra a destra
+          const rows = [];
+          for (const p of [...list].sort((p, q) => p.y0 - q.y0)) {
+            const r = rows.find(r => { const l = r[r.length - 1]; return Math.min(l.y1, p.y1) - Math.max(l.y0, p.y0) > p.h * 0.4 && (p.x0 >= l.x1 - p.h || p.x1 <= l.x0 + p.h); });
+            if (r) { r.push(p); r.sort((a, b) => a.x0 - b.x0); } else rows.push([p]);
+          }
+          return rows.map(r => r.length < 2 ? r[0] : { words: r.flatMap(p => p.words), text: r.map(p => p.text).join(' '), confidence: r.reduce((t, p) => t + p.confidence, 0) / r.length, h: r[0].h });
+        }
+        if (segs.length) Object.defineProperty(data, 'lines', { value: cut(segs), configurable: true });
+        return data;
+      }
+
       // Tiene solo le righe credibili: via macchie, bordi del libro e ombre lette come lettere
       function goodLines(data) {
         const lines = (data.lines || []);
@@ -612,17 +663,20 @@
         const out = []; scan.ocrInfo = [];
         try {
           for (current = 0; current < n; current++) {
-            const img = await sourceImage(scan.images[current]);
+            let img = await sourceImage(scan.images[current]);
+            try { img = window.VSEnhance.dewarp(img); } catch (e) {} // pagine curve o di sbieco
             const rotate = 0;
             setProgress(8 + (current / n) * 88, `Raddrizzo e pulisco la pagina ${current + 1}...`);
             phase = '';
             const A = await OCRP.prepare(img, { rotate });
-            let best = goodLines((await worker.recognize(A.canvas)).data); best.v = 'gray';
+            const dA = (await worker.recognize(A.canvas)).data; dA.width = A.canvas.width;
+            let best = goodLines(pageWords(dA)); best.v = 'gray';
             // Foto difficile? Riprovo con la versione in bianco e nero ad alto contrasto
             if (best.conf < 80 || best.kept < 3) {
               phase = ' (secondo tentativo)';
               const B = await OCRP.prepare(img, { rotate, variant: 'bin' });
-              const r2 = goodLines((await worker.recognize(B.canvas)).data); r2.v = 'bin';
+              const dB = (await worker.recognize(B.canvas)).data; dB.width = B.canvas.width;
+              const r2 = goodLines(pageWords(dB)); r2.v = 'bin';
               if (r2.conf * Math.sqrt(r2.text.length + 1) > best.conf * Math.sqrt(best.text.length + 1)) best = r2;
             }
             scan.ocrInfo.push({ ...A.info, conf: Math.round(best.conf), variant: best.v });

@@ -90,5 +90,54 @@
     if (sharp < 60) return 'Forse sfocata: riscatta';
     return '';
   }
-  window.VSEnhance = { enhance: enhance, check: check };
+  // 42.9at — SPIANA le pagine curve: misura l'inclinazione delle righe a riquadri, la fa combaciare con una superficie liscia e rimette le righe in piano
+  function solve(A, b) {
+    var n = b.length, i, r, j;
+    for (i = 0; i < n; i++) for (r = 0; r < n; r++) if (r !== i) { var k = A[r][i] / (A[i][i] || 1e-9); for (j = i; j < n; j++) A[r][j] -= k * A[i][j]; b[r] -= k * b[i]; }
+    return b.map(function (v, i) { return v / (A[i][i] || 1e-9); });
+  }
+  function dewarp(src) {
+    var c = fit(src, 1100), w = c.width, h = c.height, d = ctx2d(c).getImageData(0, 0, w, h).data, tiles = [];
+    var tw = Math.round(w * 0.34), th = Math.round(h * 0.14);
+    for (var ty = 0; ty + th <= h; ty += th >> 1) for (var tx = 0; tx + tw <= w; tx += tw >> 1) {
+      var pts = [], x, y;
+      for (y = ty; y < ty + th - 1; y++) for (x = tx; x < tx + tw; x += 2) { var i = (y * w + x) * 4, e = lum(d, i) - lum(d, i + w * 4); if (e > 25 || e < -25) pts.push(x - tx, y - ty); }
+      var n = pts.length / 2; if (n < 250 || n > tw * th * 0.11) continue; // vuoto, oppure foto
+      var scores = [], best = 0, bs = 0;
+      for (var a = -16; a <= 16; a += 0.5) {
+        var t = Math.tan(a * Math.PI / 180), bins = new Float64Array(th + tw), s = 0, j;
+        for (j = 0; j < pts.length; j += 2) bins[Math.round(pts[j + 1] - pts[j] * t + tw / 2)]++;
+        for (j = 0; j < bins.length; j++) s += bins[j] * bins[j] || 0;
+        scores.push(s); if (s > bs) { bs = s; best = t; }
+      }
+      scores.sort(function (p, q) { return p - q; });
+      var q = bs / scores[scores.length >> 1];
+      if (q > 1.25) tiles.push({ u: (tx + tw / 2) / w * 2 - 1, v: (ty + th / 2) / h * 2 - 1, s: best, k: (q - 1) * Math.min(n, 1500) });
+    }
+    if (tiles.length < 8) return src;
+    function basis(u, v) { return [1, u, v, u * v, v * v]; }
+    var co, use = tiles;
+    for (var pass = 0; pass < 3; pass++) {
+      var A = [], b = [0, 0, 0, 0, 0];
+      for (var r = 0; r < 5; r++) { A.push([0, 0, 0, 0, 0]); A[r][r] = r ? 1 : 0; }
+      use.forEach(function (t) { var f = basis(t.u, t.v); for (var r = 0; r < 5; r++) { for (var j = 0; j < 5; j++) A[r][j] += t.k * f[r] * f[j]; b[r] += t.k * f[r] * t.s; } });
+      co = solve(A, b);
+      var lim = [0.07, 0.04, 0.03][pass];
+      use = tiles.filter(function (t) { return Math.abs(basis(t.u, t.v).reduce(function (s, f, j) { return s + f * co[j]; }, 0) - t.s) < lim; });
+      if (use.length < 6) return src;
+    }
+    var o = fit(src, 2800), W = o.width, H = o.height, ox = ctx2d(o), im = ox.getImageData(0, 0, W, H), D = im.data, S = new Uint8ClampedArray(D);
+    for (var py = 0; py < H; py++) {
+      var v = py / H * 2 - 1;
+      for (var px = 0; px < W; px++) {
+        var u = px / W * 2 - 1, sh = W / 2 * (co[0] * u + co[1] * u * u / 2 + co[2] * v * u + co[3] * v * u * u / 2 + co[4] * v * v * u);
+        var fy = py + sh, y0 = Math.floor(fy), k = fy - y0, n0 = (py * W + px) * 4;
+        if (y0 < 0 || y0 >= H - 1) { D[n0] = D[n0 + 1] = D[n0 + 2] = 255; continue; }
+        var m = (y0 * W + px) * 4;
+        for (var z = 0; z < 3; z++) D[n0 + z] = S[m + z] * (1 - k) + S[m + W * 4 + z] * k;
+      }
+    }
+    ox.putImageData(im, 0, 0); return o;
+  }
+  window.VSEnhance = { enhance: enhance, check: check, dewarp: dewarp };
 })();

@@ -97,17 +97,58 @@
   function box(b) { if (!b || b.length !== 4) return null; var r = { y: b[0] / 1000, x: b[1] / 1000, h: (b[2] - b[0]) / 1000, w: (b[3] - b[1]) / 1000 }; return r.x >= 0 && r.y >= 0 && r.w > .05 && r.h > .04 && r.x + r.w <= 1.001 && r.y + r.h <= 1.001 ? r : null; }
   function look(url) {
     var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 30000);
-    var q = 'Foto di un libro. Considera SOLO la pagina principale, non quelle accanto né il tavolo. Restituisci il riquadro della pagina e di ogni foto, cartina, disegno o grafico al suo interno (non i blocchi di testo). Coordinate [ymin,xmin,ymax,xmax] da 0 a 1000. Solo JSON: {"pagina":[0,0,1000,1000],"figure":[[0,0,0,0]]}';
+    var q = 'Foto di un libro. Considera SOLO la pagina principale, non quelle accanto né il tavolo. Restituisci il riquadro della pagina e di ogni foto, cartina, disegno o grafico al suo interno (non i blocchi di testo). Coordinate [ymin,xmin,ymax,xmax] da 0 a 1000. In "angoli" metti i 4 angoli della pagina principale come [y,x]: alto-sinistra, alto-destra, basso-destra, basso-sinistra. Solo JSON: {"pagina":[0,0,1000,1000],"angoli":[[0,0],[0,1000],[1000,1000],[1000,0]],"figure":[[0,0,0,0]]}';
     return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(AlgorAI.effectiveKey()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ contents: [{ parts: [{ text: q }, { inline_data: { mime_type: 'image/jpeg', data: url.split(',')[1] } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { clearTimeout(tm); var t = j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join(''); var o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return { page: box(o.pagina), figs: (o.figure || []).map(box).filter(Boolean).slice(0, 8) }; });
+      .then(function (j) { clearTimeout(tm); var t = j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join(''); var o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return { corners: o.angoli, page: box(o.pagina), figs: (o.figure || []).map(box).filter(Boolean).slice(0, 8) }; });
   }
+  // 42.9as: raddrizza la prospettiva dai 4 angoli della pagina
+  function homography(from, to) { // risolve gli 8 coefficienti che portano i punti «from» su «to»
+    var A = [];
+    from.forEach(function (p, i) { var q = to[i]; A.push([p[0], p[1], 1, 0, 0, 0, -p[0] * q[0], -p[1] * q[0], q[0]], [0, 0, 0, p[0], p[1], 1, -p[0] * q[1], -p[1] * q[1], q[1]]); });
+    for (var c = 0; c < 8; c++) {
+      var m = c; for (var r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+      var t = A[c]; A[c] = A[m]; A[m] = t;
+      for (r = 0; r < 8; r++) if (r !== c) { var k = A[r][c] / A[c][c]; for (var j = c; j < 9; j++) A[r][j] -= k * A[c][j]; }
+    }
+    var h = A.map(function (row, i) { return row[8] / row[i]; });
+    return function (x, y) { var d = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / d, (h[3] * x + h[4] * y + h[5]) / d]; };
+  }
+  function quad(a) { // angoli [y,x] 0-1000: alto-sx, alto-dx, basso-dx, basso-sx; convesso e abbastanza grande
+    if (!a || a.length !== 4 || !a.every(function (p) { return p && p.length === 2 && p[0] >= 0 && p[0] <= 1000 && p[1] >= 0 && p[1] <= 1000; })) return null;
+    var q = a.map(function (p) { return [p[1] / 1000, p[0] / 1000]; }), area = 0;
+    for (var i = 0; i < 4; i++) { var u = q[i], v = q[(i + 1) % 4], w = q[(i + 2) % 4]; if ((v[0] - u[0]) * (w[1] - v[1]) - (v[1] - u[1]) * (w[0] - v[0]) <= 0) return null; area += u[0] * v[1] - v[0] * u[1]; }
+    return area / 2 > .25 ? q : null;
+  }
+  function warp(im, q, figs) {
+    var W0 = im.width, H0 = im.height, s = q.map(function (p) { return [p[0] * W0, p[1] * H0]; });
+    function len(i, j) { return Math.hypot(s[i][0] - s[j][0], s[i][1] - s[j][1]); }
+    var W = Math.round(Math.max(len(0, 1), len(3, 2))), H = Math.round(Math.max(len(0, 3), len(1, 2))), rect = [[0, 0], [W, 0], [W, H], [0, H]];
+    var src = document.createElement('canvas'); src.width = W0; src.height = H0; var sx = src.getContext('2d'); sx.drawImage(im, 0, 0);
+    var d = sx.getImageData(0, 0, W0, H0).data, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var cx = c.getContext('2d'), out = cx.createImageData(W, H), o = out.data, back = homography(rect, s), fwd = homography(s, rect);
+    for (var y = 0, n = 0; y < H; y++) for (var x = 0; x < W; x++, n += 4) {
+      var p = back(x, y), px = Math.min(W0 - 2, Math.max(0, p[0])), py = Math.min(H0 - 2, Math.max(0, p[1])), ix = px | 0, iy = py | 0, fx = px - ix, fy = py - iy, i = (iy * W0 + ix) * 4, w = W0 * 4;
+      for (var j = 0; j < 3; j++) o[n + j] = (d[i + j] * (1 - fx) + d[i + 4 + j] * fx) * (1 - fy) + (d[i + w + j] * (1 - fx) + d[i + w + 4 + j] * fx) * fy;
+      o[n + 3] = 255;
+    }
+    cx.putImageData(out, 0, 0);
+    var rects = figs.map(function (f) {
+      var pts = [[f.x, f.y], [f.x + f.w, f.y], [f.x + f.w, f.y + f.h], [f.x, f.y + f.h]].map(function (p) { return fwd(p[0] * W0, p[1] * H0); });
+      var xs = pts.map(function (p) { return Math.min(1, Math.max(0, p[0] / W)); }), ys = pts.map(function (p) { return Math.min(1, Math.max(0, p[1] / H)); });
+      var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys); return { x: x0, y: y0, w: Math.max.apply(null, xs) - x0, h: Math.max.apply(null, ys) - y0 };
+    }).filter(function (f) { return f.w > .05 && f.h > .04; });
+    return { canvas: c, rects: rects };
+  }
+
   // foto pulita → pagina ritagliata, con le figure già individuate
   function tidy(url) {
     if (!canAI()) return Promise.resolve(url);
     return look(url).then(function (a) {
       var p = a.page && a.page.w * a.page.h > .25 ? a.page : { x: 0, y: 0, w: 1, h: 1 };
       return load(url).then(function (im) {
+        var q = quad(a.corners);
+        if (q) { var z = warp(im, q, a.figs), flat = z.canvas.toDataURL('image/jpeg', .88); found[sig(flat)] = z.rects; return flat; }
         var c = document.createElement('canvas'); c.width = Math.round(p.w * im.width); c.height = Math.round(p.h * im.height);
         c.getContext('2d').drawImage(im, p.x * im.width, p.y * im.height, c.width, c.height, 0, 0, c.width, c.height);
         var out = c.toDataURL('image/jpeg', .88);
