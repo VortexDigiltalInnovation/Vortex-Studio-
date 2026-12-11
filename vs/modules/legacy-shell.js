@@ -4,7 +4,7 @@
 /* ===== AlgorMind v12 — Shell: icone, aiuto "?", installazione, service worker ===== */
 (function(){
 'use strict';
-const VS_VERSION=window.VS_VERSION||'42.9ak';   // 42.9aj: prima era scritta a mano (42.9ae) → falso avviso «grafica non aggiornata»; ora viene da vs/version.js
+const VS_VERSION=window.VS_VERSION||'42.9al';   // 42.9aj: prima era scritta a mano (42.9ae) → falso avviso «grafica non aggiornata»; ora viene da vs/version.js
 const $=id=>document.getElementById(id);
 const P={
 scan:'<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12h8"/>',

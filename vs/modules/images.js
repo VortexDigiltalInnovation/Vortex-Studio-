@@ -740,14 +740,18 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   window.VSImgDiag.test=runImgTest;
   box.querySelector('#am-img-test').onclick=async()=>{const o=box.querySelector('#am-img-test-out');o.textContent='Provo…';o.textContent=await runImgTest()};
 })();
-const decorateAt=(anchor,L,title,content,i)=>{try{return wait(L,6000).then(()=>{
+/* 42.9al — il riquadro di caricamento compare SUBITO (prima il capitolo restava vuoto fino a 6 s, il tempo di aspettare il piano AI, e se si passava al pezzo dopo la foto era persa).
+   Ai Bambini si aspetta il piano AI al massimo 2,5 s: oltre, si parte con le parole chiave del capitolo (il piano, quando arriva, serve ai pezzi successivi). */
+const decorateAt=(anchor,L,title,content,i)=>{try{
+  const ph=(anchor&&anchor.isConnected&&on()&&!anchor.dataset.amImg)?sk():null;if(ph)anchor.after(ph);
+  return wait(L,document.body.classList.contains('kids-on')?2500:6000).then(()=>{if(ph)ph.remove();
   /* 42.9k — Modalità Bambini: la foto si prende dal punto già preparato per la lezione (intro / capitolo), così compare subito e non si ricerca da zero a ogni pezzetto. */
   const ctx=lctx(L,title,content);
   try{if(ctx&&L&&L.id){const sec=(L.sections||[])[i];
     if(sec&&sec.title&&clean(sec.title).toLowerCase()===clean(title).toLowerCase())ctx.slot='s'+i+'_'+hash(sec.title);
     else if(clean(title).toLowerCase()===clean(L.topic).toLowerCase())ctx.slot='intro';
     if(ctx.slot&&!ctx.L)ctx.L=L}}catch{}
-  return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))})}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
+  return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))}).catch(()=>{if(ph)ph.remove()})}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
 window.AlgorImages={fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

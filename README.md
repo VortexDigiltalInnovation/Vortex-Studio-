@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9ak
+# Vortex Study PWA — v42.9al
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -16,6 +16,11 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9al
+
+- **Foto ai Bambini più pronte**: il riquadro di caricamento compare subito (prima il capitolo restava vuoto fino a 6 s mentre si aspettava il piano AI); ai Bambini l'attesa del piano AI è al massimo 2,5 s.
+- Testo dei capitoli: «Persiana. .» diventa «Persiana.» (doppio punto da lezioni generate male).
 
 ## Novità 42.9ak (foto)
 

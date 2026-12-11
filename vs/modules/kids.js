@@ -626,7 +626,7 @@
           if (cur.length) parts.push(cur);
           if (parts.length > 1 && parts[parts.length - 1].join(' ').length < 70) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
           parts.forEach((p, pi) => {
-            out.push({ t: 'learn', si, title: sec.title, tag: (nSec > 1 ? `Capitolo ${si + 1} di ${nSec} · ` : '') + sec.title, ico: '📖', text: p.join(' '), part: parts.length > 1 ? `${pi + 1}/${parts.length}` : '' });
+            out.push({ t: 'learn', si, title: sec.title, tag: (nSec > 1 ? `Capitolo ${si + 1} di ${nSec} · ` : '') + sec.title, ico: '📖', text: p.join(' ').replace(/(?<![.\d])\.\s+\.(?!\.)/g, '.'), part: parts.length > 1 ? `${pi + 1}/${parts.length}` : '' });
             sinceMove++;
             if (every && (pi + 1) % every === 0 && pi < parts.length - 1 && quiz.length) out.push({ t: 'quiz', d: quiz.shift() });
           });
