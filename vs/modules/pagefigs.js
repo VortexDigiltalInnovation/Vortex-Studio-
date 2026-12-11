@@ -123,7 +123,7 @@
                   });
                 });
               });
-            }).then(function () { if (cur && cur.id === d.lessonId) render(cur); });
+            }).then(function () { if (add.length) fresh[d.lessonId] = 1; autoPlace(d.lessonId); });
           });
       });
   });
@@ -252,7 +252,9 @@
     }).catch(function () { toast('Non sono riuscito ad abbinare le figure: riprova'); })
       .then(function () { sk.remove(); if (cur && cur.id === L.id) render(L); });
   }
-  window.addEventListener('am:lesson-open', function (e) { cur = e.detail; render(cur); });
+  var fresh = {};
+  function autoPlace(id) { if (!cur || cur.id !== id) return; render(cur); if (fresh[id] && canAI()) { delete fresh[id]; place(cur); } }
+  window.addEventListener('am:lesson-open', function (e) { cur = e.detail; setTimeout(function () { if (cur) autoPlace(cur.id); }, 0); });
 
   // 3) ritaglio
   function openCropper(L, pages, start0) {
