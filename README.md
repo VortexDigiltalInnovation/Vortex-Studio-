@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9ah
+# Vortex Study PWA — v42.9ai
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -16,6 +16,10 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9ai
+
+- Se per una lezione non si trova nessuna foto, sotto l'illustrazione di ripiego compare ora il motivo tra parentesi (es. «Worker HTTP 403», «Sei offline»).
 
 ## Novità 42.9ah (foto nelle lezioni)
 

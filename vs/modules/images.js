@@ -470,9 +470,11 @@ function illSvg(L,title){
   const tx=lines.map((l,i)=>`<text x="34" y="${232+i*40}" font-family="Atkinson Hyperlegible,Arial,sans-serif" font-size="34" font-weight="700" fill="#fff">${esc(l)}</text>`).join('');
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><g transform="translate(360 30) scale(1.35)" fill="#fff" fill-opacity=".28">${m}</g><rect x="0" y="190" width="640" height="210" fill="#000" fill-opacity=".18"/>${tx}</svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+/* 42.9ai — motivo visibile sul telefono (niente console): offline oppure ultimo errore del Worker. */
+function whyTxt(){let w='';try{w=navigator.onLine===false?'Sei offline.':(window.__vsWkWhy||'')}catch{}return w?' <small style="opacity:.75">('+esc(w)+')</small>':''}
 function illFig(L,title,onRetry,onAsk){
   const f=document.createElement('figure');f.className='am-fig am-ill';
-  f.innerHTML=`<img decoding="async" alt="Illustrazione: ${esc(title)}" src="${illSvg(L,title)}"><figcaption>Illustrazione, non una foto: «${esc(title)}» — nessuna fonte ha risposto. Tocca 🔄 per riprovare.${onAsk?' <button type="button" class="am-ask" style="font:inherit;border:0;background:none;color:inherit;text-decoration:underline;padding:0">🔎 Cerca io</button>':''}</figcaption><button type="button" class="am-swap" title="Riprova a cercare la foto" aria-label="Riprova a cercare la foto">🔄</button>`;
+  f.innerHTML=`<img decoding="async" alt="Illustrazione: ${esc(title)}" src="${illSvg(L,title)}"><figcaption>Illustrazione, non una foto: «${esc(title)}» — nessuna fonte ha risposto. Tocca 🔄 per riprovare.${whyTxt()}${onAsk?' <button type="button" class="am-ask" style="font:inherit;border:0;background:none;color:inherit;text-decoration:underline;padding:0">🔎 Cerca io</button>':''}</figcaption><button type="button" class="am-swap" title="Riprova a cercare la foto" aria-label="Riprova a cercare la foto">🔄</button>`;
   f.addEventListener('click',e=>{if(e.target.closest('.am-swap')){e.stopPropagation();onRetry(f,e.target.closest('.am-swap'))}else if(e.target.closest('.am-ask')){e.stopPropagation();onAsk&&onAsk(f)}});
   return f}
 const sk=()=>{const f=document.createElement('figure');f.className='am-fig am-sk';return f};
