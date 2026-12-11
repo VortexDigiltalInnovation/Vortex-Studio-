@@ -664,6 +664,7 @@
           const src = await sourceImage(scan.images[i]);
           await new Promise(r => setTimeout(r, 30)); // lascia aggiornare la barra
           let c; try { c = window.VSEnhance.enhance(src, { max: 2200 }); } catch (e) { c = await preprocess(src, 2000, false); }
+          if (!i && window.VSWow) { try { VSWow.show(src.src || src.toDataURL('image/jpeg', 0.8), c.toDataURL('image/jpeg', 0.8), { peek: true }).catch(() => {}); } catch (e) {} }
           const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
           parts.push({ text: `[Pagina ${i + 1} di ${scan.images.length}]` });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });

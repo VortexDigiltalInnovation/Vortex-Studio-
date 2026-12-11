@@ -1623,3 +1623,4 @@ html.vs-nav-hidden #vs-navgrip{display:block;position:fixed;z-index:96;left:50%;
 .pf-skel{height:160px;margin-top:12px;border-radius:16px;background:linear-gradient(100deg,rgba(127,127,127,.14) 30%,rgba(127,127,127,.30) 50%,rgba(127,127,127,.14) 70%) 0 0/300% 100%;animation:pf-sh 1.2s linear infinite}
 @keyframes pf-sh{to{background-position:-150% 0}}
 @media (prefers-reduced-motion:reduce){.pf-skel{animation:none}}
+.pf-inline{margin:12px 0 0}.pf-inline img{display:block;max-width:100%;height:auto;border-radius:14px;cursor:zoom-in}.pf-inline figcaption{font-size:.85em;opacity:.75;margin-top:6px}

@@ -24,7 +24,7 @@ const SHELL = [
   './vs/modules/ai-engine.js', './vs/modules/lesson-library.js', './vs/modules/summary-lab.js',
   './vs/modules/images.js', './vs/modules/next-ai-voice.js',
   './vs/modules/legacy-shell.js',
-  './vs/intro.js', './vs/modules/pagefigs.js', './vs/modules/enhance.js', './vs/migrate.js',
+  './vs/intro.js', './vs/modules/pagefigs.js', './vs/modules/enhance.js', './vs/modules/wow.js', './vs/migrate.js',
   './vs/core.js', './vs/caps.js', './vs/level.js', './vs/tutor.js', './vs/shell.js',
   './vs/version.js', './vs/sync-config.js', './vs/gestures.js', './vs/studio.js', './vs/navhide.js',
   './vs/sync.js', './vs/syncui.js',

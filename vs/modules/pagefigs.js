@@ -145,6 +145,7 @@
       h += ' <label class="vs-btn vs-btn--primary pf-add pf-shot">📷 Fotografa dal libro<input type="file" accept="image/*" capture="environment" data-shot hidden></label>';
       h += ' <label class="vs-btn vs-btn--soft pf-add pf-shot">🖼️ Dalla galleria<input type="file" accept="image/*" multiple data-shot hidden></label>';
       box.innerHTML = h;
+      inline(L, pane, box, figs);
       box.addEventListener('change', function (ev) { if (ev.target.matches('[data-shot]') && ev.target.files.length) addShots(L, box, Array.prototype.slice.call(ev.target.files)); });
       var intro = pane.querySelector('.lesson-intro'); if (intro && intro.nextSibling) pane.insertBefore(box, intro.nextSibling); else pane.appendChild(box);
       box.addEventListener('click', function (ev) {
@@ -158,12 +159,12 @@
   // 42.9an: nuove foto dal libro direttamente nella lezione (pulite, poi scegli il ritaglio)
   function addShots(L, box, files) {
     var sk = document.createElement('div'); sk.className = 'pf-skel'; sk.setAttribute('role', 'status'); sk.setAttribute('aria-label', 'Miglioro la foto'); box.appendChild(sk);
-    var out = [];
+    var out = [], raw = [];
     files.reduce(function (p, f) {
       return p.then(function () {
         var u = URL.createObjectURL(f);
         return new Promise(function (r) { setTimeout(r, 60); }).then(function () { return load(u); })
-          .then(function (i) { out.push(shrink(i, 0, MAXW, .86)); }).catch(function () { }).then(function () { URL.revokeObjectURL(u); });
+          .then(function (i) { out.push(shrink(i, 0, MAXW, .86)); raw.push(u); }).catch(function () { URL.revokeObjectURL(u); });
       });
     }, Promise.resolve()).then(function () {
       sk.remove();
@@ -173,10 +174,83 @@
         var all = (old || []).concat(out), at = all.length - out.length;
         return put('pages', L.id, all).then(function () { return get('pages', L.id); }).then(function (saved) {
           if (!saved || saved.length !== all.length) return say('Spazio insufficiente: foto non salvata');
-          render(L); openCropper(L, all, at);
+          render(L); magic(L, all, at, raw, out);
         });
       });
     });
+  }
+  // 42.9ao: una scansione per ogni nuova pagina, le figure scelte entrano nella lezione
+  function magic(L, all, at, raw, out) {
+    if (!window.VSWow) return openCropper(L, all, at);
+    var manual = -1;
+    out.reduce(function (p, after, i) {
+      return p.then(function () { return VSWow.show(raw[i], after); }).then(function (r) {
+        if (r.manual && manual < 0) manual = at + i;
+        if (!r.figs.length) return;
+        return get('figs', L.id).then(function (fs) { return put('figs', L.id, (fs || []).concat(r.figs)); })
+          .then(function () { return get('covers', L.id); })
+          .then(function (c) { if (!c) return toCover(r.figs[0]).then(function (t) { return put('covers', L.id, t).then(function () { window.dispatchEvent(new CustomEvent('am:cover-ready', { detail: { id: L.id, src: t } })); }); }); });
+      });
+    }, Promise.resolve()).catch(function () { }).then(function () {
+      raw.forEach(function (u) { URL.revokeObjectURL(u); });
+      if (!cur || cur.id !== L.id) return;
+      render(L); if (manual >= 0) openCropper(L, all, manual); else place(L);
+    });
+  }
+  // 42.9ap: ogni figura accanto al paragrafo che la spiega (la sceglie l'AI guardando figura e testo)
+  function sig(f) { return f.length + ':' + f.slice(-48); }
+  function sections(pane) {
+    return Array.prototype.slice.call(pane.querySelectorAll('.lesson-section')).filter(function (s) { return s.querySelector('h3 .num'); }).map(function (el) {
+      var h = el.querySelector('h3').cloneNode(true); h.querySelector('.num').remove();
+      return { el: el, title: h.textContent.trim(), text: ((el.querySelector('p') || {}).textContent || '').slice(0, 300) };
+    });
+  }
+  function canAI() { try { return !!(window.AlgorAI && AlgorAI.effectiveKey() && (!AlgorAI.canReadPhotos || AlgorAI.canReadPhotos())); } catch (e) { return false; } }
+  function inline(L, pane, box, figs) {
+    pane.querySelectorAll('.pf-inline').forEach(function (n) { n.remove(); });
+    return get('figs', 'pos:' + L.id).then(function (pos) {
+      if (!cur || cur.id !== L.id || !box.isConnected) return;
+      pos = pos || {}; var secs = sections(pane), waiting = 0;
+      pane.querySelectorAll('.pf-inline').forEach(function (n) { n.remove(); });
+      figs.forEach(function (f, i) {
+        var p = pos[sig(f)], s = p && secs.filter(function (x) { return x.title === p.title; })[0];
+        if (!s) { waiting++; return; }
+        var fig = document.createElement('figure'); fig.className = 'pf-inline';
+        fig.innerHTML = '<img class="am-zoomable" src="' + f + '" alt="' + esc(p.caption || s.title) + '"><figcaption>' + esc(p.caption) + '</figcaption><button type="button" class="vs-btn pf-add">Togli dal paragrafo</button>';
+        fig.querySelector('button').onclick = function () { delete pos[sig(f)]; put('figs', 'pos:' + L.id, pos).then(function () { render(L); }); };
+        s.el.appendChild(fig);
+        var del = box.querySelector('[data-del="' + i + '"]'); if (del) del.closest('.pf-fig').remove();
+      });
+      if (waiting && secs.length && canAI()) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'vs-btn vs-btn--primary pf-add'; b.textContent = '✨ Metti le figure nel testo';
+        b.onclick = function () { place(L, b); }; box.appendChild(b);
+      }
+    });
+  }
+  function toast(t) { if (window.VSApp && VSApp.toast) VSApp.toast(t); }
+  function place(L, btn) {
+    var pane = document.getElementById('pane-lesson'); if (!pane || !canAI() || !cur || cur.id !== L.id) return Promise.resolve();
+    var secs = sections(pane), sk = document.createElement('div'); sk.className = 'pf-skel'; sk.setAttribute('role', 'status'); sk.setAttribute('aria-label', 'Cerco il paragrafo giusto');
+    if (!secs.length) return Promise.resolve();
+    if (btn) { btn.disabled = true; btn.after(sk); }
+    return Promise.all([get('figs', L.id), get('figs', 'pos:' + L.id)]).then(function (r) {
+      var pos = r[1] || {}, todo = (r[0] || []).filter(function (f) { return !pos[sig(f)]; }).slice(0, 6);
+      if (!todo.length) return;
+      var parts = [{ text: 'Abbina ogni figura al paragrafo della lezione che la spiega. Se nessun paragrafo la spiega, o è solo testo o decorazione, usa 0. Non forzare. Didascalia: breve, in italiano, solo ciò che si vede. Rispondi solo JSON: {"abbinamenti":[{"figura":1,"paragrafo":0,"didascalia":""}]}\n' + secs.map(function (s, i) { return (i + 1) + '. ' + s.title + ': ' + s.text; }).join('\n') }];
+      todo.forEach(function (f, i) { parts.push({ text: 'Figura ' + (i + 1) }, { inline_data: { mime_type: 'image/jpeg', data: f.split(',')[1] } }); });
+      var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 45000);
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(AlgorAI.effectiveKey()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) })
+        .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+        .then(function (j) {
+          clearTimeout(tm);
+          var t = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(function (p) { return p.text || ''; }).join('');
+          var list = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).abbinamenti || [], n = 0;
+          list.forEach(function (a) { var f = todo[a.figura - 1], s = secs[a.paragrafo - 1]; if (f && s) { pos[sig(f)] = { title: s.title, caption: String(a.didascalia || '').slice(0, 120) }; n++; } });
+          toast(n ? (n > 1 ? n + ' figure messe nel testo' : 'Figura messa nel testo') : 'Nessun paragrafo adatto: le figure restano nel riquadro');
+          if (n) return put('figs', 'pos:' + L.id, pos);
+        });
+    }).catch(function () { toast('Non sono riuscito ad abbinare le figure: riprova'); })
+      .then(function () { sk.remove(); if (cur && cur.id === L.id) render(L); });
   }
   window.addEventListener('am:lesson-open', function (e) { cur = e.detail; render(cur); });
 
