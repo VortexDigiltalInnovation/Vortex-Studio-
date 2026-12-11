@@ -36,7 +36,7 @@
         function reveal() {
           if (ready || closed) return; ready = true; anims.forEach(function (a) { a.finish(); });
           if (opts.peek) { title.textContent = 'Pagina pronta'; setTimeout(function () { close({ figs: [] }); }, 500); return; }
-          var rects = []; try { rects = window.VSPageFigs.detect(img) || []; } catch (e) { }
+          var rects = []; try { rects = (window.VSPageFigs.rects ? VSPageFigs.rects(after, img) : VSPageFigs.detect(img)) || []; } catch (e) { }
           title.textContent = rects.length ? 'Tocca per scartare una figura' : 'Nessuna figura trovata';
           rects.forEach(function (r, i) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'vw-box'; b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', 'Figura ' + (i + 1));

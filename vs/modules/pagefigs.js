@@ -92,10 +92,36 @@
     var k = Math.min(1, FIGW / (r.w * img.width)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(r.w * img.width * k)); c.height = Math.max(1, Math.round(r.h * img.height * k));
     c.getContext('2d').drawImage(img, r.x * img.width, r.y * img.height, r.w * img.width, r.h * img.height, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .85);
   }
+  // 42.9ar: nelle foto vere (tovaglia, pagine accanto) la ricerca a colori non basta: pagina e figure le indica l'AI
+  var found = {};
+  function box(b) { if (!b || b.length !== 4) return null; var r = { y: b[0] / 1000, x: b[1] / 1000, h: (b[2] - b[0]) / 1000, w: (b[3] - b[1]) / 1000 }; return r.x >= 0 && r.y >= 0 && r.w > .05 && r.h > .04 && r.x + r.w <= 1.001 && r.y + r.h <= 1.001 ? r : null; }
+  function look(url) {
+    var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 30000);
+    var q = 'Foto di un libro. Considera SOLO la pagina principale, non quelle accanto né il tavolo. Restituisci il riquadro della pagina e di ogni foto, cartina, disegno o grafico al suo interno (non i blocchi di testo). Coordinate [ymin,xmin,ymax,xmax] da 0 a 1000. Solo JSON: {"pagina":[0,0,1000,1000],"figure":[[0,0,0,0]]}';
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(AlgorAI.effectiveKey()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ contents: [{ parts: [{ text: q }, { inline_data: { mime_type: 'image/jpeg', data: url.split(',')[1] } }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { clearTimeout(tm); var t = j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join(''); var o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); return { page: box(o.pagina), figs: (o.figure || []).map(box).filter(Boolean).slice(0, 8) }; });
+  }
+  // foto pulita → pagina ritagliata, con le figure già individuate
+  function tidy(url) {
+    if (!canAI()) return Promise.resolve(url);
+    return look(url).then(function (a) {
+      var p = a.page && a.page.w * a.page.h > .25 ? a.page : { x: 0, y: 0, w: 1, h: 1 };
+      return load(url).then(function (im) {
+        var c = document.createElement('canvas'); c.width = Math.round(p.w * im.width); c.height = Math.round(p.h * im.height);
+        c.getContext('2d').drawImage(im, p.x * im.width, p.y * im.height, c.width, c.height, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/jpeg', .88);
+        found[sig(out)] = a.figs.map(function (f) { var x = Math.max(0, (f.x - p.x) / p.w), y = Math.max(0, (f.y - p.y) / p.h); return { x: x, y: y, w: Math.min(1 - x, f.w / p.w), h: Math.min(1 - y, f.h / p.h) }; }).filter(function (f) { return f.w > .05 && f.h > .04; });
+        return out;
+      });
+    }).catch(function () { return url; });
+  }
+  function rectsFor(url, im) { var r = found[sig(url)]; return r && r.length ? r : detectFigures(im); }
+
   // pagine (data URL) -> figure ritagliate (data URL); le già presenti non si ripetono
   function autoFigs(pages, have) {
     have = have || []; var out = [];
-    return pages.reduce(function (p, u) { return p.then(function () { return load(u).then(function (im) { detectFigures(im).forEach(function (r) { var dd = cropData(im, r); if (have.indexOf(dd) < 0 && out.indexOf(dd) < 0) out.push(dd); }); }).catch(function () { }); }); }, Promise.resolve()).then(function () { return out.slice(0, 8); });
+    return pages.reduce(function (p, u) { return p.then(function () { return load(u).then(function (im) { rectsFor(u, im).forEach(function (r) { var dd = cropData(im, r); if (have.indexOf(dd) < 0 && out.indexOf(dd) < 0) out.push(dd); }); }).catch(function () { }); }); }, Promise.resolve()).then(function () { return out.slice(0, 8); });
   }
 
   // 1) le pagine fotografate -> IndexedDB (evento mandato da scanner.makeLesson)
@@ -105,6 +131,7 @@
     Promise.all(d.images.map(function (im) { return load(im.url).then(function (i) { return shrink(i, im.rot || 0, MAXW, .82); }).catch(function () { return null; }); }))
       .then(function (list) {
         list = list.filter(Boolean); if (!list.length) return;
+        return Promise.all(list.map(tidy)).then(function (list) {
         return get('pages', d.lessonId).then(function (old) { return put('pages', d.lessonId, (d.append && old ? old : []).concat(list)); })
           .then(function () { return Promise.all([get('figs', d.lessonId), autoFigs(list)]); })
           .then(function (r) {
@@ -124,6 +151,7 @@
                 });
               });
             }).then(function () { if (add.length) fresh[d.lessonId] = 1; autoPlace(d.lessonId); });
+        });
           });
       });
   });
@@ -166,8 +194,8 @@
         return new Promise(function (r) { setTimeout(r, 60); }).then(function () { return load(u); })
           .then(function (i) { out.push(shrink(i, 0, MAXW, .86)); raw.push(u); }).catch(function () { URL.revokeObjectURL(u); });
       });
-    }, Promise.resolve()).then(function () {
-      sk.remove();
+    }, Promise.resolve()).then(function () { return Promise.all(out.map(tidy)); }).then(function (clean) {
+      out = clean; sk.remove();
       var say = function (t) { if (window.VSApp && VSApp.toast) VSApp.toast(t); };
       if (!out.length) return say('Non riesco ad aprire la foto: prova con un’altra');
       return get('pages', L.id).then(function (old) {
@@ -413,6 +441,6 @@
   // quando si aprono Home o Archivio, ridipinge
   window.addEventListener('am:lessons-changed', function () { setTimeout(function () { paintAll(); }, 50); });
 
-  window.VSPageFigs = { _get: get, _put: put, detect: detectFigures, auto: autoFigs };
+  window.VSPageFigs = { _get: get, _put: put, detect: detectFigures, rects: rectsFor, auto: autoFigs };
   window.AlgorCover = { get: getCover, set: setCover, paint: paint, paintAll: paintAll, fallback: fallbackMeta };
 })();

@@ -658,7 +658,7 @@
         } finally { clearTimeout(tm); }
       }
       async function ocrWithGemini(apiKey) {
-        const parts = [{ text: 'Trascrivi fedelmente tutto il testo presente in queste pagine di un libro scolastico, nell\'ordine di lettura. Mantieni titoli, elenchi e numerazione degli esercizi. Le formule matematiche scrivile in testo semplice. Restituisci SOLO il testo trascritto, senza commenti.' }];
+        const parts = [{ text: 'Trascrivi fedelmente tutto il testo presente in queste pagine di un libro scolastico, nell\'ordine di lettura. Leggi SOLO la pagina principale di ogni foto: ignora le pagine accanto, tagliate ai bordi, e lo sfondo. Mantieni titoli, elenchi e numerazione degli esercizi. Le formule matematiche scrivile in testo semplice. Restituisci SOLO il testo trascritto, senza commenti.' }];
         for (let i = 0; i < scan.images.length; i++) {
           setProgress(10 + (i / scan.images.length) * 30, `Preparo la pagina ${i + 1}...`);
           const src = await sourceImage(scan.images[i]);
