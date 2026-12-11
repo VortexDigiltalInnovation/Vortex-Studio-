@@ -209,7 +209,9 @@
       // ------------------------------------------------------------------
       function addFiles(files) {
         [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
-          scan.images.push({ file: f, url: URL.createObjectURL(f) });
+          const it = { file: f, url: URL.createObjectURL(f) };
+          scan.images.push(it);
+          loadImage(it.url).then(img => { it.warn = window.VSEnhance ? VSEnhance.check(img) : ''; if (it.warn && scan.images.includes(it)) { renderThumbs(); VSApp.toast(it.warn); } }).catch(() => {});
         });
         renderThumbs();
       }
@@ -217,7 +219,7 @@
       function renderThumbs() {
         const box = $('scan-thumbs');
         box.innerHTML = scan.images.map((im, i) => `
-          <div class="scan-thumb"><img src="${im.preview || im.url}" alt="Pagina ${i + 1}" /><span class="pg">Pag. ${i + 1}${im.crop ? ' · ritagliata' : ''}</span>
+          <div class="scan-thumb"><img src="${im.preview || im.url}" alt="Pagina ${i + 1}" /><span class="pg">Pag. ${i + 1}${im.crop ? ' · ritagliata' : ''}${im.warn ? ' ⚠️' : ''}</span>
           <button data-rm="${i}" title="Rimuovi" aria-label="Rimuovi pagina ${i + 1}">✕</button>
           <button class="th-edit" data-ed="${i}" title="Ritaglia e ruota" aria-label="Ritaglia e ruota pagina ${i + 1}">✂ Ritaglia</button>
           ${scan.images.length > 1 ? `<span class="th-mv"><button type="button" data-mv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Sposta la pagina ${i + 1} prima">◀</button><button type="button" data-mv="${i}" data-dir="1" ${i === scan.images.length - 1 ? 'disabled' : ''} aria-label="Sposta la pagina ${i + 1} dopo">▶</button></span>` : ''}</div>`).join('');
@@ -659,8 +661,10 @@
         const parts = [{ text: 'Trascrivi fedelmente tutto il testo presente in queste pagine di un libro scolastico, nell\'ordine di lettura. Mantieni titoli, elenchi e numerazione degli esercizi. Le formule matematiche scrivile in testo semplice. Restituisci SOLO il testo trascritto, senza commenti.' }];
         for (let i = 0; i < scan.images.length; i++) {
           setProgress(10 + (i / scan.images.length) * 30, `Preparo la pagina ${i + 1}...`);
-          const c = await preprocess(await sourceImage(scan.images[i]), 1600, false);
-          const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+          const src = await sourceImage(scan.images[i]);
+          await new Promise(r => setTimeout(r, 30)); // lascia aggiornare la barra
+          let c; try { c = window.VSEnhance.enhance(src, { max: 2200 }); } catch (e) { c = await preprocess(src, 2000, false); }
+          const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
           parts.push({ text: `[Pagina ${i + 1} di ${scan.images.length}]` });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
         }

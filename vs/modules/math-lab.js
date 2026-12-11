@@ -594,7 +594,8 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
       const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-      return { data: c.toDataURL('image/jpeg', 0.85), w, h };
+      let o = c; try { o = window.VSEnhance.enhance(c, { max: Math.max(w, h), deskew: false }); } catch { }
+      return { data: o.toDataURL('image/jpeg', 0.88), w: o.width, h: o.height };
     } finally { URL.revokeObjectURL(url); }
   }
   function rotatePage(p) {
