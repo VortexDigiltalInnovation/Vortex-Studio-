@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9ai
+# Vortex Study PWA — v42.9aj
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -16,6 +16,11 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9aj
+
+- **Corretto il falso avviso «La grafica non è aggiornata (app 42.9ae, moduli …)»**: in `vs/modules/legacy-shell.js` era rimasta una versione scritta a mano. Ora la versione mostrata e confrontata viene solo da `vs/version.js`.
+- Nuovo controllo prima di caricare i file: `node tools/check-version.js` (segnala numeri di versione scritti a mano).
 
 ## Novità 42.9ai
 
