@@ -1,4 +1,4 @@
-# Vortex Study PWA — v42.9aj
+# Vortex Study PWA — v42.9ak
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
@@ -16,6 +16,11 @@ Target principale: **telefono Android in modalità installata (standalone)**.
 - `gestures.js` (Indietro) + `android-adapt.js` (viewport/tastiera) + `navhide.js`
 
 Cache SW: `vortex-study-v` + `VS_VERSION` (vedi sotto).
+
+## Novità 42.9ak (foto)
+
+- **Diagnostica immagini** ora mostra se le foto nelle lezioni sono DISATTIVATE (tasto 🖼️ nella lezione; l'impostazione `am_img_on` si sincronizza tra i dispositivi) e offre «Riattiva le foto». Con le foto spente non parte nessuna ricerca: nessuna immagine, nessun riquadro, nessun dato in diagnostica.
+- `AlgorShell.openImgDiag()` richiamabile da fuori; `VSImgDiag.enabled()` / `setEnabled(bool)`.
 
 ## Novità 42.9aj
 

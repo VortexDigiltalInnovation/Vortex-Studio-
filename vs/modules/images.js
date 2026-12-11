@@ -384,7 +384,13 @@ const phDrop=ctx=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id){delete phLoad(ctx.L.id)[ct
 const DGK='am_img_diag_v1';
 const dgRead=()=>{try{return JSON.parse(localStorage.getItem(DGK)||'[]')||[]}catch{return[]}};
 const dgPush=e=>{try{const a=dgRead();a.push(e);while(a.length>200)a.shift();localStorage.setItem(DGK,JSON.stringify(a))}catch{}};
-window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{}}};
+window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{}},
+  /* 42.9ak — le foto possono essere SPENTE (tasto 🖼️ nella lezione, impostazione sincronizzata tra i dispositivi): in quel caso non parte nessuna ricerca e la diagnostica resta vuota. Ora si vede e si riaccende da lì. */
+  enabled:()=>on(),
+  setEnabled:v=>{try{localStorage.setItem(ON,v?'1':'0')}catch{}
+    if(!v)document.querySelectorAll('.am-fig').forEach(x=>x.remove());
+    const t=document.getElementById('lesson-img-toggle');if(t){t.classList.toggle('off',!on());t.setAttribute('aria-pressed',on())}
+    return on()}};
 /* 42.7 — FILTRO DI ACCETTAZIONE: «vale la pena tenerla?». Una foto trovata passa solo se aiuta davvero la lezione; altrimenti si prova la ricerca successiva e,
    se non resta nulla, NON compare nessuna immagine (niente riempitivo né illustrazione di ripiego). Controlli locali, senza richieste in più:
    1) già usata in un altro punto della stessa lezione; 2) usata in 2 o più altre lezioni salvate (intercambiabile: bandiere, mappe d'Italia…);

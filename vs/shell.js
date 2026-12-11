@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = window.VS_VERSION || '42.9aj';
+  window.AlgorShell.version = window.VS_VERSION || '42.9ak';
+  window.AlgorShell.openImgDiag = function () { return openImgDiag(); };   // 42.9ak: richiamabile anche da fuori (assistenza/test)
   var CAPS = window.VSCaps || [];
   var byId = {};
   CAPS.forEach(function (c) { byId[c.id] = c; });
@@ -381,14 +382,24 @@
     var old = document.getElementById('vs-update-panel'); if (old) old.remove();
     var el = document.createElement('div');
     el.id = 'vs-update-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Diagnostica immagini');
-    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet"><header><b>Diagnostica immagini</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
+    /* 42.9ak: se le foto sono spente la diagnostica lo dice (e permette di riaccenderle) invece di restare vuota */
+    var imgOff = false; try { imgOff = !!(window.VSImgDiag && window.VSImgDiag.enabled && !window.VSImgDiag.enabled()); } catch (x) { }
+    if (imgOff) r.text = 'ATTENZIONE: le foto nelle lezioni sono DISATTIVATE su questo dispositivo.\n' + r.text;
+    var offBox = imgOff ? '<p class="vs-upd-hint" id="vs-img-off" style="background:#fff7d6;color:#3b2f00;border:2px solid #d99a00;border-radius:12px;padding:10px"><b>⚠️ Le foto nelle lezioni sono DISATTIVATE.</b> Per questo non compaiono e qui non c’è nessun dato. L’impostazione si sincronizza tra i dispositivi: basta averle spente una volta.</p>' : '';
+    var offBtn = imgOff ? '<button type="button" class="vs-btn vs-btn--primary" data-ch="imgon">' + ic('refresh') + '<span>Riattiva le foto</span></button>' : '';
+    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet"><header><b>Diagnostica immagini</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' + offBox +
       '<p class="vs-upd-hint"><b>' + esc(r.head) + '</b></p><pre class="vs-diag">' + esc(r.body) + '</pre>' +
-      '<div class="vs-upd-actions"><button type="button" class="vs-btn vs-btn--primary" data-ch="test">' + ic('refresh') + '<span>Prova ora le fonti di foto</span></button><button type="button" class="vs-btn" data-ch="copy">' + ic('save') + '<span>Copia il report</span></button><button type="button" class="vs-btn" data-ch="clear">' + ic('x') + '<span>Azzera i dati</span></button></div></div>';
+      '<div class="vs-upd-actions">' + offBtn + '<button type="button" class="vs-btn' + (imgOff ? '' : ' vs-btn--primary') + '" data-ch="test">' + ic('refresh') + '<span>Prova ora le fonti di foto</span></button><button type="button" class="vs-btn" data-ch="copy">' + ic('save') + '<span>Copia il report</span></button><button type="button" class="vs-btn" data-ch="clear">' + ic('x') + '<span>Azzera i dati</span></button></div></div>';
     document.body.appendChild(el);
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ch]'); if (!b) return;
       if (b.dataset.ch === 'close') { el.remove(); return; }
       if (b.dataset.ch === 'clear') { try { window.VSImgDiag.clear(); } catch (x) { } el.remove(); return; }
+      if (b.dataset.ch === 'imgon') {
+        try { window.VSImgDiag.setEnabled(true); } catch (x) { }
+        var ob = el.querySelector('#vs-img-off'); if (ob) { ob.innerHTML = '<b>✓ Foto riattivate.</b> Chiudi e riapri la lezione: le foto verranno cercate.'; ob.style.background = '#e6f7ec'; ob.style.borderColor = '#2f9e5b'; ob.style.color = '#0b3d1f'; }
+        b.remove(); return;
+      }
       if (b.dataset.ch === 'test') {   /* 42.9p: prova dal vivo di Wikipedia, Commons, Openverse e del caricamento di una foto */
         var sp = b.querySelector('span'), pre = el.querySelector('.vs-diag');
         if (!window.VSImgDiag || !window.VSImgDiag.test) { pre.textContent = 'Il modulo delle immagini non è ancora pronto: riprova tra un istante.'; return; }
