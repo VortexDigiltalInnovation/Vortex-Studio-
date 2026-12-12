@@ -52,7 +52,7 @@ body.vs-home-on #vs-home,body.vs-all-on #vs-all,body.vs-lesson-on #vs-lesson,bod
 .vs-cap{display:flex;align-items:center;gap:12px;border:0;text-align:left;cursor:pointer;font:700 15px var(--vs-font)}
 .vs-cap span{min-width:0;overflow-wrap:anywhere}
 #vs-home button:focus-visible,#vs-all button:focus-visible,#vs-nav button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
-@media (min-width:768px){
+@media (min-width:1200px){
 #vs-nav{top:0;right:auto;width:var(--vs-rail);height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:18px 12px;box-shadow:1px 0 0 var(--vs-line)}
 #vs-nav .vs-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:15px}
 #vs-nav .vs-lock{margin-top:auto;align-self:flex-start}
@@ -78,12 +78,12 @@ body.vs-kid #modal-lib .lib-ico-btn.danger,
 body.vs-kid #modal-ledit .danger{display:none !important}
 body.vs-shell #toast-container{top:auto !important;right:12px !important;left:12px !important;bottom:12px;align-items:center;z-index:120;pointer-events:none}
 body.vs-shell #toast-container .toast{pointer-events:none;max-width:min(360px,100%)}
-@media (min-width:768px){
+@media (min-width:1200px){
 body.vs-shell #toast-container{left:calc(var(--vs-rail) + 12px) !important}
 }
 body.vs-shell .lib-undo:not(.show){visibility:hidden;pointer-events:none}
 body.vs-shell .lib-undo{bottom:calc(var(--vs-navbox) + 12px)}
-@media (min-width:768px){
+@media (min-width:1200px){
 body.vs-shell .lib-undo{bottom:22px;left:calc(50% + var(--vs-rail) / 2)}
 }
 #vs-tutor button:focus-visible,#vs-tutor [tabindex="-1"]:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
@@ -130,7 +130,7 @@ body.vs-kid .vs-tt-opt{min-height:60px;font-size:18px}
 .vs-ic .fl{fill:currentColor;fill-opacity:.15;stroke:none}
 .vs-node i .vs-ic{width:24px;height:24px}
 .vs-cap .vs-ic{width:26px;height:26px;color:var(--vs-accent-ink)}
-body[data-device="phone"]{--vs-rail:0px}
+body[data-device="phone"],body[data-device="tablet"]{--vs-rail:0px}
 body[data-device="phone"] .vs-wrap{padding:14px 12px 24px}
 body[data-device="phone"] .vs-panel{padding:14px}
 body[data-device="phone"] .vs-btn{min-height:48px}
@@ -150,7 +150,7 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 #vs-nav .vs-tab[data-tone="kid-shop"]{color:#d97706 !important}
 #vs-nav .vs-tab[data-tone] .vs-ic{color:inherit !important}
 #vs-nav .vs-home-btn{position:relative;z-index:2}
-@media (max-width:767px){
+@media (max-width:1199px){
 #vs-nav{display:grid !important;grid-auto-flow:column;grid-auto-columns:1fr}
 #vs-nav .vs-home-btn span{font-weight:800}
 }

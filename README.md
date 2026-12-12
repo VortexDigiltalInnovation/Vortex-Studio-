@@ -1,6 +1,10 @@
-# Vortex Study PWA — v1.0.2
+# Vortex Study PWA — v1.0.3
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.3
+
+- **Tablet: barra di navigazione in basso** (come sul telefono). Prima su tablet restava fissa a sinistra e non si poteva nascondere; ora è in basso e si nasconde scorrendo, come su telefono. La barra a sinistra resta solo su desktop (≥1200px).
 
 ## Novità 1.0.2
 

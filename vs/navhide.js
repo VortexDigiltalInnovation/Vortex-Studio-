@@ -4,7 +4,7 @@
   'use strict';
   var root = document.documentElement, HIDE = 'vs-nav-hidden';
   var nav, grip, lock = 0, touched = 0, last = new WeakMap(), sum = 0, drag = null, sig = '';
-  var narrow = window.matchMedia('(max-width:767px)');
+  var narrow = window.matchMedia('(max-width:1199px)');
 
   function usable() { return nav && narrow.matches && getComputedStyle(nav).display !== 'none'; }
   function set(hide) {

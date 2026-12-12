@@ -1543,8 +1543,8 @@ ${text}`;
         const rect = canvasContainer.getBoundingClientRect();
         const targetScale = Math.max(state.camera.scale, 1.05);
         // Sposta leggermente verso sinistra su desktop per non coprire il nodo col pannello tutor
-        const offsetX = window.innerWidth > 768 ? -140 : 0;
-        const offsetY = window.innerWidth <= 768 ? -95 : -20;
+        const offsetX = window.innerWidth > 1199 ? -140 : 0;
+        const offsetY = window.innerWidth <= 1199 ? -95 : -20;
 
         state.camera.scale = targetScale;
         state.camera.x = (rect.width / 2 + offsetX) - node.x * targetScale;
