@@ -1,6 +1,24 @@
-# Vortex Study PWA — v42.9am
+# Vortex Study PWA — v1.0.0
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Numerazione (dalla 1.0.0)
+
+Da qui le versioni sono semplici: **1.0.0** → correzioni **1.0.1, 1.0.2…** → novità **1.1.0, 1.2.0…** → cambiamenti grandi **2.0.0**.
+**La 1.0.0 è la ex 42.9av** (stesso codice, solo il numero cambia). Le sezioni «Novità 42.x» qui sotto sono lo storico di prima.
+Per rilasciare resta valido: modifica SOLO `vs/version.js`, poi `node tools/check-version.js`.
+Al primo avvio il service worker crea la cache `vortex-study-v1.0.0` e cancella quelle `vortex-study-v42…`: l'aggiornamento arriva come sempre; se la grafica sembra vecchia, usa «Aggiornamenti e cache».
+
+## Novità 42.9av
+
+- **Memoria piena**: se il telefono non riesce a salvare (limite del browser, circa 5 MB), compare un avviso una volta per sessione e l'errore entra nel Registro errori; prima il salvataggio falliva in silenzio. Il registro mostra anche quanta memoria usano i dati dell'app.
+
+## Novità 42.9au
+
+- **Sfondi animati**: ora sono accesi di default. Prima restavano spenti, senza dirlo, con «Risparmio dati» o telefoni con poca memoria. Se li accendi a mano (Impostazioni → «Sfondi animati») si muovono anche con «Rimuovi animazioni» di Android; senza scelta quel ripiego resta rispettato. La voce nel menu dice lo stato reale («attivi», «spenti», «fermi (movimento ridotto del telefono)»).
+- **Registro errori** (`vs/log.js`, Impostazioni → App e sistema, anche nelle impostazioni Bambini): gli errori che prima sparivano nei «catch» vuoti di foto, motori AI e scanner (86 punti) restano nelle ultime 40 voci, con tasto «Copia il registro». Cattura anche gli errori non gestiti della pagina.
+- **Versione**: tolti gli ultimi numeri scritti a mano (`core.js`, `shell.js`, `legacy-shell.js`); `node tools/check-version.js` ora passa.
+- `package.json`: lo script `e2e` esegue i test presenti nella cartella `tests/` (prima ne elencava circa 47 che non c'erano); nuovo test `tests/e2e-sfondo-errori.js`.
 
 ## Novità 42.9ae
 

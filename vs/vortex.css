@@ -1624,3 +1624,17 @@ html.vs-nav-hidden #vs-navgrip{display:block;position:fixed;z-index:96;left:50%;
 @keyframes pf-sh{to{background-position:-150% 0}}
 @media (prefers-reduced-motion:reduce){.pf-skel{animation:none}}
 .pf-inline{margin:12px 0 0}.pf-inline img{display:block;max-width:100%;height:auto;border-radius:14px;cursor:zoom-in}.pf-inline figcaption{font-size:.85em;opacity:.75;margin-top:6px}
+
+/* ===== 42.9au — «Sfondi animati: attivi» scelto a mano vince anche sul «Rimuovi animazioni» del telefono ===== */
+@media (prefers-reduced-motion:reduce){
+  body.vs-bg-anim.vs-bg-force #kids-app::before,
+  body.vs-bg-anim.vs-bg-force #vs-home::before,
+  body.vs-bg-anim.vs-bg-force #vs-all::before,
+  body.vs-bg-anim.vs-bg-force #vs-lesson::before,
+  body.vs-bg-anim.vs-bg-force #vs-tutor::before{animation:vsBgDrift 18s ease-in-out infinite alternate}
+  body.vs-bg-anim.vs-bg-force #kids-app::after,
+  body.vs-bg-anim.vs-bg-force #vs-home::after,
+  body.vs-bg-anim.vs-bg-force #vs-all::after,
+  body.vs-bg-anim.vs-bg-force #vs-lesson::after,
+  body.vs-bg-anim.vs-bg-force #vs-tutor::after{animation:vsBgRise 30s linear infinite,vsBgTwinkle 6s ease-in-out infinite alternate}
+}

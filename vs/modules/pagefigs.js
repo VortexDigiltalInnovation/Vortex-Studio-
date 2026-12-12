@@ -34,7 +34,7 @@
     var W0 = rot % 180 ? img.height : img.width, H0 = rot % 180 ? img.width : img.height, k = Math.min(1, maxw / W0);
     var c = document.createElement('canvas'); c.width = Math.round(W0 * k); c.height = Math.round(H0 * k);
     var x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180); x.scale(k, k); x.drawImage(img, -img.width / 2, -img.height / 2);
-    var o = c; try { o = window.VSEnhance.enhance(c, { max: Math.max(c.width, c.height) }); } catch (e) { }
+    var o = c; try { o = window.VSEnhance.enhance(c, { max: Math.max(c.width, c.height) }); } catch(e){window.VSLog&&VSLog.warn('figure',e)}
     return o.toDataURL('image/jpeg', q);
   }
   /* riduce un dataURL/URL a thumbnail di copertina */
@@ -338,7 +338,7 @@
     show();
     var start = null;
     function pt(ev) { var r = img.getBoundingClientRect(); return { x: Math.max(0, Math.min(r.width, ev.clientX - r.left)), y: Math.max(0, Math.min(r.height, ev.clientY - r.top)), w: r.width, h: r.height }; }
-    st.addEventListener('pointerdown', function (ev) { if (ev.target !== img && ev.target !== box) return; start = pt(ev); try { st.setPointerCapture(ev.pointerId); } catch (e) { } ev.preventDefault(); });
+    st.addEventListener('pointerdown', function (ev) { if (ev.target !== img && ev.target !== box) return; start = pt(ev); try { st.setPointerCapture(ev.pointerId); } catch(e){window.VSLog&&VSLog.warn('figure',e)} ev.preventDefault(); });
     st.addEventListener('pointermove', function (ev) {
       if (!start) return; var p = pt(ev), x = Math.min(start.x, p.x), y = Math.min(start.y, p.y), w = Math.abs(p.x - start.x), h = Math.abs(p.y - start.y);
       var r = img.getBoundingClientRect(), s = st.getBoundingClientRect();
@@ -465,7 +465,7 @@
       var id = el.getAttribute('data-cover');
       if (!id) return;
       var L = null;
-      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch (e) { }
+      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch(e){window.VSLog&&VSLog.warn('figure',e)}
       if (L) paint(el, L);
     });
   }
@@ -475,7 +475,7 @@
     if (!id) return;
     document.querySelectorAll('[data-cover="' + id + '"]').forEach(function (el) {
       var L = null;
-      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch (err) { }
+      try { L = (window.VSCore && window.VSCore.lesson(id)) || (window.AlgorScanner && window.AlgorScanner.getLessons().find(function (x) { return x.id === id; })); } catch(err){window.VSLog&&VSLog.warn('figure',err)}
       if (L) paint(el, L);
     });
   });

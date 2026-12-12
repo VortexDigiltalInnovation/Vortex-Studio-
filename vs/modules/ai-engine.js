@@ -24,11 +24,11 @@
       // 41.68: il Worker personale (lo stesso della sincronizzazione, vs/sync-config.js) è l'indirizzo predefinito del backend AI: resta da inserire solo il token.
       const DEFAULT_PROXY = String((window.VS_SYNC_DEFAULT && window.VS_SYNC_DEFAULT.url) || '').trim().replace(/\/+$/, '');
       if (!String(cfg.proxyUrl || '').trim() && DEFAULT_PROXY) cfg.proxyUrl = DEFAULT_PROXY;
-      const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch { } };
+      const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} };
       // 41.83: il token del server AI è lo stesso della sincronizzazione (VORTEX_ACCESS_TOKEN). Se qui è vuoto ma il profilo di sincronizzazione punta allo stesso Worker, si usa quello.
       const proxyTok = () => {
         const t = String(cfg.proxyToken || '').trim(); if (t) return t;
-        try { const sc = JSON.parse(localStorage.getItem('vs_sync_v1') || 'null'); if (sc && sc.token && sc.url && String(sc.url).replace(/\/+$/, '') === String(cfg.proxyUrl || '').replace(/\/+$/, '')) return String(sc.token).trim(); } catch { }
+        try { const sc = JSON.parse(localStorage.getItem('vs_sync_v1') || 'null'); if (sc && sc.token && sc.url && String(sc.url).replace(/\/+$/, '') === String(cfg.proxyUrl || '').replace(/\/+$/, '')) return String(sc.token).trim(); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         return '';
       };
       const proxyReady = () => !!(String(cfg.proxyUrl || '').trim() && proxyTok());
@@ -115,7 +115,7 @@
             return await s.prompt([{ role: 'user', content }]);
           }
           return await s.prompt(input);
-        } finally { try { s.destroy(); } catch { } }
+        } finally { try { s.destroy(); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }
       }
       async function b64ToBlob(b64, mime) { const r = await fetch(`data:${mime};base64,${b64}`); return r.blob(); }
 
@@ -203,7 +203,7 @@
             walk(value);
             if (lines.length > 28) break;
           }
-        } catch {}
+        } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         return lines.slice(0, 28).join(' · ').slice(0, 2600);
       }
       let lastProxy = null, blockedDirect = 0;
@@ -259,7 +259,7 @@
         if (req.images.length) return Promise.reject(new Error('L\'AI gratuita online non legge le foto: uso l\'OCR integrato'));
         const job = cloudQueue.then(async () => {
           const wait = cloudLast + CLOUD_GAP - Date.now();
-          if (wait > 0) { try { VSApp.toast(`L'AI gratuita è in coda: pronta tra ${Math.ceil(wait / 1000)} secondi…`); } catch { } await new Promise(r => setTimeout(r, wait)); }
+          if (wait > 0) { try { VSApp.toast(`L'AI gratuita è in coda: pronta tra ${Math.ceil(wait / 1000)} secondi…`); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} await new Promise(r => setTimeout(r, wait)); }
           const body = {
             model: 'openai-fast',
             messages: [
@@ -330,14 +330,14 @@
       const PUTER_MODELS = ['gpt-5.4-nano', 'gemini-3.5-flash-lite', 'gpt-6-luna'];
       const puterModelErr = e => { const x = (e && typeof e === 'object' && e.error) ? e.error : e; const t = (typeof x === 'string' ? x : String((x && (x.code || '') + ' ' + (x && (x.message || x.msg) || '')) || '')).toLowerCase(); return /model/.test(t) && /not.?found|unknown|invalid|unavailable|unsupported|no longer/.test(t); };
       async function puterChat(P, prompt, file, baseOpts, ms) {
-        let saved = ''; try { saved = localStorage.getItem('am_puter_model') || ''; } catch { }
+        let saved = ''; try { saved = localStorage.getItem('am_puter_model') || ''; } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         const chain = PUTER_MODELS.includes(saved) ? [saved, ...PUTER_MODELS.filter(m => m !== saved)] : PUTER_MODELS;
         let lastErr;
         for (const model of chain) {
           const opts = Object.assign({}, baseOpts, { model });
           try {
             const r = file ? await puterWithTimeout(P.ai.chat(prompt, file, false, opts), ms) : await puterWithTimeout(P.ai.chat(prompt, false, opts), ms);
-            try { localStorage.setItem('am_puter_model', model); } catch { }
+            try { localStorage.setItem('am_puter_model', model); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
             return r;
           } catch (e) { if (puterModelErr(e)) { lastErr = e; continue; } throw e; }
         }
@@ -368,7 +368,7 @@
         } catch (e) {
           const m = puterErrMsg(e);
           puterBadMsg = m.t; puterBadUntil = Date.now() + m.min * 60000;
-          try { console.warn('Puter:', e); } catch { }
+          try { console.warn('Puter:', e); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
           throw new Error(m.t);
         }
       }
@@ -377,7 +377,7 @@
         const P = window.puter;
         if (!P || !P.auth) return Promise.reject({ error: 'not_loaded' });
         const done = () => { cfg.puterOn = true; if (cfg.provider !== 'auto') cfg.provider = 'puter'; save(); };
-        try { if (P.auth.isSignedIn && P.auth.isSignedIn()) { done(); return Promise.resolve(); } } catch { }
+        try { if (P.auth.isSignedIn && P.auth.isSignedIn()) { done(); return Promise.resolve(); } } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         return Promise.resolve(P.auth.signIn({ attempt_temp_user_creation: true })).then(done);
       }
       // 41.43 — «Collegato» voleva dire solo «l'accesso è andato a buon fine»: ora si prova una domanda vera e si dice com'è andata
@@ -402,9 +402,9 @@
         let s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
         const a = s.indexOf('{'), b = s.lastIndexOf('}');
         if (a >= 0 && b > a) s = s.slice(a, b + 1); else if (a >= 0) s = s.slice(a);
-        try { JSON.parse(s); return s; } catch { }
+        try { JSON.parse(s); return s; } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         const fixed = s.replace(/,\s*([}\]])/g, '$1');
-        try { JSON.parse(fixed); return fixed; } catch { }
+        try { JSON.parse(fixed); return fixed; } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
         // Riparazione robusta (virgolette non chiuse, virgole mancanti, testo troncato)
         try {
           if (!jsonrepairFn) {
@@ -424,12 +424,12 @@
           let s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
           const a = s.indexOf('{'), b = s.lastIndexOf('}');
           if (a >= 0 && b > a) s = s.slice(a, b + 1);
-          try { return JSON.parse(s); } catch (e) {}
-          try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch (e) {}
+          try { return JSON.parse(s); } catch(e){window.VSLog&&VSLog.warn('motore AI',e)}
+          try { return JSON.parse(s.replace(/,\s*([}\]])/g, '$1')); } catch(e){window.VSLog&&VSLog.warn('motore AI',e)}
           try {
             const fn = (window.JSONRepair && window.JSONRepair.jsonrepair) || null;
             if (fn) return JSON.parse(fn(s));
-          } catch (e) {}
+          } catch(e){window.VSLog&&VSLog.warn('motore AI',e)}
           throw new Error('JSON non valido');
         }
       };
@@ -447,7 +447,7 @@
         const to = new Promise((_, rej) => {
           timer = setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout', label: label || 'AI' })), ms);
         });
-        return Promise.race([promise, to]).finally(() => { try { clearTimeout(timer); } catch {} });
+        return Promise.race([promise, to]).finally(() => { try { clearTimeout(timer); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} });
       }
       function classifyAiError(e, provider) {
         const code = String((e && (e.code || e.name)) || '');
@@ -471,7 +471,7 @@
       async function generate(req, provider = freeProvider()) {
         req.images = req.images || [];
         if (!provider) throw new Error('Nessun motore AI libero pronto');
-        if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch { } }
+        if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }
         const ms = (req && req.timeoutMs) || DEFAULT_TIMEOUT_MS;
         let out;
         try {
@@ -606,7 +606,7 @@
           $('aieng-key-eye').onclick = () => { ki.type = ki.type === 'password' ? 'text' : 'password'; };
           ki.oninput = () => {
             const v = ki.value.trim();
-            try { if (v) localStorage.setItem('algormind_gemini_key', v); else localStorage.removeItem('algormind_gemini_key'); } catch { }
+            try { if (v) localStorage.setItem('algormind_gemini_key', v); else localStorage.removeItem('algormind_gemini_key'); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
             const mirror = document.getElementById('gemini-api-key'); if (mirror) mirror.value = v;
             msg.textContent = !v ? 'Nessuna chiave salvata: finché manca, l’app usa l’AI gratuita.' : /^AIza[\w-]{20,}$/.test(v) ? 'Chiave salvata.' : 'Salvata, ma non sembra una chiave Gemini (di solito inizia con AIza).';
           };
@@ -639,11 +639,11 @@
               return;
             }
             showProg(0.3, 'Apro Puter…');
-            puterSignIn().then(async () => { showProg(0.6, 'Controllo che Puter risponda davvero…'); const r = await puterProbe(); showProg(r.ok ? 1 : 0, r.ok ? 'Puter collegato e funzionante' : 'Collegato, ma NON risponde: ' + r.msg); if (!r.ok) { try { VSApp.toast(r.msg); } catch { } } render(); })
-              .catch(e => { const m = puterErrorText(e); showProg(0, m); try { VSApp.toast(m); } catch { } });
+            puterSignIn().then(async () => { showProg(0.6, 'Controllo che Puter risponda davvero…'); const r = await puterProbe(); showProg(r.ok ? 1 : 0, r.ok ? 'Puter collegato e funzionante' : 'Collegato, ma NON risponde: ' + r.msg); if (!r.ok) { try { VSApp.toast(r.msg); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} } render(); })
+              .catch(e => { const m = puterErrorText(e); showProg(0, m); try { VSApp.toast(m); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} });
           };
         }
-        if ($('aieng-puter-off')) $('aieng-puter-off').onclick = async () => { cfg.puterOn = false; if (cfg.provider === 'puter') cfg.provider = 'auto'; save(); try { window.puter && puter.auth.signOut(); } catch { } render(); };
+        if ($('aieng-puter-off')) $('aieng-puter-off').onclick = async () => { cfg.puterOn = false; if (cfg.provider === 'puter') cfg.provider = 'auto'; save(); try { window.puter && puter.auth.signOut(); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} render(); };
         if ($('aieng-cloud')) $('aieng-cloud').onchange = e => { cfg.cloudOk = e.target.checked; save(); render(); };
         $('aieng-test').onclick = testEngine; $('aieng-diag').onclick = runDiag; $('aieng-diag-copy').onclick = copyDiag; paintDiag();
       }
@@ -697,13 +697,13 @@
           if (!/^https:\/\//i.test(base)) add('fail', 'Server protetto · indirizzo', 'Serve un indirizzo HTTPS (es. https://vortex-study-ai.tuo-nome.workers.dev).');
           else if (!proxyTok()) add('fail', 'Server protetto · token', 'Manca il token di accesso.');
           else {
-            let host = base; try { host = new URL(base).host; } catch { }
+            let host = base; try { host = new URL(base).host; } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)}
             const t0 = performance.now();
             try {
               const h = await proxyFetch(base + '/health', {}); const hj = await h.json().catch(() => ({}));
               add(h.ok && hj.ok ? 'ok' : 'fail', 'Server protetto · raggiungibile', h.ok && hj.ok ? `${host} risponde in ${Math.round(performance.now() - t0)} ms (versione ${hj.version || 'vecchia'}).` : `Risposta ${h.status} da ${host}: l’indirizzo non sembra il tuo Worker.`);
               /* 42.4 — il Worker pubblicato è più vecchio di quello incluso nell'app: va ripubblicato per avere le correzioni (modelli Gemini/Workers AI) */
-              try { const cmp = (x, y) => { const p = String(x || '0').split('.').map(Number), q = String(y).split('.').map(Number); for (let n = 0; n < 3; n++) { const d = (p[n] || 0) - (q[n] || 0); if (d) return d; } return 0; }; if (h.ok && hj.ok && cmp(hj.version, '18.17') < 0) add('warn', 'Server protetto · da aggiornare', 'Il Worker pubblicato è la versione ' + (hj.version || 'vecchia') + ', l’app include la 18.17: ripubblicalo (cartella cloudflare-worker) per correggere gli errori 503 di Gemini e il modello Workers AI dismesso.'); } catch (e) { }
+              try { const cmp = (x, y) => { const p = String(x || '0').split('.').map(Number), q = String(y).split('.').map(Number); for (let n = 0; n < 3; n++) { const d = (p[n] || 0) - (q[n] || 0); if (d) return d; } return 0; }; if (h.ok && hj.ok && cmp(hj.version, '18.17') < 0) add('warn', 'Server protetto · da aggiornare', 'Il Worker pubblicato è la versione ' + (hj.version || 'vecchia') + ', l’app include la 18.17: ripubblicalo (cartella cloudflare-worker) per correggere gli errori 503 di Gemini e il modello Workers AI dismesso.'); } catch(e){window.VSLog&&VSLog.warn('motore AI',e)}
               if (h.ok && hj.ok) {
                 /* v42.9k — /health è una richiesta semplice, /v1/diag no (ha Authorization → preflight CORS) e interroga i provider uno dopo l'altro: se fallisce a livello di rete NON vuol dire che il server è irraggiungibile. Provo prima la versione completa (con timeout), poi quella senza ping dei provider. */
                 const diagGet = async (q, ms) => { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), ms); try { return await proxyFetch(base + '/v1/diag' + q, { headers: { Authorization: 'Bearer ' + proxyTok() }, signal: ac.signal }); } finally { clearTimeout(tm); } };
@@ -829,6 +829,6 @@
 
       window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
       // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
-      if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch { } }).catch(() => { });
+      if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }).catch(() => { });
       chromeCheck();
     })();

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   window.AlgorShell = window.AlgorShell || {};
-  window.AlgorShell.version = window.VS_VERSION || '42.9am';
+  window.AlgorShell.version = window.VS_VERSION || '?';
   window.AlgorShell.openImgDiag = function () { return openImgDiag(); };   // 42.9ak: richiamabile anche da fuori (assistenza/test)
   var CAPS = window.VSCaps || [];
   var byId = {};
@@ -418,8 +418,9 @@
       { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch (x) { } } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
       { icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } },
-      { icon: 'spark', label: 'Sfondi animati: ' + (bgPref() === 'on' ? 'attivi' : 'spenti'), run: function () { bgToggle(); openSettingsSheet(); } },
+      { icon: 'spark', label: 'Sfondi animati: ' + bgState(), run: function () { bgToggle(); openSettingsSheet(); } },
       { icon: 'chart', label: 'Diagnostica immagini', run: function () { openImgDiag(); } },   // 42.9p: mancava nei Bambini
+      { icon: 'help', label: 'Registro errori' + (window.VSLog && VSLog.list().length ? ' (' + VSLog.list().length + ')' : ''), run: function () { openErrLog(); } },
       { icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } },
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
@@ -431,24 +432,40 @@
     ], 'Versione ' + (appVersion() || '?') + '.');
   }
   /* 42.9i — Sfondi animati: solo Home (adulti) e Home Bambini. Preferenza 'vs_bg_anim' = 'on' | 'off'.
-     Predefinito: attivo, tranne con risparmio dati o telefono con poca memoria (allora resta fermo). */
-  function bgPref() {
-    var v = null; try { v = localStorage.getItem('vs_bg_anim'); } catch (e) { }
-    if (v === 'on' || v === 'off') return v;
-    var c = navigator.connection || {};
-    return (c.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2)) ? 'off' : 'on';
-  }
-  function bgApply() { document.body.classList.toggle('vs-bg-anim', bgPref() === 'on'); }
-  function bgToggle() { try { localStorage.setItem('vs_bg_anim', bgPref() === 'on' ? 'off' : 'on'); } catch (e) { } bgApply(); }
+     42.9au: prima, SENZA scelta esplicita, lo sfondo restava spento con «Risparmio dati» o telefoni con poca memoria (e quasi nessuno sapeva di poterlo accendere):
+     ora è acceso di default. «on» scelto a mano vince anche sul «Rimuovi animazioni» di Android (classe vs-bg-force); senza scelta, quel ripiego resta rispettato (sfondo fermo). */
+  function bgStored() { var v = null; try { v = localStorage.getItem('vs_bg_anim'); } catch (e) { } return (v === 'on' || v === 'off') ? v : null; }
+  function bgPref() { return bgStored() || 'on'; }
+  function bgReduced() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function bgState() { if (bgPref() === 'off') return 'spenti'; return (bgReduced() && bgStored() !== 'on') ? 'fermi (movimento ridotto del telefono)' : 'attivi'; }
+  function bgApply() { document.body.classList.toggle('vs-bg-anim', bgPref() === 'on'); document.body.classList.toggle('vs-bg-force', bgStored() === 'on'); }
+  function bgToggle() { var on = bgPref() === 'on' && !(bgReduced() && bgStored() !== 'on'); try { localStorage.setItem('vs_bg_anim', on ? 'off' : 'on'); } catch (e) { window.VSLog && VSLog.warn('sfondo', e); } bgApply(); }
   function bgInit() {
     bgApply();
     document.addEventListener('visibilitychange', function () { document.body.classList.toggle('vs-bg-paused', document.hidden); });
   }
+  /* 42.9au — Registro errori: gli errori che prima sparivano nei «catch» vuoti (foto, motori AI, scanner) restano qui. */
+  function openErrLog() {
+    var old = document.getElementById('vs-update-panel'); if (old) old.remove();
+    var L = window.VSLog ? VSLog.list() : [], el = document.createElement('div');
+    el.id = 'vs-update-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Registro errori');
+    el.innerHTML = '<div class="vs-upd-backdrop" data-ch="close"></div><div class="vs-upd-sheet"><header><b>Registro errori</b><button type="button" data-ch="close" aria-label="Chiudi">×</button></header>' +
+      '<pre style="white-space:pre-wrap;word-break:break-word;max-height:46vh;overflow:auto;font-size:12px;line-height:1.45;margin:8px 0;user-select:text">' + esc(L.length ? VSLog.text() : 'Nessun errore registrato: tutto regolare.') + '</pre>' +
+      '<div class="vs-upd-actions"><button type="button" class="vs-btn vs-btn--primary" data-ch="copy"><span>Copia il registro</span></button><button type="button" class="vs-btn" data-ch="clear"><span>Svuota</span></button></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ch]'); if (!b) return;
+      if (b.dataset.ch === 'copy') { try { navigator.clipboard.writeText(VSLog.text()); b.querySelector('span').textContent = 'Copiato ✓'; } catch (x) { b.querySelector('span').textContent = 'Copia non riuscita'; } return; }
+      el.remove(); if (b.dataset.ch === 'clear') { try { VSLog.clear(); } catch (x) { } }
+    });
+    return true;
+  }
   function openAppSheet() {
     var items = [{ icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } }];
     if (window.VSGestures) items.push({ icon: 'x', label: 'Mostra o nascondi le X di chiusura', run: function () { openCapability('vs-xtoggle'); } });
-    items.push({ icon: 'spark', label: 'Sfondi animati: ' + (bgPref() === 'on' ? 'attivi' : 'spenti'), run: function () { bgToggle(); openAppSheet(); } });
+    items.push({ icon: 'spark', label: 'Sfondi animati: ' + bgState(), run: function () { bgToggle(); openAppSheet(); } });
     items.push({ icon: 'chart', label: 'Diagnostica immagini', run: function () { openImgDiag(); } });
+    items.push({ icon: 'help', label: 'Registro errori' + (window.VSLog && VSLog.list().length ? ' (' + VSLog.list().length + ')' : ''), run: function () { openErrLog(); } });
     items.push({ icon: 'help', label: 'Guida passo passo', run: function () { showOnboard(); } });
     return openChoiceSheet('App e sistema', items, 'Informazioni di versione, pulizia della cache e preferenze di interfaccia.');
   }

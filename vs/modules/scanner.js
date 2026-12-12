@@ -201,7 +201,7 @@
         $('modal-scan').classList.add('open');
       }
       function closeScanModal() {
-        try { const m = $('modal-scan'); if (m) m.classList.remove('open'); } catch (e) {}
+        try { const m = $('modal-scan'); if (m) m.classList.remove('open'); } catch(e){window.VSLog&&VSLog.warn('scanner',e)}
       }
 
       // ------------------------------------------------------------------
@@ -664,7 +664,7 @@
         try {
           for (current = 0; current < n; current++) {
             let img = await sourceImage(scan.images[current]);
-            try { img = window.VSEnhance.dewarp(img); } catch (e) {} // pagine curve o di sbieco
+            try { img = window.VSEnhance.dewarp(img); } catch(e){window.VSLog&&VSLog.warn('scanner',e)} // pagine curve o di sbieco
             const rotate = 0;
             setProgress(8 + (current / n) * 88, `Raddrizzo e pulisco la pagina ${current + 1}...`);
             phase = '';
@@ -691,7 +691,7 @@
       function scanClassify(e) {
         try {
           if (window.AlgorAI && window.AlgorAI.classifyError) return window.AlgorAI.classifyError(e, window.AlgorAI.provider && window.AlgorAI.provider());
-        } catch {}
+        } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         const m = String((e && e.message) || e || '');
         if (/timeout|abort/i.test(m)) return { text: 'L’AI non ha risposto in tempo.' };
         if (/failed to fetch|network/i.test(m)) return { text: 'Nessuna connessione o server non raggiungibile.' };
@@ -718,7 +718,7 @@
           const src = await sourceImage(scan.images[i]);
           await new Promise(r => setTimeout(r, 30)); // lascia aggiornare la barra
           let c; try { c = window.VSEnhance.enhance(src, { max: 2200 }); } catch (e) { c = await preprocess(src, 2000, false); }
-          if (!i && window.VSWow) { try { VSWow.show(src.src || src.toDataURL('image/jpeg', 0.8), c.toDataURL('image/jpeg', 0.8), { peek: true }).catch(() => {}); } catch (e) {} }
+          if (!i && window.VSWow) { try { VSWow.show(src.src || src.toDataURL('image/jpeg', 0.8), c.toDataURL('image/jpeg', 0.8), { peek: true }).catch(() => {}); } catch(e){window.VSLog&&VSLog.warn('scanner',e)} }
           const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
           parts.push({ text: `[Pagina ${i + 1} di ${scan.images.length}]` });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
@@ -966,7 +966,7 @@
               else if (m.level === 'media') score.media += 2 + Math.min(3, m.score / 3);
               else if (m.level === 'superiori') score.superiori += 2 + Math.min(3, m.score / 3);
             });
-          } catch (e) {}
+          } catch(e){window.VSLog&&VSLog.warn('scanner',e)}
         }
 
         const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
@@ -1862,7 +1862,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         let L;
         if (good.length > 1) L = fuseLessons(good, text);
         else {
-          try { VSApp.toast('Una delle due AI non ha risposto: uso l’altra'); } catch { }
+          try { VSApp.toast('Una delle due AI non ha risposto: uso l’altra'); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
           L = finishAiLesson(good[0].L, text); L.fusion = { engines: [good[0].engine], baseEngine: good[0].engine, scores: [], added: 0, facts: 0, questions: 0, terms: 0, single: true };
         }
         L.engine = good.length > 1 ? (names.length > 1 ? names.join(' + ') : names[0] + ' · 2 versioni') + ' (fuse)' : AI.nameOf(good[0].engine);
@@ -2059,7 +2059,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         const apiKey = getApiKey();
         if (apiKey) {
           try {
-            let engs = []; try { engs = window.AlgorAI.engines ? window.AlgorAI.engines() : []; } catch { }
+            let engs = []; try { engs = window.AlgorAI.engines ? window.AlgorAI.engines() : []; } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
             // 41.39: con almeno un motore disponibile la lezione nasce dalla fusione di due risposte; la lezione viene mostrata solo a fusione finita
             if (engs.length) return await buildFusedLesson(text, subjectKey, topic, engs, onStep);
             return await buildGeminiLesson(text, subjectKey, topic, apiKey);
@@ -2086,7 +2086,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       const gHash = t => { let h = 0; String(t || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) | 0; }); return Math.abs(h).toString(36); };
       const gTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
       async function qualityGate(L, text, say) {
-        const say2 = m => { try { say && say(m); } catch { } };
+        const say2 = m => { try { say && say(m); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} };
         const fixed = [], warn = [];
         const srcText = String(text || L.sourceText || '');
         const srcTok = dToks(srcText);
@@ -2096,7 +2096,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
 
         // ---- 1) ripetizioni
         say2('Controllo che non ci siano ripetizioni…');
-        try { dedupeLesson(L); } catch { }
+        try { dedupeLesson(L); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         try {
           let rep = repeatsIn(L);
           for (let n = 0; rep.length && n < 6; n++) {
@@ -2110,7 +2110,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
             rep = repeatsIn(L);
           }
           const left = repeatsIn(L); if (left.length) warn.push('restano ' + left.length + ' frasi molto simili');
-        } catch { }
+        } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
 
         // ---- 2) domande coerenti
         say2('Controllo le domande…');
@@ -2164,7 +2164,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         if (quiz.length < 5) makeQuizLocal(sents, kws, srcText).forEach(q => { if (quiz.length < 5) addQ(q); });
         if (quiz.length < 3) warn.push('poche domande (' + quiz.length + ')');
         if (quiz.length >= 3) L.quiz = quiz.slice(0, 12); else warn.push('domande originali mantenute');
-        try { balanceQuiz(L, true); } catch { }
+        try { balanceQuiz(L, true); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
 
         // ---- 4) foto: introduzione + un capitolo per foto
         const IM = window.AlgorImages;
@@ -2175,7 +2175,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
             const slotsOf = () => [{ slot: 'intro', title: '', content: L.intro || '', i: -1 }].concat(L.sections.map((s, i) => ({ slot: 's' + i + '_' + gHash(s.title), title: s.title, content: s.content, i })));
             const stored = () => { try { return JSON.parse(localStorage.getItem('am_ph_v1_' + L.id) || '{}') || {}; } catch { return {}; } };
             const missing = () => { const st = stored(); return slotsOf().filter(s => !(st[s.slot] && st[s.slot].list && st[s.slot].list.length)); };
-            try { await gTimeout(IM.prepare(L), 30000); } catch { }
+            try { await gTimeout(IM.prepare(L), 30000); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
             for (let round = 0; round < 2 && missing().length; round++) {
               say2(round ? 'Riprovo con altre parole di ricerca…' : 'Cerco le foto mancanti…');
               await Promise.all(missing().map(async s => {
@@ -2186,7 +2186,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
                   const terms = (L.keyTerms || []).slice(round * 3, round * 3 + 3).map(k => k.term);
                   const queries = [...new Set([...base, ...terms, round ? L.topic + ' ' + subj : L.topic].map(x => String(x || '').trim()).filter(x => x.length >= 3))];
                   await gTimeout(IM.resolveSlot(L, s.slot, queries, ctx), 15000);
-                } catch { }
+                } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
               }));
             }
             const still = missing();
@@ -2196,7 +2196,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         }
 
         L.quality = { checkedAt: Date.now(), fixed, warn };
-        if (warn.length) { try { VSApp.toast('Lezione pronta. Nota: ' + warn.join('; ').slice(0, 140)); } catch { } }
+        if (warn.length) { try { VSApp.toast('Lezione pronta. Nota: ' + warn.join('; ').slice(0, 140)); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} }
         return L;
       }
 
@@ -2213,7 +2213,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         const subjectKey = sel.value;
         const topic = $('scan-topic').value.trim() || guessTopic(text);
         const btn = $('scan-make-lesson'), label = $('scan-make-label');
-        try { closeLiveCam(); } catch { }
+        try { closeLiveCam(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         btn.disabled = true;
         label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> Preparo la lezione...`;
         let lesson = null;
@@ -2263,7 +2263,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
           if (prev) lesson.pages = (prev.pages || 1) + 1;
           lesson = await qualityGate(lesson, fullText, step => { label.innerHTML = `<span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:6px;"></span> ${esc(step)}`; });   // 41.90: controllo prima di darla all'utente
           saveLesson(lesson, !prev);
-          try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch { }   // 41.38: pagine per «Figure dalla pagina»
+          try { window.dispatchEvent(new CustomEvent('am:pages', { detail: { lessonId: lesson.id, append: !!prev, images: scan.images.map(i => ({ url: i.url, rot: i.rot || 0 })) } })); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}   // 41.38: pagine per «Figure dalla pagina»
           if (prev) VSApp.toast('Pagina aggiunta: la lezione ora è un unico racconto');
           window.dispatchEvent(new CustomEvent('am:lesson', { detail: lesson }));
           $('modal-scan').classList.remove('open');
@@ -2281,7 +2281,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       // Rendering lezione
       // ------------------------------------------------------------------
       function openLesson(L) {
-        try { closeLiveCam(); } catch { }   // 41.35: la schermata nera «N pagine scattate» non deve restare sopra la lezione appena creata (si usciva solo col gesto indietro)
+        try { closeLiveCam(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}   // 41.35: la schermata nera «N pagine scattate» non deve restare sopra la lezione appena creata (si usciva solo col gesto indietro)
         scan.lesson = L;
         stopReading();
         const s = SUBJECTS[L.subject] || SUBJECTS.scienze;
@@ -2468,7 +2468,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         stopReading();
         $('modal-lesson').classList.remove('open');
         document.body.classList.remove('vs-lesson-open');   // 41.5: la mappa torna visibile subito (la classe la nascondeva) e si ricentra a contenitore visibile
-        try { requestAnimationFrame(() => { try { VSApp.centerCamera(); } catch { } }); setTimeout(() => { try { VSApp.centerCamera(); } catch { } }, 250); } catch { }
+        try { requestAnimationFrame(() => { try { VSApp.centerCamera(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} }); setTimeout(() => { try { VSApp.centerCamera(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} }, 250); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         VSApp.toast('Mappa creata dalla lezione');
         const tutorBtn = document.getElementById('btn-toggle-tutor');
         const widget = document.getElementById('tutor-widget');
@@ -2481,7 +2481,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       // ------------------------------------------------------------------
       const isCloze = q => !!q && (/_{3,}/.test(String(q.question || '')) || /^completa/i.test(String(q.type || '')));
       // le lezioni già salvate: si ripuliscono una volta anche nella memoria, perché Tutor e Bambini la leggono direttamente
-      try { const a = JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]'); if (a.some(L => L && Array.isArray(L.quiz) && L.quiz.some(isCloze))) localStorage.setItem(LESSONS_KEY, JSON.stringify(a.map(L => (L && Array.isArray(L.quiz)) ? Object.assign({}, L, { quiz: L.quiz.filter(q => !isCloze(q)) }) : L))); } catch { }
+      try { const a = JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]'); if (a.some(L => L && Array.isArray(L.quiz) && L.quiz.some(isCloze))) localStorage.setItem(LESSONS_KEY, JSON.stringify(a.map(L => (L && Array.isArray(L.quiz)) ? Object.assign({}, L, { quiz: L.quiz.filter(q => !isCloze(q)) }) : L))); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
       function getLessons() { try { return JSON.parse(localStorage.getItem(LESSONS_KEY) || '[]').map(L => (L && Array.isArray(L.quiz) && L.quiz.some(isCloze)) ? Object.assign({}, L, { quiz: L.quiz.filter(q => !isCloze(q)) }) : L); } catch { return []; } }
       function storeLessons(all) {
         try { localStorage.setItem(LESSONS_KEY, JSON.stringify(all)); return true; }
@@ -2489,7 +2489,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       }
       // Salva: se la lezione esiste la aggiorna al suo posto, altrimenti la mette in cima
       function saveLesson(L, toTop = true) {
-        try { balanceQuiz(L); } catch { }
+        try { balanceQuiz(L); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         const all = getLessons();
         const i = all.findIndex(x => x.id === L.id);
         if (i >= 0 && !toTop) all[i] = L; else { if (i >= 0) all.splice(i, 1); all.unshift(L); }
@@ -2532,7 +2532,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       // (la pagina viene scaricata dalla memoria): qui l'anteprima è nella pagina, scatti e la pagina è già aggiunta. Più pagine di fila.
       let camStream = null, camShots = 0;
       function closeLiveCam() {
-        try { if (camStream) camStream.getTracks().forEach(t => t.stop()); } catch { }
+        try { if (camStream) camStream.getTracks().forEach(t => t.stop()); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         camStream = null; const o = document.getElementById('scan-cam'); if (o) o.remove();
       }
       async function openLiveCam() {
@@ -2642,8 +2642,8 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         all.forEach(L => { if (!ids.has(L.id)) { if (balanceQuiz(L)) ch = true; ids.add(L.id); } });
         if (ch) storeLessons(all);
         localStorage.setItem(MK, JSON.stringify([...ids].slice(-300)));
-      } catch { }
+      } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
       // Esposto per test
-      window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch { } });
+      window.addEventListener('am:lessons-changed', () => { try { renderRecent(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} });
       window.AlgorScanner = { qualityGate, fuseLessons, parseAiLesson, finishAiLesson, buildFusedLesson, lessonPrompt, balanceQuiz, dedupeSource, dedupeLesson, repeatsIn, detectSubject, detectGrammarExercise, detectMathExercise, routeCompetence, buildLocalLesson, buildLesson, groundLesson, unifySections, guessTopic, openLesson, lessonAsText, getLessons, saveLesson, deleteLesson, storeLessons, SUBJECTS, esc, get current() { return scan.lesson; } };
     })();

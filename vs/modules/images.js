@@ -3,7 +3,7 @@
 (()=>{
 const KEY='am_img_v10',BADKEY='am_img_bad',ON='am_img_on',GEN=/^(il testo|introduzione|approfondimento|conclusion|riassunto|in breve|capitolo|premessa)/i;
 const on=()=>{try{return localStorage.getItem(ON)!=='0'}catch{return true}};
-let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
+let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
 const miss=new Map(),inflight=new Map(),whyMap=new Map();let lastWhy='';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 42.9l — PERCHÉ NON COMPARIVA PIÙ NESSUNA FOTO: Wikimedia (da febbraio 2026) risponde 429 alle miniature con una larghezza NON standard. Le ricerche andavano a buon fine, ma l'indirizzo
@@ -15,7 +15,7 @@ const thumbW=(src,w)=>{const m=String(src||'').match(THUMB);return m?m[1]+w+'px-
 const fixW=src=>{const m=String(src||'').match(THUMB);if(!m)return String(src||'');const w=+m[2];if(STEPS.includes(w))return String(src);return thumbW(src,STEPS.find(x=>x>=w)||3840)};
 const origOf=src=>{const m=String(src||'').match(/^(https:\/\/upload\.wikimedia\.org\/[^\/]+\/[^\/]+)\/thumb\/([0-9a-f]\/[0-9a-f]{2}\/[^\/]+)\/[^\/?#]+$/);return m?m[1]+'/'+m[2]:''};
 const ladder=src=>{const a=[fixW(src),thumbW(fixW(src),960),thumbW(fixW(src),500),thumbW(fixW(src),250),origOf(src)].filter(Boolean);return a.filter((x,i)=>a.indexOf(x)===i)};
-const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).forEach(x=>delete cache[x]);try{localStorage.setItem(KEY,JSON.stringify(cache))}catch{}};
+const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).forEach(x=>delete cache[x]);try{localStorage.setItem(KEY,JSON.stringify(cache))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
 /* 41.19 — le pagine di storia hanno quasi sempre una MAPPA come immagine principale: tra una mappa e una foto/dipinto/disegno si sceglie quello che non è una mappa.
    La mappa resta come ripiego (meglio una mappa di niente). */
 const MAPRX=/(^|[^a-z])(map|maps|mappa|mappe|carta|cartina|cartine|atlas|atlante|cartograf\w*|locator|regions?|alliances?|routes?|campaigns?|extent|expansion|borders?|distribution)([^a-z]|$)/i;
@@ -90,7 +90,7 @@ function relevance(p,q,ctx){
   if(sc<1.5&&ctxToks(q).length>=2&&rank(q,p)>=0.99&&ctxToks(q).every(w=>ctx.w.has(stem(w))))sc=Math.max(sc,1.5);
   return sc}
 const badSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(BADKEY)||'[]'))}catch{return new Set()}};
-const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx.L&&ctx.L.id,lesson:ctx&&ctx.L?String(ctx.L.topic||'').slice(0,40):'',slot:ctx&&ctx.slot?String(ctx.slot).replace(/_.*/,''):'',bad:String(t||'').slice(0,50)})}catch{};try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch{}};
+const markBad=(ctx,t)=>{try{if(window.VSImgDiag)dgPush({t:Date.now(),id:ctx&&ctx.L&&ctx.L.id,lesson:ctx&&ctx.L?String(ctx.L.topic||'').slice(0,40):'',slot:ctx&&ctx.slot?String(ctx.slot).replace(/_.*/,''):'',bad:String(t||'').slice(0,50)})}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)};try{const b=[...badSet(),(ctx?ctx.key:'')+'|'+t].slice(-200);localStorage.setItem(BADKEY,JSON.stringify(b))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
 /* 41.48 — PERCHÉ LE FOTO COMPARIVANO SOLO UNA VOLTA E POI «CARICA E NIENTE»: ogni foto lanciava decine di richieste a Wikipedia/Commons TUTTE INSIEME (3 ricerche in parallelo x ~10 richieste ciascuna).
    Wikimedia risponde 429 («troppe richieste») e ogni richiesta fallita veniva trattata come «nessuna immagine»: il risultato vuoto restava in memoria (10 minuti per la ricerca, fino alla chiusura dell'app
    per la galleria dell'articolo) e «Riprova» non lo cancellava. Ora: al massimo 4 richieste alla volta, un secondo tentativo su 429/errore di rete, e un errore di rete NON viene più memorizzato come «non c'è la foto». */
@@ -204,7 +204,7 @@ async function openverse_(q,lv,trust){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
     const r=await fetch('https://api.openverse.org/v1/images/?q='+encodeURIComponent(q)+'&page_size=20&mature=false&category=photograph,digitized_artwork',{signal:ac.signal});
-    if(r.status===429||r.status===401||r.status===403){try{localStorage.setItem('am_ov_cool',String(Date.now()+3600000))}catch{}return[]}
+    if(r.status===429||r.status===401||r.status===403){try{localStorage.setItem('am_ov_cool',String(Date.now()+3600000))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}return[]}
     if(!r.ok)return[];
     const res=(await r.json()).results||[],out=[];
     res.forEach(x=>{if(!x||x.mature||!x.thumbnail||!OKSRC.test(x.thumbnail)||(x.width||999)<400||(x.height||999)<250)return;
@@ -256,7 +256,7 @@ async function commonsVerdicts(files,lv){
         cc.set(lv+'|'+key,{ok:!why,why});
       });
       break;
-    }catch{}finally{clearTimeout(to)}
+    }catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}finally{clearTimeout(to)}
     }
   }
 }
@@ -304,7 +304,7 @@ function restOk(j,q,ctx){
   const head=String(j.description||'')+' '+String(j.extract||'').slice(0,420);
   if(j.type==='disambiguation'||/disambigua|pu\u00f2 riferirsi|may refer to|pu\u00f2 indicare/i.test(head))return no('pagina di disambiguazione');
   if(!ctx||!ctx.w||!ctx.w.size)return true;
-  try{if(badSet().has((ctx.badKey||ctx.key)+'|'+(j.title||'')))return no('già segnalata come errata')}catch{}
+  try{if(badSet().has((ctx.badKey||ctx.key)+'|'+(j.title||'')))return no('già segnalata come errata')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   const page={title:j.title||'',description:j.description||'',extract:j.extract||''};
   const rel=relevance(page,q,ctx);
   if(rel<0)return no('fuori tema (spettacolo/musica)');
@@ -373,8 +373,8 @@ const cur=e=>e.list[Math.min(e.i,e.list.length-1)];
    Ora: appena la lezione è creata (evento am:lesson) parte la ricerca di una foto per l'introduzione e per ogni capitolo; il risultato (poche righe) si salva in
    localStorage per quella lezione («am_ph_v1_<id>», al massimo 30 lezioni). All'apertura la foto c'è già; se la ricerca è ancora in corso si aspetta la stessa richiesta. */
 const PHK='am_ph_v1_',PHIDX='am_ph_idx',ph=new Map(),slotP=new Map(),prepared=new Set();
-const phLoad=id=>{if(!ph.has(id)){let o={};try{o=JSON.parse(localStorage.getItem(PHK+id)||'{}')||{}}catch{}ph.set(id,o)}return ph.get(id)};
-const phSave=id=>{try{localStorage.setItem(PHK+id,JSON.stringify(ph.get(id)||{}));const ix=JSON.parse(localStorage.getItem(PHIDX)||'[]').filter(x=>x!==id);ix.push(id);while(ix.length>30){const old=ix.shift();localStorage.removeItem(PHK+old);ph.delete(old)}localStorage.setItem(PHIDX,JSON.stringify(ix))}catch{}};
+const phLoad=id=>{if(!ph.has(id)){let o={};try{o=JSON.parse(localStorage.getItem(PHK+id)||'{}')||{}}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}ph.set(id,o)}return ph.get(id)};
+const phSave=id=>{try{localStorage.setItem(PHK+id,JSON.stringify(ph.get(id)||{}));const ix=JSON.parse(localStorage.getItem(PHIDX)||'[]').filter(x=>x!==id);ix.push(id);while(ix.length>30){const old=ix.shift();localStorage.removeItem(PHK+old);ph.delete(old)}localStorage.setItem(PHIDX,JSON.stringify(ix))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
 const slim=e=>({i:Math.min(e.i||0,4),list:e.list.slice(0,5).map(x=>({src:x.src,title:x.title,file:x.file||'',desc:x.desc||'',label:x.label,commons:x.commons,ov:x.ov}))});
 const hash=t=>{let h=0;String(t||'').split('').forEach(c=>{h=(h*31+c.charCodeAt(0))|0});return Math.abs(h).toString(36)};
 const phPut=(ctx,entry)=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id&&entry&&entry.list&&entry.list.length){phLoad(ctx.L.id)[ctx.slot]=slim(entry);phSave(ctx.L.id)}};
@@ -383,11 +383,11 @@ const phDrop=ctx=>{if(ctx&&ctx.slot&&ctx.L&&ctx.L.id){delete phLoad(ctx.L.id)[ct
    Si legge da Impostazioni → App e sistema → Diagnostica immagini (ultimi 200 punti, solo su questo dispositivo). */
 const DGK='am_img_diag_v1';
 const dgRead=()=>{try{return JSON.parse(localStorage.getItem(DGK)||'[]')||[]}catch{return[]}};
-const dgPush=e=>{try{const a=dgRead();a.push(e);while(a.length>200)a.shift();localStorage.setItem(DGK,JSON.stringify(a))}catch{}};
-window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{}},
+const dgPush=e=>{try{const a=dgRead();a.push(e);while(a.length>200)a.shift();localStorage.setItem(DGK,JSON.stringify(a))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
+window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}},
   /* 42.9ak — le foto possono essere SPENTE (tasto 🖼️ nella lezione, impostazione sincronizzata tra i dispositivi): in quel caso non parte nessuna ricerca e la diagnostica resta vuota. Ora si vede e si riaccende da lì. */
   enabled:()=>on(),
-  setEnabled:v=>{try{localStorage.setItem(ON,v?'1':'0')}catch{}
+  setEnabled:v=>{try{localStorage.setItem(ON,v?'1':'0')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
     if(!v)document.querySelectorAll('.am-fig').forEach(x=>x.remove());
     const t=document.getElementById('lesson-img-toggle');if(t){t.classList.toggle('off',!on());t.setAttribute('aria-pressed',on())}
     return on()}};
@@ -397,7 +397,7 @@ window.VSImgDiag={read:dgRead,clear:()=>{try{localStorage.removeItem(DGK)}catch{
    3) bandiera, stemma, logo o icona se il capitolo non ne parla; 4) mappa se la materia non è geografia/storia e il capitolo non parla di luoghi, confini o territori;
    5) una sola mappa per lezione. I motivi finiscono nella diagnostica («accettazione: …»). */
 const filteredSlots=new Set();
-const ikey=c=>{const u=String(c&&c.src||'');const m=u.match(/\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^\/]+)\//)||u.match(/\/[0-9a-f]\/[0-9a-f]{2}\/([^\/?#]+)(?:[?#]|$)/);let k=(m&&m[1])||String(c&&c.file||'')||u;try{k=decodeURIComponent(k)}catch{}return k.toLowerCase()};
+const ikey=c=>{const u=String(c&&c.src||'');const m=u.match(/\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/([^\/]+)\//)||u.match(/\/[0-9a-f]\/[0-9a-f]{2}\/([^\/?#]+)(?:[?#]|$)/);let k=(m&&m[1])||String(c&&c.file||'')||u;try{k=decodeURIComponent(k)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}return k.toLowerCase()};
 const FLAGRX=/\b(flag|flags|bandiera|bandiere|coat of arms|stemma|stemmi|logo|logotipo|icon|icona|symbol|simbolo|emblem|emblema|gonfalone|seal|sigillo)\b/i;
 const MAPOKRX=/\b(regione|regioni|confin\w*|posizion\w*|territor\w*|cartina|cartine|situat\w*|si trova|impero|espansion\w*|conquist\w*|regni|invasion\w*|migrazion\w*|rotta|rotte)\b/i;
 const mapish=c=>isMap(c)||isMap({file:ikey(c),desc:c&&c.desc});   // la scelta rapida (pagina Wikipedia) non porta il nome del file: lo si ricava dall'indirizzo
@@ -409,7 +409,7 @@ function accept(entry,ctx){
   const mine=phLoad(L.id),usedHere=new Set();let mapsHere=0;
   Object.keys(mine).forEach(sl=>{if(sl===ctx.slot)return;const e=mine[sl];if(!e||!e.list||!e.list.length)return;const c=e.list[Math.min(e.i||0,e.list.length-1)];usedHere.add(ikey(c));if(mapish(c))mapsHere++});
   let others=null;
-  const usedElsewhere=k=>{if(!others){others=new Map();let ix=[];try{ix=JSON.parse(localStorage.getItem(PHIDX)||'[]')}catch{}
+  const usedElsewhere=k=>{if(!others){others=new Map();let ix=[];try{ix=JSON.parse(localStorage.getItem(PHIDX)||'[]')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
     ix.forEach(id=>{if(id===L.id)return;const o=phLoad(id),seen=new Set();Object.keys(o).forEach(sl=>{const e=o[sl];if(!e||!e.list||!e.list.length)return;const kk=ikey(e.list[Math.min(e.i||0,e.list.length-1)]);if(!seen.has(kk)){seen.add(kk);others.set(kk,(others.get(kk)||0)+1)}})})}
     return others.get(k)||0};
   const text=String(ctx.text||''),geoish=/geograf|storia/.test(String(L.subject||''))||MAPOKRX.test(text);
@@ -436,7 +436,7 @@ function resolveSlot(L,slot,queries,ctx){
   if(st&&st.list&&st.list.length&&st.list.every(x=>OKSRC.test(x.src)))return Promise.resolve({entry:{i:st.i||0,list:st.list.map(x=>Object.assign({},x))},qi:0,stored:true});
   if(slotP.has(k))return slotP.get(k);
   const t0=Date.now();if(ctx)ctx.dg={};
-  const rec=(r,err)=>{try{const c=r&&r.entry&&r.entry.list&&r.entry.list.length?cur(r.entry):null;dgPush({t:Date.now(),id:L.id,lesson:String(L.topic||'').slice(0,40),slot:String(slot).replace(/_.*/,''),q:queries.slice(0,4),ok:!!r,qi:r?r.qi:-1,pick:c?String(c.title||'').slice(0,50):'',map:!!(c&&isMap(c)),why:r?'':(err?'errore di rete':(find.why||'nessuna immagine pertinente')),rej:(ctx&&ctx.dg)||{},ms:Date.now()-t0})}catch{}};
+  const rec=(r,err)=>{try{const c=r&&r.entry&&r.entry.list&&r.entry.list.length?cur(r.entry):null;dgPush({t:Date.now(),id:L.id,lesson:String(L.topic||'').slice(0,40),slot:String(slot).replace(/_.*/,''),q:queries.slice(0,4),ok:!!r,qi:r?r.qi:-1,pick:c?String(c.title||'').slice(0,50):'',map:!!(c&&isMap(c)),why:r?'':(err?'errore di rete':(find.why||'nessuna immagine pertinente')),rej:(ctx&&ctx.dg)||{},ms:Date.now()-t0})}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
   filteredSlots.delete(k);
   const p=pick(queries,ctx,0).then(r=>{rec(r);if(r)phPut(ctx,r.entry);else slotP.delete(k);return r},()=>{rec(null,true);slotP.delete(k);return null});
   slotP.set(k,p);return p}
@@ -449,7 +449,7 @@ function fig(res,queries,cls='',ctx,onDead){
     if(entry.list.length>1&&!(auto&&deadN>=entry.list.length)){entry.i=(entry.i+1)%entry.list.length;saveCache();phPut(ctx,entry);draw()}
     else{const n=await pick(queries,ctx,qi+1);if(n){entry=n.entry;qi=n.qi;phPut(ctx,entry);draw()}else if(!auto){f.querySelector('.am-swap').textContent='✖';setTimeout(()=>{const b=f.querySelector('.am-swap');b&&(b.textContent='🔄')},900)}else if(onDead){phDrop(ctx);onDead(f)}else f.remove()}
     busy=false}
-  f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);phDrop(ctx);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch{}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
+  f.addEventListener('click',e=>{if(e.target.closest('.am-no')){e.stopPropagation();markBad(ctx,cur(entry).title);phDrop(ctx);try{delete cache[Object.keys(cache).find(k=>cache[k]===entry)]}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}f.remove();return}if(e.target.closest('.am-swap')){e.stopPropagation();swap(false)}});
   draw();return f}
 /* 41.69 — RIPIEGO CHE C'È SEMPRE. Se nessuna fonte risponde (rete assente, Wikimedia che dice «troppe richieste», soggetto senza foto libere) il riquadro non sparisce più:
    compare un'illustrazione disegnata sul telefono (nessuna rete) con il soggetto scritto, il motivo della materia e il pulsante 🔄 che rifà la ricerca.
@@ -477,7 +477,7 @@ function illSvg(L,title){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><g transform="translate(360 30) scale(1.35)" fill="#fff" fill-opacity=".28">${m}</g><rect x="0" y="190" width="640" height="210" fill="#000" fill-opacity=".18"/>${tx}</svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
 /* 42.9ai — motivo visibile sul telefono (niente console): offline oppure ultimo errore del Worker. */
-function whyTxt(){let w='';try{w=navigator.onLine===false?'Sei offline.':(window.__vsWkWhy||'')}catch{}return w?' <small style="opacity:.75">('+esc(w)+')</small>':''}
+function whyTxt(){let w='';try{w=navigator.onLine===false?'Sei offline.':(window.__vsWkWhy||'')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}return w?' <small style="opacity:.75">('+esc(w)+')</small>':''}
 function illFig(L,title,onRetry,onAsk){
   const f=document.createElement('figure');f.className='am-fig am-ill';
   f.innerHTML=`<img decoding="async" alt="Illustrazione: ${esc(title)}" src="${illSvg(L,title)}"><figcaption>Illustrazione, non una foto: «${esc(title)}» — nessuna fonte ha risposto. Tocca 🔄 per riprovare.${whyTxt()}${onAsk?' <button type="button" class="am-ask" style="font:inherit;border:0;background:none;color:inherit;text-decoration:underline;padding:0">🔎 Cerca io</button>':''}</figcaption><button type="button" class="am-swap" title="Riprova a cercare la foto" aria-label="Riprova a cercare la foto">🔄</button>`;
@@ -510,7 +510,7 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
         ctx._coverSaved=1;
         window.AlgorCover.set(ctx.L.id,fixW(src),true);
       }
-    }catch(e){}
+    }catch(e){window.VSLog&&VSLog.warn('immagini',e)}
     return;
   }
   if(!guarantee||(ctx&&ctx.slot&&ctx.L&&filteredSlots.has(ctx.L.id+'|'+ctx.slot))){s.remove();return}   // 42.7: scartata dal filtro → nessuna immagine, non l'illustrazione di ripiego
@@ -523,11 +523,11 @@ async function place(anchor,mode,queries,cls,after,ctx,note){
 const L_=()=>{try{return window.AlgorScanner.getLessons()}catch{return[]}};
 const lessonFor=txt=>{const t=clean(txt).toLowerCase();const m=x=>clean(x).toLowerCase();return L_().find(l=>(l.sections||[]).some(s=>m(s.title)===t)||(l.keyTerms||[]).some(k=>m(k.term)===t)||(l.anecdotes||[]).concat(l.curiosities||[]).some(a=>m(a.title)===t))||window.AlgorScanner.current||null};
 const subj=l=>{try{return window.AlgorScanner.SUBJECTS[l.subject].name}catch{return''}};
-const currBoost=l=>{try{if(window.VSCurriculum&&l){const b=VSCurriculum.getContextBoost(l.subject,l.topic||'');return[[(b.terms||[]).join(' '),2.5],[(b.nuclei||[]).join(' '),1.5]]}}catch(e){}return[]};
+const currBoost=l=>{try{if(window.VSCurriculum&&l){const b=VSCurriculum.getContextBoost(l.subject,l.topic||'');return[[(b.terms||[]).join(' '),2.5],[(b.nuclei||[]).join(' '),1.5]]}}catch(e){window.VSLog&&VSLog.warn('immagini',e)}return[]};
 const STOP=new Set('il lo la i gli le un uno una di del dello della dei degli delle a al allo alla ai agli alle da dal dallo dalla dai dagli dalle in nel nello nella nei negli nelle con su sul sullo sulla sui sugli sulle per tra fra e ed o ma che chi cui non si come quando dove anche più molto era erano fu furono è sono hanno ha aveva avevano essere stato stata stati state questo questa questi queste quello quella loro suo sua suoi sue ogni tutti tutte tutto dopo prima durante molti molte alcuni alcune così poi quale quali fatto fatti parte parti modo anni anno cosa cose chiamato chiamata grande grandi piccolo nuovo nuova primo prima dentro fuori sotto sopra vicino lungo oggi allora ancora sempre mai'.split(' '));
 const STOPN=new Set([...STOP].map(norm));
 const lctx=(L,title,content)=>{if(!L)return null;const t=clean(title),ct=String(content||''),hay=(ct+' '+t).toLowerCase();
-  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]]}}catch(e){}return[]})();
+  const cb=(()=>{try{if(window.VSCurriculum){const b=VSCurriculum.getContextBoost(L.subject,L.topic||'');return[[(b.terms||[]).join(' '),2.8],[(b.nuclei||[]).slice(0,4).join(' '),1.8]]}}catch(e){window.VSLog&&VSLog.warn('immagini',e)}return[]})();
   const ctx=mkCtx([L.topic,3],[t&&!GEN.test(t)?t:'',2.5],[ct,1],[subj(L),1],[(L.keyTerms||[]).map(k=>k&&k.term).filter(k=>k&&hay.includes(String(k).toLowerCase())).join(' '),2],[L.intro,0.5],...cb);
   if(ctx)ctx.L=L; // 41.58: serve per salvare la copertina della scheda
   return ctx};
@@ -588,7 +588,7 @@ function wantSlots(L){
   const n=Math.max(2,Math.min(Math.round(total/120),rows.length+1,12));
   const set=new Set(['intro']);
   rows.slice().sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,Math.max(0,n-1)).forEach(r=>set.add(r.slot));
-  try{Object.keys(phLoad(L.id)).forEach(k=>set.add(k))}catch{}
+  try{Object.keys(phLoad(L.id)).forEach(k=>set.add(k))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   wantMem.set(L.id,{sig,set});return set}
 const roleAt=(L,i)=>{const a=L&&(aiCache[L.id]||visFrom(L));return a?{role:(a.roles||[])[i]||'',scheme:(a.schemes||[])[i]||null}:{role:'',scheme:null}};
 function visFrom(L){
@@ -603,14 +603,14 @@ function visFrom(L){
 async function aiSubjects(L){
   if(!L||!L.id)return null;if(aiCache[L.id])return aiCache[L.id];
   {const v=visFrom(L);if(v)return v}
-  const ck='am_img_ai_'+L.id;try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){aiCache[L.id]=c;[...(c.intro||[]),...(c.chapters||[]).flat()].forEach(x=>trusted.add(String(x).toLowerCase()));return c}}catch{}
+  const ck='am_img_ai_'+L.id;try{const c=JSON.parse(localStorage.getItem(ck)||'null');if(c){aiCache[L.id]=c;[...(c.intro||[]),...(c.chapters||[]).flat()].forEach(x=>trusted.add(String(x).toLowerCase()));return c}}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   let k=null;try{k=window.AlgorAI.effectiveKey();if(!k)return null;if(window.AlgorAI.isFree(k)&&!['proxy','cloud','puter','ollama'].includes(window.AlgorAI.provider()))return null}catch{return null}   // 41.34: prima con il Worker/AI libera i soggetti NON venivano scelti dall'AI (restavano le euristiche sul testo)
   const secs=(L.sections||[]).filter(s=>!s.extra||true).map((s,i)=>(i+1)+') '+s.title+': '+String(s.content||'').slice(0,220)).join('\n');
   const prompt='Devo mostrare delle foto a un bambino per aiutarlo a ricordare una lezione. Scegli SOLO soggetti adatti ai minori: niente nudo, sesso, violenza, morte, armi, droghe, immagini che possano spaventare. Per ogni capitolo indica 2 o 3 soggetti concreti e fotografabili (luogo, monumento, oggetto, animale, pianta, persona storica, fenomeno naturale), scritti come titolo di una pagina di Wikipedia in italiano (es. "Piramide di Giza", "Geroglifici egizi", "Fotosintesi clorofilliana"). Evita concetti astratti e parole generiche. Argomento: '+L.topic+'. Introduzione: '+(L.intro||'').slice(0,200)+'\nCapitoli:\n'+secs+'\nRestituisci SOLO JSON: {"intro":["soggetto","soggetto"],"chapters":[["soggetto","soggetto"], ...un elemento per capitolo, nello stesso ordine]}';
   try{let r=null;for(const mdl of['gemini-flash-latest','gemini-2.5-flash']){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mdl+':generateContent?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});if(r.ok||(r.status!==404&&r.status!==400))break}   // 41.69: i modelli 2.5 non sono più disponibili ai nuovi utenti: prima l'alias «latest»
     if(!r||!r.ok)return null;const j=await r.json(),raw=j.candidates[0].content.parts[0].text.replace(/^\s*```(?:json)?|```\s*$/g,'').trim(),v=JSON.parse(raw);
     const ok=a=>Array.isArray(a)?a.map(x=>clean(x)).filter(x=>x.length>=3&&x.length<60&&SAFE.textOk(x,'std')).slice(0,3):[];
-    const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};[...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch{}return res}catch{return null}}
+    const res={intro:ok(v.intro),chapters:(v.chapters||[]).map(ok)};[...res.intro,...res.chapters.flat()].forEach(x=>trusted.add(x.toLowerCase()));aiCache[L.id]=res;try{localStorage.setItem(ck,JSON.stringify(res))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}return res}catch{return null}}
 const aiP=new Map();
 const warm=L=>{if(!L||!L.id)return Promise.resolve(null);if(!aiP.has(L.id))aiP.set(L.id,aiSubjects(L).catch(()=>null).then(v=>{if(!v)setTimeout(()=>aiP.delete(L.id),60000);return v}));return aiP.get(L.id)};   // 41.34: una sola richiesta per lezione, riusata da lezione, Tutor e Bambini
 const wait=(L,ms)=>Promise.race([warm(L),new Promise(r=>setTimeout(()=>r(null),ms))]);
@@ -625,12 +625,12 @@ const slotCtx=(L,slot,title,content)=>{const c=lctx(L,title,content);if(c)c.slot
 /* 41.69 — preparazione: una foto per l'introduzione e una per capitolo, a due alla volta, subito dopo la creazione della lezione (o alla prima apertura). */
 async function prepare(L){
   if(!L||!L.id||!on()||prepared.has(L.id))return;prepared.add(L.id);
-  try{await wait(L,8000)}catch{}
+  try{await wait(L,8000)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   const ai=aiCache[L.id],jobs=[()=>resolveSlot(L,'intro',introQ(L,ai),slotCtx(L,'','',L.intro))];
   const want=wantSlots(L);(L.sections||[]).forEach((s,i)=>{if(s&&s.title&&want.has('s'+i+'_'+hash(s.title)))jobs.push(()=>resolveSlot(L,'s'+i+'_'+hash(s.title),qs(s.title,L,s.content,i),slotCtx(L,'s'+i+'_'+hash(s.title),s.title,s.content)))});
-  let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch{}}};
+  let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}}};
   await Promise.all([worker(),worker()])}
-addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch{}});
+addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}});
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
@@ -654,7 +654,7 @@ if(km)new MutationObserver(()=>{
     wait(L,6000).then(()=>{const body=qt&&(card.querySelector('.l-text')||{}).textContent,q=qs(title,L,body||undefined,undefined,!!qt);if(term){q.unshift(title+' '+subj(L));q.unshift(title)}
     /* 42.9k — Bambini: la foto è quella già preparata per l'introduzione / il capitolo (stesso punto della lezione normale) e, se nessuna fonte risponde, compare comunque l'illustrazione col pulsante 🔄 (prima il riquadro spariva in silenzio) */
     const cx=lctx(L,title,card.textContent);let sl='';
-    if(!term){try{const t=clean(title).toLowerCase(),secs=L.sections||[],ix=secs.findIndex(x=>x&&clean(x.title).toLowerCase()===t);sl=ix>=0?'s'+ix+'_'+hash(secs[ix].title):(t===clean(L.topic).toLowerCase()?'intro':'')}catch{}}
+    if(!term){try{const t=clean(title).toLowerCase(),secs=L.sections||[],ix=secs.findIndex(x=>x&&clean(x.title).toLowerCase()===t);sl=ix>=0?'s'+ix+'_'+hash(secs[ix].title):(t===clean(L.topic).toLowerCase()?'intro':'')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}}
     if(sl&&sl!=='intro'&&!wantSlots(L).has(sl))return;   // 42.9o: il capitolo non è tra i punti con foto di questa lezione
     if(cx&&sl)cx.slot=sl;
     place(anchor,'after',q,cls,null,cx,!!sl||(!term&&!qt))});   // 42.9m: anche le carte «Lo sapevi?» (senza capitolo) hanno sempre un riquadro: foto, o illustrazione con 🔄
@@ -676,7 +676,7 @@ if(ss)new MutationObserver(()=>decCard(ss)).observe(ss,{childList:true,subtree:t
 // Ripasso Modalità Bambini: immagine quando si gira la carta
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('#kr-card');if(!c||!on())return;
   setTimeout(()=>{const face=document.getElementById('kr-face');if(!face||c.dataset.am||!face.querySelector('.kr-a'))return;c.dataset.am='1';
-    let card=null;try{card=JSON.parse(localStorage.getItem('algormind_cards_v1')||'[]').find(x=>x.id===c.dataset.cid)}catch{}
+    let card=null;try{card=JSON.parse(localStorage.getItem('algormind_cards_v1')||'[]').find(x=>x.id===c.dataset.cid)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
     const front=(face.querySelector('.kr-q')||{}).textContent||(card&&card.front)||'',ans=(face.querySelector('.kr-a')||{}).textContent||'',why=(face.querySelector('.kr-why')||{}).textContent||'';
     const l=L_().find(x=>card&&x.id===c.dataset.lid)||(card&&L_().find(x=>x.id===card.lessonId))||null;
     const m=front.match(/«(.+?)»/),term=m?m[1]:null,body=front+' '+ans+' '+why;
@@ -698,21 +698,21 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.am
 const hd=document.querySelector('#modal-lesson .lesson-hero'),cl=hd&&hd.querySelector('.lh-close');
 if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson-img-toggle';b.className='am-hdr-toggle';b.title='Mostra o nascondi le immagini';b.setAttribute('aria-label','Mostra o nascondi le immagini');b.textContent='🖼️';
   const lab=()=>{b.classList.toggle('off',!on());b.setAttribute('aria-pressed',on())};lab();
-  b.onclick=()=>{try{localStorage.setItem(ON,on()?'0':'1')}catch{}lab();const L=window.AlgorScanner.current;if(!on())document.querySelectorAll('.am-fig').forEach(x=>x.remove());else if(L)decorate(L)};
+  b.onclick=()=>{try{localStorage.setItem(ON,on()?'0':'1')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}lab();const L=window.AlgorScanner.current;if(!on())document.querySelectorAll('.am-fig').forEach(x=>x.remove());else if(L)decorate(L)};
   cl.before(b)}
 (function(){const exb=document.querySelector('#modal-export .modal-body');if(!exb)return;
   const box=document.createElement('div');box.className='form-group';box.style.cssText='background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
   box.innerHTML='<label style="color:#065f46;">Fonti delle immagini</label><div style="margin-top:6px"><label for="am-pix" style="color:#065f46">Chiave Pixabay (facoltativa, gratis su pixabay.com/api/docs) — foto per parola chiave in italiano</label><input id="am-pix" class="form-control" type="text" autocomplete="off" placeholder="incolla qui la chiave" style="margin-top:4px"></div><div style="margin:8px 0"><button type="button" class="btn" id="am-img-test">Prova le fonti di foto</button><div id="am-img-test-out" class="hint-text" style="margin-top:6px;white-space:pre-line"></div></div><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Su Openverse nessuno controlla le categorie come su Wikipedia. Spenta di default.</span></label>';
   exb.insertBefore(box,exb.children[3]||null);
   const ex1=box.querySelector('#am-img-extra'),ex2=box.querySelector('#am-img-extra-kids');ex1.checked=lsGet('am_img_extra','1')!=='0';ex2.checked=lsGet('am_img_extra_kids','1')!=='0';
-  const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch{}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
+  const exChange=()=>{try{localStorage.setItem('am_img_extra',ex1.checked?'1':'0');localStorage.setItem('am_img_extra_kids',ex2.checked?'1':'0');localStorage.removeItem('am_ov_cool')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}ovMemo.clear();document.querySelectorAll('.am-fig').forEach(x=>x.remove());const L=window.AlgorScanner&&window.AlgorScanner.current;if(L&&document.getElementById('modal-lesson').classList.contains('open')&&on())decorate(L)};
   ex1.addEventListener('change',exChange);ex2.addEventListener('change',exChange);
-  const pxi=box.querySelector('#am-pix');pxi.value=pixKey();pxi.addEventListener('change',()=>{try{localStorage.setItem('am_pixabay_key',pxi.value.trim())}catch{}ovMemo.clear()});
+  const pxi=box.querySelector('#am-pix');pxi.value=pixKey();pxi.addEventListener('change',()=>{try{localStorage.setItem('am_pixabay_key',pxi.value.trim())}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}ovMemo.clear()});
   /* 42.9p — il test è richiamabile anche dalla Diagnostica immagini (Impostazioni), non solo da Esporta */
   const runImgTest=async()=>{
     const T=async(n,url,cnt,hd)=>{const t0=performance.now();try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),9000);const r=await fetch(url,hd?{signal:ac.signal,headers:hd}:{signal:ac.signal});clearTimeout(to);const j=r.ok?await r.json():null;return (r.ok?'✅ ':'❌ ')+n+' — '+(r.ok?cnt(j)+' risultati':'errore '+r.status)+' ('+Math.round(performance.now()-t0)+' ms)'}catch(e){if(e&&e.name==='AbortError')return '❌ '+n+' — nessuna risposta in 9 s';
       /* 42.9q — distingue «dominio irraggiungibile» (rete, DNS, VPN, blocco annunci) da «raggiungibile ma risposta rifiutata» (limite di richieste, CORS) */
-      let reach=false;try{const ac2=new AbortController(),t2=setTimeout(()=>ac2.abort(),6000);await fetch(new URL(url).origin+'/',{mode:'no-cors',signal:ac2.signal});clearTimeout(t2);reach=true}catch{}
+      let reach=false;try{const ac2=new AbortController(),t2=setTimeout(()=>ac2.abort(),6000);await fetch(new URL(url).origin+'/',{mode:'no-cors',signal:ac2.signal});clearTimeout(t2);reach=true}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
       return '❌ '+n+' — '+(reach?'il sito risponde ma la richiesta dati è rifiutata (limite di richieste o intestazioni)':'sito NON raggiungibile da questo dispositivo (rete, DNS, VPN o blocco annunci)')}};
     const lines=await Promise.all([
       T('Wikipedia italiana','https://it.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=Porto+di+Genova&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=300',j=>((j.query||{}).pages||[]).filter(p=>p.thumbnail).length),
@@ -755,8 +755,8 @@ const decorateAt=(anchor,L,title,content,i)=>{try{
   try{if(ctx&&L&&L.id){const sec=(L.sections||[])[i];
     if(sec&&sec.title&&clean(sec.title).toLowerCase()===clean(title).toLowerCase())ctx.slot='s'+i+'_'+hash(sec.title);
     else if(clean(title).toLowerCase()===clean(L.topic).toLowerCase())ctx.slot='intro';
-    if(ctx.slot&&!ctx.L)ctx.L=L}}catch{}
-  return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))}).catch(()=>{if(ph)ph.remove()})}catch{}};   // 41.14: immagini anche nello studio guidato (Tutor)
+    if(ctx.slot&&!ctx.L)ctx.L=L}}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
+  return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))}).catch(()=>{if(ph)ph.remove()})}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
 window.AlgorImages={fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();
