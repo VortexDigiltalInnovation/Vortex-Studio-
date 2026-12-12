@@ -56,7 +56,7 @@ body[data-device="desktop"] #vs-nav{top:0;right:auto;width:var(--vs-rail);height
 body[data-device="desktop"] #vs-nav .vs-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:15px}
 body[data-device="desktop"] #vs-nav .vs-lock{margin-top:auto;align-self:flex-start}
 body[data-device="desktop"].vs-shell #app{height:100%;margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
-body[data-device="desktop"].vs-shell #kids-app{inset:0 0 0 var(--vs-rail)}
+body[data-device="desktop"].vs-shell #kids-app{inset:0 0 0 var(--vs-rail);width:auto;max-width:none}   /* 1.0.5: senza width:auto la Home Bambini su desktop era larga 1280px a partire da 200px → 200px fuori schermo (tasti in alto a destra irraggiungibili) */
 body[data-device="desktop"] #vs-home,body[data-device="desktop"] #vs-all,body[data-device="desktop"] #vs-lesson,body[data-device="desktop"] #vs-tutor{inset:0 0 0 var(--vs-rail)}
 .vs-orbit{position:relative;width:min(100%,360px);aspect-ratio:1;margin:12px auto 4px}
 .vs-orbit--7{aspect-ratio:1/1.3}

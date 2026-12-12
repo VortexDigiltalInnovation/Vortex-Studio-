@@ -755,7 +755,7 @@ if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson
   const lab=()=>{b.classList.toggle('off',!on());b.setAttribute('aria-pressed',on())};lab();
   b.onclick=()=>{try{localStorage.setItem(ON,on()?'0':'1')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}lab();const L=window.AlgorScanner.current;if(!on())document.querySelectorAll('.am-fig').forEach(x=>x.remove());else if(L)decorate(L)};
   cl.before(b);
-  const mb=document.createElement('button');mb.type='button';mb.id='lesson-map-btn';mb.className='am-hdr-toggle';mb.title='Cerca la mappa per questa lezione';mb.setAttribute('aria-label','Cerca la mappa per questa lezione');mb.textContent='🗺️';
+  const mb=document.createElement('button');mb.type='button';mb.id='lesson-map-btn';mb.className='am-hdr-toggle';mb.title='Cerca la mappa per questa lezione';mb.setAttribute('aria-label','Cerca la mappa per questa lezione');mb.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';   /* 1.0.6: icona di carta geografica piegata; l'emoji 🗺️ veniva sostituita dall'icona della mappa CONCETTUALE (grafo) e si confondeva con la scheda «Mappa / Elenco» */
   const say=t=>{try{VSApp.toast(t)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
   mb.onclick=async()=>{const L=window.AlgorScanner.current;if(!L||mb.dataset.busy)return;
     if(!on()){say('Le immagini sono spente: riaccendile con 🖼️');return}

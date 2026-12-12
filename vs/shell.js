@@ -111,7 +111,7 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
+    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini" title="Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo" title="Guida"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
     if (nudgeShown()) html += nudgeHtml();
 
     /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
@@ -739,12 +739,15 @@
   function applyDevice() {
     var w = window.innerWidth || document.documentElement.clientWidth || 0;
     var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
-    // Touch (tablet/phone, anche in landscape): mai layout desktop con barra fissa a sinistra
-    var dev = w < 768 ? 'phone' : (touch || w < 1200 ? 'tablet' : 'desktop');
     var ua = navigator.userAgent || '';
     var os = /Android/i.test(ua) ? 'android'
       : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)) ? 'ios'
       : 'other';
+    /* 1.0.6 — «Tablet» = telefono/tablet VERO: Android, iPad/iPhone, oppure puntatore principale al tocco (Surface in modalità tablet).
+       1.0.4 usava «c'è un touchscreen»: un portatile Windows/ChromeOS con schermo touch da 1920px perdeva la barra laterale e prendeva la barra in basso. */
+    var coarse = false; try { coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { }
+    var handheld = os !== 'other' || coarse;
+    var dev = w < 768 ? 'phone' : (handheld || w < 1200 ? 'tablet' : 'desktop');
     var standalone = false;
     try {
       standalone = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))
@@ -1198,9 +1201,27 @@
     if (ai.open) aiPush('ai', msg, acts);
   });
 
+  /* 1.0.7 — Con una lezione aperta, il pulsante «Ascolta la lezione», la bolla del tutor e il pulsante del tutor stavano sopra la fila di tasti in fondo
+     (Modifica, Copia, Stampa, Nel diario, Mappa + Tutor) e li coprivano. --vs-lift = distanza dal bordo basso dello schermo al bordo alto di quella fila (+8px): il CSS tiene i tre elementi sopra, con max() sul loro posto normale. */
+  function liftWatch() {
+    var m = document.getElementById('modal-lesson'); if (!m || !window.MutationObserver) return;
+    var root = document.documentElement;
+    try { var ft = m.querySelector('.lesson-footer'); if (ft) ft.setAttribute('data-vs-protect', ''); } catch (e) { window.VSLog && VSLog.warn('shell', e); }   // gli avvisi brevi (placeToast) si alzano sopra gli elementi «protetti» visibili: ora anche questa fila
+    function calc() {
+      var f = m.querySelector('.lesson-footer'), h = 0;
+      if (f && m.classList.contains('open')) { var r = f.getBoundingClientRect(); if (r.height) h = Math.max(0, Math.round(window.innerHeight - r.top)); }   // distanza dal bordo basso dello schermo al bordo alto della fila (tiene conto anche del margine della lezione su desktop)
+      root.style.setProperty('--vs-lift', h ? (h + 8) + 'px' : '0px');
+    }
+    /* la lezione si apre con un'animazione: la posizione della fila cambia per qualche istante, quindi si rimisura anche dopo */
+    new MutationObserver(function () { calc(); setTimeout(calc, 350); setTimeout(calc, 800); }).observe(m, { attributes: true, attributeFilter: ['class'] });
+    try { var f0 = m.querySelector('.lesson-footer'); if (f0 && window.ResizeObserver) new ResizeObserver(calc).observe(f0); } catch (e) { window.VSLog && VSLog.warn('shell', e); }
+    window.addEventListener('resize', calc); calc();
+  }
+
   function build() {
     var b = document.body;
     applyDevice();
+    try { liftWatch(); } catch (e) { window.VSLog && VSLog.warn('shell', e); }
     var nav = document.createElement('nav'); nav.id = 'vs-nav'; nav.setAttribute('data-vs-protect', ''); nav.setAttribute('aria-label', 'Navigazione principale');
     var home = document.createElement('main'); home.id = 'vs-home'; home.setAttribute('aria-label', 'Home');
     var all = document.createElement('section'); all.id = 'vs-all'; all.setAttribute('aria-label', 'Tutte le funzioni');

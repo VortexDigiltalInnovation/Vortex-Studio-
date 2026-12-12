@@ -1,6 +1,19 @@
-# Vortex Study PWA — v1.0.5
+# Vortex Study PWA — v1.0.7
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.7
+
+- **Lezione aperta: niente più pulsanti sopra la fila di tasti in fondo** (Modifica, Elimina, Leggi, Copia, Stampa, Nel diario, Mappa + Tutor). Il pulsante «Ascolta la lezione», la bolla del tutor, il pulsante del tutor e gli avvisi brevi stanno ora SOPRA quella fila, su telefono, tablet e desktop; chiusa la lezione tornano al loro posto. La distanza viene misurata (`--vs-lift`, in `shell.js`), quindi segue anche la fila quando va a capo su due o tre righe.
+- Test: `tests/e2e-tablet.js` verifica il caso su iPad (verticale e orizzontale), telefono e desktop.
+
+## Novità 1.0.6 (controllo tablet)
+
+- **Intestazione Adulti su tablet e desktop**: le etichette « Bambini» e « Guida» uscivano dai tasti da 56×56 e si sovrapponevano. Ora i tre tasti in alto a destra sono solo icona a tutte le larghezze (come sul telefono); il nome resta in `aria-label` e nel tooltip.
+- **Home Bambini su desktop**: era larga 1280px ma partiva a 200px dal bordo (1.0.4) → 200px fuori schermo, con i tasti in alto a destra irraggiungibili. Ora sta nello schermo.
+- **Riconoscimento del tablet**: dalla 1.0.4 bastava «c'è un touchscreen», quindi un portatile Windows/ChromeOS con touch da 1920px perdeva la barra laterale. Ora «tablet» = Android, iPad/iPhone oppure puntatore principale al tocco (anche Surface in modalità tablet); un portatile con touch e mouse/trackpad resta desktop.
+- **Tasto «Cerca la mappa»**: l'emoji 🗺️ veniva trasformata nell'icona del grafo della mappa CONCETTUALE (uguale alla scheda «Mappa / Elenco»); ora ha un'icona di carta geografica piegata.
+- Nuovo test `tests/e2e-tablet.js`: iPad (verticale, orizzontale, Pro), tablet Android, telefono, portatile con touch e desktop; barra in basso/a sinistra, niente bordi fuori schermo, cambio di orientamento, intestazione della lezione.
 
 ## Novità 1.0.5
 

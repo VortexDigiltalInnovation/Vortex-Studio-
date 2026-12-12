@@ -1664,3 +1664,13 @@ body:not([data-device="desktop"]) #vs-navgrip::after {
   body.vs-bg-anim.vs-bg-force #vs-lesson::after,
   body.vs-bg-anim.vs-bg-force #vs-tutor::after{animation:vsBgRise 30s linear infinite,vsBgTwinkle 6s ease-in-out infinite alternate}
 }
+
+/* ===== 1.0.5 — tasti in alto a destra (Adulti): su tablet e desktop le etichette « Bambini» e « Guida» uscivano dai tasti da 56×56 e si sovrapponevano.
+   Ora sono solo icona a tutte le larghezze (come sul telefono): il nome resta in aria-label e nel tooltip. ===== */
+.vs-top .vs-top-guide .vs-gl,.vs-top .vs-top-kids .vs-gl{display:none}
+
+/* ===== 1.0.7 — con una lezione aperta i pulsanti fluttuanti stanno SOPRA la fila di tasti in fondo (--vs-lift la misura in shell.js; max() = il loro posto normale se la fila è più in basso) ===== */
+#vs-voice{bottom:max(calc(var(--vs-navbox,76px) + 14px), var(--vs-lift,0px))}
+#vs-buddy{bottom:max(calc(var(--vs-navbox) + 16px), var(--vs-lift,0px))}
+#vs-fab{bottom:max(calc(var(--vs-navbox) + 18px), var(--vs-lift,0px))}
+body[data-device="desktop"] #vs-fab{bottom:max(24px, var(--vs-lift,0px))}
