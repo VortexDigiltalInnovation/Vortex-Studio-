@@ -1,12 +1,16 @@
-/* 42.9u — Barra inferiore a scomparsa: si nasconde scorrendo in giù (o spostando la mappa),
-   torna scorrendo in su, toccando la linguetta o cambiando schermata. Solo con la barra in basso. */
+/* 42.9u / 1.0.4 — Barra inferiore a scomparsa: si nasconde scorrendo in giù (o spostando la mappa),
+   torna scorrendo in su, toccando la linguetta o cambiando schermata.
+   Attiva su phone e tablet (anche in landscape). Disattiva solo su desktop (no-touch, larghi). */
 (function () {
   'use strict';
   var root = document.documentElement, HIDE = 'vs-nav-hidden';
   var nav, grip, lock = 0, touched = 0, last = new WeakMap(), sum = 0, drag = null, sig = '';
-  var narrow = window.matchMedia('(max-width:1199px)');
 
-  function usable() { return nav && narrow.matches && getComputedStyle(nav).display !== 'none'; }
+  function isBottomNav() {
+    var b = document.body;
+    return b && b.getAttribute('data-device') !== 'desktop';
+  }
+  function usable() { return nav && isBottomNav() && getComputedStyle(nav).display !== 'none'; }
   function set(hide) {
     if (hide && !usable()) return;
     sum = 0;
@@ -19,10 +23,9 @@
     if (!el || el.nodeType !== 1 || (nav && nav.contains(el))) return;
     var y = el.scrollTop, prev = last.get(el); last.set(el, y);
     var d = y - (prev === undefined ? 0 : prev), now = Date.now();
-    if (!d || now < lock || now - touched > 2500) return;   // ignora gli scorrimenti fatti dal codice
+    if (!d || now < lock || now - touched > 2500) return;
     if (y <= 8) return set(false);
     sum = (sum > 0) === (d > 0) ? sum + d : d;
-    // pagine troppo corte: nascondere la barra le farebbe «saltare»
     if (sum > 24 && y > 40 && el.scrollHeight - el.clientHeight > 140) set(true);
     else if (sum < -24 && el.scrollHeight - el.clientHeight - y > 4) set(false);
   }
@@ -44,7 +47,6 @@
 
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     ['touchstart', 'touchmove', 'touchend', 'wheel'].forEach(function (t) { document.addEventListener(t, touch, { capture: true, passive: true }); });
-    // mappa (non scorre, si trascina)
     document.addEventListener('pointerdown', function (e) { drag = e.target.closest && e.target.closest('#canvas-container') ? { x: e.clientX, y: e.clientY } : null; }, true);
     document.addEventListener('pointermove', function (e) { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 24) { drag = null; set(true); } }, true);
     document.addEventListener('pointerup', function () { drag = null; }, true);
@@ -53,8 +55,10 @@
     sig = signature();
     new MutationObserver(changed).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(changed).observe(nav, { attributes: true, subtree: true, attributeFilter: ['aria-current'] });
-    var reset = function () { if (!narrow.matches) set(false); };
-    if (narrow.addEventListener) narrow.addEventListener('change', reset);
+    // se si passa a desktop (o torna da tablet), mostra sempre la barra
+    new MutationObserver(function () {
+      if (!isBottomNav()) set(false);
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-device'] });
   }
   window.VSNavHide = { show: function () { set(false); }, hide: function () { set(true); } };
   if (document.readyState === 'complete') init(); else window.addEventListener('load', init);

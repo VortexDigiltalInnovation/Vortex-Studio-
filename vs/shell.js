@@ -738,8 +738,9 @@
 
   function applyDevice() {
     var w = window.innerWidth || document.documentElement.clientWidth || 0;
-    var dev = w < 768 ? 'phone' : (w < 1200 ? 'tablet' : 'desktop');
     var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+    // Touch (tablet/phone, anche in landscape): mai layout desktop con barra fissa a sinistra
+    var dev = w < 768 ? 'phone' : (touch || w < 1200 ? 'tablet' : 'desktop');
     var ua = navigator.userAgent || '';
     var os = /Android/i.test(ua) ? 'android'
       : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1)) ? 'ios'

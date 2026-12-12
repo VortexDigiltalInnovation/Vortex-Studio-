@@ -1,6 +1,10 @@
-# Vortex Study PWA — v1.0.3
+# Vortex Study PWA — v1.0.4
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.4
+
+- **Tablet in orizzontale**: la barra non diventa più fissa a sinistra. I dispositivi touch (telefono e tablet) restano sempre con navigazione in basso, anche se la larghezza supera i 1200px in landscape. Solo desktop senza touch ha la barra laterale.
 
 ## Novità 1.0.3
 

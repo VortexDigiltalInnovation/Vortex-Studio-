@@ -1542,9 +1542,10 @@ ${text}`;
         if (!node || state.view !== 'map') return;
         const rect = canvasContainer.getBoundingClientRect();
         const targetScale = Math.max(state.camera.scale, 1.05);
-        // Sposta leggermente verso sinistra su desktop per non coprire il nodo col pannello tutor
-        const offsetX = window.innerWidth > 1199 ? -140 : 0;
-        const offsetY = window.innerWidth <= 1199 ? -95 : -20;
+        // Sposta leggermente verso sinistra solo su desktop (barra laterale); su tablet/phone no
+        const isDesktop = document.body && document.body.getAttribute('data-device') === 'desktop';
+        const offsetX = isDesktop ? -140 : 0;
+        const offsetY = isDesktop ? -20 : -95;
 
         state.camera.scale = targetScale;
         state.camera.x = (rect.width / 2 + offsetX) - node.x * targetScale;

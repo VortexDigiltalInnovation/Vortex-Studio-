@@ -52,14 +52,12 @@ body.vs-home-on #vs-home,body.vs-all-on #vs-all,body.vs-lesson-on #vs-lesson,bod
 .vs-cap{display:flex;align-items:center;gap:12px;border:0;text-align:left;cursor:pointer;font:700 15px var(--vs-font)}
 .vs-cap span{min-width:0;overflow-wrap:anywhere}
 #vs-home button:focus-visible,#vs-all button:focus-visible,#vs-nav button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
-@media (min-width:1200px){
-#vs-nav{top:0;right:auto;width:var(--vs-rail);height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:18px 12px;box-shadow:1px 0 0 var(--vs-line)}
-#vs-nav .vs-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:15px}
-#vs-nav .vs-lock{margin-top:auto;align-self:flex-start}
-body.vs-shell #app{height:100%;margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
-body.vs-shell #kids-app{inset:0 0 0 var(--vs-rail)}
-#vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 0 var(--vs-rail)}
-}
+body[data-device="desktop"] #vs-nav{top:0;right:auto;width:var(--vs-rail);height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:18px 12px;box-shadow:1px 0 0 var(--vs-line)}
+body[data-device="desktop"] #vs-nav .vs-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:15px}
+body[data-device="desktop"] #vs-nav .vs-lock{margin-top:auto;align-self:flex-start}
+body[data-device="desktop"].vs-shell #app{height:100%;margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
+body[data-device="desktop"].vs-shell #kids-app{inset:0 0 0 var(--vs-rail)}
+body[data-device="desktop"] #vs-home,body[data-device="desktop"] #vs-all,body[data-device="desktop"] #vs-lesson,body[data-device="desktop"] #vs-tutor{inset:0 0 0 var(--vs-rail)}
 .vs-orbit{position:relative;width:min(100%,360px);aspect-ratio:1;margin:12px auto 4px}
 .vs-orbit--7{aspect-ratio:1/1.3}
 .vs-orbit-bg{position:absolute;inset:0;width:100%;height:100%}
@@ -78,14 +76,10 @@ body.vs-kid #modal-lib .lib-ico-btn.danger,
 body.vs-kid #modal-ledit .danger{display:none !important}
 body.vs-shell #toast-container{top:auto !important;right:12px !important;left:12px !important;bottom:12px;align-items:center;z-index:120;pointer-events:none}
 body.vs-shell #toast-container .toast{pointer-events:none;max-width:min(360px,100%)}
-@media (min-width:1200px){
-body.vs-shell #toast-container{left:calc(var(--vs-rail) + 12px) !important}
-}
+body[data-device="desktop"].vs-shell #toast-container{left:calc(var(--vs-rail) + 12px) !important}
 body.vs-shell .lib-undo:not(.show){visibility:hidden;pointer-events:none}
 body.vs-shell .lib-undo{bottom:calc(var(--vs-navbox) + 12px)}
-@media (min-width:1200px){
-body.vs-shell .lib-undo{bottom:22px;left:calc(50% + var(--vs-rail) / 2)}
-}
+body[data-device="desktop"].vs-shell .lib-undo{bottom:22px;left:calc(50% + var(--vs-rail) / 2)}
 #vs-tutor button:focus-visible,#vs-tutor [tabindex="-1"]:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
 .vs-tt-bar{height:6px;border-radius:99px;background:var(--vs-surface-2);overflow:hidden}
 .vs-tt-bar span{display:block;height:100%;background:var(--vs-accent);border-radius:99px;transition:width .25s}
@@ -150,10 +144,8 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 #vs-nav .vs-tab[data-tone="kid-shop"]{color:#d97706 !important}
 #vs-nav .vs-tab[data-tone] .vs-ic{color:inherit !important}
 #vs-nav .vs-home-btn{position:relative;z-index:2}
-@media (max-width:1199px){
-#vs-nav{display:grid !important;grid-auto-flow:column;grid-auto-columns:1fr}
-#vs-nav .vs-home-btn span{font-weight:800}
-}
+body:not([data-device="desktop"]) #vs-nav{display:grid !important;grid-auto-flow:column;grid-auto-columns:1fr}
+body:not([data-device="desktop"]) #vs-nav .vs-home-btn span{font-weight:800}
 .vs-item--row{display:flex;align-items:stretch;gap:8px;padding:0 !important}
 .vs-item--row .vs-item--open{flex:1;min-width:0;text-align:left}
 .vs-del{flex:none;width:44px;min-width:44px;border:0;border-radius:14px;background:#fee2e2;color:#b91c1c;font-size:18px;cursor:pointer;display:grid;place-items:center}
