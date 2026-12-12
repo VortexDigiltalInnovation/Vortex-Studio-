@@ -20,6 +20,10 @@ const saveCache=()=>{const k=Object.keys(cache);if(k.length>120)k.slice(0,40).fo
    La mappa resta come ripiego (meglio una mappa di niente). */
 const MAPRX=/(^|[^a-z])(map|maps|mappa|mappe|carta|cartina|cartine|atlas|atlante|cartograf\w*|locator|regions?|alliances?|routes?|campaigns?|extent|expansion|borders?|distribution)([^a-z]|$)/i;
 const isMap=x=>!!x&&(MAPRX.test(String(x.file||''))||/\b(mappa|cartina|carta geografica|cartografia)\b/i.test(String(x.desc||'')));
+/* 1.0.2 — MAPPE NELLE LEZIONI. Una mappa è «pertinente» se nasce dall'articolo del soggetto (pg) oppure se nel titolo/descrizione/nome del file compare almeno una parola del soggetto
+   (senza «mappa/map/carta»; si confronta la radice, così «romano» trova «Roman»). Mai una mappa generica d'Italia per un capitolo su un'altra cosa. */
+const mapPert=(x,q)=>{if(!x)return false;if(x.pg)return true;const tk=String(q||'').toLowerCase().replace(/[^a-zà-ÿ0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>3&&!/^(mappa|mappe|map|maps|carta|cartina|cartine)$/.test(w));
+  if(!tk.length)return false;const lab=(String(x.title||'')+' '+String(x.desc||'')+' '+String(x.file||'')).toLowerCase().replace(/[_.\-]/g,' ');return tk.some(w=>lab.includes(w.slice(0,Math.max(4,w.length-2))))};
 const clean=t=>String(t||'').replace(/^[\d.)\s]+/,'').replace(/[«»"“”?!:;]/g,' ').replace(/\s+/g,' ').trim();
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const stem=w=>w.length>5?w.slice(0,5):w;
@@ -127,8 +131,11 @@ async function api(qs){const r=await gf('https://it.wikipedia.org/w/api.php?acti
 const cc=new Map();
 /* 41.34 — Ripiego Wikimedia Commons: molte pagine di Wikipedia non hanno un'immagine in testa, ma su Commons ci sono migliaia di foto pertinenti.
    Si cerca tra i FILE (ricerca testuale su nome, descrizione e categorie), si tengono solo le foto il cui testo contiene i termini cercati e si passano per lo stesso filtro di sicurezza. */
+/* 1.0.2: nel posto della mappa il filtro «scarta mappe/schemi/svg…» non vale per «map»/«mappa» (prima nessuna mappa arrivava da Commons né dalle immagini dell'articolo) */
 const JUNK=/(^|[^a-z])(logo|icon|icona|stub|signature|firma|cover|copertina|poster|banner|screenshot|flag|bandiera|coat of arms|stemma|diagram|schema|chart|grafico|scan|pagina|page|manuscript|map|mappa|svg|pdf)([^a-z]|$)/i;
+const JUNKM=new RegExp(JUNK.source.replace('|map|mappa',''),'i');
 async function commonsSearch(q,lv,ctx,trust){
+  const JK=(ctx&&ctx.map)?JUNKM:JUNK;
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);
   try{
     const url='https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch='+encodeURIComponent(q+' filetype:bitmap')+'&prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
@@ -141,7 +148,7 @@ async function commonsSearch(q,lv,ctx,trust){
       if((ii.width||0)<500||(ii.height||0)<300)return;
       const md=ii.extmetadata||{},file=fkey(String(p.title||'').replace(/^[^:]+:/,'')),base=file.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
       const desc=strip((md.ImageDescription||{}).value).replace(/\s+/g,' ').trim(),cats=(p.categories||[]).map(c=>String(c.title).replace(/^[^:]+:/,'')).concat(String((md.Categories||{}).value||'').split('|'));
-      if(JUNK.test(base)||JUNK.test(desc.slice(0,80)))return;
+      if(JK.test(base)||JK.test(desc.slice(0,80)))return;
       const why=SAFE.check({title:(md.ObjectName||{}).value||base,desc,cats,src:file},lv);cc.set(lv+'|'+file,{ok:!why,why});if(why)return;
       const hay=new Set(ctxToks(base+' '+desc.slice(0,200)+' '+cats.join(' ')).map(stem));
       const hit=qt.filter(w=>hay.has(w)).length/qt.length;if(hit<(trust?0.2:(qt.length>1?0.34:0.5)))return;
@@ -165,8 +172,9 @@ const UIJUNK=/(^|[^a-z])(commons-logo|wikisource|wikiquote|wikipedia-logo|wikime
 async function wmApi(host,qs,ms){const r=await gf('https://'+host+'/w/api.php?action=query&format=json&formatversion=2&origin=*&'+qs,ms||8000);if(!r)return[];try{return((await r.json()).query||{}).pages||[]}catch{return[]}}
 const pgMemo=new Map(),ovMemo=new Map();
 /* 1) Le immagini dell'articolo (it + en) -> informazioni su Commons -> filtro di sicurezza */
-function pageGallery(q,lv,trust){const k=lv+'|'+q.toLowerCase()+'|'+(trust?1:0);if(!pgMemo.has(k)){const f0=netFails;pgMemo.set(k,pageGallery_(q,lv,trust).catch(()=>[]).then(v=>{if(!v.length&&netFails>f0)pgMemo.delete(k);return v}))}return pgMemo.get(k)}
-async function pageGallery_(q,lv,trust){
+function pageGallery(q,lv,trust,fm){const k=lv+'|'+q.toLowerCase()+'|'+(trust?1:0)+(fm?'|m':'');if(!pgMemo.has(k)){const f0=netFails;pgMemo.set(k,pageGallery_(q,lv,trust,fm).catch(()=>[]).then(v=>{if(!v.length&&netFails>f0)pgMemo.delete(k);return v}))}return pgMemo.get(k)}
+async function pageGallery_(q,lv,trust,fm){
+  const JK=fm?JUNKM:JUNK;
   const qe=encodeURIComponent(q),props='&prop=images|langlinks|description&imlimit=max&lllang=en&lllimit=max';
   const [ex,se]=await Promise.all([wmApi('it.wikipedia.org','redirects=1&titles='+qe+props),wmApi('it.wikipedia.org','generator=search&gsrnamespace=0&gsrlimit=3&gsrsearch='+qe+props)]);
   const pages=[...ex.filter(p=>p&&!p.missing),...se.filter(p=>p&&rank(q,p)>=(trust?0.2:0.34)).sort((a,b)=>(a.index||0)-(b.index||0))]
@@ -176,18 +184,18 @@ async function pageGallery_(q,lv,trust){
   const enPages=en.length?await wmApi('en.wikipedia.org','redirects=1&titles='+en.map(encodeURIComponent).join('%7C')+'&prop=images&imlimit=max'):[];
   const names=[];const seen=new Set();
   const take=(list)=>(list||[]).forEach(im=>{const t=String(im.title||'').replace(/^[^:]+:/,'');if(!/\.(jpe?g|png|webp)$/i.test(t))return;const base=t.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
-    if(JUNK.test(base)||UIJUNK.test(base)||seen.has(fkey(t)))return;seen.add(fkey(t));names.push(t)});
+    if(JK.test(base)||UIJUNK.test(base)||seen.has(fkey(t)))return;seen.add(fkey(t));names.push(t)});
   pages.forEach(p=>take((p.images||[]).slice(0,14)));enPages.forEach(p=>take((p.images||[]).slice(0,14)));
   const IIP='prop=imageinfo|categories&iiprop=url|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=ImageDescription|ObjectName|Categories&cllimit=max&clshow=!hidden';
   const order=new Map(names.map((n,i)=>[fkey(n),i]));
   const toCands=(info,base0)=>{const out=[];info.forEach(p=>{const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!ii.thumburl||!/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl))return;
     const w=ii.width||0,h=ii.height||0;if(w<400||h<250||w/h>3||h/w>2.2)return;
     const md=ii.extmetadata||{},file=fkey(String(p.title||'').replace(/^[^:]+:/,'')),base=file.replace(/\.[a-z0-9]+$/i,'').replace(/_/g,' ');
-    if(!/\.(jpe?g|png|webp)$/i.test(file)||JUNK.test(base)||UIJUNK.test(base))return;
+    if(!/\.(jpe?g|png|webp)$/i.test(file)||JK.test(base)||UIJUNK.test(base))return;
     const desc=strip((md.ImageDescription||{}).value).replace(/\s+/g,' ').trim(),cats=(p.categories||[]).map(c=>String(c.title).replace(/^[^:]+:/,'')).concat(String((md.Categories||{}).value||'').split('|'));
-    if(JUNK.test(desc.slice(0,80)))return;
+    if(JK.test(desc.slice(0,80)))return;
     const why=SAFE.check({title:(md.ObjectName||{}).value||base,desc,cats,src:file},lv);cc.set(lv+'|'+file,{ok:!why,why});if(why)return;
-    out.push({src:ii.thumburl,title:base.slice(0,80),file,desc:desc.slice(0,90),rel:2,commons:true,o:order.has(file)?order.get(file):base0})});return out};
+    out.push({src:ii.thumburl,title:base.slice(0,80),file,desc:desc.slice(0,90),rel:2,commons:true,pg:1,o:order.has(file)?order.get(file):base0})});return out};
   /* 41.46 — anche la CATEGORIA di Commons con lo stesso nome (es. «Category:Port of Genoa»): di solito contiene decine di foto vere del luogo, dell'animale, del monumento. */
   const catNames=[...new Set([...en,...pages.map(p=>p.title),...(pages.length?[]:[q])])].slice(0,3);
   const [info,...cats]=await Promise.all([names.length?wmApi('commons.wikimedia.org',IIP+'&titles='+names.slice(0,40).map(n=>encodeURIComponent('File:'+n)).join('%7C'),10000):Promise.resolve([]),
@@ -262,7 +270,8 @@ async function commonsVerdicts(files,lv){
 }
 const fileOk=(f,lv)=>{if(lv==='off')return true;const v=cc.get(lv+'|'+fkey(f));if(v)return v.ok;return lv!=='strict'&&lv!=='kid'};
 async function wiki(q,ctx){
-  const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000){lastWhy=whyMap.get(key)||'';return null}
+  const forceMap=!!(ctx&&ctx.map);   // 1.0.2: è il posto della lezione destinato alla mappa
+  const key=SAFE.level()+'|'+q.toLowerCase()+'|'+(ctx?ctx.key:'')+(forceMap?'|map':'');if(cache[key])return cache[key];if(miss.has(key)&&Date.now()-miss.get(key)<600000){lastWhy=whyMap.get(key)||'';return null}
   if(inflight.has(key))return inflight.get(key);
   const p=(async()=>{try{
     let fails=0;const f0=netFails;const A=x=>api(x).catch(()=>{fails++;return[]});
@@ -276,13 +285,15 @@ async function wiki(q,ctx){
     const found=se.filter(okImg).filter(okCtx).map(p=>({p,r:rank(q,p),rel:relevance(p,q,ctx)})).filter(x=>x.r>=(ctx&&ctx.loose?0:(trust?0.2:0.34))&&x.rel>=0).sort((a,b)=>b.rel-a.rel||b.r-a.r||a.p.index-b.p.index).map(x=>mk(x.p,x.rel));
     const seen=new Set(),cand=[...exact,...found].filter(x=>!seen.has(x.src)&&seen.add(x.src)).slice(0,8);
     const lv=SAFE.level();await commonsVerdicts(cand.map(x=>x.file),lv);
-    const good=()=>cand.filter(x=>fileOk(x.file,lv)&&!isMap(x)).length,add=a=>a.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)});
-    if(good()<3){const [pg,cm,px]=await Promise.all([pageGallery(q,lv,trust),commonsSearch(q,lv,ctx,trust),pixabay(q,lv)]);add(pg);add(cm);add(px)}   // 41.43: prima le foto dell'articolo, poi la ricerca su Commons
-    if(good()<2){add(await openverse(q,lv,trust))}
+    const good=()=>cand.filter(x=>fileOk(x.file,lv)&&(forceMap?(isMap(x)&&mapPert(x,q)):!isMap(x))).length,add=a=>a.forEach(x=>{if(!cand.some(c=>c.src===x.src))cand.push(x)});
+    if(good()<(forceMap?1:3)){const [pg,cm,px]=await Promise.all([pageGallery(q,lv,trust,forceMap),commonsSearch(q,lv,ctx,trust),pixabay(q,lv)]);add(pg);add(cm);add(px)}   // 41.43: prima le foto dell'articolo, poi la ricerca su Commons
+    if(!forceMap&&good()<2){add(await openverse(q,lv,trust))}
     // 41.49: in geografia (e lezioni di regione/confine) la mappa è l'immagine più utile → preferiscila.
     // In storia/arte resta preferita la foto/dipinto (mappa solo come ripiego).
     const preferMap=/geograf|regione|confini|territorio|cartina|mappa|liguria|piemonte|lombardia|veneto|toscana|sicilia|sardegna|lazio|campania|puglia|calabria|emilia|marche|umbria|abruzzo|basilicata|molise|friuli|trentino|valle d'aosta|provincia|comune di/.test((ctx&&ctx.text)||q||'');
-    const list=cand.filter(x=>fileOk(x.file,lv)).sort((a,b)=>preferMap?(isMap(b)-isMap(a)):(isMap(a)-isMap(b))).slice(0,6);
+    const mscore=x=>isMap(x)?(mapPert(x,q)?2:0.5):0;
+    const list=cand.filter(x=>fileOk(x.file,lv)).sort(forceMap?((a,b)=>mscore(b)-mscore(a)):((a,b)=>preferMap?(isMap(b)-isMap(a)):(isMap(a)-isMap(b)))).slice(0,6);
+    if(forceMap)list.forEach(x=>{if(isMap(x)&&mapPert(x,q))x.mp=1});
     if(!cand.length){if(fails===2)return fail('la rete non risponde',true);const uns=thumbs.filter(p=>SAFE.check({title:p.title,desc:p.description,cats:(p.categories||[]).map(c=>c.title),src:p.thumbnail.source}));return fail(!thumbs.length?'nessuna pagina con immagine':uns.length===thumbs.length?'filtro per bambini':'nessuna immagine pertinente')}
     if(!list.length){const noV=cand.filter(x=>!cc.has(lv+'|'+fkey(x.file))).length;return fail(noV===cand.length?'il controllo di sicurezza non ha risposto':'filtro per bambini',noV===cand.length)}
     const v={list,i:0};cache[key]=v;saveCache();return v;
@@ -345,19 +356,23 @@ async function restBatch(pairs,ctx){
 }
 async function findHeavy(todo,ctx){
   const rs=[];let fb=null;
+  /* 1.0.2: nel posto della mappa vale solo una mappa pertinente (mp); altrove le mappe restano un ripiego, ma NON se la lezione ha già un posto per la mappa (niente doppioni) */
+  const okType=r=>{const c=r.list[Math.min(r.i,r.list.length-1)];return ctx&&ctx.map?!!(c&&c.mp):!isMap(c)};
+  const noFb=!!(ctx&&!ctx.map&&ctx.L&&mapSlotOf(ctx.L));
   for(let b=0;b<todo.length;b+=3){
     const out=await Promise.all(todo.slice(b,b+3).map(async([k,c])=>{const r=await wiki(c,ctx);return{k,r,why:r?'':lastWhy}}));
-    for(const o of out){if(o.r){if(!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(!fb)fb={entry:o.r,qi:o.k}}else if(o.why)rs.push(o.why)}
+    for(const o of out){if(o.r){if(okType(o.r))return{entry:o.r,qi:o.k};if(!fb&&!noFb)fb={entry:o.r,qi:o.k}}else if(o.why)rs.push(o.why)}
     if(fb&&b>=3)break}
-  if(ctx&&!ctx.loose&&!ctx.soft){const sc={w:new Map([['\u0000',0.01]]),text:ctx.text||'',key:(ctx.key||'')+'~s',badKey:ctx.key||'',soft:true},tr=todo.slice(0,4);
+  if(ctx&&!ctx.loose&&!ctx.soft&&!ctx.map){const sc={w:new Map([['\u0000',0.01]]),text:ctx.text||'',key:(ctx.key||'')+'~s',badKey:ctx.key||'',soft:true},tr=todo.slice(0,4);
     const out=await Promise.all(tr.map(async([k,c])=>{const r=await wiki(c,sc);return{k,r}}));
-    for(const o of out){if(o.r&&!isMap(o.r.list[Math.min(o.r.i,o.r.list.length-1)]))return{entry:o.r,qi:o.k};if(o.r&&!fb)fb={entry:o.r,qi:o.k}}}
+    for(const o of out){if(o.r&&okType(o.r))return{entry:o.r,qi:o.k};if(o.r&&!fb&&!noFb)fb={entry:o.r,qi:o.k}}}
   if(fb)return fb;
   find.why=rs.find(x=>/rete|sicurezza/.test(x))||rs.find(x=>/filtro/.test(x))||rs[0]||'nessuna immagine pertinente';return null}
 async function find(list,from,ctx){const r=await find0(list,from||0,ctx);if(r&&r.entry&&r.entry.list)r.entry.list.forEach(x=>{if(x&&x.src)x.src=fixW(x.src)});return r}   // 42.9l: ogni foto trovata esce con una larghezza ammessa da Wikimedia
 async function find0(list,from=0,ctx){
   const todo=list.slice(from).map((x,j)=>[from+j,clean(x)]).filter(x=>x[1].length>=3);
   if(!todo.length){find.why='nessuna immagine pertinente';return null}
+  if(ctx&&ctx.map)return findHeavy(todo,ctx);   // 1.0.2: la via veloce prende la foto di testa della pagina, non la mappa
   const fastP=restBatch(todo.slice(0,3),ctx);
   let slowP=null;
   const quick=await Promise.race([fastP,new Promise(r=>setTimeout(()=>r(null),650))]);
@@ -432,6 +447,7 @@ async function pick(queries,ctx,from=0){
     rejected=true;from=r.qi+1;
     if(from>=queries.length)return nothing()}}
 function resolveSlot(L,slot,queries,ctx){
+  {const isMapSlot=mapSlotOf(L)===slot;if(ctx)ctx.map=isMapSlot;if(isMapSlot)queries=mapQs(queries,L)}   // 1.0.2: vale per tutti i chiamanti (lezione, Bambini, scanner)
   const k=L.id+'|'+slot,st=phLoad(L.id)[slot];
   if(st&&st.list&&st.list.length&&st.list.every(x=>OKSRC.test(x.src)))return Promise.resolve({entry:{i:st.i||0,list:st.list.map(x=>Object.assign({},x))},qi:0,stored:true});
   if(slotP.has(k))return slotP.get(k);
@@ -587,9 +603,24 @@ function wantSlots(L){
   const total=words(L.intro)+secs.reduce((a,s)=>a+words(s&&s.content),0);
   const n=Math.max(2,Math.min(Math.round(total/120),rows.length+1,12));
   const set=new Set(['intro']);
-  rows.slice().sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,Math.max(0,n-1)).forEach(r=>set.add(r.slot));
+  const ranked=rows.slice().sort((a,b)=>b.score-a.score||a.i-b.i);
+  ranked.slice(0,Math.max(0,n-1)).forEach(r=>set.add(r.slot));
+  /* 1.0.2 — una MAPPA per lezione, nel capitolo (o nell'introduzione) che parla di luoghi, confini, regni, rotte: ha il suo posto tra le foto; se non era fra i capitoli scelti prende il posto dell'ultimo */
+  const ms=mapSlotFor(L,rows);
+  if(ms&&!set.has(ms)){const drop=ranked.filter(r=>set.has(r.slot)&&!(phLoad(L.id)||{})[r.slot]).pop();if(drop&&set.size>=n)set.delete(drop.slot);set.add(ms)}
   try{Object.keys(phLoad(L.id)).forEach(k=>set.add(k))}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
-  wantMem.set(L.id,{sig,set});return set}
+  wantMem.set(L.id,{sig,set,map:ms||''});return set}
+const MAPSTRONG=/\b(regione|regioni|confin\w*|territor\w*|impero|imperi|regno|regni|espansion\w*|conquist\w*|invasion\w*|migrazion\w*|rotta|rotte|penisola|continent\w*|golfo|catena|pianura|arcipelago|colonie|colonizzazion\w*|esplorazion\w*|viaggi\w*|cartina|cartine|mappa|mappe|fiumi?|montagn\w*|laghi?|mari|oceani?)\b/gi;
+function mapScore(t){t=String(t||'');const d=new Set((t.match(MAPSTRONG)||[]).map(x=>x.toLowerCase()));let pn=0;t.split(/(?<=[.!?])\s+/).forEach(sn=>sn.split(/\s+/).forEach((w,i)=>{if(i>0&&/^[A-ZÀ-Ý][\wà-ÿ'’-]{3,}$/.test(w.replace(/[.,;:!?()"«»]/g,'')))pn++}));return d.size*3+Math.min(pn,4)}
+function mapSlotFor(L,rows){
+  if(!L||!L.id||on()===false)return '';
+  const geo=/geograf|storia/.test(String(L.subject||'')),min=geo?6:12;
+  const cands=[{slot:'intro',score:mapScore(L.intro)}].concat((rows||[]).map(r=>{const s=(L.sections||[])[r.i];return{slot:r.slot,score:mapScore((s&&s.title)+'. '+(s&&s.content))}}));
+  const best=cands.slice().sort((a,b)=>b.score-a.score)[0];return best&&best.score>=min?best.slot:''}
+function mapSlotOf(L){try{if(!L||!L.id)return '';wantSlots(L);const m=wantMem.get(L.id);return(m&&m.map)||''}catch(_e){return ''}}
+/* la mappa si cerca prima per ARGOMENTO DELLA LEZIONE («Impero romano»: è lì che stanno le mappe di Wikipedia), poi per i soggetti del capitolo; ogni soggetto anche con «map» (i file di Commons hanno nomi inglesi) */
+const mapQs=(q,L)=>{const out=[],add=x=>{x=clean(x);if(x.length>=3&&!out.some(o=>o.toLowerCase()===x.toLowerCase()))out.push(x)};
+  const t=clean(L&&L.topic);if(t){add(t);add(t+' map')}q.slice(0,3).forEach(x=>{add(x);add(x+' map')});q.slice(3).forEach(add);return out.slice(0,10)};
 const roleAt=(L,i)=>{const a=L&&(aiCache[L.id]||visFrom(L));return a?{role:(a.roles||[])[i]||'',scheme:(a.schemes||[])[i]||null}:{role:'',scheme:null}};
 function visFrom(L){
   if(!L||!L.id||!L.visuals||typeof L.visuals!=='object')return null;if(aiCache[L.id])return aiCache[L.id];
@@ -621,7 +652,7 @@ const qs=(title,L,content,i,pageFirst)=>{const secs=(L&&L.sections)||[],t=clean(
   return [...(pageFirst?[...own.slice(0,4),...pre,...own.slice(4)]:[...pre,...own]),clean(L&&L.topic)].filter((x,idx,a)=>x&&a.indexOf(x)===idx)}
 // Lezione normale
 const introQ=(L,ai)=>[...((ai&&ai.intro)||[]),L.topic,L.topic+' '+subj(L)].filter(x=>x&&String(x).trim().length>=3);
-const slotCtx=(L,slot,title,content)=>{const c=lctx(L,title,content);if(c)c.slot=slot||'intro';return c};
+const slotCtx=(L,slot,title,content)=>{const c=lctx(L,title,content);if(c){c.slot=slot||'intro';try{c.map=mapSlotOf(L)===c.slot}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}}return c};
 /* 41.69 — preparazione: una foto per l'introduzione e una per capitolo, a due alla volta, subito dopo la creazione della lezione (o alla prima apertura). */
 async function prepare(L){
   if(!L||!L.id||!on()||prepared.has(L.id))return;prepared.add(L.id);
@@ -758,5 +789,5 @@ const decorateAt=(anchor,L,title,content,i)=>{try{
     if(ctx.slot&&!ctx.L)ctx.L=L}}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))}).catch(()=>{if(ph)ph.remove()})}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
-window.AlgorImages={fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={mapSlotOf,mapPert,fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

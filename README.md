@@ -1,6 +1,14 @@
-# Vortex Study PWA — v1.0.1
+# Vortex Study PWA — v1.0.2
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.2
+
+- **Mappe tra le immagini della lezione.** Ogni lezione può avere UNA mappa, nel capitolo (o nell'introduzione) che parla di luoghi, confini, regni, rotte, regioni, fiumi o mari; ha il suo posto tra le foto (prende il posto dell'ultimo capitolo se il numero di foto è già al limite). Più soglia alta fuori da geografia e storia: una lezione di matematica non ha mai la mappa.
+- **Solo se pertinente**: la mappa vale solo se nasce dall'articolo del soggetto o se nel titolo, nella descrizione o nel nome del file compare una parola del soggetto. Una mappa generica non entra mai: se non ne esiste una adatta, quel posto prende una normale foto.
+- **Perché prima non arrivavano**: il filtro dei file scartava ogni nome con «map» o «mappa» (Commons e immagini dell'articolo); ora, nel posto della mappa, passano. Passano comunque dal filtro di sicurezza per i minori.
+- Gli altri posti non ripetono la mappa e non ripiegano su un'altra mappa. La ricerca per la mappa parte dall'argomento della lezione (es. «Impero romano»), poi dai soggetti del capitolo, anche con «map» (i file di Commons hanno nomi inglesi).
+- Nuovo test `tests/e2e-mappe-lezione.js`.
 
 ## Novità 1.0.1
 
