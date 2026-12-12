@@ -56,5 +56,28 @@ srv.listen(0, async () => {
     window.AlgorScanner.getLessons = () => [L]; await AlgorImages.prepare(L); return JSON.parse(localStorage.getItem('am_ph_v1_tm4') || '{}');
   }, [geoKey, stor]);
   ok(Object.values(res2).every(e => !(e.list || []).some(x => /Italia_regioni_map/.test(x.src))), 'una mappa d\'Italia non entra in una lezione sull\'Impero romano', JSON.stringify(res2).slice(0, 200)); await t.c.close();
+
+  console.log('Tasto «Cerca la mappa» su una lezione già salvata (solo foto)');
+  const seed = async (pg, id, g) => pg.evaluate(async ([id, g, stor, quot]) => {
+    const L = { id, subject: g, topic: 'Impero romano', intro: 'L\'Impero romano fu un grande stato.', keyTerms: [], sections: [{ title: 'Le conquiste e i confini', content: stor }, { title: 'La vita di ogni giorno', content: quot }] };
+    window.AlgorScanner.getLessons = () => [L];
+    const ms = AlgorImages.mapSlotOf({ ...L, id: 'probe_' + id }); const photo = n => ({ i: 0, list: [{ src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/' + n + '.jpg/640px-' + n + '.jpg', title: n, file: n + '.jpg', desc: 'foto', label: 'Wikipedia' }] });
+    localStorage.setItem('am_ph_v1_' + id, JSON.stringify({ intro: photo('Foro_romano'), [ms]: photo('Colosseo') })); window.__L = L; return ms;
+  }, [id, g, stor, quot]);
+  t = await open([mapFile]); const ms5 = await seed(t.pg, 'tm5', geoKey);
+  const f1 = await t.pg.evaluate(() => AlgorImages.findMap(window.__L));
+  const ph5 = await t.pg.evaluate(() => JSON.parse(localStorage.getItem('am_ph_v1_tm5')));
+  const cur5 = k => { const e = ph5[k]; return e && e.list[Math.min(e.i || 0, e.list.length - 1)]; };
+  ok(f1.ok && !f1.already, 'trova la mappa e la mette nel capitolo giusto', JSON.stringify(f1));
+  ok(/Roman_Empire_map_1/.test((cur5(ms5) || {}).src || ''), 'il capitolo ha la mappa al posto della foto', (cur5(ms5) || {}).src);
+  ok(/Foro_romano/.test((cur5('intro') || {}).src || ''), 'le altre foto restano com\'erano');
+  const f2 = await t.pg.evaluate(() => AlgorImages.findMap(window.__L)); ok(f2.ok && f2.already, 'se la mappa c\'è già lo dice senza cercare ancora', JSON.stringify(f2));
+  ok(await t.pg.evaluate(() => !!document.getElementById('lesson-map-btn')), 'il tasto 🗺️ è nell\'intestazione della lezione'); await t.c.close();
+  t = await open([otherMap]); const ms6 = await seed(t.pg, 'tm6', geoKey);
+  const f3 = await t.pg.evaluate(() => AlgorImages.findMap(window.__L));
+  const ph6 = await t.pg.evaluate(() => ({ ph: JSON.parse(localStorage.getItem('am_ph_v1_tm6')), force: localStorage.getItem('am_mapforce_tm6') }));
+  ok(!f3.ok, 'senza una mappa pertinente dice che non c\'è', JSON.stringify(f3));
+  ok(/Colosseo/.test(JSON.stringify(ph6.ph[ms6])) && /Foro_romano/.test(JSON.stringify(ph6.ph.intro)), 'nessuna foto viene persa', JSON.stringify(ph6.ph).slice(0, 160));
+  ok(ph6.force === null, 'la scelta forzata viene tolta'); await t.c.close();
   await b.close(); srv.close(); console.log(fails ? '\n' + fails + ' controlli falliti' : '\nTutto ok'); process.exit(fails ? 1 : 0);
 });

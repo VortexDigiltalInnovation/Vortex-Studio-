@@ -616,6 +616,7 @@ function mapSlotFor(L,rows){
   if(!L||!L.id||on()===false)return '';
   const geo=/geograf|storia/.test(String(L.subject||'')),min=geo?6:12;
   const cands=[{slot:'intro',score:mapScore(L.intro)}].concat((rows||[]).map(r=>{const s=(L.sections||[])[r.i];return{slot:r.slot,score:mapScore((s&&s.title)+'. '+(s&&s.content))}}));
+  try{const f=localStorage.getItem('am_mapforce_'+L.id);if(f&&cands.some(c=>c.slot===f))return f}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}   // 1.0.5: «Cerca la mappa» scelto dall'utente
   const best=cands.slice().sort((a,b)=>b.score-a.score)[0];return best&&best.score>=min?best.slot:''}
 function mapSlotOf(L){try{if(!L||!L.id)return '';wantSlots(L);const m=wantMem.get(L.id);return(m&&m.map)||''}catch(_e){return ''}}
 /* la mappa si cerca prima per ARGOMENTO DELLA LEZIONE («Impero romano»: è lì che stanno le mappe di Wikipedia), poi per i soggetti del capitolo; ogni soggetto anche con «map» (i file di Commons hanno nomi inglesi) */
@@ -662,6 +663,29 @@ async function prepare(L){
   let n=0;const worker=async()=>{while(n<jobs.length){const j=jobs[n++];try{await j()}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}}};
   await Promise.all([worker(),worker()])}
 addEventListener('am:lesson',e=>{try{prepare(e.detail)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}});
+/* 1.0.5 — «Cerca la mappa» (🗺️ nell'intestazione della lezione): per le lezioni già salvate, che avevano solo foto.
+   Prova il capitolo più «geografico» e, se lì non c'è una mappa pertinente, il secondo. Se non trova nulla lascia tutto com'era (nessuna foto viene persa). */
+const curOf=e=>e&&e.list&&e.list[Math.min(e.i||0,e.list.length-1)];
+async function findMap(L){
+  if(!L||!L.id)return{ok:false,why:'nessuna lezione aperta'};
+  const secs=L.sections||[],hasMap=()=>{const m=mapSlotOf(L),e=m&&phLoad(L.id)[m];return e&&isMap(curOf(e))?m:''};
+  const already=hasMap();if(already){const i=secs.findIndex((x,k)=>x&&x.title&&'s'+k+'_'+hash(x.title)===already);return{ok:true,already:true,where:already==='intro'?'l\'introduzione':'«'+((secs[i]||{}).title||'capitolo')+'»'}}
+  try{await wait(L,8000)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
+  const cands=[{slot:'intro',score:mapScore(L.intro),title:'',content:L.intro,name:'l\'introduzione'}].concat(secs.map((x,i)=>x&&x.title?{slot:'s'+i+'_'+hash(x.title),score:mapScore(x.title+'. '+x.content),title:x.title,content:x.content,i,name:'«'+x.title+'»'}:null).filter(Boolean)).sort((a,b)=>b.score-a.score).slice(0,2);
+  const key='am_mapforce_'+L.id;
+  for(const c of cands){
+    const prev=phLoad(L.id)[c.slot];
+    try{localStorage.setItem(key,c.slot)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
+    wantMem.delete(L.id);delete phLoad(L.id)[c.slot];slotP.delete(L.id+'|'+c.slot);
+    const ai=aiCache[L.id],qq=c.slot==='intro'?introQ(L,ai):qs(c.title,L,c.content,c.i);
+    try{await resolveSlot(L,c.slot,qq,slotCtx(L,c.slot==='intro'?'':c.slot,c.title,c.content))}catch(e){window.VSLog&&VSLog.warn('immagini',e)}
+    const got=phLoad(L.id)[c.slot];
+    if(got&&isMap(curOf(got))){phSave(L.id);return{ok:true,where:c.name}}
+    if(prev)phLoad(L.id)[c.slot]=prev;else delete phLoad(L.id)[c.slot];   // niente mappa pertinente qui: torna la foto di prima
+    slotP.delete(L.id+'|'+c.slot);phSave(L.id)
+  }
+  try{localStorage.removeItem(key)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
+  wantMem.delete(L.id);return{ok:false,why:'nessuna mappa pertinente'}}
 async function decorate(L){
   const pane=document.getElementById('pane-lesson');if(!pane||!L)return;
   pane.querySelectorAll('.am-fig').forEach(x=>x.remove());pane.querySelectorAll('[data-am-img]').forEach(x=>delete x.dataset.amImg);
@@ -730,7 +754,17 @@ const hd=document.querySelector('#modal-lesson .lesson-hero'),cl=hd&&hd.querySel
 if(hd&&cl){const b=document.createElement('button');b.type='button';b.id='lesson-img-toggle';b.className='am-hdr-toggle';b.title='Mostra o nascondi le immagini';b.setAttribute('aria-label','Mostra o nascondi le immagini');b.textContent='🖼️';
   const lab=()=>{b.classList.toggle('off',!on());b.setAttribute('aria-pressed',on())};lab();
   b.onclick=()=>{try{localStorage.setItem(ON,on()?'0':'1')}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}lab();const L=window.AlgorScanner.current;if(!on())document.querySelectorAll('.am-fig').forEach(x=>x.remove());else if(L)decorate(L)};
-  cl.before(b)}
+  cl.before(b);
+  const mb=document.createElement('button');mb.type='button';mb.id='lesson-map-btn';mb.className='am-hdr-toggle';mb.title='Cerca la mappa per questa lezione';mb.setAttribute('aria-label','Cerca la mappa per questa lezione');mb.textContent='🗺️';
+  const say=t=>{try{VSApp.toast(t)}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};
+  mb.onclick=async()=>{const L=window.AlgorScanner.current;if(!L||mb.dataset.busy)return;
+    if(!on()){say('Le immagini sono spente: riaccendile con 🖼️');return}
+    mb.dataset.busy='1';mb.classList.add('off');say('Cerco una mappa pertinente…');
+    let r;try{r=await findMap(L)}catch(e){window.VSLog&&VSLog.warn('immagini',e);r={ok:false,why:'errore'}}
+    delete mb.dataset.busy;mb.classList.remove('off');
+    if(r.ok){if(!r.already)decorate(L);say(r.already?'La mappa c\'è già: '+r.where+'.':'Mappa aggiunta: '+r.where+'.')}
+    else say(r.why==='errore'?'Non sono riuscito a cercare la mappa. Controlla il Registro errori.':'Non ho trovato una mappa pertinente per questa lezione.')};
+  b.before(mb)}
 (function(){const exb=document.querySelector('#modal-export .modal-body');if(!exb)return;
   const box=document.createElement('div');box.className='form-group';box.style.cssText='background:#ecfdf5;padding:12px;border-radius:10px;border:1px solid #a7f3d0;';
   box.innerHTML='<label style="color:#065f46;">Fonti delle immagini</label><div style="margin-top:6px"><label for="am-pix" style="color:#065f46">Chiave Pixabay (facoltativa, gratis su pixabay.com/api/docs) — foto per parola chiave in italiano</label><input id="am-pix" class="form-control" type="text" autocomplete="off" placeholder="incolla qui la chiave" style="margin-top:4px"></div><div style="margin:8px 0"><button type="button" class="btn" id="am-img-test">Prova le fonti di foto</button><div id="am-img-test-out" class="hint-text" style="margin-top:6px;white-space:pre-line"></div></div><label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;color:#065f46"><input type="checkbox" id="am-img-extra" style="margin-top:4px"><span><b>Cerca anche su Openverse</b> (foto Flickr, musei, licenze libere). Aiuta quando Wikipedia non ha foto.</span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#065f46"><input type="checkbox" id="am-img-extra-kids" style="margin-top:4px"><span><b>…anche in Modalità Bambini.</b> Su Openverse nessuno controlla le categorie come su Wikipedia. Spenta di default.</span></label>';
@@ -789,5 +823,5 @@ const decorateAt=(anchor,L,title,content,i)=>{try{
     if(ctx.slot&&!ctx.L)ctx.L=L}}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}
   return place(anchor,'after',qs(title,L,content,i,true),'',null,ctx,document.body.classList.contains('kids-on'))}).catch(()=>{if(ph)ph.remove()})}catch(_e){window.VSLog&&VSLog.warn('immagini',_e)}};   // 41.14: immagini anche nello studio guidato (Tutor)
 /* 41.25 — contesto «largo» per le immagini chieste a voce al prof/Tutor: il termine l'ha già scelto l'utente/l'AI, quindi niente confronto con il testo della lezione né parole in comune nel titolo. Il filtro di sicurezza resta. */
-window.AlgorImages={mapSlotOf,mapPert,fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
+window.AlgorImages={findMap,mapSlotOf,mapPert,fixW,ladder,prepare,resolveSlot,illSvg,looseCtx,place,decorateAt,relevance,mkCtx,lctx,OFF,safety:SAFE,commonsVerdicts,fileOk,decorate,find,forPrint,pfig,waitImgs,visualQueries,qs,aiSubjects,get enabled(){return on()}};
 })();

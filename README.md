@@ -1,6 +1,12 @@
-# Vortex Study PWA — v1.0.4
+# Vortex Study PWA — v1.0.5
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.5
+
+- **Tasto 🗺️ «Cerca la mappa»** nell'intestazione della lezione (accanto a 🖼️), per le lezioni già salvate che hanno solo foto. Prova il capitolo più «geografico» e, se lì non c'è una mappa pertinente, il secondo. Se la trova, prende il posto della foto di quel capitolo; se non la trova, resta tutto com'era (nessuna foto viene persa) e lo dice. Se la lezione ha già una mappa, lo dice senza cercare ancora.
+- Il capitolo scelto con il tasto si ricorda (`am_mapforce_<id>`) e vale anche quando la lezione viene ridisegnata.
+- Test: `tests/e2e-mappe-lezione.js` copre il tasto (trovata, già presente, non trovata).
 
 ## Novità 1.0.4
 
