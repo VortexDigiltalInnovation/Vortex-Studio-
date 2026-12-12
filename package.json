@@ -5,5 +5,5 @@
     "check": "node tools/check-version.js",
     "e2e": "for f in tests/e2e-*.js; do node $f . /tmp || exit 1; done"
   },
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

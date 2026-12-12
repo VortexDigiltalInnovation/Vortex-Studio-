@@ -42,18 +42,41 @@
       let forced = '';
       // Esegue fn usando per forza un motore (es. 'cloud' per riscrivere le lezioni)
       async function withProvider(p, fn) { const old = forced; forced = p; try { return await fn(); } finally { forced = old; } }
+      /* 1.0.1 — «Interruttore» dei motori in modalità Automatico: un motore che fallisce di continuo viene saltato per qualche minuto
+         e la richiesta passa al successivo, invece di far ripetere l'errore a ogni lezione. Con un motore scelto a mano non cambia nulla.
+         quota/limite: subito, 15 min · chiave/token non validi: subito, 30 min · rete: 1 min · timeout o altro: dopo 3 errori di fila, 5 min.
+         «Risposta in formato non leggibile» NON conta: il motore risponde, è la risposta a essere sbagliata. */
+      const badEng = {};
+      const isBad = p => !!(badEng[p] && Date.now() < badEng[p].until);
+      function noteOk(p) { if (badEng[p]) delete badEng[p]; }
+      function noteFail(p, kind, e) {
+        if (!p || forced || kind === 'json') return;
+        const b = badEng[p] || (badEng[p] = { n: 0, until: 0, kind: '' });
+        b.n++; b.kind = kind || 'other';
+        const min = kind === 'quota' ? 15 : kind === 'auth' ? 30 : kind === 'network' ? 1 : (b.n >= 3 ? 5 : 0);
+        if (min) b.until = Date.now() + min * 60000;
+        try { window.VSLog && VSLog.warn('motore AI', p + ': ' + (kind || 'other') + ' · ' + String((e && e.message) || e || '').slice(0, 120)); } catch (_e) { }
+      }
+      const resetBad = () => { Object.keys(badEng).forEach(k => delete badEng[k]); };
+      const KIND_TXT = { quota: 'limite raggiunto', auth: 'chiave o token non validi', network: 'non raggiungibile', timeout: 'troppo lento', other: 'non risponde' };
+      function skippedNow() { return Object.keys(badEng).filter(isBad).map(k => (NAMES[k] || k) + ' (' + (KIND_TXT[badEng[k].kind] || 'non risponde') + ')'); }
+      function freeChain() {
+        const out = [];
+        if (proxyReady()) out.push('proxy');   // 41.83: server personale (Gemini con la tua chiave sul Worker) prima degli altri motori gratuiti
+        if (cfg.puterOn && !puterBad()) out.push('puter');
+        if (cfg.ollamaOk) out.push('ollama');
+        if (cfg.cloudOk !== false && navigator.onLine !== false) out.push('cloud');
+        if (chromeState === 'available') out.push('chrome');
+        if (cfg.webllmReady) out.push('webllm');
+        return out;
+      }
       function freeProvider() {
         if (forced) return forced;
         const p = cfg.provider;
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter', 'proxy'].includes(p)) return p;
         if (p !== 'auto') return '';
-        if (proxyReady()) return 'proxy';   // 41.83: server personale (Gemini con la tua chiave sul Worker) prima degli altri motori gratuiti
-        if (cfg.puterOn && !puterBad()) return 'puter';
-        if (cfg.ollamaOk) return 'ollama';
-        if (cfg.cloudOk !== false && navigator.onLine !== false) return 'cloud';
-        if (chromeState === 'available') return 'chrome';
-        if (cfg.webllmReady) return 'webllm';
-        return '';
+        const c = freeChain();
+        return c.find(x => !isBad(x)) || c[0] || '';   // se sono tutti «in pausa» si riprova comunque il primo: meglio un tentativo che nessuna AI
       }
       // Quale motore userebbe adesso l'app ('gemini', 'puter', 'cloud', ... oppure '')
       function provider() { const k = effectiveKey(); return !k ? '' : k === FREE ? freeProvider() : 'gemini'; }
@@ -468,7 +491,7 @@
       }
 
       let busyToast = 0;
-      async function generate(req, provider = freeProvider()) {
+      async function generateOne(req, provider) {
         req.images = req.images || [];
         if (!provider) throw new Error('Nessun motore AI libero pronto');
         if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }
@@ -497,6 +520,30 @@
           err.code = c.kind; err.provider = provider; err.cause = e;
           throw err;
         }
+      }
+
+      // 1.0.1 — In Automatico, se il motore scelto fallisce (non per una risposta mal formata) si passa al successivo, al massimo 3 tentativi.
+      // Con le foto si resta fra i motori che le leggono davvero (server personale, Puter).
+      function nextFree(req, tried) {
+        const photos = req.images && req.images.length;
+        return freeChain().find(x => !tried.includes(x) && !isBad(x) && (!photos || ['proxy', 'puter'].includes(x))) || '';
+      }
+      async function generate(req, provider) {
+        const auto = provider === undefined && !forced && cfg.provider === 'auto';
+        let prov = provider === undefined ? freeProvider() : provider;
+        const tried = []; let last;
+        for (let k = 0; k < (auto ? 3 : 1); k++) {
+          tried.push(prov);
+          try { const r = await generateOne(req, prov); noteOk(prov); return r; }
+          catch (e) {
+            last = e; noteFail(prov, e && e.code, e);
+            if (!auto || (e && e.code === 'json')) throw e;
+            const next = nextFree(req, tried); if (!next) throw e;
+            try { VSApp.toast((NAMES[prov] || prov) + ' non risponde: provo con ' + (NAMES[next] || next) + '…'); } catch (_e) { }
+            prov = next;
+          }
+        }
+        throw last;
       }
 
       // Intercetta le chiamate a Gemini fatte con il "gettone" del motore libero
@@ -541,7 +588,7 @@
         { k: 'local', t: 'Nessuna AI', d: 'Solo motori locali dell\'app: OCR Tesseract, lezioni e mappe offline.', tag: 'Offline' }
       ];
       function statusOf(k) {
-        if (k === 'auto') { const fp = realKey() ? 'gemini' : freeProvider(); return fp ? ['ok', 'Ora usa: ' + (NAMES[fp] || fp)] : ['off', 'Ora usa: motore offline']; }
+        if (k === 'auto') { const fp = realKey() ? 'gemini' : freeProvider(); const sk = skippedNow(); return fp ? ['ok', 'Ora usa: ' + (NAMES[fp] || fp) + (sk.length ? ' · in pausa: ' + sk.join(', ') : '')] : ['off', 'Ora usa: motore offline']; }
         if (k === 'chrome') return ({ available: ['ok', 'Pronta'], downloadable: ['warn', 'Da scaricare (una volta sola)'], downloading: ['warn', 'Download in corso'], unavailable: ['off', 'Non disponibile su questo dispositivo'], no: ['off', 'Non supportata da questo browser'], unknown: ['warn', 'Verifica in corso'] })[chromeState] || ['off', '—'];
         if (k === 'webllm') return !navigator.gpu ? ['off', 'WebGPU non disponibile'] : cfg.webllmReady ? ['ok', 'Modello scaricato'] : ['warn', 'Da scaricare'];
         if (k === 'ollama') return cfg.ollamaOk ? ['ok', 'Collegato'] : ['warn', 'Da collegare'];
@@ -759,7 +806,7 @@
         setTimeout(() => { b.textContent = 'Copia rapporto'; }, 2000);
       }
       const render2 = () => { const o = $('aieng-test-out').innerHTML; render(); $('aieng-test-out').innerHTML = o; };
-      async function open() { $('modal-aiengine').classList.add('open'); render(); await chromeCheck(); render(); }
+      async function open() { resetBad(); $('modal-aiengine').classList.add('open'); render(); await chromeCheck(); render(); }
       window.openAiEngine = open;
 
       // Pulsanti di accesso
@@ -794,17 +841,27 @@
         if (p === 'proxy') return proxyReady() ? ['proxy'] : [];
         if (['chrome', 'webllm', 'ollama', 'cloud', 'puter'].includes(p)) return [p];
         if (realKey()) out.push('gemini');
-        if (proxyReady()) out.push('proxy');
-        if (cfg.puterOn && !puterBad()) out.push('puter');
-        if (cfg.ollamaOk) out.push('ollama');
-        if (cfg.cloudOk !== false && navigator.onLine !== false) out.push('cloud');
-        if (chromeState === 'available') out.push('chrome');
-        if (cfg.webllmReady) out.push('webllm');
-        return out;
+        out.push(...freeChain());
+        const ok = out.filter(x => !isBad(x));   // 1.0.1: i motori «in pausa» vanno in fondo (non spariscono: se restano solo loro si riprovano)
+        return ok.concat(out.filter(x => isBad(x)));
       }
       async function ask(prompt, o = {}) {
-        const prov = o.provider || engines()[0];
-        if (!prov) throw new Error('Nessun motore AI pronto');
+        const list = o.provider ? [o.provider] : engines();
+        if (!list.length) throw new Error('Nessun motore AI pronto');
+        let last;
+        for (let k = 0; k < Math.min(list.length, 3); k++) {
+          const prov = list[k];
+          if (k > 0 && isBad(prov)) continue;
+          try { return await askOne(prompt, o, prov); }
+          catch (e) {
+            last = e;
+            if (o.provider || (e && e.code === 'json') || cfg.provider !== 'auto' || k === Math.min(list.length, 3) - 1) throw e;
+            try { VSApp.toast(nameOf(prov) + ' non risponde: provo con ' + nameOf(list[k + 1]) + '…'); } catch (_e) { }
+          }
+        }
+        throw last;
+      }
+      async function askOne(prompt, o, prov) {
         if (prov === 'gemini') {
           const key = realKey();
           if (!key) throw new Error('Manca la chiave Gemini');
@@ -817,9 +874,11 @@
             if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
             const d = await res.json();
             const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            return o.json ? await cleanJson(raw) : String(raw).trim();
+            const out = o.json ? await cleanJson(raw) : String(raw).trim();
+            noteOk('gemini'); return out;
           } catch (e) {
             const c = classifyAiError(e, 'cloud');
+            noteFail('gemini', c.kind, e);
             const err = new Error(c.text); err.code = c.kind; err.provider = 'gemini'; throw err;
           }
         }
@@ -827,7 +886,7 @@
       }
       const nameOf = pv => pv === 'gemini' ? 'Gemini AI' : (NAMES[pv] || pv);
 
-      window.AlgorAI = { withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
+      window.AlgorAI = { skipped: skippedNow, withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
       // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
       if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }).catch(() => { });
       chromeCheck();

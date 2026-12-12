@@ -1,6 +1,13 @@
-# Vortex Study PWA — v1.0.0
+# Vortex Study PWA — v1.0.1
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.1
+
+- **Motori AI che si escludono da soli** (solo in «Automatico»; con un motore scelto a mano non cambia nulla). Se un motore fallisce, la richiesta passa al successivo (al massimo 3 tentativi) invece di mostrarti l'errore. Un motore che continua a fallire va «in pausa»: limite raggiunto 15 min · chiave o token non validi 30 min · rete assente 1 min · timeout o altro dopo 3 errori di fila, 5 min. Una risposta in formato non leggibile non conta come guasto.
+- Con le foto si ripiega solo su motori che le leggono davvero (server personale, Puter).
+- Il pannello «Motore AI» mostra quali motori sono in pausa e perché; riaprendolo si riprova tutto. Ogni guasto finisce nel Registro errori.
+- Nuovo test `tests/e2e-motori-ai.js`.
 
 ## Numerazione (dalla 1.0.0)
 
