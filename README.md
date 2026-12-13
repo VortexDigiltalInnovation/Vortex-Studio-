@@ -1,6 +1,11 @@
-# Vortex Study PWA — v1.0.9
+# Vortex Study PWA — v1.0.10
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.10 (pulsanti di fine lezione)
+- «Mappa» e «Mappa + Tutor» aprono davvero la mappa (prima restava sopra la Home).
+- A percorso completato compare «Vai a Fissa» (riassunto o mappa a mano).
+- Corretto un errore dell’avatar che interrompeva la chiusura della voce.
 
 ## Novità 1.0.9 (rete di sicurezza di test)
 

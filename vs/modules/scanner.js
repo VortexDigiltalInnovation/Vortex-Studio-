@@ -2468,6 +2468,8 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
         stopReading();
         $('modal-lesson').classList.remove('open');
         document.body.classList.remove('vs-lesson-open');   // 41.5: la mappa torna visibile subito (la classe la nascondeva) e si ricentra a contenitore visibile
+        // 1.0.10: passa davvero allo Studio; senza, la Home (o la scheda lezione) restava sopra la mappa e ne copriva i pulsanti
+        try { if (window.VSShell && !document.body.classList.contains('kids-on')) window.VSShell.go('studio'); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         try { requestAnimationFrame(() => { try { VSApp.centerCamera(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} }); setTimeout(() => { try { VSApp.centerCamera(); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)} }, 250); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         VSApp.toast('Mappa creata dalla lezione');
         const tutorBtn = document.getElementById('btn-toggle-tutor');

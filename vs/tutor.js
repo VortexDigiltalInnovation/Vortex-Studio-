@@ -299,7 +299,7 @@
       } else rv.appendChild(el('p', '', 'Nessun concetto da ripassare.'));
       wrap.appendChild(rv);
       // 41.86: dopo il percorso completato con successo → sezione Fissa (riassunto o mappa a mano, unificati)
-      if (window.AlgorHand) {
+      if (window.AlgorHand || window.VSLabLoader) {   // 1.0.10: il laboratorio si carica al primo uso, prima i pulsanti non comparivano
         var fixBox = el('div', 'vs-panel');
         fixBox.appendChild(el('p', '', 'Prossimo passo: fissa ciò che hai imparato.'));
         fixBox.appendChild(el('p', 'vs-mu', 'Scrivi un riassunto o disegna una mappa a mano, poi scansionala. Basta una delle due: il Tutor AI la valuta.'));
@@ -726,7 +726,7 @@
       // 41.86: dal percorso completato si passa alla sezione Fissa (riassunto o mappa a mano, unificati)
       var lid = S && S.id;
       close();
-      if (lid && window.AlgorHand) {
+      if (lid && (window.AlgorHand || window.VSLabLoader)) {
         try { if (window.AlgorHand) window.AlgorHand.open({ lessonId: lid }); else if (window.VSLabLoader) window.VSLabLoader.openHand({ lessonId: lid }); } catch (e) { /* modulo non disponibile */ }
       }
     }

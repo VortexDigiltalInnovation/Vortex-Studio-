@@ -1473,6 +1473,7 @@ ${text}`;
 
       // Espressioni e animazione bocca (lip-sync)
       function setAvatarExpression(mood) {
+        if (!browL || !browR || !avatarMouth) return;   // 1.0.10: avatar assente → prima qui si interrompeva chi fermava la voce
         if (mood === 'thinking') {
           browL.setAttribute('d', 'M34 39 Q39 36 44 40');
           browR.setAttribute('d', 'M56 42 Q61 40 66 42');
@@ -1502,6 +1503,7 @@ ${text}`;
         ];
         let idx = 0;
         lipSyncTimer = setInterval(() => {
+          if (!avatarMouth) return;
           const s = shapes[idx % shapes.length];
           avatarMouth.setAttribute('d', s.d);
           avatarMouth.setAttribute('fill-opacity', s.op);
