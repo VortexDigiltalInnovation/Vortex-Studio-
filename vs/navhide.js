@@ -16,7 +16,7 @@
     sum = 0;
     if (root.classList.contains(HIDE) === hide) return;
     root.classList.toggle(HIDE, hide); lock = Date.now() + 400;
-    setTimeout(function () { try { window.VSStudio && window.VSStudio.measure(); } catch (e) { } }, 280);
+    setTimeout(function () { try { window.VSStudio && window.VSStudio.measure(); } catch(e){window.VSLog&&VSLog.warn('navhide',e)} }, 280);
   }
   function onScroll(e) {
     var el = e.target === document ? document.scrollingElement : e.target;

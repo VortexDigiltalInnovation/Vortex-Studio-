@@ -29,9 +29,9 @@ window.fetch=async function(input,init){
   const m=url.match(/generativelanguage\.googleapis\.com\/[^?]*\/models\/([^:?]+):generateContent/);
   if(/\/interactions/.test(url))return baseFetch(input,init);
   if(!m||(init&&init.__am))return baseFetch(input,init);
-  const key=(url.match(/[?&]key=([^&]+)/)||[])[1];let free=false;try{free=window.AlgorAI.isFree(decodeURIComponent(key||''))}catch{}
+  const key=(url.match(/[?&]key=([^&]+)/)||[])[1];let free=false;try{free=window.AlgorAI.isFree(decodeURIComponent(key||''))}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
   const isTts=/tts/.test(m[1]);let body=init&&init.body,wantJson=false;
-  if(typeof body==='string'&&!isTts){try{const j=JSON.parse(body);wantJson=!!(j.generationConfig&&j.generationConfig.responseMimeType==='application/json');augment(j);body=JSON.stringify(j)}catch{}}
+  if(typeof body==='string'&&!isTts){try{const j=JSON.parse(body);wantJson=!!(j.generationConfig&&j.generationConfig.responseMimeType==='application/json');augment(j);body=JSON.stringify(j)}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}}
   const opt=Object.assign({},init,{body});
   if(free)return baseFetch(url,opt);
   const saved=ls('am_gem_model'),chain=isTts?TTS:(saved&&MODELS.includes(saved)?[saved,...MODELS.filter(x=>x!==saved)]:MODELS);
@@ -42,14 +42,14 @@ window.fetch=async function(input,init){
     try{
       const r=await baseFetch(url.replace(m[1],chain[i]),Object.assign({},opt,{signal:ac.signal}));clearTimeout(to);
       if(r.ok){if(isTts){return r}const c=await checkRes(r,wantJson);if(c.ok){ls('am_gem_model',chain[i]);return c.res}soft=soft||c.res;continue}
-      last=r;let txt='';try{txt=await r.clone().text()}catch{}
+      last=r;let txt='';try{txt=await r.clone().text()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
       if(r.status===401||/API_KEY_INVALID|API key not valid|API key expired/i.test(txt))return r;
       if(r.status===429||r.status>=500)await sleep(600*(i+1));
     }catch(e){clearTimeout(to);if(init&&init.signal&&init.signal.aborted)throw e;await sleep(400)}
   }
   if(soft)return soft;
   if(!isTts&&window.AlgorAI&&window.AlgorAI.config&&!['local','gemini'].includes(window.AlgorAI.config.provider)){
-    try{const r=await baseFetch(url.replace(/([?&])key=[^&]+/,'$1key=algormind-free-ai'),opt);if(r.ok)return r}catch{}
+    try{const r=await baseFetch(url.replace(/([?&])key=[^&]+/,'$1key=algormind-free-ai'),opt);if(r.ok)return r}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
   }
   if(last)return last;throw new Error('Rete non raggiungibile');
 };
@@ -73,7 +73,7 @@ const score=v=>{const n=(v.name||'')+' '+(v.voiceURI||'');if(!/^it/i.test(v.lang
 const itVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>score(v)>=0).sort((a,b)=>score(b)-score(a))}catch{return[]}};
 const pickVoice=()=>{const vs=itVoices();return vs.find(v=>v.voiceURI===VS.voice||v.name===VS.voice)||vs[0]||null};
 let aiTok=0,aiSrc=null,aiCtx=null,aiBad=0;const aiCache=new Map();
-function stopAI(){aiTok++;try{aiSrc&&aiSrc.stop()}catch{}aiSrc=null}
+function stopAI(){aiTok++;try{aiSrc&&aiSrc.stop()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}aiSrc=null}
 // Modelli TTS di Gemini (documentati: gemini-2.5-flash-preview-tts). Si prova il primo che risponde e si ricorda quale.
 const TTS_MODELS=[TTS[0]];   // la scelta/ripiego tra i modelli la fa il gestore di rete qui sopra
 window.__amTts={ok:false,model:'',err:'',tried:[]};
@@ -84,7 +84,7 @@ async function aiChunk(text){
   try{
     const r=await window.fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k,'Api-Revision':'2026-05-20'},body:JSON.stringify({model:TTS_MODELS[0],input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice:voiceName}]},speech_metadata:{style}})});
     if(r.ok){j=await r.json();window.__amTts.model=TTS_MODELS[0]}
-    else{let msg='';try{msg=((await r.json()).error||{}).message||''}catch{}lastErr=r.status+(msg?' '+msg.slice(0,120):'');tried.push(lastErr)}
+    else{let msg='';try{msg=((await r.json()).error||{}).message||''}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}lastErr=r.status+(msg?' '+msg.slice(0,120):'');tried.push(lastErr)}
   }catch(e){lastErr='rete: '+(e&&e.message||e);tried.push(lastErr)}
   window.__amTts.tried=tried;
   if(!j){window.__amTts.ok=false;window.__amTts.err=lastErr||'nessuna risposta';throw new Error('tts '+(lastErr||'?'))}
@@ -96,7 +96,7 @@ async function aiChunk(text){
   for(let i=0;i<f.length;i++){let s=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(s>=32768)s-=65536;f[i]=s/32768}
   const v={f,rate:24000};aiCache.set(text,v);if(aiCache.size>25)aiCache.delete(aiCache.keys().next().value);return v}
 async function playAI(chunks,u,fallback){
-  const tok=++aiTok;aiCtx=aiCtx||new (window.AudioContext||window.webkitAudioContext)();try{await aiCtx.resume()}catch{}
+  const tok=++aiTok;aiCtx=aiCtx||new (window.AudioContext||window.webkitAudioContext)();try{await aiCtx.resume()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
   let started=false,next=aiChunk(chunks[0]);
   for(let i=0;i<chunks.length;i++){
     let a;try{a=await next}catch(e){if(tok!==aiTok)return;aiBad=Date.now();fallback(chunks.slice(i));return}
@@ -108,9 +108,9 @@ async function playAI(chunks,u,fallback){
 window.AlgorVoiceAI={
   playing:()=>window.__aiOn===true||(aiSrc!==null&&Date.now()-aiBad>0),
   paused:()=>{try{return window.__aiPaused===true||(aiCtx&&aiCtx.state==='suspended')}catch{return false}},
-  pause:()=>{try{window.__aiPaused=true;aiCtx&&aiCtx.suspend()}catch{}},
-  resume:()=>{try{window.__aiPaused=false;aiCtx&&aiCtx.resume()}catch{}},
-  stop:()=>{window.__aiPlaying=false;window.__aiPaused=false;stopAI();try{aiCtx&&aiCtx.close()}catch{}aiCtx=null}
+  pause:()=>{try{window.__aiPaused=true;aiCtx&&aiCtx.suspend()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}},
+  resume:()=>{try{window.__aiPaused=false;aiCtx&&aiCtx.resume()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}},
+  stop:()=>{window.__aiPlaying=false;window.__aiPaused=false;stopAI();try{aiCtx&&aiCtx.close()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}aiCtx=null}
 };
 if(typeof SpeechSynthesis!=='undefined'&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
   const P=SpeechSynthesis.prototype,oSpeak=P.speak,oCancel=P.cancel;
@@ -119,7 +119,7 @@ if(typeof SpeechSynthesis!=='undefined'&&window.speechSynthesis&&window.SpeechSy
     if(!u||u.__am||(u.lang&&!/^it/i.test(u.lang)))return oSpeak.call(this,u);
     const text=prep(u.text);if(!text)return oSpeak.call(this,u);
     const kid=kidsOn(),self=this;
-    const nat=(chs)=>{const v=pickVoice();chs.forEach((c,i)=>{const x=new SpeechSynthesisUtterance(c);x.__am=1;x.lang=u.lang||'it-IT';try{if(v)x.voice=v}catch{}
+    const nat=(chs)=>{const v=pickVoice();chs.forEach((c,i)=>{const x=new SpeechSynthesisUtterance(c);x.__am=1;x.lang=u.lang||'it-IT';try{if(v)x.voice=v}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
       x.rate=Math.min(1.5,Math.max(.6,(u.rate||1)*VS.rate*(kid?.95:1)));x.pitch=(u.pitch||1)*(kid?1.06:1);x.volume=u.volume==null?1:u.volume;
       if(i===0&&nat.first)x.onstart=e=>u.onstart&&u.onstart(e);if(i===chs.length-1)x.onend=e=>u.onend&&u.onend(e);x.onerror=e=>{if(e&&(e.error==='canceled'||e.error==='interrupted'))return;u.onerror&&u.onerror(e)};
       oSpeak.call(self,x)})};
@@ -150,7 +150,7 @@ function askAdult(){window.VSLevel.ask()}
 // Tocco prolungato sul personaggio (in alto a sinistra) in Modalità Bambini
 const kb=$('k-top-buddy');if(kb){let t=null,fired=false;
   kb.title='Tocco: casa · Tieni premuto: versione adulti';
-  const go=()=>{fired=false;clearTimeout(t);t=setTimeout(()=>{fired=true;try{navigator.vibrate&&navigator.vibrate(25)}catch{}askAdult()},650)},end=()=>clearTimeout(t);
+  const go=()=>{fired=false;clearTimeout(t);t=setTimeout(()=>{fired=true;try{navigator.vibrate&&navigator.vibrate(25)}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}askAdult()},650)},end=()=>clearTimeout(t);
   kb.addEventListener('pointerdown',go);['pointerup','pointerleave','pointercancel'].forEach(n=>kb.addEventListener(n,end));
   kb.addEventListener('contextmenu',e=>e.preventDefault());
   kb.addEventListener('click',e=>{if(fired){e.stopImmediatePropagation();e.preventDefault();fired=false}},true)}
@@ -161,7 +161,7 @@ if(exb){const box=document.createElement('div');box.className='form-group';box.s
   box.innerHTML='<label style="color:#5b21b6;">Aspetto, voce e modalità</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:6px 0"><input type="checkbox" id="am-fx-on"> Grafica futuristica</label><div style="margin:8px 0"><div style="font-size:12px;margin-bottom:4px">Voce</div><select id="am-voice-sel" class="form-control"></select></div><div style="margin:8px 0"><div style="font-size:12px">Velocità della voce: <b id="am-rate-v"></b></div><input type="range" id="am-voice-rate" min="0.75" max="1.25" step="0.05" style="width:100%"></div><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:6px 0"><input type="checkbox" id="am-voice-ai" style="margin-top:3px"> <span>Voce AI naturale (Gemini). Serve una chiave Gemini; se non funziona usa la voce del telefono.</span></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="am-voice-test" type="button">🔊 Prova la voce</button><button class="btn" id="am-ai-test" type="button">🩺 Prova l\u2019AI</button></div><div id="am-ai-out" class="hint-text" style="margin-top:8px;word-break:break-word"></div><p class="hint-text" style="margin:8px 0 0">Per cambiare modalità: tocca il logo in alto (versione adulti) oppure tieni premuto il personaggio in alto a sinistra (versione bambini).</p>';
   exb.insertBefore(box,exb.children[2]||null);
   const sel=$('am-voice-sel'),fill=()=>{const vs=itVoices();sel.innerHTML='<option value="">Automatica (la migliore disponibile)</option>'+vs.map(v=>`<option value="${(v.voiceURI||v.name).replace(/"/g,'&quot;')}">${v.name.replace(/</g,'')}</option>`).join('');sel.value=VS.voice};
-  fill();try{speechSynthesis.addEventListener('voiceschanged',fill)}catch{}
+  fill();try{speechSynthesis.addEventListener('voiceschanged',fill)}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
   sel.onchange=()=>{VS.voice=sel.value;sv()};
   const rg=$('am-voice-rate');rg.value=VS.rate;$('am-rate-v').textContent=VS.rate.toFixed(2)+'x';rg.oninput=()=>{VS.rate=+rg.value;$('am-rate-v').textContent=VS.rate.toFixed(2)+'x';sv()};
   const ai=$('am-voice-ai');ai.checked=VS.ai;ai.onchange=()=>{VS.ai=ai.checked;sv();if(ai.checked&&!realKey())alert('Per la voce AI inserisci prima una chiave Gemini nel pannello "Genera con AI".')};
@@ -171,7 +171,7 @@ if(exb){const box=document.createElement('div');box.className='form-group';box.s
   
   const out=$('am-ai-out');
   $('am-ai-test').onclick=async()=>{
-    let k=null;try{k=window.AlgorAI.effectiveKey()}catch{}let lab='';try{lab=window.AlgorAI.label()}catch{}
+    let k=null;try{k=window.AlgorAI.effectiveKey()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}let lab='';try{lab=window.AlgorAI.label()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
     if(!k){out.textContent='❌ Nessun motore AI disponibile: manca internet o la chiave. L’app usa solo il motore offline.';return}
     const free=window.AlgorAI.isFree(k);out.textContent=free?'⏳ Provo l’AI gratuita (può richiedere fino a un minuto per la coda)…':'⏳ Provo Gemini…';
     const t0=Date.now();

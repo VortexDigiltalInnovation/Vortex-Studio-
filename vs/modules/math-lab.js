@@ -7,8 +7,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kids = () => document.body.classList.contains('kids-on');
   const fmt = E.fmt;
-  function toast(m) { try { if ((window.VSApp && typeof VSApp.toast === 'function')) return VSApp.toast(m); } catch { } alert(m); }
-  function tryDo(fn) { try { return fn(); } catch { } }
+  function toast(m) { try { if ((window.VSApp && typeof VSApp.toast === 'function')) return VSApp.toast(m); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)} alert(m); }
+  function tryDo(fn) { try { return fn(); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)} }
   function reward(stars, xp, why) {
     tryDo(() => { if (kids() && window.AlgorKids) window.AlgorKids.addStars(stars, $('k-stars') || undefined); });
     tryDo(() => window.AlgorHub && window.AlgorHub.addXp(xp, why));
@@ -43,7 +43,7 @@
     return m;
   }
   function openModal(m) { m.classList.add('open'); }
-  function closeModal(m) { m.classList.remove('open'); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch { } }
+  function closeModal(m) { m.classList.remove('open'); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)} }
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     const lb = $('am-lightbox'); if (lb && lb.classList.contains('open')) { lb.classList.remove('open'); return; }
@@ -359,7 +359,7 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     save(a) {
       for (const keepThumbs of [60, 12, 4, 0]) {
         const b = a.slice(0, 60).map((x, i) => i < keepThumbs ? x : { ...x, thumb: '' });
-        try { localStorage.setItem(HW_KEY, JSON.stringify(b)); return true; } catch { }
+        try { localStorage.setItem(HW_KEY, JSON.stringify(b)); return true; } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
       }
       return false;
     },
@@ -594,7 +594,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
       const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
-      let o = c; try { o = window.VSEnhance.enhance(c, { max: Math.max(w, h), deskew: false }); } catch { }
+      let o = c; try { o = window.VSEnhance.enhance(c, { max: Math.max(w, h), deskew: false }); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
       return { data: o.toDataURL('image/jpeg', 0.88), w: o.width, h: o.height };
     } finally { URL.revokeObjectURL(url); }
   }
@@ -624,7 +624,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     return new Promise(res => {
       const i = new Image(); i.onload = () => {
         const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
-        const x = c.getContext('2d'); try { x.filter = 'grayscale(1) contrast(1.7) brightness(1.05)'; } catch { }
+        const x = c.getContext('2d'); try { x.filter = 'grayscale(1) contrast(1.7) brightness(1.05)'; } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
         x.drawImage(i, 0, 0); res(c);
       }; i.src = p.data;
     });
@@ -632,7 +632,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
 
   async function readPages(setProg) {
     const L = lessonById(H.lessonId), kind = H.kind;
-    let canAI = false; try { canAI = hasAI() && window.AlgorAI.canReadPhotos(); } catch { }
+    let canAI = false; try { canAI = hasAI() && window.AlgorAI.canReadPhotos(); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
     let texts = [], structure = null, unc = [], info = '';
     if (canAI) {
       try {
@@ -859,7 +859,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
       const res = await aiEval(L, rec.kind, rec.text, rec.structure || null, null);
       rec.res = res; rec.voto = res.voto; rec.stelle = res.stelle;
       HW.save(HW.load().map(x => x.id === rec.id ? rec : x));
-      try { const hub = window.AlgorHub; if (hub) { [].concat(res.mancanti || []).slice(0, 4).forEach(x => hub.addCard('Quale concetto di «' + L.topic + '» mancava nel tuo elaborato?', String(x), L.subject, L.id)); hub.saveCards(); } } catch { }
+      try { const hub = window.AlgorHub; if (hub) { [].concat(res.mancanti || []).slice(0, 4).forEach(x => hub.addCard('Quale concetto di «' + L.topic + '» mancava nel tuo elaborato?', String(x), L.subject, L.id)); hub.saveCards(); } } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
       window.dispatchEvent(new CustomEvent('am:handwork', { detail: rec }));
     } catch (e) { VSApp.toast('Il Tutor AI non ha risposto (' + (e && e.message || e) + ')'); }
     H.busy = false; render();
@@ -902,7 +902,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     else if (d.tomap != null) {
       const rec = H.rec; if (!rec || !rec.structure) return;
       VSApp.loadMap((rec.structure.centro || rec.topic) + ' (la mia mappa)', structureToNodes(rec.structure, rec.topic));
-      closeModal(H.el); try { window.VSShell.go('studio'); } catch { }
+      closeModal(H.el); try { window.VSShell.go('studio'); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)}
       VSApp.toast('Mappa creata dal tuo disegno: ora puoi modificarla');
     }
     else if (d.close != null) closeModal(H.el);
@@ -913,7 +913,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     H.step = 4; H.busy = true; render();
     let res, note = '';
     try {
-      if (hasAI()) { let canPh = false; try { canPh = window.AlgorAI.canReadPhotos(); } catch { } res = await aiEval(L, H.kind, H.text, H.structure, H.kind === 'map' && canPh ? H.pages.slice(0, 3).map(p => p.data.split(',')[1]) : null); }
+      if (hasAI()) { let canPh = false; try { canPh = window.AlgorAI.canReadPhotos(); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)} res = await aiEval(L, H.kind, H.text, H.structure, H.kind === 'map' && canPh ? H.pages.slice(0, 3).map(p => p.data.split(',')[1]) : null); }
       else res = localEval(L, H.kind, H.text, H.structure);
     } catch (e) {
       res = localEval(L, H.kind, H.text, H.structure);
@@ -931,7 +931,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
       (res.mancanti || []).slice(0, 4).forEach(x => add('Quale concetto di «' + L.topic + '» mancava nel tuo elaborato?', String(x)));
       (res.errori || []).slice(0, 4).forEach(e => { if (e && e.testo) add('Correggi: «' + e.testo + '»', (e.correzione || '') + (e.motivo ? '\n\n' + e.motivo : '')); });
       if (n) { hub.saveCards(); setTimeout(() => VSApp.toast(n + (n === 1 ? ' flashcard aggiunta al ripasso' : ' flashcard aggiunte al ripasso')), 1400); }
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('math-lab',e)}
     window.dispatchEvent(new CustomEvent('am:handwork', { detail: rec }));
     toast((rec.kind === 'map' ? 'Mappa salvata: la ritrovi in “Verifica & A mano” e nel Tutor.' : 'Elaborato salvato in “Verifica & A mano”.'));
     render();

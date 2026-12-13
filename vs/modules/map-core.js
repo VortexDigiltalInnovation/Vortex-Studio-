@@ -126,8 +126,8 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
         if (i >= 0) a.splice(i, 1);
         a.unshift(rec);
         libWrite(a);
-        try { renderLibrary(); } catch (e) { }
-        try { window.dispatchEvent(new CustomEvent('am:map-saved', { detail: { id: rec.id, lessonId: rec.lessonId } })); } catch (e) { }
+        try { renderLibrary(); } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
+        try { window.dispatchEvent(new CustomEvent('am:map-saved', { detail: { id: rec.id, lessonId: rec.lessonId } })); } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
       };
       if (now) run(); else libTimer = setTimeout(run, 500);
     }
@@ -137,7 +137,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       state.mapId = m.id; state.lessonId = m.lessonId || null; state.selectedNodeId = null; state.revealedIds.clear();
       const t = document.getElementById('map-title'); if (t) t.value = state.title;
       centerCamera(); renderAll();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: state.title, layoutMode: state.layoutMode, nodes: state.nodes, mapId: state.mapId, lessonId: state.lessonId })); } catch (e) { }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: state.title, layoutMode: state.layoutMode, nodes: state.nodes, mapId: state.mapId, lessonId: state.lessonId })); } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
       return true;
     }
     function deleteSavedMap(id) { libWrite(libRead().filter(m => m.id !== id)); renderLibrary(); }
@@ -151,7 +151,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
           `<button type="button" class="btn" data-maplib="open">Apri</button><button type="button" class="btn" data-maplib="print" aria-label="Stampa ${escHtml(m.title)}">Stampa</button><button type="button" class="btn" data-maplib="del" aria-label="Elimina ${escHtml(m.title)}">Elimina</button></div>`;
       }).join('');
       boxes.forEach(b => { b.innerHTML = html; });
-      try { document.dispatchEvent(new CustomEvent('vs-maps-changed', { detail: { n: a.length } })); } catch (e) { }
+      try { document.dispatchEvent(new CustomEvent('vs-maps-changed', { detail: { n: a.length } })); } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
     }
     const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -184,7 +184,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
             return;
           }
         }
-      } catch (e) {}
+      } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
       loadPreset('fotosintesi', false);
     }
 
@@ -1162,7 +1162,7 @@ ${text}`;
       const done = () => { document.body.classList.remove('printing'); ps.textContent = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done);
       const img = area.querySelector('img');
-      const go = () => setTimeout(() => { try { window.print(); } catch (e) { } setTimeout(done, 1500); }, 60);
+      const go = () => setTimeout(() => { try { window.print(); } catch(e){window.VSLog&&VSLog.warn('map-core',e)} setTimeout(done, 1500); }, 60);
       if (img.complete) go(); else img.onload = go;
       return true;
     }

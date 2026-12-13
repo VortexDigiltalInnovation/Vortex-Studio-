@@ -3009,14 +3009,14 @@ body.am-fx :focus-visible{outline:3px solid #22d3ee;outline-offset:2px}
 const $=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const kidsOn=()=>document.body.classList.contains('kids-on');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast=m=>{try{const c=$('toast-container'),t=document.createElement('div');t.className='toast';t.textContent=m;c.appendChild(t);setTimeout(()=>t.remove(),3500)}catch{}};
+const toast=m=>{try{const c=$('toast-container'),t=document.createElement('div');t.className='toast';t.textContent=m;c.appendChild(t);setTimeout(()=>t.remove(),3500)}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}};
 /* ---- Lezioni più complete: capitoli, aneddoti, curiosità e battute extra generate dall'AI ---- */
 const key=()=>{try{return window.AlgorAI.effectiveKey()}catch{return null}};
 const pending=new Set();
 async function enrich(L,manual){
   if(!L||!L.id||pending.has(L.id)||(L.enriched&&!manual))return false;const k=key();if(!k){manual&&toast('Serve un motore AI: apri "Scegli il motore AI"');return false}
   pending.add(L.id);manual&&toast(window.AlgorAI.isFree(k)?'✨ Aggiungo curiosità… con l’AI gratuita può servire fino a un minuto':'✨ Aggiungo curiosità e approfondimenti…');
-  let subj='';try{subj=window.AlgorScanner.SUBJECTS[L.subject].name}catch{}
+  let subj='';try{subj=window.AlgorScanner.SUBJECTS[L.subject].name}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}
   const have=(L.sections||[]).map(s=>s.title).join('; ');
   const prompt=`Sei un insegnante italiano brillante, preciso e divertente. Arricchisci questa lezione per bambini di 8-11 anni con informazioni IN PIÙ sullo stesso argomento, oltre a quelle del libro.
 Argomento: ${L.topic}. Materia: ${subj}. Capitoli già presenti (non ripeterli): ${have}. Introduzione: ${(L.intro||'').slice(0,300)}
@@ -3034,8 +3034,8 @@ Restituisci SOLO JSON valido: {"sections":[{"title":"...","content":"paragrafo d
     if(!sec.length&&!an.length&&!cu.length)throw new Error('vuoto');
     L.sections=[...(L.sections||[]).filter(s=>!s.extra),...sec];L.anecdotes=[...(L.anecdotes||[]).filter(a=>!a.ai),...an];L.curiosities=[...(L.curiosities||[]).filter(a=>!a.ai),...cu,...fu];
     const have2=new Set((L.keyTerms||[]).map(t=>t.term.toLowerCase()));L.keyTerms=[...(L.keyTerms||[]),...te.filter(t=>!have2.has(t.term.toLowerCase()))];
-    try{window.AlgorScanner.dedupeLesson(L)}catch{}
-    L.enriched=Date.now();try{window.AlgorScanner.saveLesson(L)}catch{}
+    try{window.AlgorScanner.dedupeLesson(L)}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}
+    L.enriched=Date.now();try{window.AlgorScanner.saveLesson(L)}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}
     if(manual&&!kidsOn()&&$('modal-lesson').classList.contains('open')&&lastL&&lastL.id===L.id)window.AlgorScanner.openLesson(L);
     toast(`✨ Lezione arricchita: +${sec.length} capitoli, +${an.length+cu.length+fu.length} curiosità`);return true;
   }catch(e){manual&&toast('Non sono riuscito ad arricchire la lezione. Riprova più tardi.');return false}
@@ -3055,7 +3055,7 @@ if(!kidsOn()===false&&!ls('am_hint_kids')){setTimeout(()=>{if(kidsOn()){toast('�
 /* ---- Percorso Bambini dentro lo Studio ---- */
 function kidCard(){const p=$('hpane-stats');if(!p)return;let c=p.querySelector('.am-kidcard');if(!c){c=document.createElement('div');c.className='am-kidcard';c.title='Apri la Modalità Bambini';p.insertBefore(c,p.firstChild);c.onclick=()=>{$('modal-hub').classList.remove('open');AN.toKids()}}
   try{const K=window.AlgorKids,s=K.state,st=K.stageOf(),nx=K.nextStage();const pc=nx?Math.round((s.totalStars-st.min)/(nx.min-st.min)*100):100;
-    c.innerHTML=`<span class="am-buddy"></span><div style="flex:1;min-width:0"><b>Percorso Bambini · ${esc(st.n)}</b><small>⭐ ${s.totalStars} stelle${nx?` · ancora ${nx.min-s.totalStars} per “${esc(nx.n)}”`:' · livello massimo!'}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}catch{}window.AlgorBuddy3D&&window.AlgorBuddy3D.refresh()}
+    c.innerHTML=`<span class="am-buddy"></span><div style="flex:1;min-width:0"><b>Percorso Bambini · ${esc(st.n)}</b><small>⭐ ${s.totalStars} stelle${nx?` · ancora ${nx.min-s.totalStars} per “${esc(nx.n)}”`:' · livello massimo!'}</small><div class="bar"><i style="width:${pc}%"></i></div></div>`}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}window.AlgorBuddy3D&&window.AlgorBuddy3D.refresh()}
 const hb=$('btn-open-hub');hb&&hb.addEventListener('click',()=>setTimeout(kidCard,60));const mh=$('modal-hub');mh&&new MutationObserver(()=>mh.classList.contains('open')&&kidCard()).observe(mh,{attributes:true,attributeFilter:['class']});
 /* ---- Mappa su telefono: layout radiale (più leggibile in verticale) ---- */
 if(innerWidth<=640&&!kidsOn()&&!ls('am_layout_set')){addEventListener('load',()=>setTimeout(()=>{const r=$('btn-layout-radial');window.__amAutoLayout=1;r&&r.click();window.__amAutoLayout=0;setTimeout(()=>{const c=$('btn-center-map');c&&c.click()},120)},700))}
@@ -3248,7 +3248,7 @@ const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: redu
 function mount(el){
   if(el._b3d)return;const cv=document.createElement('canvas');el.textContent='';el.appendChild(cv);
   const w=el.clientWidth||48,anim=!reduce&&w>=56,it={el,cv,anim,sg:'',yaw:0,spin:0,drag:false,w,h:el.clientHeight||48};el._b3d=it;items.add(it);
-  if(anim){let x0=0;cv.style.touchAction='pan-y';cv.addEventListener('pointerdown',e=>{it.drag=true;x0=e.clientX;try{cv.setPointerCapture(e.pointerId)}catch{}});
+  if(anim){let x0=0;cv.style.touchAction='pan-y';cv.addEventListener('pointerdown',e=>{it.drag=true;x0=e.clientX;try{cv.setPointerCapture(e.pointerId)}catch(_e){window.VSLog&&VSLog.warn('pagina',_e)}});
     cv.addEventListener('pointermove',e=>{if(it.drag){it.yaw+=(e.clientX-x0)*.012;x0=e.clientX}});['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{it.drag=false;it.yaw*=.5}));
     cv.addEventListener('click',()=>{it.el.classList.add('happy');setTimeout(()=>it.el.classList.remove('happy'),900)})}
   render(it,anim?performance.now()/1000:1.2)}

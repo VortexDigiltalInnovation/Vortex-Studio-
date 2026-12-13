@@ -85,7 +85,7 @@
     if (!p) return '';
     if (p.cardCount) out.push(p.cardCount + (p.cardCount === 1 ? ' flashcard' : ' flashcard'));
     if (p.quizBest !== null) out.push('Quiz ' + p.quizBest + '%');
-    try { var v = window.VSCore.verification(id); if (v && v.done) out.push(v.status === 'verified' ? 'Argomento verificato ✓' : 'Verifica ' + v.done + '/' + v.total); } catch (e) { }
+    try { var v = window.VSCore.verification(id); if (v && v.done) out.push(v.status === 'verified' ? 'Argomento verificato ✓' : 'Verifica ' + v.done + '/' + v.total); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     return out.join(' · ') || 'Aprila per iniziare';
   }
   function appVersion() { try { return (window.AlgorShell && window.AlgorShell.version) || window.VSCore.version || ''; } catch (e) { return ''; } }
@@ -141,7 +141,7 @@
   }
   function showHome() {
     // 41.16: ai Bambini «Home» è la Home dei Bambini (prima apriva la Home adulti SOPRA l'app Bambini: le altre voci della barra restavano coperte e «Bambini» non faceva nulla)
-    if (level() === 'kid') { hideLayers(); closeModals(); document.body.classList.remove('vs-lesson-open', 'vs-modal-open'); current = 'home'; markNav(); try { window.AlgorKids.go('home'); } catch (e) { } return; }
+    if (level() === 'kid') { hideLayers(); closeModals(); document.body.classList.remove('vs-lesson-open', 'vs-modal-open'); current = 'home'; markNav(); try { window.AlgorKids.go('home'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return; }
     renderHome(); document.body.classList.add('vs-home-on'); document.body.classList.remove('vs-lesson-open','vs-modal-open'); hideAll(); hideLesson(); closeModals(); current = 'home'; markNav(); }
   function hideHome() { document.body.classList.remove('vs-home-on'); }
   // nasconde anche lo studio guidato (v15): è un'altra schermata a tutto campo sopra la scheda lezione
@@ -220,12 +220,12 @@
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
     current = 'all';
-    try { document.body.classList.remove('vs-tutor-on', 'vs-home-on', 'vs-lesson-on'); } catch (e) { }
+    try { document.body.classList.remove('vs-tutor-on', 'vs-home-on', 'vs-lesson-on'); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     document.body.classList.add('vs-all-on');
     markNav();
-    try { renderAll(); } catch (err) { try { var el0 = document.getElementById('vs-all'); if (el0) el0.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro</h2><p class="vs-mu">Menu temporaneamente non disponibile.</p></div>'; } catch (e2) { } }
-    try { var el = document.getElementById('vs-all'); if (el) { el.scrollTop = 0; } } catch (e) { }
-    try { closeModals(); } catch (e) { }
+    try { renderAll(); } catch (err) { try { var el0 = document.getElementById('vs-all'); if (el0) el0.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">Altro</h2><p class="vs-mu">Menu temporaneamente non disponibile.</p></div>'; } catch(e2){window.VSLog&&VSLog.warn('shell',e2)} }
+    try { var el = document.getElementById('vs-all'); if (el) { el.scrollTop = 0; } } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    try { closeModals(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   }
   function hideAll() { document.body.classList.remove('vs-all-on'); }
   function downloadBackup() {
@@ -290,7 +290,7 @@
       }
       if (act === 'install') {
         el.remove();
-        try { if (window.VSInstall) window.VSInstall.prompt(); else msg('Installazione non disponibile.'); } catch (x) { }
+        try { if (window.VSInstall) window.VSInstall.prompt(); else msg('Installazione non disponibile.'); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
         return;
       }
       if (act === 'cache') {
@@ -334,7 +334,7 @@
       var b = e.target.closest('[data-ch]'); if (!b) return;
       el.remove();
       if (b.dataset.ch === 'close') return;
-      try { items[+b.dataset.ch].run(); } catch (x) { }
+      try { items[+b.dataset.ch].run(); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
     });
     return true;
   }
@@ -362,7 +362,7 @@
 
   /* 42.3 — Diagnostica immagini: perché mancano o sono state scartate (dati solo di questo dispositivo) */
   function imgDiagReport() {
-    var a = []; try { a = (window.VSImgDiag && window.VSImgDiag.read()) || []; } catch (e) { }
+    var a = []; try { a = (window.VSImgDiag && window.VSImgDiag.read()) || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var pts = a.filter(function (x) { return x && x.slot !== undefined && x.ok !== undefined; }), bad = a.filter(function (x) { return x && x.bad; });
     if (!pts.length && !bad.length) return { head: 'Ancora nessun dato.', body: 'Apri una lezione nuova o creane una: qui comparirà, per ogni punto d’immagine, cosa è stato cercato e perché è stata scelta o scartata.', text: 'Diagnostica immagini: nessun dato.' };
     var n = pts.length, ok = pts.filter(function (x) { return x.ok; }).length, maps = pts.filter(function (x) { return x.ok && x.map; }).length, none = n - ok;
@@ -383,7 +383,7 @@
     var el = document.createElement('div');
     el.id = 'vs-update-panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Diagnostica immagini');
     /* 42.9ak: se le foto sono spente la diagnostica lo dice (e permette di riaccenderle) invece di restare vuota */
-    var imgOff = false; try { imgOff = !!(window.VSImgDiag && window.VSImgDiag.enabled && !window.VSImgDiag.enabled()); } catch (x) { }
+    var imgOff = false; try { imgOff = !!(window.VSImgDiag && window.VSImgDiag.enabled && !window.VSImgDiag.enabled()); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
     if (imgOff) r.text = 'ATTENZIONE: le foto nelle lezioni sono DISATTIVATE su questo dispositivo.\n' + r.text;
     var offBox = imgOff ? '<p class="vs-upd-hint" id="vs-img-off" style="background:#fff7d6;color:#3b2f00;border:2px solid #d99a00;border-radius:12px;padding:10px"><b>⚠️ Le foto nelle lezioni sono DISATTIVATE.</b> Per questo non compaiono e qui non c’è nessun dato. L’impostazione si sincronizza tra i dispositivi: basta averle spente una volta.</p>' : '';
     var offBtn = imgOff ? '<button type="button" class="vs-btn vs-btn--primary" data-ch="imgon">' + ic('refresh') + '<span>Riattiva le foto</span></button>' : '';
@@ -394,9 +394,9 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ch]'); if (!b) return;
       if (b.dataset.ch === 'close') { el.remove(); return; }
-      if (b.dataset.ch === 'clear') { try { window.VSImgDiag.clear(); } catch (x) { } el.remove(); return; }
+      if (b.dataset.ch === 'clear') { try { window.VSImgDiag.clear(); } catch(x){window.VSLog&&VSLog.warn('shell',x)} el.remove(); return; }
       if (b.dataset.ch === 'imgon') {
-        try { window.VSImgDiag.setEnabled(true); } catch (x) { }
+        try { window.VSImgDiag.setEnabled(true); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
         var ob = el.querySelector('#vs-img-off'); if (ob) { ob.innerHTML = '<b>✓ Foto riattivate.</b> Chiudi e riapri la lezione: le foto verranno cercate.'; ob.style.background = '#e6f7ec'; ob.style.borderColor = '#2f9e5b'; ob.style.color = '#0b3d1f'; }
         b.remove(); return;
       }
@@ -415,7 +415,7 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
-      { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch (x) { } } },
+      { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch(x){window.VSLog&&VSLog.warn('shell',x)} } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
       { icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } },
       { icon: 'spark', label: 'Sfondi animati: ' + bgState(), run: function () { bgToggle(); openSettingsSheet(); } },
@@ -434,7 +434,7 @@
   /* 42.9i — Sfondi animati: solo Home (adulti) e Home Bambini. Preferenza 'vs_bg_anim' = 'on' | 'off'.
      42.9au: prima, SENZA scelta esplicita, lo sfondo restava spento con «Risparmio dati» o telefoni con poca memoria (e quasi nessuno sapeva di poterlo accendere):
      ora è acceso di default. «on» scelto a mano vince anche sul «Rimuovi animazioni» di Android (classe vs-bg-force); senza scelta, quel ripiego resta rispettato (sfondo fermo). */
-  function bgStored() { var v = null; try { v = localStorage.getItem('vs_bg_anim'); } catch (e) { } return (v === 'on' || v === 'off') ? v : null; }
+  function bgStored() { var v = null; try { v = localStorage.getItem('vs_bg_anim'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return (v === 'on' || v === 'off') ? v : null; }
   function bgPref() { return bgStored() || 'on'; }
   function bgReduced() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function bgState() { if (bgPref() === 'off') return 'spenti'; return (bgReduced() && bgStored() !== 'on') ? 'fermi (movimento ridotto del telefono)' : 'attivi'; }
@@ -456,7 +456,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ch]'); if (!b) return;
       if (b.dataset.ch === 'copy') { try { navigator.clipboard.writeText(VSLog.text()); b.querySelector('span').textContent = 'Copiato ✓'; } catch (x) { b.querySelector('span').textContent = 'Copia non riuscita'; } return; }
-      el.remove(); if (b.dataset.ch === 'clear') { try { VSLog.clear(); } catch (x) { } }
+      el.remove(); if (b.dataset.ch === 'clear') { try { VSLog.clear(); } catch(x){window.VSLog&&VSLog.warn('shell',x)} }
     });
     return true;
   }
@@ -472,9 +472,9 @@
 
   function openCapability(id) {
     if (id === 'vs-home') { showHome(); return true; }
-    if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch (e) { } return true; }
+    if (id === 'vs-xtoggle') { try { window.VSGestures.toggleX(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return true; }
     if (id === 'vs-backup') return downloadBackup();
-    if (id === 'vs-adult') { try { window.VSLevel.ask(); } catch (e) { } return true; }   // 41.15: era il lucchetto nella barra (il PIN adulto resta disattivato)
+    if (id === 'vs-adult') { try { window.VSLevel.ask(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return true; }   // 41.15: era il lucchetto nella barra (il PIN adulto resta disattivato)
     if (id === 'vs-sync') return !!(window.VSSyncUI && window.VSSyncUI.open());
     if (id === 'vs-update') return openUpdatePanel();
     if (id === 'vs-data') return openDataSheet();
@@ -502,7 +502,7 @@
     try {   // 41.10: numero delle carte da ripassare sulla voce Ripasso (al posto della scheda doppia in Home)
       var st = nav.querySelector('[data-dest="study"]'), n = dueCount();
       if (st) { var bd = st.querySelector('.vs-badge'); if (n > 0) { if (!bd) { bd = document.createElement('span'); bd.className = 'vs-badge'; st.appendChild(bd); } bd.textContent = n > 99 ? '99+' : String(n); bd.setAttribute('aria-label', n + ' carte da ripassare'); } else if (bd) bd.remove(); }
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var map = { 'open-lib': 'lessons', 'open-hub': level() === 'kid' ? 'study' : 'all', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'lessons', 'study': 'all' };
     var on = current === 'all' ? 'all' : current === 'home' ? 'home' : (map[current] || '');
     Array.prototype.forEach.call(nav.querySelectorAll('[data-dest]'), function (b) {
@@ -513,11 +513,11 @@
   // (prima restavano impilate: da Studio, "Home" o "Tutor" non cambiavano nulla perché lo Studio restava sopra).
   function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);
     // 41.5: «vs-lesson-open» segue la finestra della lezione: prima restava accesa dopo la chiusura (es. Mappa/Elenco) e nascondeva la mappa
-    document.body.classList.toggle('vs-lesson-open',!!document.querySelector('#modal-lesson.open'));}catch(e){}}
+    document.body.classList.toggle('vs-lesson-open',!!document.querySelector('#modal-lesson.open'));}catch(e){window.VSLog&&VSLog.warn('shell',e)}}
   new MutationObserver(syncModalClass).observe(document.body,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
   function closeModals() {
-    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch (e) { }
-    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { }
+    try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   }
 
   var openModals = new Set();
@@ -532,21 +532,21 @@
     if (!stillOpen && level() === 'kid') { current = 'home'; markNav(); return; }   // 41.16: ai Bambini, chiusa una finestra si resta dove si era (prima compariva la Home adulti)
     if (!stillOpen && current !== 'home' && current !== 'studio' && current !== 'all') showHome();   // 41.5 + 41.79: né Studio né Altro vengono rubati dall'observer
   }
-  try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch (e) { }
+  try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   document.addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-lesson]');
     if (!del) return;
     e.preventDefault(); e.stopPropagation();
     var id = del.getAttribute('data-del-lesson');
-    var L = null; try { L = window.VSCore.lesson(id); } catch (err) {}
+    var L = null; try { L = window.VSCore.lesson(id); } catch(err){window.VSLog&&VSLog.warn('shell',err)}
     var name = L && L.topic ? L.topic : 'questa lezione';
     if (!window.confirm('Eliminare definitivamente "' + name + '"?')) return;
-    try { if (window.AlgorLib && window.AlgorLib.remove) window.AlgorLib.remove(id); else if (window.AlgorScanner && window.AlgorScanner.deleteLesson) window.AlgorScanner.deleteLesson(id); } catch (err) {}
-    try { window.VSApp && window.VSApp.toast && window.VSApp.toast('Lezione eliminata'); } catch (err) {}
+    try { if (window.AlgorLib && window.AlgorLib.remove) window.AlgorLib.remove(id); else if (window.AlgorScanner && window.AlgorScanner.deleteLesson) window.AlgorScanner.deleteLesson(id); } catch(err){window.VSLog&&VSLog.warn('shell',err)}
+    try { window.VSApp && window.VSApp.toast && window.VSApp.toast('Lezione eliminata'); } catch(err){window.VSLog&&VSLog.warn('shell',err)}
   });
 
   function go(dest) {
-    try { var bd = document.getElementById('vs-buddy'); if (bd) bd.classList.remove('open'); } catch (e) { }   // v40.1: cambiando sezione il vecchio fumetto non resta sopra i comandi
+    try { var bd = document.getElementById('vs-buddy'); if (bd) bd.classList.remove('open'); } catch(e){window.VSLog&&VSLog.warn('shell',e)}   // v40.1: cambiando sezione il vecchio fumetto non resta sopra i comandi
     if (dest !== 'all' || !document.body.classList.contains('vs-all-on')) closeModals();
     if (dest !== 'tutor' && document.body.classList.contains('vs-tutor-on')) { try { openCapability('close-tutor'); } catch (e) { /* ok */ } }
     if (dest !== 'tutor') { var tw = document.getElementById('tutor-widget'), tc = document.getElementById('btn-close-tutor'); if (tw && tc && tw.classList.contains('open')) { try { tc.click(); } catch (e) { /* ok */ } } }
@@ -557,7 +557,7 @@
     }
     if (dest === 'study') {
       hideAll(); hideLesson(); hideHome();
-      try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch (e) { }
+      try { if (window.AlgorHub && window.AlgorHub.openHub) window.AlgorHub.openHub('srs'); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       current = 'study'; markNav(); return;
     }
     if (dest === 'home') { showHome(); return; }
@@ -581,7 +581,7 @@
   var sel = null;       // id della lezione mostrata
   // 41.13: il percorso a 5 passi, sempre visibile: dove sei e cosa viene dopo
   function pathStrip(id) {
-    var P = null; try { P = window.VSCore.path(id); } catch (e) { }
+    var P = null; try { P = window.VSCore.path(id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     if (!P) return '';
     return '<ol class="vs-path" data-path aria-label="Percorso di studio">' + P.stages.map(function (x, i) {
       return '<li class="' + x.state + '"' + (x.state === 'cur' ? ' aria-current="step"' : '') + '><button type="button" class="vs-step" data-act="step" data-step="' + x.k + '" data-id="' + esc(id) + '" aria-label="' + esc(x.label) + ': vai a questo passo"><i>' + (x.state === 'done' ? '✓' : (i + 1)) + '</i><span>' + esc(x.label) + '</span></button></li>';
@@ -601,7 +601,7 @@
         var b = e.target.closest('[data-cy]'); if (!b) return;
         hideCarry();
         if (b.dataset.cy === 'go') {
-          try { var tw = document.getElementById('vs-tutor'); if (document.body.classList.contains('vs-tutor-on') && window.VSTutor && window.VSTutor.close) window.VSTutor.close(); } catch (x) { }
+          try { var tw = document.getElementById('vs-tutor'); if (document.body.classList.contains('vs-tutor-on') && window.VSTutor && window.VSTutor.close) window.VSTutor.close(); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
           api.openLesson(d.id);
           var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) setTimeout(function () { nb.click(); }, 60);
         }
@@ -611,7 +611,7 @@
     } catch (e) { /* ok */ }
   }
   window.addEventListener('vs:step-done', function (e) { setTimeout(function () { showCarry(e.detail); }, 900); });
-  window.addEventListener('vs:lesson-changed', function (e) { try { if (e.detail && e.detail.reason === 'open') hideCarry(); } catch (x) { } });
+  window.addEventListener('vs:lesson-changed', function (e) { try { if (e.detail && e.detail.reason === 'open') hideCarry(); } catch(x){window.VSLog&&VSLog.warn('shell',x)} });
   // 41.14: il pulsante principale della Home fa partire DIRETTAMENTE il passo successivo; «Apri la lezione» resta come alternativa
   function homeGo(id) {
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
@@ -652,10 +652,10 @@
       ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta'), p.quizBest, 70],
       ['hand', 'Fissa a mano', 'pen', bestHw !== null ? 'Voto ' + fmt10(bestHw) + '/10 · rifai' : 'Riassunto o mappa: scrivi e scansiona', bestHw === null ? null : bestHw * 10, 70]
     ].filter(Boolean);
-    var rec = null; try { rec = window.VSCore.next(L.id); } catch (e) { }
+    var rec = null; try { rec = window.VSCore.next(L.id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var recView = rec && rec.act !== 'none' ? (rec.act === 'mkcards' ? 'cards' : rec.act) : 'read';
     if (!study.concat(verify).some(function (nd) { return nd[0] === recView; })) recView = 'read';
-    var V = null; try { V = window.VSCore.verification(L.id); } catch (e) { }
+    var V = null; try { V = window.VSCore.verification(L.id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var node = function (nd, k, extra) {
       var done = nd[4] != null && nd[4] >= nd[5], weak = nd[4] != null && nd[4] < nd[5];
       return '<button type="button" class="vs-node' + (nd[0] === recView ? ' vs-node--main' : '') + (done ? ' vs-node--done' : '') + (weak ? ' vs-node--weak' : '') + '" data-view="' + nd[0] + '" style="--c:' + ORBIT_COL[(k + (extra || 0)) % ORBIT_COL.length] + '"><i>' + ic(done ? 'check' : nd[2]) + '</i><b>' + nd[1] + '</b><small>' + esc(nd[3]) + '</small></button>';
@@ -719,8 +719,8 @@
     var act = t.dataset.act;
     if (act === 'step') runStep(t.dataset.id, t.dataset.step);
     else if (act === 'guide') showOnboard();
-    else if (act === 'sync-open') { try { window.VSSyncUI.open(); } catch (x) { } }
-    else if (act === 'sync-later') { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 7 * 864e5)); } catch (x) { } renderHome(); }
+    else if (act === 'sync-open') { try { window.VSSyncUI.open(); } catch(x){window.VSLog&&VSLog.warn('shell',x)} }
+    else if (act === 'sync-later') { try { localStorage.setItem(NUDGE_KEY, String(Date.now() + 7 * 864e5)); } catch(x){window.VSLog&&VSLog.warn('shell',x)} renderHome(); }
     else if (act === 'continue' || act === 'lesson') api.openLesson(t.dataset.id);
     else if (act === 'go') { api.openLesson(t.dataset.id); setTimeout(function () { var nb = document.querySelector('#vs-lesson [data-act="next"]'); if (nb) nb.click(); }, 60); }
     else if (act === 'due') { hideAll(); try { window.AlgorHub.openHub('srs'); } catch (x) { /* hub assente */ } }
@@ -745,14 +745,14 @@
       : 'other';
     /* 1.0.6 — «Tablet» = telefono/tablet VERO: Android, iPad/iPhone, oppure puntatore principale al tocco (Surface in modalità tablet).
        1.0.4 usava «c'è un touchscreen»: un portatile Windows/ChromeOS con schermo touch da 1920px perdeva la barra laterale e prendeva la barra in basso. */
-    var coarse = false; try { coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) { }
+    var coarse = false; try { coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var handheld = os !== 'other' || coarse;
     var dev = w < 768 ? 'phone' : (handheld || w < 1200 ? 'tablet' : 'desktop');
     var standalone = false;
     try {
       standalone = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))
         || navigator.standalone === true;
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var b = document.body;
     b.setAttribute('data-device', dev);
     b.setAttribute('data-os', os);
@@ -770,7 +770,7 @@
       if (mm.addEventListener) mm.addEventListener('change', applyDevice);
       else if (mm.addListener) mm.addListener(applyDevice);
     }
-  } catch (e) { }
+  } catch(e){window.VSLog&&VSLog.warn('shell',e)}
 
   var ONBOARD_KEY = 'vs_onboard_v1';
   var CHAR_KEY = 'vs_tutor_character_v1';
@@ -803,15 +803,15 @@
   function charId() { try { return localStorage.getItem(CHAR_KEY) || (level() === 'adult' ? 'luna' : 'gufo'); } catch (e) { return 'gufo'; } }
   function char() { var id = charId(); return CHARS.filter(function (c) { return c.id === id; })[0] || CHARS[0]; }
   function charEmoji() { return char().emoji; }
-  function charName() { var custom = ''; try { custom = (localStorage.getItem(CHAR_NAME_KEY) || '').trim(); } catch (e) { } return custom || char().name; }
+  function charName() { var custom = ''; try { custom = (localStorage.getItem(CHAR_NAME_KEY) || '').trim(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return custom || char().name; }
   function charLine(kind) { var c = char(); return kind === 'ok' ? c.ok : kind === 'ko' ? c.ko : c.hi; }
-  function setChar(id) { try { localStorage.setItem(CHAR_KEY, id); } catch (e) { } updateFab(); renderAI(); renderHome(); try { updateBar(); } catch (e) { } }
+  function setChar(id) { try { localStorage.setItem(CHAR_KEY, id); } catch(e){window.VSLog&&VSLog.warn('shell',e)} updateFab(); renderAI(); renderHome(); try { updateBar(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }
   function renameChar() {
     var n = window.prompt('Come vuoi chiamare il tuo Tutor?', charName());
     if (n === null) return;
     n = String(n).trim().slice(0, 24);
-    try { if (n) localStorage.setItem(CHAR_NAME_KEY, n); else localStorage.removeItem(CHAR_NAME_KEY); } catch (e) { }
-    updateFab(); renderAI(); renderHome(); try { updateBar(); } catch (e) { }
+    try { if (n) localStorage.setItem(CHAR_NAME_KEY, n); else localStorage.removeItem(CHAR_NAME_KEY); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    updateFab(); renderAI(); renderHome(); try { updateBar(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   }
   function charsForLevel() {
     if (level() === 'adult') return CHARS.filter(function (c) { return c.adult; });
@@ -872,7 +872,7 @@
       }).join('') + '</div><div class="vs-ob-row"><button type="button" class="vs-link" data-ob="rename">Rinomina</button><span class="vs-grow"></span><button type="button" class="vs-btn vs-btn--primary" data-ob="next">Continua</button></div>' +
         (level() === 'adult' && !syncConnected() ? '<p style="text-align:center;margin:10px 0 0"><button type="button" class="vs-link" data-ob="signin">Ho già un profilo: accedi</button></p>' : '');
     } else if (s.acct) {
-      var cf = null; try { cf = window.VSSync && window.VSSync.config(); } catch (e) { }
+      var cf = null; try { cf = window.VSSync && window.VSSync.config(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       body = '<p>' + (cf ? '<b>Sei collegato' + (cf.profile ? ' come «' + esc(cf.profile) + '»' : '') + '.</b> Le lezioni si sincronizzano tra i tuoi dispositivi (cifrate).' :
         '<b>Non sei collegato.</b> Le lezioni stanno solo su questo dispositivo. Con un profilo (nome + password) le ritrovi su telefono, tablet e PC.') + '</p>' +
         '<div class="vs-ob-row"><button type="button" class="vs-link" data-ob="next">' + (cf ? 'Avanti' : 'Più tardi') + '</button><span class="vs-grow"></span>' +
@@ -888,13 +888,13 @@
     el.classList.add('open');
   }
   function showOnboard() { obStep = 0; renderOnboard(); }
-  function closeOnboard() { var el = document.getElementById('vs-onboard'); if (el) el.classList.remove('open'); try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (e) { } }
+  function closeOnboard() { var el = document.getElementById('vs-onboard'); if (el) el.classList.remove('open'); try { localStorage.setItem(ONBOARD_KEY, '1'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }
 
   /* ---------- prof virtuale ---------- */
   var AI_KEY = 'vs_ai_chat_v1';
   var ai = { open: false, lessonId: null, messages: [], filter: '', showLessons: false, showChars: false };
-  try { var saved = JSON.parse(localStorage.getItem(AI_KEY) || '{}'); if (saved && typeof saved === 'object') { ai.lessonId = saved.lessonId || null; ai.messages = Array.isArray(saved.messages) ? saved.messages.slice(-30) : []; } } catch (e) { }
-  function saveAI() { try { localStorage.setItem(AI_KEY, JSON.stringify({ lessonId: ai.lessonId, messages: ai.messages.slice(-30) })); } catch (e) { } }
+  try { var saved = JSON.parse(localStorage.getItem(AI_KEY) || '{}'); if (saved && typeof saved === 'object') { ai.lessonId = saved.lessonId || null; ai.messages = Array.isArray(saved.messages) ? saved.messages.slice(-30) : []; } } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+  function saveAI() { try { localStorage.setItem(AI_KEY, JSON.stringify({ lessonId: ai.lessonId, messages: ai.messages.slice(-30) })); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }
   function engineName() {
     try { return (window.AlgorAI && window.AlgorAI.label) ? window.AlgorAI.label() : 'Tutor locale'; } catch (e) { return 'Tutor locale'; }
   }
@@ -907,10 +907,10 @@
     onLesson({ target: b });
   }
   function runStep(id, key) {
-    var core = window.VSCore, P = null; try { P = core.path(id); } catch (e) { }
+    var core = window.VSCore, P = null; try { P = core.path(id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     if (!P) return;
-    if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch (e) { } } else api.openLesson(id); return; }
-    if (key === 'check' && level() === 'kid') { try { if (window.AlgorKids && window.AlgorKids.verify && window.AlgorKids.verify(id)) return; } catch (e) { } }   // 42.9h: Bambini senza domande → domande dalle parole chiave, mai il testo
+    if (key === 'create') { if (level() === 'kid') { try { window.AlgorKids.go('lessons'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} } else api.openLesson(id); return; }
+    if (key === 'check' && level() === 'kid') { try { if (window.AlgorKids && window.AlgorKids.verify && window.AlgorKids.verify(id)) return; } catch(e){window.VSLog&&VSLog.warn('shell',e)} }   // 42.9h: Bambini senza domande → domande dalle parole chiave, mai il testo
     var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
     var act = st.act;
     if (key === 'fix') act = 'hand';   // 41.90: Fissa unificato — riassunto o mappa senza distinzione
@@ -935,11 +935,11 @@
   function momentSuggest() {
     var tip = windowTip();
     if (tip) return { hint: tip, label: 'Chiedi aiuto', run: function () { openAI(); } };
-    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     if (!lessons.length) return { hint: 'Parti da un compito: lo trasformo in lezione', label: 'Scansiona', run: function () { go('scan'); } };
     var L = null;
-    try { L = (sel && document.body.classList.contains('vs-lesson-on') && window.VSCore.lesson(sel)) || window.VSCore.current() || null; } catch (e) { }
-    var n = null; if (L) { try { n = window.VSCore.next(L.id); } catch (e) { } }
+    try { L = (sel && document.body.classList.contains('vs-lesson-on') && window.VSCore.lesson(sel)) || window.VSCore.current() || null; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    var n = null; if (L) { try { n = window.VSCore.next(L.id); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }
     if (L && n && n.act !== 'none') return { hint: L.topic + ' · ' + (n.hint || ''), label: n.label, run: function () { runNext(L.id); } };
     var due = dueCards();
     if (due) return { hint: 'Ripassarle ora è il momento giusto', label: 'Ripassa ' + due + (due === 1 ? ' carta' : ' carte'), run: function () { go('study'); } };
@@ -1012,7 +1012,7 @@
     }).join('');
     var chips = aiSuggestions().map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
     var lessons = [];
-    try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    try { lessons = window.VSCore.lessons() || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var f = ai.filter.toLowerCase();
     var list = lessons.filter(function (x) { return !f || (x.topic || '').toLowerCase().indexOf(f) !== -1 || (x.subject || '').toLowerCase().indexOf(f) !== -1; }).slice(0, 8);
     var picker = '<div class="vs-ai-picker"><input id="vs-ai-search" type="search" placeholder="Cerca una lezione…" value="' + esc(ai.filter) + '">' +
@@ -1028,7 +1028,7 @@
       '<button type="button" class="vs-ai-close" data-ai-act="close" aria-label="Chiudi">' + ic('x') + '</button></div>' +
       '<div class="vs-ai-body">' + (msgs || '') + (ai.showLessons ? picker : '') + (ai.showChars ? chars : '') + '<div class="vs-ai-chips">' + chips + '</div></div>' +
       '<form class="vs-ai-form" data-ai-form><input id="vs-ai-input" type="text" placeholder="Chiedi al prof o scegli una lezione…" autocomplete="off">' + mic + '<button type="submit" class="vs-btn vs-btn--primary">Invia</button></form></div>';
-    el.querySelectorAll('.vs-ai-img').forEach(function (b) { try { if (window.AlgorImages && window.AlgorImages.place) window.AlgorImages.place(b, 'prepend', JSON.parse(b.getAttribute('data-q')), 'vs-tt-fig', function () { var bd = el.querySelector('.vs-ai-body'); if (bd) bd.scrollTop = bd.scrollHeight; }, window.AlgorImages.looseCtx(), true); } catch (e) { } });
+    el.querySelectorAll('.vs-ai-img').forEach(function (b) { try { if (window.AlgorImages && window.AlgorImages.place) window.AlgorImages.place(b, 'prepend', JSON.parse(b.getAttribute('data-q')), 'vs-tt-fig', function () { var bd = el.querySelector('.vs-ai-body'); if (bd) bd.scrollTop = bd.scrollHeight; }, window.AlgorImages.looseCtx(), true); } catch(e){window.VSLog&&VSLog.warn('shell',e)} });
     var body = el.querySelector('.vs-ai-body'); if (body) body.scrollTop = body.scrollHeight;
   }
   function openAI() {
@@ -1037,7 +1037,7 @@
     document.body.classList.add('vs-ai-open');
     ai.messages = ai.messages.filter(function (m) { return !(m.who === 'ai' && ((m.actions && m.actions.length) || m.tmp)); });
     {
-      var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch (e) { }
+      var L = null; try { L = window.VSCore.current() || window.VSCore.lessons()[0] || null; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       if (L && !ai.lessonId) ai.lessonId = L.id;
       L = aiLesson() || L;
       if (L) { ai.lessonId = L.id; aiPush('ai', charLine('hi') + ' Sei su «' + L.topic + '»: vuoi che ti spieghi, ti interroghi o prepari le flashcard?', [], true); }
@@ -1046,14 +1046,14 @@
   }
   function closeAI() { ai.open = false; var el = document.getElementById('vs-ai'); if (el) el.classList.remove('open'); document.body.classList.remove('vs-ai-open'); updateBar(); }
   function pickLesson(id) {
-    var L = null; try { L = window.VSCore.lesson(id); } catch (e) { }
+    var L = null; try { L = window.VSCore.lesson(id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     if (!L) return;
     ai.lessonId = id; ai.showLessons = false; saveAI();
     aiPush('ai', 'Perfetto: lavoriamo su «' + L.topic + '». Cosa vuoi fare?', [{ label: 'Spiegami', act: 'explain' }, { label: 'Interrogami', act: 'oral' }, { label: 'Apri la mappa', act: 'map' }]);
   }
   function aiToday() {
     var due = dueCards();
-    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var noQuiz = lessons.filter(function (x) { return !Array.isArray(x.quiz) || !x.quiz.length; })[0];
     if (due) { aiPush('ai', 'Oggi ti consiglio di ripassare ' + due + ' carte in scadenza.', [{ label: 'Ripassa ora', act: 'review' }]); return; }
     if (noQuiz) { ai.lessonId = noQuiz.id; saveAI(); aiPush('ai', 'Ti consiglio «' + noQuiz.topic + '»: non hai ancora fatto la verifica. Vuoi che ti interroghi?', [{ label: 'Interrogami', act: 'oral' }, { label: 'Spiegami', act: 'explain' }]); return; }
@@ -1083,13 +1083,13 @@
     if (!L) { aiPush('ai', 'Prima scegli una lezione.'); ai.showLessons = true; renderAI(); return; }
     if (act === 'explain') {
       if (level() === 'kid' && window.AlgorKids && window.AlgorKids.study) { closeAI(); window.AlgorKids.study(L.id); return; }
-      closeAI(); try { window.VSCore.open(L.id, 'read'); } catch (e) { }
+      closeAI(); try { window.VSCore.open(L.id, 'read'); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       if (window.VSTutor) setTimeout(function () { window.VSTutor.open(L.id); }, 250);
       return;
     }
     if (act === 'oral') { closeAI(); if (window.VSTutor) window.VSTutor.open(L.id, { oral: true }); return; }
-    if (act === 'map') { closeAI(); try { window.VSCore.open(L.id, 'map'); } catch (e) { } return; }
-    if (act === 'cards') { closeAI(); try { window.VSCore.open(L.id, 'cards'); } catch (e) { } return; }
+    if (act === 'map') { closeAI(); try { window.VSCore.open(L.id, 'map'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return; }
+    if (act === 'cards') { closeAI(); try { window.VSCore.open(L.id, 'cards'); } catch(e){window.VSLog&&VSLog.warn('shell',e)} return; }
   }
   function aiText(text) {
     var q = String(text || '').trim(); if (!q) return;
@@ -1103,7 +1103,7 @@
     if (/scansion|foto|compito/.test(low)) { aiAct('scan'); return; }
     if (/interrog|interroga|verifica|domande/.test(low)) { if (aiLesson()) { aiAct('oral'); return; } aiPush('ai', 'Quale lezione vuoi interrogare?'); ai.showLessons = true; renderAI(); return; }
     if (/spiega|spiegami|non ho capito|aiutami/.test(low)) { if (aiLesson()) { aiAct('explain'); return; } aiPush('ai', 'Quale lezione vuoi spiegare?'); ai.showLessons = true; renderAI(); return; }
-    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var match = lessons.filter(function (x) { return (x.topic || '').toLowerCase().indexOf(low) !== -1 || (x.subject || '').toLowerCase().indexOf(low) !== -1; })[0];
     if (match) { pickLesson(match.id); return; }
     var L = aiLesson();
@@ -1138,7 +1138,7 @@
   }
   function dailyPlan() {
     // v41.0: il consiglio del giorno vive nella barra Tutor (sempre visibile); il fumetto che diceva la stessa cosa non si apre più
-    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch (e) { }
+    var lessons = []; try { lessons = window.VSCore.lessons() || []; } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     if (!dueCards() && lessons.length) { ai.lessonId = lessons[0].id; saveAI(); }
     updateBar();
   }
@@ -1163,7 +1163,7 @@
         buddy(msg, acts);
         if (ai.open) aiPush('ai', msg, acts);
       }
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   });
   window.addEventListener('am:quiz', function (e) {
     var d = e.detail || {};
@@ -1180,7 +1180,7 @@
       if (sel && document.body.classList.contains('vs-lesson-on')) renderLesson();
       if (document.body.classList.contains('vs-home-on')) renderHome();
       updateBar();
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   }
   window.addEventListener('am:quiz', function () { setTimeout(refreshViews, 80); });
   window.addEventListener('am:handwork', function (e) {
@@ -1188,7 +1188,7 @@
     setTimeout(refreshViews, 80);
     if (!rec.lessonId) return;   // eliminazione di un elaborato: nessun messaggio
     ai.lessonId = rec.lessonId; saveAI();
-    var v = null; try { v = window.VSCore.verification(rec.lessonId); } catch (x) { }
+    var v = null; try { v = window.VSCore.verification(rec.lessonId); } catch(x){window.VSLog&&VSLog.warn('shell',x)}
     var what = rec.kind === 'map' ? 'la tua mappa' : 'il tuo riassunto', msg, acts;
     if (v && v.status === 'verified') {
       msg = charLine('ok') + ' Argomento «' + (rec.topic || 'la lezione') + '» verificato: ' + v.summary + '.';
@@ -1253,7 +1253,7 @@
         wrap.appendChild(sb);
         tb.appendChild(wrap);
       }
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     /* FAB trascinabile + tap per aprire Tutor (evita click dopo drag) */
     (function wireFabDrag(el) {
       var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
@@ -1270,12 +1270,12 @@
         el.style.top = y + 'px';
         el.style.right = 'auto';
         el.style.bottom = 'auto';
-        try { localStorage.setItem('vs_fab_pos', JSON.stringify({ x: x, y: y })); } catch (e) { }
+        try { localStorage.setItem('vs_fab_pos', JSON.stringify({ x: x, y: y })); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       }
       try {
         var saved = JSON.parse(localStorage.getItem('vs_fab_pos') || 'null');
         if (saved && typeof saved.x === 'number') place(saved.x, saved.y);
-      } catch (e) { }
+      } catch(e){window.VSLog&&VSLog.warn('shell',e)}
       function down(ev) {
         var t = ev.touches ? ev.touches[0] : ev;
         dragging = true; moved = false;
@@ -1321,7 +1321,7 @@
         new MutationObserver(syncTw).observe(tw, { attributes: true, attributeFilter: ['class'] });
         syncTw();
       }
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('shell',e)}
 
     updateBar();
     buddyEl.addEventListener('click', function (e) {
@@ -1344,7 +1344,7 @@
       var t = e.target.closest('[data-ob]'); if (!t) return;
       var a = t.dataset.ob;
       if (a === 'skip') { closeOnboard(); return; }
-      if (a === 'signin') { closeOnboard(); showHome(); setTimeout(function () { try { window.VSSyncUI.open(); } catch (x) { } }, 250); return; }
+      if (a === 'signin') { closeOnboard(); showHome(); setTimeout(function () { try { window.VSSyncUI.open(); } catch(x){window.VSLog&&VSLog.warn('shell',x)} }, 250); return; }
       if (a === 'rename') { renameChar(); renderOnboard(); return; }
       if (a === 'next') { obStep = Math.min(obStep + 1, STEPS.length - 1); renderOnboard(); return; }
       if (a === 'scan') { closeOnboard(); go('scan'); return; }
@@ -1436,7 +1436,7 @@
       hideHome(); hideAll(); renderLesson();
       document.body.classList.add('vs-lesson-on'); current = 'lessons'; markNav();
       return true;
-    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch (e) { } }, openCapability: openCapability, openSettings: openSettingsSheet, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
+    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }, openCapability: openCapability, openSettings: openSettingsSheet, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
   window.VSShell = api;
 
   // v18.3: pulsante "Ferma la voce" sempre disponibile finché qualcosa sta parlando (Adulto, Bambini, Tutor, modali).

@@ -6,7 +6,12 @@
   'use strict';
   var KEY = 'vs_errlog', MAX = 40, buf = [];
   try { var s = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(s)) buf = s.slice(-MAX); } catch (e) { buf = []; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(buf)); } catch (e) { /* memoria piena: il registro resta solo in questa sessione */ } }
+  /* 1.0.8 — con quasi 200 punti che ora scrivono qui, il registro non deve pesare: si salva al massimo una volta ogni 0,8 s (non a ogni errore)
+     e dopo 60 segnalazioni in un secondo ne ignora il resto (un errore che si ripete a raffica da un gestore di scroll non deve rallentare l'app). */
+  var timer = 0, wnd = 0, cnt = 0;
+  function saveNow() { timer = 0; try { localStorage.setItem(KEY, JSON.stringify(buf)); } catch (e) { /* memoria piena: il registro resta solo in questa sessione */ } }
+  function save() { if (!timer) timer = setTimeout(saveNow, 800); }
+  try { g.addEventListener('pagehide', function () { if (timer) { clearTimeout(timer); saveNow(); } }); } catch (e) { }
   function msgOf(err) {
     if (err == null) return 'errore sconosciuto';
     if (typeof err === 'string') return err;
@@ -14,12 +19,14 @@
     try { return String(m || err).slice(0, 220); } catch (e) { return 'errore'; }
   }
   /* rumore atteso: non è un guasto (annullamenti voluti, JSON vuoto letto dalla memoria, ecc.) */
-  var QUIET = /AbortError|The user aborted|signal is aborted|ResizeObserver loop|Unexpected end of JSON|is not valid JSON|"undefined" is not valid/i;
+  var QUIET = /AbortError|The user aborted|signal is aborted|The operation was aborted|ResizeObserver loop|Unexpected end of JSON|is not valid JSON|"undefined" is not valid|NotAllowedError|play\(\) request|user didn.t interact|Document is not focused|Share canceled|Permission denied|Script error/i;
   function warn(tag, err) {
     var m = msgOf(err); if (QUIET.test(m) || (err && err.name && QUIET.test(String(err.name)))) return;
-    var last = buf[buf.length - 1], now = Date.now();
-    if (last && last.tag === tag && last.msg === m) { last.n = (last.n || 1) + 1; last.at = now; }
-    else buf.push({ at: now, tag: String(tag || 'app'), msg: m, n: 1 });
+    var now = Date.now(); if (now - wnd > 1000) { wnd = now; cnt = 0; } if (++cnt > 60) return;
+    var t = String(tag || 'app'), hit = -1;
+    for (var i = buf.length - 1; i >= 0; i--) if (buf[i].tag === t && buf[i].msg === m) { hit = i; break; }   // stesso errore già nel registro: si conta e sale in fondo
+    if (hit >= 0) { var e0 = buf.splice(hit, 1)[0]; e0.n = (e0.n || 1) + 1; e0.at = now; buf.push(e0); }
+    else buf.push({ at: now, tag: t, msg: m, n: 1 });
     if (buf.length > MAX) buf = buf.slice(-MAX);
     save();
   }
@@ -29,7 +36,7 @@
     return Math.round(n * 2 / 1024);   // il browser conta 2 byte per carattere
   }
   function list() { return buf.slice(); }
-  function clear() { buf = []; try { localStorage.removeItem(KEY); } catch (e) { } }
+  function clear() { buf = []; if (timer) { clearTimeout(timer); timer = 0; } try { localStorage.removeItem(KEY); } catch (e) { } }
   function text() {
     var head = 'Vortex Study ' + (g.VS_VERSION || '?') + ' — registro errori (' + buf.length + ')\n' + (g.navigator ? g.navigator.userAgent : '') + '\nMemoria dati app: ~' + usageKB() + ' KB su ~5000 KB\n';
     return head + buf.map(function (x) {

@@ -349,7 +349,7 @@
         const L = S().current; if (!L) return;
         removeLesson(L.id);
         $('modal-lesson').classList.remove('open');
-        try { speechSynthesis.cancel(); } catch { }
+        try { speechSynthesis.cancel(); } catch(_e){window.VSLog&&VSLog.warn('lesson-library',_e)}
       });
       document.querySelectorAll('[data-close="modal-lib"], [data-close="modal-ledit"], [data-close="modal-lunit"]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).classList.remove('open')));
       const hb = $('btn-open-lib'); if (hb) hb.addEventListener('click', open);

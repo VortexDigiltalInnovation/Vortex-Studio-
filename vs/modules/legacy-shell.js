@@ -89,7 +89,7 @@ hp.innerHTML=`<div class="sh-sheet" role="dialog" aria-label="Aiuto"><div class=
 <p class="sh-note">L’app funziona anche senza chiave AI, con il motore offline. Per risultati migliori aggiungi la chiave Gemini da <b>Motore AI e chiave</b>.</p></div>`;
 document.body.appendChild(hp);
 
-const openOv=o=>{o.classList.add('open');document.body.classList.add('sh-lock');try{navigator.vibrate&&navigator.vibrate(8)}catch{}};
+const openOv=o=>{o.classList.add('open');document.body.classList.add('sh-lock');try{navigator.vibrate&&navigator.vibrate(8)}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}};
 const closeOv=o=>{o.classList.remove('open');if(!document.querySelector('.sh-ov.open'))document.body.classList.remove('sh-lock')};
 const closeAll=()=>document.querySelectorAll('.sh-ov.open').forEach(closeOv);
 document.addEventListener('click',e=>{
@@ -115,7 +115,7 @@ function keyChip(){
  const inp=$('gemini-api-key');if(!inp)return;const g=inp.closest('.form-group');if(!g)return;
  g.classList.add('sh-hidden');
  let c=$('sh-engchip');if(!c){c=document.createElement('div');c.id='sh-engchip';c.className='sh-engchip';g.parentNode.insertBefore(c,g)}
- let l='motore offline';try{l=window.AlgorAI.effectiveKey()?window.AlgorAI.label():'motore offline'}catch{}
+ let l='motore offline';try{l=window.AlgorAI.effectiveKey()?window.AlgorAI.label():'motore offline'}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}
  c.innerHTML=`${ic('cpu')}<span>Motore in uso: <b>${esc(l)}</b></span><button type="button" class="sh-link" id="sh-engchange">Cambia</button>`;
  $('sh-engchange').onclick=()=>{$('modal-ai').classList.remove('open');window.AlgorAI.open()};
 }
@@ -123,14 +123,14 @@ const bai=$('btn-open-ai');if(bai)bai.addEventListener('click',()=>setTimeout(ke
 
 // scorciatoie dell'icona (tieni premuto): ?a=scan | ?a=math
 try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=>x.id===q);
- if(a)setTimeout(()=>{try{const V=window.VSLevel;if(V&&V.get()==='kid'){if(V.needsPin()){V.ask();return}V.set('adult')}}catch{}run(a)},900)}catch{}
+ if(a)setTimeout(()=>{try{const V=window.VSLevel;if(V&&V.get()==='kid'){if(V.needsPin()){V.ask();return}V.set('adult')}}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}run(a)},900)}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}
 /* ---- Installazione, aggiornamenti, offline ---- */
 (function(){
  const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
  const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const secure=location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
- const toast=m=>{try{(window.VSApp && typeof VSApp.toast === 'function')&&VSApp.toast(m)}catch{}};
+ const toast=m=>{try{(window.VSApp && typeof VSApp.toast === 'function')&&VSApp.toast(m)}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}};
  let card=null;
  const kill=()=>{if(card){card.remove();card=null}};
  function show(force){
@@ -149,7 +149,7 @@ try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=
    if(standalone()){toast('L’app è già installata');return}
    if(!secure){toast('Per installarla serve una pagina https: pubblica la cartella online (vedi LEGGIMI)');return}
    const e=window.__bip;
-   if(e){try{e.prompt();const r=await e.userChoice;window.__bip=null;kill();if(r&&r.outcome==='accepted')toast('Installazione avviata…')}catch{}return}
+   if(e){try{e.prompt();const r=await e.userChoice;window.__bip=null;kill();if(r&&r.outcome==='accepted')toast('Installazione avviata…')}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}return}
    if(ios){kill();show(true);return}
    closeAll();openOv(hp);const t=$('sh-inst-how');t&&t.scrollIntoView({block:'center'});
   },
@@ -160,7 +160,7 @@ try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=
  window.addEventListener('appinstalled',()=>{kill();toast('Vortex Study è installata. Trovi l’icona nella Home')});
  if(window.__bip)setTimeout(()=>show(false),5000);else if(ios)setTimeout(()=>show(false),9000);
  // dati al sicuro: chiede al browser di non cancellare lo spazio dell'app
- let pers=false;const keep=()=>{if(pers)return;pers=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}};
+ let pers=false;const keep=()=>{if(pers)return;pers=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}};
  document.addEventListener('pointerdown',keep,{once:true,capture:true});
  // service worker + avviso di aggiornamento
  if('serviceWorker' in navigator&&secure){
@@ -188,13 +188,13 @@ addEventListener('load',()=>setTimeout(()=>{try{
   if(!css){const u=new URL('vs/vortex-base.css',location.href).href;const sp=document.createElement('div');sp.id='vs-fileban-why';sp.style.cssText='margin-top:6px;font-size:13px;word-break:break-all';sp.textContent='Controllo '+u+' …';b.insertBefore(sp,b.querySelector('button'));
    fetch(u,{cache:'no-store'}).then(r=>{sp.textContent=r.ok?'Il file '+u+' esiste sul server (risposta '+r.status+') ma non viene applicato: prova «Ricarica pulita».':'Il server risponde '+r.status+' per '+u+': il file non è stato caricato. Carica la cartella «vs».'}).catch(()=>{sp.textContent='Impossibile scaricare '+u+' (sei offline o il file manca).'})}
   document.getElementById('vs-fileban-no').onclick=()=>b.remove();
-  document.getElementById('vs-fileban-go').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch{}location.reload()};
-}catch{}},1500));
+  document.getElementById('vs-fileban-go').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}location.reload()};
+}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}},1500));
 /* ---- Versione accanto al logo ---- */
 (function(){const lg=document.querySelector('.brand-logo');const br=document.querySelector('header.topbar .brand');if(!br)return;
  const v=document.createElement('button');v.type='button';v.className='vs-ver';v.id='vs-ver';v.textContent='v'+VS_VERSION;v.title='Versione dell’app: tocca per cercare aggiornamenti';
  (lg&&lg.parentNode?lg.parentNode:br).insertBefore(v,lg?lg.nextSibling:null);
- v.addEventListener('click',async()=>{let m='Vortex Study v'+VS_VERSION;try{const r=await navigator.serviceWorker.getRegistration();if(r){await r.update();m+=' · controllo aggiornamenti fatto'}else m+=' · versione da file (non installata)'}catch{}try{(window.VSApp && typeof VSApp.toast === 'function')&&VSApp.toast(m)}catch{}});
+ v.addEventListener('click',async()=>{let m='Vortex Study v'+VS_VERSION;try{const r=await navigator.serviceWorker.getRegistration();if(r){await r.update();m+=' · controllo aggiornamenti fatto'}else m+=' · versione da file (non installata)'}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}try{(window.VSApp && typeof VSApp.toast === 'function')&&VSApp.toast(m)}catch(_e){window.VSLog&&VSLog.warn('legacy-shell',_e)}});
  const h=document.querySelector('#sh-help .sh-note');if(h)h.insertAdjacentHTML('afterend','<p class="sh-note" style="margin-top:6px">Vortex Study · versione '+VS_VERSION+'</p>')})();
 window.AlgorShell={version:VS_VERSION,help:()=>openOv(hp),actions:ALL};
 })();

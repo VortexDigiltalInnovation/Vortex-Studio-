@@ -10,7 +10,7 @@
       const toast = m => ((window.VSApp && typeof VSApp.toast === 'function') ? VSApp.toast(m) : console.log(m));
       const DRAFT_KEY = 'algormind_summary_drafts_v1';
       const loadDrafts = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch { return {}; } };
-      const saveDraft = () => { if (!W.L) return; const d = loadDrafts(); d[W.L.id] = { step: W.step, points: W.points, text: W.text, report: W.report, ai: W.ai, history: W.history, at: Date.now() }; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { } };
+      const saveDraft = () => { if (!W.L) return; const d = loadDrafts(); d[W.L.id] = { step: W.step, points: W.points, text: W.text, report: W.report, ai: W.ai, history: W.history, at: Date.now() }; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch(_e){window.VSLog&&VSLog.warn('summary-lab',_e)} };
 
       const CONNECTORS = ['Innanzitutto', 'In primo luogo', 'Inoltre', 'In seguito', 'Successivamente', 'Per questo motivo', 'Di conseguenza', 'Infatti', 'Tuttavia', 'Invece', 'Infine', 'In conclusione'];
       const STARTERS = ['Il testo tratta di', 'Il brano spiega che', 'Nella prima parte si descrive', 'L\'argomento principale è'];
@@ -174,7 +174,7 @@ ${text}`;
       let rec = null;
       function dictate(target, btn) {
         const R = SR(); if (!R) { toast('La dettatura non è supportata da questo browser'); return; }
-        if (rec) { try { rec.stop(); } catch { } return; }
+        if (rec) { try { rec.stop(); } catch(_e){window.VSLog&&VSLog.warn('summary-lab',_e)} return; }
         rec = new R(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
         const base = target.value ? target.value.replace(/\s*$/, ' ') : '';
         let fin = '';
@@ -298,7 +298,7 @@ ${text}`;
       }
 
       // ---------------- Aggancio alla lezione ----------------
-      window.addEventListener('am:lesson-open', e => { if (rec) try { rec.stop(); } catch { } load(e.detail); render(); });
+      window.addEventListener('am:lesson-open', e => { if (rec) try { rec.stop(); } catch(_e){window.VSLog&&VSLog.warn('summary-lab',_e)} load(e.detail); render(); });
       window.addEventListener('am:lesson-pane', e => { if (e.detail.pane === 'summary') render(); });
       // Se il compito chiede un riassunto, lo segnala nella lezione
       window.addEventListener('am:lesson-open', e => {

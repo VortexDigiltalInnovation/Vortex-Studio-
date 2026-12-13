@@ -55,7 +55,7 @@
         b.n++; b.kind = kind || 'other';
         const min = kind === 'quota' ? 15 : kind === 'auth' ? 30 : kind === 'network' ? 1 : (b.n >= 3 ? 5 : 0);
         if (min) b.until = Date.now() + min * 60000;
-        try { window.VSLog && VSLog.warn('motore AI', p + ': ' + (kind || 'other') + ' · ' + String((e && e.message) || e || '').slice(0, 120)); } catch (_e) { }
+        try { window.VSLog && VSLog.warn('motore AI', p + ': ' + (kind || 'other') + ' · ' + String((e && e.message) || e || '').slice(0, 120)); } catch(_e){window.VSLog&&VSLog.warn('ai-engine',_e)}
       }
       const resetBad = () => { Object.keys(badEng).forEach(k => delete badEng[k]); };
       const KIND_TXT = { quota: 'limite raggiunto', auth: 'chiave o token non validi', network: 'non raggiungibile', timeout: 'troppo lento', other: 'non risponde' };
@@ -539,7 +539,7 @@
             last = e; noteFail(prov, e && e.code, e);
             if (!auto || (e && e.code === 'json')) throw e;
             const next = nextFree(req, tried); if (!next) throw e;
-            try { VSApp.toast((NAMES[prov] || prov) + ' non risponde: provo con ' + (NAMES[next] || next) + '…'); } catch (_e) { }
+            try { VSApp.toast((NAMES[prov] || prov) + ' non risponde: provo con ' + (NAMES[next] || next) + '…'); } catch(_e){window.VSLog&&VSLog.warn('ai-engine',_e)}
             prov = next;
           }
         }
@@ -856,7 +856,7 @@
           catch (e) {
             last = e;
             if (o.provider || (e && e.code === 'json') || cfg.provider !== 'auto' || k === Math.min(list.length, 3) - 1) throw e;
-            try { VSApp.toast(nameOf(prov) + ' non risponde: provo con ' + nameOf(list[k + 1]) + '…'); } catch (_e) { }
+            try { VSApp.toast(nameOf(prov) + ' non risponde: provo con ' + nameOf(list[k + 1]) + '…'); } catch(_e){window.VSLog&&VSLog.warn('ai-engine',_e)}
           }
         }
         throw last;

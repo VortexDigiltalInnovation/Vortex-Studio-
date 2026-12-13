@@ -503,15 +503,15 @@
     try {
       var st = readState(); st.progress[S.id] = Object.assign({}, st.progress[S.id], { oral: { at: Date.now(), score: o.score, total: total, voto: o.final } });
       writeState({ progress: st.progress });
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('tutor',e)}
     render();
   }
-  function speakOralNow() { try { if (S && S.oral) say(S.oral.qs[S.oral.i].q); } catch (e) { } }
-  function speakOral() { try { if (S && S.oral && !S.oral.finished && voiceOn()) say(S.oral.qs[S.oral.i].q); } catch (e) { } }
+  function speakOralNow() { try { if (S && S.oral) say(S.oral.qs[S.oral.i].q); } catch(e){window.VSLog&&VSLog.warn('tutor',e)} }
+  function speakOral() { try { if (S && S.oral && !S.oral.finished && voiceOn()) say(S.oral.qs[S.oral.i].q); } catch(e){window.VSLog&&VSLog.warn('tutor',e)} }
 
   // --- dettatura (Web Speech API): dove il browser non la offre il pulsante lo dice e resta la tastiera
   var rec = null;
-  function stopListen() { try { if (rec) rec.stop(); } catch (e) { } rec = null; if (S && S.oral) S.oral.listening = false; }
+  function stopListen() { try { if (rec) rec.stop(); } catch(e){window.VSLog&&VSLog.warn('tutor',e)} rec = null; if (S && S.oral) S.oral.listening = false; }
   function toggleListen() {
     if (!S || !S.oral) return;
     var o = S.oral;
@@ -720,7 +720,7 @@
     else if (a === 'restart') { if (window.confirm('Ricominciare la lezione da capo?')) { stopSpeech(); stopListen(); open(S.id, { keep: true }); } }
     else if (a === 'open-map') {
       var ms = handMaps(S.id);
-      if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch (e) { } }
+      if (ms.length && window.AlgorHand && window.AlgorHand.view) { try { window.AlgorHand.view(ms[0].id); } catch(e){window.VSLog&&VSLog.warn('tutor',e)} }
     }
     else if (a === 'go-fix') {
       // 41.86: dal percorso completato si passa alla sezione Fissa (riassunto o mappa a mano, unificati)

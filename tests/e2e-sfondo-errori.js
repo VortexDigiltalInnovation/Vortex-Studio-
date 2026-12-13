@@ -26,6 +26,16 @@ srv.listen(0, async () => {
   ok(/errore di prova/.test(r.txt) && /\[prova\]/.test(r.txt), 'il testo copiabile contiene tag e messaggio');
   await t.pg.reload(); await t.pg.waitForTimeout(1500);
   ok(await t.pg.evaluate(() => VSLog.list().length >= 1), 'il registro resta dopo il riavvio'); await t.c.close();
+  console.log('Registro: doppioni sparsi e raffiche'); t = await open({});
+  const d = await t.pg.evaluate(async () => { VSLog.clear(); VSLog.warn('x', 'A'); VSLog.warn('x', 'B'); VSLog.warn('x', 'A'); const l = VSLog.list();
+    let writes = 0; const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'vs_errlog') writes++; return orig.apply(this, arguments); };
+    for (let i = 0; i < 500; i++) VSLog.warn('raffica', 'errore numero ' + i); await new Promise(r => setTimeout(r, 1300)); Storage.prototype.setItem = orig;
+    return { l: l.map(x => x.msg + '×' + x.n), size: VSLog.list().length, writes }; });
+  ok(d.l.join() === 'B×1,A×2', 'lo stesso errore, anche non di fila, si conta una volta sola e sale in fondo', d.l.join());
+  ok(d.size <= 40, 'il registro non supera 40 voci anche dopo 500 segnalazioni', d.size);
+  ok(d.writes <= 3, 'e non riscrive la memoria a ogni errore (scritture: ' + d.writes + ')', d.writes);
+  const q2 = await t.pg.evaluate(() => { VSLog.clear(); VSLog.warn('x', 'NotAllowedError: play() failed'); VSLog.warn('x', new DOMException('x', 'NotAllowedError')); return VSLog.list().length; });
+  ok(q2 === 0, 'il rumore atteso (audio bloccato dal browser, annullamenti) non entra nel registro', q2); await t.c.close();
   console.log('Memoria piena'); t = await open({});
   const q = await t.pg.evaluate(() => { let thrown = false; try { for (let i = 0; i < 40; i++) localStorage.setItem('vs_prova_' + i, 'x'.repeat(1000000)); } catch (e) { thrown = true; }
     const l = VSLog.list().filter(x => x.tag === 'memoria piena'); const r = { thrown, logged: l.length, toast: !!document.getElementById('vs-quota-warn'), kb: VSLog.usageKB(), txt: /Memoria dati app/.test(VSLog.text()) };

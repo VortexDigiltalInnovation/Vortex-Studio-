@@ -3,9 +3,9 @@
 (function(){'use strict';
 var ss=window.speechSynthesis; if(!ss) return;
 var RATES=[1,1.15,0.85], VSVoice={mult:1};
-try{var saved=parseFloat(localStorage.getItem('vs_voice_mult'));if(saved>0.5&&saved<2)VSVoice.mult=saved;}catch(e){}
+try{var saved=parseFloat(localStorage.getItem('vs_voice_mult'));if(saved>0.5&&saved<2)VSVoice.mult=saved;}catch(e){window.VSLog&&VSLog.warn('voice',e)}
 if(!ss.__vsWrapped){var orig=ss.speak.bind(ss);
-  ss.speak=function(u){try{if(u&&!u.__vsRate){u.__vsRate=1;u.rate=Math.max(.5,Math.min(2,(u.rate||1)*VSVoice.mult));}}catch(e){}return orig(u);};
+  ss.speak=function(u){try{if(u&&!u.__vsRate){u.__vsRate=1;u.rate=Math.max(.5,Math.min(2,(u.rate||1)*VSVoice.mult));}}catch(e){window.VSLog&&VSLog.warn('voice',e)}return orig(u);};
   ss.__vsWrapped=true;}
 function $(i){return document.getElementById(i);}
 function AI(){return window.AlgorVoiceAI||null;}
@@ -41,17 +41,17 @@ function render(){
 box.addEventListener('click',function(e){
   var b=e.target.closest('button[data-v]'); if(!b) return; var a=b.dataset.v;
   if(a==='listen'){var c=ctx(); if(c) c.run();}
-  else if(a==='pause'){try{if(aiOn()){paused()?AI().resume():AI().pause();}else{paused()?ss.resume():ss.pause();}}catch(x){}}
-  else if(a==='rate'){var i=RATES.indexOf(VSVoice.mult); VSVoice.mult=RATES[(i+1)%RATES.length]; try{localStorage.setItem('vs_voice_mult',String(VSVoice.mult));}catch(x){}}
+  else if(a==='pause'){try{if(aiOn()){paused()?AI().resume():AI().pause();}else{paused()?ss.resume():ss.pause();}}catch(x){window.VSLog&&VSLog.warn('voice',x)}}
+  else if(a==='rate'){var i=RATES.indexOf(VSVoice.mult); VSVoice.mult=RATES[(i+1)%RATES.length]; try{localStorage.setItem('vs_voice_mult',String(VSVoice.mult));}catch(x){window.VSLog&&VSLog.warn('voice',x)}}
   else if(a==='stop'){VSVoice.stop();}
   lastKey=''; setTimeout(render,50);
 });
 VSVoice.stop=function(){
   var l=$('lesson-speak-label'),ls=$('lesson-speak');
-  try{ if(l&&ls&&/ferma/i.test(l.textContent)) ls.click(); }catch(e){}
-  try{ if(aiOn()){AI().resume();AI().stop();} }catch(e){}
-  try{ss.cancel();}catch(e){}
-  try{ss.resume();}catch(e){}
+  try{ if(l&&ls&&/ferma/i.test(l.textContent)) ls.click(); }catch(e){window.VSLog&&VSLog.warn('voice',e)}
+  try{ if(aiOn()){AI().resume();AI().stop();} }catch(e){window.VSLog&&VSLog.warn('voice',e)}
+  try{ss.cancel();}catch(e){window.VSLog&&VSLog.warn('voice',e)}
+  try{ss.resume();}catch(e){window.VSLog&&VSLog.warn('voice',e)}
 };
 VSVoice.speaking=speaking; VSVoice.render=render;
 window.VSVoice=VSVoice;

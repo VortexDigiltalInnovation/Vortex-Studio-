@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "check": "node tools/check-version.js",
-    "e2e": "for f in tests/e2e-*.js; do node $f . /tmp || exit 1; done"
+    "unit": "node tests/unit-sync.js .",
+    "e2e": "for f in tests/e2e-*.js; do node $f . /tmp || exit 1; done",
+    "test": "npm run check && npm run unit && npm run e2e"
   },
-  "version": "1.0.7"
+  "version": "1.0.9"
 }

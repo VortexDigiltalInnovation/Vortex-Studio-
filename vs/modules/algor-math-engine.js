@@ -405,7 +405,7 @@ function makeDetail(kind, a, b) {
       if (kind === 'mul') return mulDetail(a, b);
       if (kind === 'div') return divDetail(a, b);
       if (kind === 'pow') return powDetail(a, b);
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('algor-math-engine',e)}
     return null;
   }
 

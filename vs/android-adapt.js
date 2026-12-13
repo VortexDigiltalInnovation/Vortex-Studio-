@@ -32,7 +32,7 @@
     if (!el || !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) return;
     setTimeout(function () {
       try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {
-        try { el.scrollIntoView(true); } catch (x) { }
+        try { el.scrollIntoView(true); } catch(x){window.VSLog&&VSLog.warn('android-adapt',x)}
       }
     }, 300);
   }
@@ -47,7 +47,7 @@
     markKeyboard();
     try {
       new MutationObserver(lockScroll).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('android-adapt',e)}
     lockScroll();
     if (window.visualViewport) {
       visualViewport.addEventListener('resize', markKeyboard);

@@ -86,12 +86,12 @@
       }
       let K = load();
       // Migrazione: le domande ora arrivano a fine capitolo (prima interrompevano ogni 4 pezzetti)
-      if (!K._v2) { if (+K.settings.breakEvery === 4) K.settings.breakEvery = 0; K._v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
+      if (!K._v2) { if (+K.settings.breakEvery === 4) K.settings.breakEvery = 0; K._v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} }
       // 42.9p: premi a fascia alta (obiettivi) AGGIUNTI a chi ha già i premi di base: nessun premio o prezzo esistente cambia; i genitori li modificano nell'Area genitori
-      if (!K._v3) { [{ id: 'r5', ico: '🎡', text: 'Gita speciale (obiettivo)', cost: 120 }, { id: 'r6', ico: '🎁', text: 'Un regalino (obiettivo)', cost: 200 }, { id: 'r7', ico: '🍕', text: 'Pizza con gli amici (obiettivo)', cost: 250 }].forEach(r => { if (!K.rewards.some(x => x.id === r.id)) K.rewards.push(r); }); K._v3 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } }
+      if (!K._v3) { [{ id: 'r5', ico: '🎡', text: 'Gita speciale (obiettivo)', cost: 120 }, { id: 'r6', ico: '🎁', text: 'Un regalino (obiettivo)', cost: 200 }, { id: 'r7', ico: '🍕', text: 'Pizza con gli amici (obiettivo)', cost: 250 }].forEach(r => { if (!K.rewards.some(x => x.id === r.id)) K.rewards.push(r); }); K._v3 = 1; try { localStorage.setItem(KEY, JSON.stringify(K)); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} }
       // 41.67: mentre si legge una lezione NON si azzera la sessione (la salvataggio della copertina/foto lancia questo evento e «Ho capito»/«Indietro» smettevano di funzionare)
-      window.addEventListener('am:lessons-changed', () => { try { if (typeof P === 'undefined' || !P) return; if (cur === 'player' && lessons().some(x => x.id === P.L.id)) return; P = null; } catch { } });
-      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch { } };
+      window.addEventListener('am:lessons-changed', () => { try { if (typeof P === 'undefined' || !P) return; if (cur === 'player' && lessons().some(x => x.id === P.L.id)) return; P = null; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} });
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} };
       const day = (k = dayKey()) => (K.days[k] = K.days[k] || { stars: 0, missions: 0, calm: 0, moves: 0, quizOk: 0, quizTot: 0 });
 
       // ---------------------------------------------------------------
@@ -108,7 +108,7 @@
             g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur * 1.8);
             o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur * 2);
           });
-        } catch { }
+        } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
       }
       const sfx = {
         good: () => tone([523, 659, 784], .1, 'triangle'),
@@ -125,10 +125,10 @@
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(String(text).replace(/[⭐🔊🐢]/g, ''));
         u.lang = 'it-IT'; u.rate = rate; u.pitch = 1.05;
-        try { const pv = window.AlgorNext && window.AlgorNext.pickVoice && window.AlgorNext.pickVoice(); if (pv) voice = pv; } catch { }
+        try { const pv = window.AlgorNext && window.AlgorNext.pickVoice && window.AlgorNext.pickVoice(); if (pv) voice = pv; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         voice = voice || speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('it'));
         if (voice) u.voice = voice;
-        setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { } }, 80);
+        setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} }, 80);
       }
       const hush = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
 
@@ -188,7 +188,7 @@
         const before = stageOf();
         K.stars += n; K.totalStars += n; day().stars += n; save();
         sfx.star();
-        try { window.AlgorHub && window.AlgorHub.addXp(n * 2); } catch { }
+        try { window.AlgorHub && window.AlgorHub.addXp(n * 2); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         flyStar(fromEl, n);
         const sEl = $('k-stars'); sEl.classList.remove('bump'); void sEl.offsetWidth; sEl.classList.add('bump');
         renderTop();
@@ -277,7 +277,7 @@
       let verifyOnly = false; // 42.9f: il lettore sta facendo solo la Verifica (si spegne uscendo dal lettore)
       function go(name, arg) {
         hush();
-        try { const cf = $('k-confetti'); if (cf) cf.textContent = ''; } catch { }   // 42.9p: niente coriandoli residui al cambio schermata
+        try { const cf = $('k-confetti'); if (cf) cf.textContent = ''; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}   // 42.9p: niente coriandoli residui al cambio schermata
         if (cur === 'calm' && name !== 'calm') stopBreath();
         if (cur === 'move' && name !== 'move') clearInterval(moveInt);
         if (name !== 'player') verifyOnly = false;
@@ -354,7 +354,7 @@
         if (ins[0]) setTimeout(() => ins[0].focus(), 60);
       }
       const readPin = cls => [...main.querySelectorAll('.' + cls)].map(i => i.value).join('');
-      const toast = m => { try { VSApp.toast(m); } catch { } };
+      const toast = m => { try { VSApp.toast(m); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} };
 
       // ---------------------------------------------------------------
       // Casa
@@ -371,7 +371,7 @@
         const dk = dayKey();
         const tomorrow = dayKey(new Date(Date.now() + 864e5));
         let diary = [];
-        try { diary = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]'); } catch { }
+        try { diary = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]'); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const list = [];
         K.routines.forEach(r => list.push({ key: 'rt:' + r.id + ':' + dk, ico: r.ico || '⭐', text: r.text, kind: 'routine', done: !!(K.routineDone[dk] || {})[r.id], rid: r.id }));
         diary.filter(d => !d.done ? (!d.due || d.due <= tomorrow) : (d.doneDay === dk))
@@ -404,7 +404,7 @@
       }
       function pathGo(kind, id) {
         if (kind === 'scan') return openScanner();
-        try { if (window.VSShell && window.VSShell.runNext) return window.VSShell.runNext(id); } catch { }
+        try { if (window.VSShell && window.VSShell.runNext) return window.VSShell.runNext(id); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         go('lessons');
       }
       SCREENS.home = () => {
@@ -497,7 +497,7 @@
         if (a === 'mathlab') return window.AlgorMath && window.AlgorMath.open();
         if (a === 'grammarlab') {
           if (window.VSGrammarLab && typeof window.VSGrammarLab.open === 'function') return window.VSGrammarLab.open();
-          try { alert('Laboratorio analisi non caricato. Aggiorna l\'app con Ricarica pulita.'); } catch (e) { }
+          try { alert('Laboratorio analisi non caricato. Aggiorna l\'app con Ricarica pulita.'); } catch(e){window.VSLog&&VSLog.warn('kids',e)}
           return;
         }
         if (a.startsWith('player:')) { const L = lessons().find(x => x.id === a.slice(7)); if (L) return go('player', L); }
@@ -565,7 +565,7 @@
         $('k-buddy-talk').onclick = () => { const p = pick(PRAISE); say(p); toast(p); };
         const keep = () => { const g = main.querySelector('.k-gal'); return g ? g.scrollLeft : 0; };
         main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.good(); save(); renderTop(); SCREENS.buddy(); say(b.dataset.line); });
-        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch { } sfx.good(); SCREENS.buddy(); say(b.dataset.line); });
+        main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} sfx.good(); SCREENS.buddy(); say(b.dataset.line); });
         // 41.21: azzerare le stelline (due tocchi di conferma; «da spendere» lascia intatta la crescita del compagno)
         const arm = (id, label, fn) => { const bt = $(id); if (!bt) return; bt.onclick = () => {
           if (!bt.dataset.sure) { bt.dataset.sure = '1'; bt.textContent = 'Sicuro? Tocca ancora'; setTimeout(() => { if (bt.isConnected) { delete bt.dataset.sure; bt.textContent = label; } }, 3500); return; }
@@ -718,8 +718,8 @@
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
           if (!P.finished) {
             P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
-            if (!P.verify) { try { window.VSCore && window.VSCore.markStudied(L.id); } catch { } }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
-            try { window.AlgorHub.addMinutes(min); } catch { }
+            if (!P.verify) { try { window.VSCore && window.VSCore.markStudied(L.id); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
+            try { window.AlgorHub.addMinutes(min); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
             if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
             setTimeout(() => { sfx.done(); confetti(130); if (!P.again) addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
           }
@@ -728,7 +728,7 @@
         main.scrollTop = 0;
         wire();
         // 41.17: le immagini dell'argomento anche nel lettore dei Bambini (filtro «rigido» già attivo ai Bambini)
-        try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch { }
+        try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const nx = $('kp-next'), pv = $('kp-prev');
         // 41.19: tornare indietro in ogni pagina e ricominciare la lezione da capo (con un secondo tocco di conferma)
         const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
@@ -810,7 +810,7 @@
       // ---------------------------------------------------------------
       let R = null;
       SCREENS.review = () => {
-        let cards = []; try { cards = window.AlgorHub.dueCards().slice(0, 6); } catch { }
+        let cards = []; try { cards = window.AlgorHub.dueCards().slice(0, 6); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const qs = [];
         lessons().slice(0, 6).forEach(L => (L.quiz || []).forEach(q => qs.push({ q, L })));
         qs.sort(() => Math.random() - .5);
@@ -848,7 +848,7 @@
           };
           main.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
             const g = +b.dataset.g;
-            try { window.AlgorHub.gradeCard(it.c, g); } catch { }
+            try { window.AlgorHub.gradeCard(it.c, g); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
             const st = g ? 2 : 1; R.stars += st; addStars(st, b);
             if (g) sfx.good(); else toast('Va benissimo: la rivediamo presto');
             R.i++; renderReview();
@@ -958,7 +958,7 @@
             if (it) { it.done = true; it.doneDay = dk; it.rewarded = true; localStorage.setItem(DIARY_KEY, JSON.stringify(d)); }
             const hd = window.AlgorHub.state.diary; const h2 = hd && hd.find(x => x.id === id); if (h2) { h2.done = true; h2.doneDay = dk; h2.rewarded = true; }
             window.AlgorHub.state.hub.homeworkDone++; window.AlgorHub.saveDiary();
-          } catch { }
+          } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         }
         day().missions++; save();
         sfx.done(); confetti(110); addStars(bonus, el);
@@ -989,7 +989,7 @@
       }
       function timerDone() {
         sfx.chime(); setTimeout(sfx.chime, 700);
-        try { window.AlgorHub.addMinutes(Math.round(T.total / 60)); } catch { }
+        try { window.AlgorHub.addMinutes(Math.round(T.total / 60)); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         confetti(90);
         const n = Math.max(2, Math.round(T.total / 300));
         addStars(n, $('k-stars'));
@@ -1122,7 +1122,7 @@
       // Area genitori
       // ---------------------------------------------------------------
       let parentOk = false, ptab = 'report';
-      $('k-top-parent').onclick = () => { sfx.tap(); try { if (window.VSShell && window.VSShell.openSettings) { window.VSShell.openSettings(); return; } } catch (e) { } go('parent'); };   // 42.9m: ingranaggio = Impostazioni (l'Area genitori è la prima voce)
+      $('k-top-parent').onclick = () => { sfx.tap(); try { if (window.VSShell && window.VSShell.openSettings) { window.VSShell.openSettings(); return; } } catch(e){window.VSLog&&VSLog.warn('kids',e)} go('parent'); };   // 42.9m: ingranaggio = Impostazioni (l'Area genitori è la prima voce)
       SCREENS.parent = () => {
         if (!parentOk) {
           const creating = !K.pin;
@@ -1159,7 +1159,7 @@
       function last7() { const a = []; for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); a.push({ k: dayKey(d), l: d.toLocaleDateString('it-IT', { weekday: 'short' }).slice(0, 3) }); } return a; }
       function stats7() {
         const ds = last7(); let hub = {};
-        try { hub = window.AlgorHub.state.hub; } catch { }
+        try { hub = window.AlgorHub.state.hub; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const s = { stars: 0, min: 0, missions: 0, calm: 0, moves: 0, ok: 0, tot: 0 };
         ds.forEach(d => { const x = K.days[d.k] || {}; s.stars += x.stars || 0; s.missions += x.missions || 0; s.calm += x.calm || 0; s.moves += x.moves || 0; s.ok += x.quizOk || 0; s.tot += x.quizTot || 0; s.min += ((hub.days || {})[d.k] || {}).min || 0; });
         return { ds, s };
@@ -1186,8 +1186,8 @@
       }
       function weeklyText() {
         const { s } = stats7(); let cards = [], L = [];
-        try { cards = window.AlgorHub.state.cards || []; } catch { }
-        try { L = JSON.parse(localStorage.getItem('algormind_lessons_v1') || '[]'); } catch { }
+        try { cards = window.AlgorHub.state.cards || []; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
+        try { L = JSON.parse(localStorage.getItem('algormind_lessons_v1') || '[]'); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const wk = Date.now() - 7 * 864e5, newL = L.filter(l => (l.createdAt || 0) >= wk).length;
         const due = cards.filter(c => c.due <= Date.now()).length, weak = cards.filter(c => (c.missed || 0) > 0).sort((a, b) => b.missed - a.missed).slice(0, 3).map(c => '«' + String(c.front).replace(/^Spiega:\s*/, '').slice(0, 50) + '»');
         const pct = s.tot ? Math.round(s.ok / s.tot * 100) + '% di risposte giuste al primo colpo (' + s.ok + '/' + s.tot + ')' : 'nessun quiz svolto';
@@ -1283,11 +1283,11 @@
         $('pp-name').onchange = e => { K.name = e.target.value.trim(); save(); renderTop(); };
         $('pp-buddy').onchange = e => { K.buddy = e.target.value; save(); renderTop(); };
         $('pp-newpin').onchange = e => { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { K.pin = v; save(); toast('Codice aggiornato'); e.target.value = ''; } else toast('Il codice deve avere 4 cifre'); };
-        $('pp-full').onclick = () => { parentOk = true; setKids(false, true); try { window.VSShell && window.VSShell.go('home'); } catch (e) { } };
+        $('pp-full').onclick = () => { parentOk = true; setKids(false, true); try { window.VSShell && window.VSShell.go('home'); } catch(e){window.VSLog&&VSLog.warn('kids',e)} };
         $('pp-ai').onclick = () => window.AlgorAI && window.AlgorAI.open();
         $('pp-lib').onclick = () => window.AlgorLib && window.AlgorLib.open();
         $('pp-reset').onclick = () => { if (confirm('Azzerare le stelle da spendere? Il compagno resta al suo livello.')) { K.stars = 0; save(); renderTop(); } };
-        const pu = $('pp-update'); if (pu) pu.onclick = () => { try { window.VSShell && window.VSShell.openCapability('vs-update'); } catch (e) { } };
+        const pu = $('pp-update'); if (pu) pu.onclick = () => { try { window.VSShell && window.VSShell.openCapability('vs-update'); } catch(e){window.VSLog&&VSLog.warn('kids',e)} };
       }
       function parentTips() {
         const T2 = [
@@ -1375,12 +1375,12 @@
         if (!L || (L.quiz || []).length) return false;   // con le domande della lezione si va per la strada normale
         const qs = termQuestions(L);
         if (!qs.length) { toast('Questa lezione non ha ancora domande per la verifica. Prova «Ripasso» o «Studia».'); return true; }
-        try { window.VSShell && window.VSShell.hideLayers(); } catch { }
+        try { window.VSShell && window.VSShell.hideLayers(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         if (!K.enabled) setKids(true);
         verifyOnly = true; P = null; go('player', Object.assign({}, L, { quiz: qs }));
         return true;
       }
-      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch { } if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
       window.AlgorKids.verify = verifyNoQuiz;
       applySettings();
       if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }

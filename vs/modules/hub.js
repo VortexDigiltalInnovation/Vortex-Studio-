@@ -340,10 +340,10 @@
             g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
             o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.32);
           });
-        } catch (e) {}
+        } catch(e){window.VSLog&&VSLog.warn('hub',e)}
       }
       function notify(msg) {
-        if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('Vortex Study', { body: msg }); } catch (e) {} }
+        if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('Vortex Study', { body: msg }); } catch(e){window.VSLog&&VSLog.warn('hub',e)} }
       }
       function pomoTick() {
         pomo.remaining = Math.max(0, Math.round((pomo.endAt - Date.now()) / 1000));
@@ -569,7 +569,7 @@ Restituisci SOLO JSON: {"voto": numero da 3 a 10 (anche mezzi voti), "feedback":
       // ------------------------------------------------------------------
       let dict = { rec: null, target: null, btn: null, base: '' };
       function stopDictation() {
-        if (dict.rec) { try { dict.rec.stop(); } catch (e) {} }
+        if (dict.rec) { try { dict.rec.stop(); } catch(e){window.VSLog&&VSLog.warn('hub',e)} }
         if (dict.btn) dict.btn.classList.remove('recording');
         dict.rec = null;
       }

@@ -1,6 +1,22 @@
-# Vortex Study PWA — v1.0.7
+# Vortex Study PWA — v1.0.9
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.9 (rete di sicurezza di test)
+
+Nessuna funzione cambia: si aggiungono controlli automatici su ciò che costa di più perdere, la sincronizzazione e il backup.
+
+- `tests/unit-sync.js` (Node, senza browser, ~1 s): unione di lezioni e carte per id (aggiunte, cancellazioni, modifiche in conflitto, primo collegamento), unione per proprietà degli oggetti, cifratura AES-GCM (illeggibile sul server, dati alterati rifiutati, 5 MB si comprimono e si rileggono, codice sbagliato), identificativo indipendente da maiuscole/trattini, link di collegamento.
+- `tests/e2e-sync.js`: DUE dispositivi con un server simulato. Collegamento, copia di sicurezza prima di unire, modifiche applicate al riavvio, cancellazione + modifica in conflitto + aggiunta, conflitto 409 con riprova, token sbagliato (errore chiaro, dati intatti), scollegamento; sul server non esce nulla di leggibile né fuori dall'elenco delle chiavi sincronizzate.
+- `tests/e2e-backup-mappe.js`: Backup JSON delle mappe → importazione su un altro dispositivo identica, ancora lì dopo il riavvio, file non validi rifiutati senza toccare la mappa.
+- Scoperto con i test: `VSSync.version` era scritto a mano ('42.9y'); ora segue la versione dell'app.
+- `npm run unit` · `npm run e2e` · `npm test` (tutto).
+
+## Novità 1.0.8
+
+- **Errori non più silenziosi**: altri 196 `catch` vuoti (`shell.js` 71, `kids.js` 29, `next-ai-voice.js` 15, `gestures.js` 13, `math-lab.js`, `legacy-shell.js`, `voice.js`, `map-core.js`, `tutor.js`, `index.html` e altri) ora scrivono nel Registro errori con il nome del modulo. Con i 86 della 1.0.0 non restano blocchi vuoti, tranne quelli del registro stesso. In un uso normale il registro resta praticamente vuoto.
+- **Registro più leggero e leggibile**: lo stesso errore viene contato una sola volta anche se non è di fila e sale in fondo; salva al massimo una volta ogni 0,8 s (e alla chiusura della pagina); dopo 60 segnalazioni in un secondo ignora il resto, così un errore a raffica (per esempio in un gestore di scroll) non rallenta l'app. Il rumore atteso (audio bloccato dal browser, annullamenti voluti) non entra.
+- Test: nuovi controlli su doppioni, raffiche e rumore in `tests/e2e-sfondo-errori.js`.
 
 ## Novità 1.0.7
 

@@ -62,8 +62,8 @@
   function toast(msg) {
     try {
       if (root.VSApp && typeof root.VSApp.toast === 'function') return root.VSApp.toast(msg);
-    } catch (e) {}
-    try { console.warn(msg); } catch (e) {}
+    } catch(e){window.VSLog&&VSLog.warn('lab-loader',e)}
+    try { console.warn(msg); } catch(e){window.VSLog&&VSLog.warn('lab-loader',e)}
   }
 
   function busy(on, label) {

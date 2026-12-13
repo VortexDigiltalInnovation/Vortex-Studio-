@@ -97,7 +97,7 @@
           else r.addedNodes.forEach(function (n) { schedule(n); });
         });
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    } catch (e) { }
+    } catch(e){window.VSLog&&VSLog.warn('icons',e)}
   }
   window.VSIcons = { scan: scan, map: MAP, icons: ICONS };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
