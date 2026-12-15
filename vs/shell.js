@@ -111,28 +111,75 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
-    var html = '<div class="vs-wrap"><div class="vs-top"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40"><b>Vortex Study</b><button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button><span class="vs-sp"></span><div class="vs-top-right" id="vs-top-right"><button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button><button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini" title="Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button><button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo" title="Guida"><span>?<span class="vs-gl"> Guida</span></span></button></div></div>';
+    var insight = due > 0
+      ? (due === 1 ? '1 carta di ripasso in scadenza' : due + ' carte di ripasso in scadenza')
+      : (cur ? 'Nessun ripasso urgente · puoi avanzare sul percorso' : 'Inizia scansionando una pagina del libro');
+    var html = '<div class="vs-wrap vs-cockpit">' +
+      '<div class="vs-top vs-top--fx">' +
+        '<div class="vs-brand"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40">' +
+        '<div class="vs-brand-txt"><b>Vortex Study</b><span class="vs-brand-sub">STUDIO · CONTROL</span></div></div>' +
+        '<button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button>' +
+        '<span class="vs-sp"></span>' +
+        '<div class="vs-top-right" id="vs-top-right">' +
+          '<button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button>' +
+          '<button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini" title="Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button>' +
+          '<button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo" title="Guida"><span>?<span class="vs-gl"> Guida</span></span></button>' +
+        '</div></div>';
     if (nudgeShown()) html += nudgeHtml();
 
-    /* 41.74 — Home + Scansione fuse: CTA primaria di scansione sempre in evidenza */
-    html += '<section class="vs-hero-scan">' +
-      '<button type="button" class="vs-scan-cta" data-act="newlesson" aria-label="Crea una nuova lezione">' +
-        '<span class="vs-scan-ico" aria-hidden="true">' + ic('scan') + '</span>' +
-        '<span class="vs-scan-txt"><b>' + (lessons.length ? 'Nuova lezione' : 'Crea la prima lezione') + '</b>' +
-        '<small>Da una foto del libro o da un argomento con l’AI</small></span>' +
-      '</button></section>';
+    /* INSIGHT — riga stato sistema */
+    html += '<p class="vs-insight" role="status"><span class="vs-insight-dot" aria-hidden="true"></span>' + esc(insight) + '</p>';
 
+    /* 1. CONTINUA — priorità massima */
     if (cur) {
-      html += '<section class="vs-panel vs-panel--cover" data-continue><div class="vs-row vs-row--cover"><div class="vs-cover" data-cover="' + esc(cur.id) + '"></div><div class="vs-grow"><p class="vs-mu">Continua da dove eri</p><h3 class="vs-h">' + esc(cur.topic) + '</h3><span class="vs-chip">' + esc(subjectName(cur)) + '</span></div></div>' +
-        '<p class="vs-mu" style="margin:10px 0 12px">' + esc(partsLine(cur.id)) + '</p>' + pathStrip(cur.id) + homeGo(cur.id) + '</section>';
+      html += '<section class="vs-panel vs-panel--fx vs-panel--continue" data-continue>' +
+        '<div class="vs-sec-label">01 · CONTINUA</div>' +
+        '<div class="vs-row vs-row--cover">' +
+          '<div class="vs-cover" data-cover="' + esc(cur.id) + '"></div>' +
+          '<div class="vs-grow"><p class="vs-mu">Da dove eri rimasto</p>' +
+          '<h3 class="vs-h">' + esc(cur.topic) + '</h3>' +
+          '<span class="vs-chip">' + esc(subjectName(cur)) + '</span></div></div>' +
+        '<p class="vs-mu vs-parts">' + esc(partsLine(cur.id)) + '</p>' +
+        pathStrip(cur.id) + homeGo(cur.id) +
+        '</section>';
+    } else {
+      html += '<section class="vs-panel vs-panel--fx vs-panel--empty">' +
+        '<div class="vs-sec-label">01 · CONTINUA</div>' +
+        '<h3 class="vs-h">Nessuna lezione ancora</h3>' +
+        '<p class="vs-mu">Scansiona la prima pagina in pochi secondi: l’AI costruisce struttura, termini e ripasso.</p>' +
+        '</section>';
     }
 
-    /* azioni rapide all'altezza grafica della barra superiore */
-    html += '<section class="vs-quick">' +
-      '<button type="button" class="vs-qbtn" data-act="due" style="grid-column:1/-1"><span class="vs-qico">' + ic('cards') + '</span><b>Ripasso</b><small>' + (due ? due + ' da fare' : 'In pari') + '</small>' + (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') + '</button>' +
+    /* 2. OGGI — metriche + ripasso */
+    html += '<section class="vs-panel vs-panel--fx vs-panel--today">' +
+      '<div class="vs-sec-label">02 · OGGI</div>' +
+      '<div class="vs-metrics">' +
+        '<div class="vs-metric"><b>' + lessons.length + '</b><span>lezioni</span></div>' +
+        '<div class="vs-metric' + (due ? ' vs-metric--hot' : '') + '"><b>' + due + '</b><span>in ripasso</span></div>' +
+        '<div class="vs-metric"><b>' + (cur ? '1' : '0') + '</b><span>in corso</span></div>' +
+      '</div>' +
+      '<button type="button" class="vs-qbtn vs-qbtn--wide" data-act="due">' +
+        '<span class="vs-qico">' + ic('cards') + '</span>' +
+        '<b>Apri il ripasso</b><small>' + (due ? due + ' carte da consolidare' : 'Sei in pari — ripasso leggero disponibile') + '</small>' +
+        (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') +
+      '</button></section>';
+
+    /* 3. CREA */
+    html += '<section class="vs-panel vs-panel--fx vs-panel--create">' +
+      '<div class="vs-sec-label">03 · CREA</div>' +
+      '<button type="button" class="vs-scan-cta vs-scan-cta--fx" data-act="newlesson" aria-label="Crea una nuova lezione">' +
+        '<span class="vs-scan-ico" aria-hidden="true">' + ic('scan') + '</span>' +
+        '<span class="vs-scan-txt"><b>' + (lessons.length ? 'Nuova lezione' : 'Crea la prima lezione') + '</b>' +
+        '<small>Foto del libro · appunti · argomento con AI</small></span>' +
+        '<span class="vs-scan-glow" aria-hidden="true"></span>' +
+      '</button></section>';
+
+    /* Strumenti secondari */
+    html += '<section class="vs-quick vs-quick--fx">' +
       '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
       '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
-      ''+
+      '<button type="button" class="vs-qbtn" data-act="lib"><span class="vs-qico">' + ic('book') + '</span><b>Libreria</b><small>Tutte le lezioni</small></button>' +
+      '<button type="button" class="vs-qbtn" data-act="all"><span class="vs-qico">' + ic('grid') + '</span><b>Strumenti</b><small>Mappa e altro</small></button>' +
       '</section>';
 
     html += '</div>';
@@ -624,12 +671,23 @@
     for (i = 0; i <= n; i++) { t = i / n; a = t * 3.2 * Math.PI * 2; r = 4 + t * 44; d += (i ? 'L' : 'M') + (50 + Math.cos(a) * r).toFixed(1) + ' ' + (50 + Math.sin(a) * r).toFixed(1); }
     return d;
   }
-  // v18.8: il passo successivo consigliato, in cima alla scheda lezione
+  // v18.8 / 1.0.13: passo successivo + percorso HUD
   function nextPanel(id) {
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
     if (!n) return '';
-    if (n.act === 'none') return '<div class="vs-panel" data-next="none">' + pathStrip(id) + '<b>' + esc(n.label) + '</b>' + (n.hint ? '<p class="vs-mu" style="margin:6px 0 0">' + esc(n.hint) + '</p>' : '') + '</div>';
-    return '<div class="vs-panel" data-next="' + n.act + '">' + pathStrip(id) + '<p class="vs-mu" style="margin:0 0 4px">Prossimo passo</p><p class="vs-mu" style="margin:0 0 12px">' + esc(n.hint) + '</p><button type="button" class="vs-btn vs-btn--primary" data-act="next">' + esc(n.label) + '</button></div>';
+    var head = '<div class="vs-sec-label">PERCORSO</div>' + pathStrip(id);
+    if (n.act === 'none') {
+      return '<div class="vs-panel vs-panel--fx vs-panel--next" data-next="none">' + head +
+        '<div class="vs-next-done"><b>' + esc(n.label) + '</b>' +
+        (n.hint ? '<p class="vs-mu">' + esc(n.hint) + '</p>' : '') + '</div></div>';
+    }
+    return '<div class="vs-panel vs-panel--fx vs-panel--next" data-next="' + n.act + '">' + head +
+      '<div class="vs-next-cta">' +
+        '<p class="vs-mu vs-next-kicker">Prossimo passo consigliato</p>' +
+        '<h3 class="vs-h vs-next-title">' + esc(n.label) + '</h3>' +
+        (n.hint ? '<p class="vs-mu">' + esc(n.hint) + '</p>' : '') +
+        '<button type="button" class="vs-btn vs-btn--primary" data-act="next">' + esc(n.label) + '</button>' +
+      '</div></div>';
   }
   function renderLesson() {
     var el = $('#vs-lesson'), L = sel && window.VSCore.lesson(sel);
@@ -652,36 +710,58 @@
       ['quiz', 'Verifica', 'check', p.quizBest !== null ? 'Migliore ' + p.quizBest + '%' : (p.hasQuiz ? 'Mettiti alla prova' : 'Non ancora pronta'), p.quizBest, 70],
       ['hand', 'Fissa a mano', 'pen', bestHw !== null ? 'Voto ' + fmt10(bestHw) + '/10 · rifai' : 'Riassunto o mappa: scrivi e scansiona', bestHw === null ? null : bestHw * 10, 70]
     ].filter(Boolean);
-    var rec = null; try { rec = window.VSCore.next(L.id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    var rec = null; try { rec = window.VSCore.next(L.id); } catch (e) { window.VSLog && VSLog.warn('shell', e); }
     var recView = rec && rec.act !== 'none' ? (rec.act === 'mkcards' ? 'cards' : rec.act) : 'read';
     if (!study.concat(verify).some(function (nd) { return nd[0] === recView; })) recView = 'read';
-    var V = null; try { V = window.VSCore.verification(L.id); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+    var V = null; try { V = window.VSCore.verification(L.id); } catch (e) { window.VSLog && VSLog.warn('shell', e); }
     var node = function (nd, k, extra) {
       var done = nd[4] != null && nd[4] >= nd[5], weak = nd[4] != null && nd[4] < nd[5];
-      return '<button type="button" class="vs-node' + (nd[0] === recView ? ' vs-node--main' : '') + (done ? ' vs-node--done' : '') + (weak ? ' vs-node--weak' : '') + '" data-view="' + nd[0] + '" style="--c:' + ORBIT_COL[(k + (extra || 0)) % ORBIT_COL.length] + '"><i>' + ic(done ? 'check' : nd[2]) + '</i><b>' + nd[1] + '</b><small>' + esc(nd[3]) + '</small></button>';
+      return '<button type="button" class="vs-node vs-node--fx' + (nd[0] === recView ? ' vs-node--main' : '') + (done ? ' vs-node--done' : '') + (weak ? ' vs-node--weak' : '') + '" data-view="' + nd[0] + '" style="--c:' + ORBIT_COL[(k + (extra || 0)) % ORBIT_COL.length] + '"><i>' + ic(done ? 'check' : nd[2]) + '</i><b>' + nd[1] + '</b><small>' + esc(nd[3]) + '</small></button>';
     };
     var STATUS = { none: 'Da verificare', progress: 'In corso', verified: 'Verificato ✓', reinforce: 'Da rinforzare' };
-    var html = '<div class="vs-wrap"><div class="vs-row"><button type="button" class="vs-btn" data-act="back">' + '← Indietro</button><span class="vs-grow"></span><span class="vs-chip">' + esc(subjectName(L)) + '</span></div>' +
-      '<h2 class="vs-h" data-title>' + esc(L.topic) + '</h2>' + nextPanel(L.id) + '<p class="vs-mu">Oppure scegli tu come studiare questa lezione.</p>' +
-      '<div class="vs-actions vs-actions--study">';
+    var html = '<div class="vs-wrap vs-lesson-fx">' +
+      '<div class="vs-row vs-lesson-top">' +
+        '<button type="button" class="vs-btn vs-btn--ghost" data-act="back">← Indietro</button>' +
+        '<span class="vs-grow"></span>' +
+        '<span class="vs-chip">' + esc(subjectName(L)) + '</span>' +
+      '</div>' +
+      '<header class="vs-lesson-hero">' +
+        '<p class="vs-sec-label">LEZIONE</p>' +
+        '<h2 class="vs-h" data-title>' + esc(L.topic) + '</h2>' +
+        (L.intro ? '<p class="vs-mu vs-lesson-intro">' + esc(String(L.intro).slice(0, 180)) + (String(L.intro).length > 180 ? '…' : '') + '</p>' : '') +
+      '</header>' +
+      nextPanel(L.id) +
+      '<section class="vs-panel vs-panel--fx">' +
+        '<div class="vs-sec-label">04 · STUDIA</div>' +
+        '<p class="vs-mu vs-lesson-pick">Scegli come lavorare su questa lezione. Il passo consigliato è evidenziato.</p>' +
+        '<div class="vs-actions vs-actions--study">';
     study.forEach(function (nd, i) { html += node(nd, i); });
-    html += '</div>';
+    html += '</div></section>';
     if (V && V.total) {
       var segs = '';
-      V.steps.filter(function (s) { return s.avail; }).forEach(function (s) { segs += '<span class="' + (s.score === null ? '' : (s.score >= 70 ? 'ok' : 'weak')) + '"></span>'; });
-      html += '<section class="vs-verify" data-verdict="' + V.status + '" aria-label="Verifica dell\'argomento">' +
-        '<div class="vs-vhead"><h3>Verifica l\'argomento</h3><span class="vs-vchip" data-status="' + V.status + '">' + STATUS[V.status] + '</span></div>' +
-        '<p class="vs-mu vs-vsub">Quiz e lavoro a mano (riassunto o mappa): il Tutor AI legge i tuoi fogli e li valuta. Basta una delle due.</p>' +
+      V.steps.filter(function (s) { return s.avail; }).forEach(function (s) {
+        segs += '<span class="' + (s.score === null ? '' : (s.score >= 70 ? 'ok' : 'weak')) + '"></span>';
+      });
+      html += '<section class="vs-verify vs-panel--fx" data-verdict="' + V.status + '" aria-label="Verifica dell\'argomento">' +
+        '<div class="vs-sec-label">05 · VERIFICA</div>' +
+        '<div class="vs-vhead"><h3>Stato argomento</h3><span class="vs-vchip" data-status="' + V.status + '">' + STATUS[V.status] + '</span></div>' +
+        '<p class="vs-mu vs-vsub">Quiz e lavoro a mano: basta una delle due prove per avanzare.</p>' +
         '<div class="vs-vbar" role="img" aria-label="' + V.done + ' prove su ' + V.total + '">' + segs + '</div>' +
-        '<p class="vs-vsum">' + (V.done ? V.done + ' di ' + V.total + ' fatte' + (V.avg !== null ? ' · media ' + V.avg + '%' : '') + (V.summary ? ' — ' + esc(V.summary) : '') : 'Nessuna prova ancora: inizia da quella che preferisci.') + '</p>' +
+        '<p class="vs-vsum">' + (V.done ? V.done + ' di ' + V.total + ' fatte' + (V.avg !== null ? ' · media ' + V.avg + '%' : '') + (V.summary ? ' — ' + esc(V.summary) : '') : 'Nessuna prova ancora.') + '</p>' +
         '<div class="vs-actions vs-actions--verify">';
       verify.forEach(function (nd, i) { html += node(nd, i, 4); });
       html += '</div></section>';
     } else {
-      html += '<div class="vs-actions">'; verify.forEach(function (nd, i) { html += node(nd, i, 4); }); html += '</div>';
+      html += '<section class="vs-panel vs-panel--fx"><div class="vs-sec-label">05 · VERIFICA</div><div class="vs-actions">';
+      verify.forEach(function (nd, i) { html += node(nd, i, 4); });
+      html += '</div></section>';
     }
-    if (notice === 'cards') html += '<div class="vs-panel" data-notice role="status"><p style="margin:0 0 12px">Nessuna flashcard: creale dalla lezione.</p><button type="button" class="vs-btn vs-btn--primary" data-act="mkcards">Crea flashcard</button></div>';
-    if (notice === 'quiz') html += '<div class="vs-panel" data-notice role="status"><p style="margin:0">Questa lezione non ha ancora una verifica.</p></div>';
+    if (notice === 'cards') {
+      html += '<div class="vs-panel vs-panel--fx" data-notice role="status"><p class="vs-mu" style="margin:0 0 12px">Nessuna flashcard: creale dalla lezione.</p><button type="button" class="vs-btn vs-btn--primary" data-act="mkcards">Crea flashcard</button></div>';
+    }
+    if (notice === 'quiz') {
+      html += '<div class="vs-panel vs-panel--fx" data-notice role="status"><p class="vs-mu" style="margin:0">Questa lezione non ha ancora una verifica.</p></div>';
+    }
     el.innerHTML = html + '</div>';
   }
   function onLesson(e) {

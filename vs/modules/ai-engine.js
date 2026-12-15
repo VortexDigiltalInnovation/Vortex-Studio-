@@ -42,9 +42,9 @@
       let forced = '';
       // Esegue fn usando per forza un motore (es. 'cloud' per riscrivere le lezioni)
       async function withProvider(p, fn) { const old = forced; forced = p; try { return await fn(); } finally { forced = old; } }
-      /* 1.0.1 — «Interruttore» dei motori in modalità Automatico: un motore che fallisce di continuo viene saltato per qualche minuto
-         e la richiesta passa al successivo, invece di far ripetere l'errore a ogni lezione. Con un motore scelto a mano non cambia nulla.
-         quota/limite: subito, 15 min · chiave/token non validi: subito, 30 min · rete: 1 min · timeout o altro: dopo 3 errori di fila, 5 min.
+      /* 1.0.1 / 1.0.13 — «Interruttore» dei motori in Automatico: un motore lento o in errore viene saltato
+         e la richiesta passa al successivo, invece di ripetere lo stesso timeout a ogni lezione.
+         quota: 15 min · auth: 30 min · rete: 1 min · timeout: già dal 1° errore, 2 min (dopo 3: 8 min) · altro: dopo 2 errori, 5 min.
          «Risposta in formato non leggibile» NON conta: il motore risponde, è la risposta a essere sbagliata. */
       const badEng = {};
       const isBad = p => !!(badEng[p] && Date.now() < badEng[p].until);
@@ -53,7 +53,12 @@
         if (!p || forced || kind === 'json') return;
         const b = badEng[p] || (badEng[p] = { n: 0, until: 0, kind: '' });
         b.n++; b.kind = kind || 'other';
-        const min = kind === 'quota' ? 15 : kind === 'auth' ? 30 : kind === 'network' ? 1 : (b.n >= 3 ? 5 : 0);
+        let min = 0;
+        if (kind === 'quota') min = 15;
+        else if (kind === 'auth') min = 30;
+        else if (kind === 'network') min = 1;
+        else if (kind === 'timeout') min = b.n >= 3 ? 8 : 2;   // 1.0.13: non restare 45s×3 sullo stesso server lento
+        else if (b.n >= 2) min = 5;
         if (min) b.until = Date.now() + min * 60000;
         try { window.VSLog && VSLog.warn('motore AI', p + ': ' + (kind || 'other') + ' · ' + String((e && e.message) || e || '').slice(0, 120)); } catch(_e){window.VSLog&&VSLog.warn('ai-engine',_e)}
       }
@@ -464,6 +469,16 @@
       // Timeout e classificazione errori (rete di sicurezza uniforme)
       // ---------------------------------------------------------------
       const DEFAULT_TIMEOUT_MS = 45000;
+      /** Timeout per motore: proxy/Gemini con foto e JSON lunghi spesso superano 45s */
+      function timeoutFor(provider, req) {
+        const base = (req && req.timeoutMs) || DEFAULT_TIMEOUT_MS;
+        const heavy = !!(req && ((req.images && req.images.length) || req.json));
+        if (provider === 'webllm') return Math.max(base, 90000);
+        if (provider === 'proxy') return Math.max(base, heavy ? 75000 : 55000);
+        if (provider === 'gemini' || provider === 'puter') return Math.max(base, heavy ? 70000 : 50000);
+        if (provider === 'cloud') return Math.min(Math.max(base, 40000), 55000);
+        return base;
+      }
       function withTimeout(promise, ms, label) {
         ms = ms || DEFAULT_TIMEOUT_MS;
         let timer;
@@ -478,7 +493,7 @@
         const all = (code + ' ' + msg).toLowerCase();
         const name = (NAMES && NAMES[provider]) || provider || 'AI';
         if (code === 'timeout' || /timeout|timed out|aborted|abort_error/.test(all))
-          return { kind: 'timeout', text: name + ' non ha risposto in tempo. Riprova o cambia motore.' };
+          return { kind: 'timeout', text: name + ' non ha risposto in tempo. In Automatico l’app prova un altro motore; altrimenti riprova o cambia in «Motore AI».' };
         if (/failed to fetch|networkerror|network error|offline|net::|load failed|err_network/.test(all))
           return { kind: 'network', text: 'Nessuna connessione o server non raggiungibile. Controlla la rete e riprova.' };
         if (/quota|rate|429|resource_exhausted|too many|insufficient|credit|billing/.test(all))
@@ -494,16 +509,25 @@
       async function generateOne(req, provider) {
         req.images = req.images || [];
         if (!provider) throw new Error('Nessun motore AI libero pronto');
-        if (Date.now() - busyToast > 8000) { busyToast = Date.now(); try { VSApp.toast(provider === 'cloud' || provider === 'puter' ? `${NAMES[provider]} sta preparando la risposta…` : `${NAMES[provider]} sta lavorando sul tuo dispositivo…`); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }
-        const ms = (req && req.timeoutMs) || DEFAULT_TIMEOUT_MS;
+        if (Date.now() - busyToast > 8000) {
+          busyToast = Date.now();
+          try {
+            const nm = NAMES[provider] || provider;
+            VSApp.toast(provider === 'cloud' || provider === 'puter' || provider === 'proxy' || provider === 'gemini'
+              ? `${nm} sta preparando la risposta…`
+              : `${nm} sta lavorando sul tuo dispositivo…`);
+          } catch (_e) { window.VSLog && VSLog.warn('motore AI', _e); }
+        }
+        const ms = timeoutFor(provider, req);
         let out;
         try {
-          if (provider === 'chrome') out = await withTimeout(runChrome(req), ms, 'Chrome');
-          else if (provider === 'webllm') out = await withTimeout(runWebLLM(req), Math.max(ms, 90000), 'WebLLM');
-          else if (provider === 'ollama') out = await withTimeout(runOllama(req), ms, 'Ollama');
-          else if (provider === 'cloud') out = await withTimeout(runCloud(req), ms, 'Gemini');
-          else if (provider === 'puter') out = await withTimeout(runPuter(req), ms, 'Puter');
-          else if (provider === 'proxy') out = await withTimeout(runProxy(req), ms, 'Server');
+          if (provider === 'chrome') out = await withTimeout(runChrome(req), ms, NAMES.chrome);
+          else if (provider === 'webllm') out = await withTimeout(runWebLLM(req), ms, NAMES.webllm);
+          else if (provider === 'ollama') out = await withTimeout(runOllama(req), ms, NAMES.ollama);
+          else if (provider === 'cloud') out = await withTimeout(runCloud(req), ms, NAMES.cloud);
+          else if (provider === 'puter') out = await withTimeout(runPuter(req), ms, NAMES.puter);
+          else if (provider === 'proxy') out = await withTimeout(runProxy(req), ms, NAMES.proxy);
+          else if (provider === 'gemini') throw new Error('Usa la chiave Gemini tramite lo scanner o imposta Automatico');
           else throw new Error('Motore sconosciuto');
         } catch (e) {
           const c = classifyAiError(e, provider);
@@ -865,12 +889,12 @@
         if (prov === 'gemini') {
           const key = realKey();
           if (!key) throw new Error('Manca la chiave Gemini');
-          const ms = o.timeoutMs || DEFAULT_TIMEOUT_MS;
+          const ms = timeoutFor('gemini', { timeoutMs: o.timeoutMs, json: o.json, images: [] });
           try {
             const res = await withTimeout(window.fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: o.temperature ?? 0.2 }, o.json ? { responseMimeType: 'application/json' } : {}) })
-            }), ms, 'Gemini');
+            }), ms, NAMES.gemini || 'Gemini');
             if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e?.error?.message || `Errore Gemini (${res.status})`); }
             const d = await res.json();
             const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
