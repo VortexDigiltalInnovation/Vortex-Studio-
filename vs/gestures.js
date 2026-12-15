@@ -24,7 +24,7 @@
   function visible(el) { return !!el && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
 
   // ---- finestre aperte, nell'ordine in cui sono state aperte
-  var SEL = '.modal-backdrop.open, #tutor-widget.open, .sh-ov.open, #vs-ai.open, #vs-onboard.open, #scan-cam, #am-lightbox, #pf-modal';
+  var SEL = '.modal-backdrop.open, #tutor-widget.open, .sh-ov.open, #vs-ai.open, #vs-onboard.open, #scan-cam, #am-lightbox, #pf-modal, .vs-ar, .vw';
   function trackOpened() {
     var now = Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(function (e) { return e.id === 'am-lightbox' ? visible(e) : true; });
     opened = opened.filter(function (e) { return now.indexOf(e) >= 0; });
@@ -38,6 +38,8 @@
   function click(el) { try { el.click(); return true; } catch (e) { return false; } }
   function closeWindow(el) {
     var x;
+    if (el.classList.contains('vs-ar')) return click($('[data-ar="close"]', el));
+    if (el.classList.contains('vw')) { if (el._vsBack) el._vsBack(); return true; }
     if (el.id === 'scan-cam') return click($('[data-c="cancel"]', el));
     if (el.id === 'am-lightbox') return click(el);
     if (el.id === 'pf-modal') return click($('[data-pf="close"]', el));

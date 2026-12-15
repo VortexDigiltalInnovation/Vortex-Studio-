@@ -1,4 +1,15 @@
-# Vortex Study PWA — v1.0.13
+# Vortex Study PWA — v1.0.16
+
+## Novità 1.0.16
+- AR: foto pop-up (fino a 3) che si alzano dalla pagina; tocco per ingrandire.
+
+## Novità 1.0.15
+- Concetti AR ancorati al libro (WebXR): etichette corte che salgono dalla pagina; spiegazione al tocco.
+
+## Novità 1.0.14 (correzioni)
+- Concetti AR: la fotocamera non resta più accesa se chiudi prima che parta o se l'app va in secondo piano.
+- Concetti AR: il movimento delle etichette non si blocca più sui telefoni con WebXR.
+- Tasto Indietro di Android: ora chiude la schermata AR e l'animazione di scansione, non quello che c'è sotto.
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 

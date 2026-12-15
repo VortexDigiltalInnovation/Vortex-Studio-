@@ -187,6 +187,7 @@
         var anims = [];
         var ready = false;
         var closed = false;
+        m._vsBack = function () { close({ figs: [] }); };   // tasto Indietro di Android
 
         function close(res) {
           if (closed) return;
