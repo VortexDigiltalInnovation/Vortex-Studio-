@@ -655,6 +655,116 @@
         h = h.replace(/(^|[^\w>#&])((?:\d{1,3}(?:\.\d{3})+|\d{2,4})(?:\s?(?:a\.C\.|d\.C\.))?)(?![\w<])/g, (m, a, b) => `${a}<mark>${b}</mark>`);
         return h;
       }
+      // ---------------------------------------------------------------
+      // Spiegamelo in 4 modi (dopo scansione fresca)
+      // ---------------------------------------------------------------
+      function buildStory(L) {
+        const parts = [];
+        const topic = (L.topic || 'questa lezione').trim();
+        parts.push('Ti racconto «' + topic + '» come una storia breve.');
+        if (L.intro) parts.push(String(L.intro).trim());
+        (L.sections || []).slice(0, 3).forEach((s, i) => {
+          const t = (s.title || '').trim();
+          const c = (s.content || '').trim();
+          if (t && c) parts.push((i === 0 ? 'Prima di tutto: ' : i === 1 ? 'Poi: ' : 'Infine: ') + t + '. ' + c);
+          else if (c) parts.push(c);
+        });
+        if ((L.keyTerms || []).length) {
+          const terms = L.keyTerms.slice(0, 3).map(k => k.term).filter(Boolean);
+          if (terms.length) parts.push('Parole importanti da ricordare: ' + terms.join(', ') + '.');
+        }
+        parts.push('Fine della storia. Quando vuoi, possiamo studiarla pezzo per pezzo.');
+        return parts.join(' ').replace(/\s+/g, ' ').trim();
+      }
+      SCREENS.choose4 = (L) => {
+        if (!L) return go('home');
+        const topic = esc(L.topic || 'la lezione');
+        let ico = '📘';
+        try { ico = (window.AlgorScanner && window.AlgorScanner.SUBJECTS[L.subject] || {}).icon || '📘'; } catch (_e) {}
+        let h = `<div class="k-wrap" data-read>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('home', 'Basta per oggi')}</div>
+          <div class="k-card k-buddy-card" style="margin-top:4px;">
+            <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}</div>
+            <div style="flex:1;min-width:0;">
+              <div class="k-bubble" id="k-c4-bubble">Ho preparato «${topic}». Come vuoi che te la spieghi?</div>
+            </div>
+          </div>
+          <h2 class="k-title" style="font-size:1.25em;margin:4px 0 2px;">${ico} Spiegamelo in 4 modi</h2>
+          <p class="k-sub" style="margin:0 0 6px;">Scegli quello che ti va meglio adesso.</p>
+          <div class="k-tiles" style="grid-template-columns:1fr 1fr;">
+            <button class="k-tile" data-c4="listen"><span class="t-ico">🗣️</span><b>Ascoltami</b><small>Te la leggo pezzo per pezzo</small></button>
+            <button class="k-tile" data-c4="map"><span class="t-ico">🗺️</span><b>La mappa</b><small>Vedi il percorso in sintesi</small></button>
+            <button class="k-tile" data-c4="story"><span class="t-ico">🎬</span><b>La storia</b><small>Un racconto corto da ascoltare</small></button>
+            <button class="k-tile" data-c4="hand"><span class="t-ico">✋</span><b>A mano</b><small>Scrivi o disegna, ti valuto</small></button>
+          </div>
+          <button class="k-btn ghost" id="k-c4-path" style="align-self:center;margin-top:6px;">Vai al percorso normale →</button>
+        </div>`;
+        main.innerHTML = h;
+        wire();
+        say('Ho preparato «' + (L.topic || 'la lezione') + '». Come vuoi che te la spieghi?');
+        main.querySelectorAll('[data-c4]').forEach(b => {
+          b.onclick = () => {
+            sfx.tap();
+            const m = b.dataset.c4;
+            if (m === 'listen') {
+              const prev = K.settings.autoRead;
+              K.settings.autoRead = true;
+              verifyOnly = false; P = null;
+              go('player', L);
+              // ripristina la preferenza dopo un attimo (il pezzo corrente viene già letto)
+              setTimeout(() => { K.settings.autoRead = prev; save(); }, 800);
+              return;
+            }
+            if (m === 'map') {
+              verifyOnly = false;
+              const chunks = buildChunks(L);
+              const mi = Math.max(0, chunks.findIndex(c => c.t === 'map'));
+              P = { L, chunks, i: mi, start: Date.now(), stars: 0, ok: 0, tot: 0, combo: 0, best: 0, verify: false };
+              go('player', L);
+              return;
+            }
+            if (m === 'story') return go('story', L);
+            if (m === 'hand') {
+              openHand({ lessonId: L.id });
+              return;
+            }
+          };
+        });
+        const pathBtn = $('k-c4-path');
+        if (pathBtn) pathBtn.onclick = () => { sfx.tap(); verifyOnly = false; P = null; go('player', L); };
+      };
+      SCREENS.story = (L) => {
+        if (!L) return go('home');
+        const story = buildStory(L);
+        const topic = esc(L.topic || 'la lezione');
+        let h = `<div class="k-wrap" data-read>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <button class="k-back" id="k-st-back">← Indietro</button>
+            <span class="k-sub" style="font-size:.85em;font-weight:700;">Storia</span>
+          </div>
+          <div class="k-card k-learn fun">
+            <div class="l-tag" style="color:#d9480f;">🎬 La storia di oggi</div>
+            <div class="k-q-text" style="font-size:1.2em;">${topic}</div>
+            <div class="l-text" style="font-size:1.12em;line-height:1.55;" id="k-st-text">${esc(story)}</div>
+            <div class="k-row" style="gap:8px;">
+              <button class="k-speak" id="k-st-say">🔊 Leggi</button>
+              <button class="k-speak" id="k-st-slow">🐢 Più piano</button>
+            </div>
+          </div>
+          <div class="k-row">
+            <button class="k-btn ghost" id="k-st-choose">Altri modi</button>
+            <button class="k-btn good" id="k-st-study">Studia a pezzetti ⭐</button>
+          </div>
+        </div>`;
+        main.innerHTML = h;
+        $('k-st-back').onclick = () => { sfx.tap(); go('choose4', L); };
+        $('k-st-say').onclick = () => say(story);
+        $('k-st-slow').onclick = () => say(story, 0.75);
+        $('k-st-choose').onclick = () => { sfx.tap(); go('choose4', L); };
+        $('k-st-study').onclick = () => { sfx.good(); verifyOnly = false; P = null; go('player', L); };
+        setTimeout(() => say(story), 350);
+      };
+
       let P = null; // sessione del lettore
       SCREENS.player = (L) => {
         if (!L) return go('lessons');
@@ -1316,7 +1426,10 @@
         // 41.9: il messaggio compariva a OGNI avvio dell'app da adulti e copriva la barra in basso: solo quando l'adulto sceglie «Versione completa» dall'Area genitori (non all'avvio)
         else { parentOk = false; if (announce) toast('Versione completa. Per tornare alla Modalità Bambini tocca «Bambini» in alto nella Home'); }
       }
-      // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti
+      // Lezione appena creata dallo scanner → flag per «Spiegamelo in 4 modi»
+      let freshFromScan = false;
+      window.addEventListener('am:lesson', () => { if (K.enabled) freshFromScan = true; });
+      // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti (o scelta 4 modi se appena scansionata)
       window.addEventListener('am:lesson-open', e => {
         if (!K.enabled || window.__vsView === 'summary') return;   // 1.0.11: «Scrivi il riassunto» apre il laboratorio, non riavvia la lezione
         const wantQuiz = window.__vsView === 'quiz';   // 42.9f: «Verifica» dal percorso apre solo le domande
@@ -1325,7 +1438,15 @@
           const ms = $('modal-scan'); if (ms) ms.classList.remove('open');
           const sc = $('scan-cam'); if (sc) { const x = sc.querySelector('[data-c="cancel"]'); if (x) x.click(); else sc.remove(); }   // 41.35
           hush();
-          verifyOnly = wantQuiz; P = null; go('player', e.detail);
+          const L = e.detail;
+          if (freshFromScan && L && !wantQuiz) {
+            freshFromScan = false;
+            verifyOnly = false; P = null;
+            go('choose4', L);
+            return;
+          }
+          freshFromScan = false;
+          verifyOnly = wantQuiz; P = null; go('player', L);
         }, 0);
       });
       // Logo → Modalità Bambini
@@ -1382,7 +1503,7 @@
         verifyOnly = true; P = null; go('player', Object.assign({}, L, { quiz: qs }));
         return true;
       }
-      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage };
+      window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage, say, hush };
       window.AlgorKids.verify = verifyNoQuiz;
       applySettings();
       if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }

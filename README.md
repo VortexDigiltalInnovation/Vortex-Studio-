@@ -1,6 +1,16 @@
-# Vortex Study PWA — v1.0.12
+# Vortex Study PWA — v1.0.13
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.13 (wow + 4 modi + barra bambini)
+- **Scansione magica potenziata**: animazione più cinematografica (luce, scintille, figure che volano verso la lezione), feedback visivo più ricco e rispetto di «riduci movimento».
+- **Buddy che parla dopo la scansione** (Modalità Bambini): il compagno commenta a voce quante figure ha trovato e che le sta mettendo nella lezione.
+- **Spiegamelo in 4 modi** (dopo una scansione fresca in Modalità Bambini):
+  - 🗣️ Ascoltami — percorso a pezzetti con lettura
+  - 🗺️ La mappa — salto alla sintesi del percorso
+  - 🎬 La storia — racconto corto generato dalla lezione e letto ad alta voce
+  - ✋ A mano — apre riassunto/mappa a mano
+- In modalità Bambini, quando la barra inferiore si abbassa (scroll), `#kids-app` arriva fino al bordo dello schermo: non resta più una striscia in cui potevano trasparire altri comandi o layer della versione adulti. La linguetta per rimostrare la barra resta sopra.
 
 ## Novità 1.0.12 (pieghevoli e tablet)
 - **Aggiornamenti**: l'app controlla la nuova versione al rientro, alla riconnessione, dopo la piegatura e ogni 20 minuti (prima solo all'avvio).

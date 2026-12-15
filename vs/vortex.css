@@ -347,6 +347,10 @@ body.vs-tutor-widget-open #vs-fab{display:none !important}
 #vs-fab .vs-fab-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(239,68,68,.45);pointer-events:none}
 #vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-navbox) 0}
 body.vs-shell #kids-app{top:0;right:0;bottom:var(--vs-navbox);left:0;height:auto;max-height:none}
+/* Quando la barra è nascosta, in modalità Bambini copri fino in fondo (niente striscia
+   sotto #kids-app da cui possono trasparire altri comandi / layer adulti). La linguetta
+   (#vs-navgrip, z-index 96) resta sopra. */
+html.vs-nav-hidden body.kids-on.vs-shell #kids-app{bottom:0}
 body.vs-shell #app{height:calc(100% - var(--vs-navbox))}
 #vs-nav{padding:6px 8px env(safe-area-inset-bottom,0px)}
 #vs-nav .vs-tab{color:#64748b;font-weight:700}
