@@ -2533,32 +2533,58 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       // 41.5: fotocamera DENTRO l'app. Sul tablet il modulo «capture» apre l'app Fotocamera e a volte la foto non torna indietro
       // (la pagina viene scaricata dalla memoria): qui l'anteprima è nella pagina, scatti e la pagina è già aggiunta. Più pagine di fila.
       let camStream = null, camShots = 0;
+      /* 1.0.12 — Tablet/pieghevoli: l'anteprima a 2560×1920 + sfondi animati sotto lo strato nero facevano laggare la fotocamera.
+         Ora: anteprima 1920×1440 a max 30 fps, animazioni in pausa mentre la camera è aperta, foto a piena risoluzione con ImageCapture
+         (se disponibile), e se Android spegne la camera (app in background / piegatura) la riapre da sola. */
+      let camVis = null;
       function closeLiveCam() {
         try { if (camStream) camStream.getTracks().forEach(t => t.stop()); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
         camStream = null; const o = document.getElementById('scan-cam'); if (o) o.remove();
+        if (camVis) { document.removeEventListener('visibilitychange', camVis); camVis = null; }
+        document.body.classList.remove('vs-cam-open');
       }
       async function openLiveCam() {
         const fallback = () => $('scan-input-camera').click();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { fallback(); return; }
         try {
-          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false });
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
         } catch (e) { VSApp.toast('Fotocamera non disponibile qui: scegli la foto dalla galleria'); fallback(); return; }
         camShots = 0;
         const o = document.createElement('div'); o.id = 'scan-cam'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Fotocamera');
         o.innerHTML = '<video autoplay playsinline muted></video><div class="sc-bar"><button type="button" class="sc-x" data-c="cancel">Annulla</button><button type="button" class="sc-shot" data-c="shot" aria-label="Scatta"></button><button type="button" class="sc-ok" data-c="done">Fine</button></div><div class="sc-n" aria-live="polite"></div>';
         document.body.appendChild(o);
+        document.body.classList.add('vs-cam-open');
         const v = o.querySelector('video'); v.srcObject = camStream; v.play().catch(() => { });
+        let ic = null;
+        try { const tr = camStream.getVideoTracks()[0]; if (tr && window.ImageCapture) ic = new ImageCapture(tr); } catch(_e){window.VSLog&&VSLog.warn('scanner',_e)}
+        // Android spegne la camera in background o quando si piega/spiega il telefono: se la traccia è finita, la riapro
+        camVis = () => {
+          if (document.hidden) return;
+          const tr = camStream && camStream.getVideoTracks()[0];
+          if (!tr || tr.readyState === 'ended') { const n = camShots; closeLiveCam(); openLiveCam().then(() => { camShots = n; }); }
+          else v.play().catch(() => { });
+        };
+        document.addEventListener('visibilitychange', camVis);
+        let busy = false;
+        const accept = b => {
+          busy = false;
+          if (!b) { VSApp.toast('Foto non riuscita, riprova'); return; }
+          addFiles([new File([b], 'pagina-' + Date.now() + '.jpg', { type: 'image/jpeg' })]); camShots++;
+          const n = o.querySelector('.sc-n'); if (n) n.textContent = camShots + (camShots === 1 ? ' pagina scattata' : ' pagine scattate');
+          o.classList.add('flash'); setTimeout(() => o.classList.remove('flash'), 150);
+        };
+        const grab = () => {
+          const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
+          cv.toBlob(accept, 'image/jpeg', 0.92);
+        };
         o.addEventListener('click', ev => {
           const c = ev.target.closest('[data-c]'); if (!c) return;
           if (c.dataset.c === 'shot') {
+            if (busy) return;
             if (!v.videoWidth) { VSApp.toast('Un attimo: la fotocamera si sta avviando'); return; }
-            const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
-            cv.toBlob(b => {
-              if (!b) { VSApp.toast('Foto non riuscita, riprova'); return; }
-              addFiles([new File([b], 'pagina-' + Date.now() + '.jpg', { type: 'image/jpeg' })]); camShots++;
-              o.querySelector('.sc-n').textContent = camShots + (camShots === 1 ? ' pagina scattata' : ' pagine scattate');
-              o.classList.add('flash'); setTimeout(() => o.classList.remove('flash'), 150);
-            }, 'image/jpeg', 0.92);
+            busy = true;
+            if (ic && ic.takePhoto) ic.takePhoto().then(accept).catch(() => { try { grab(); } catch(_e){ busy = false; window.VSLog&&VSLog.warn('scanner',_e); } });
+            else grab();
           } else closeLiveCam();
         });
       }

@@ -311,8 +311,9 @@ ${text}`;
         if (hw) pane.prepend(d);
       });
       function openLab(L) {
-        if (L) S().openLesson(L);
+        if (L) { window.__vsView = 'summary'; try { S().openLesson(L); } finally { window.__vsView = null; } }
         document.querySelector('.lesson-tab[data-pane="summary"]').click();
+        const mb = $('lesson-to-map'); if (mb) mb.style.display = document.body.classList.contains('kids-on') ? 'none' : '';   // 1.0.11: per i bambini la mappa si fa con «A mano»
       }
       window.AlgorSummary = { analyse, chaptersOf, open: openLab, get state() { return W; } };
     })();

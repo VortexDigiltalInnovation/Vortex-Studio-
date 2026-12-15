@@ -1674,3 +1674,11 @@ body:not([data-device="desktop"]) #vs-navgrip::after {
 #vs-buddy{bottom:max(calc(var(--vs-navbox) + 16px), var(--vs-lift,0px))}
 #vs-fab{bottom:max(calc(var(--vs-navbox) + 18px), var(--vs-lift,0px))}
 body[data-device="desktop"] #vs-fab{bottom:max(24px, var(--vs-lift,0px))}
+
+/* 1.0.12 — Fotocamera aperta: niente animazioni né sfocature sotto lo strato nero (alleggerisce tablet e pieghevoli) */
+body.vs-cam-open #kids-app::before,body.vs-cam-open #kids-app::after,
+body.vs-cam-open #vs-home::before,body.vs-cam-open #vs-home::after,
+body.vs-cam-open #vs-all::before,body.vs-cam-open #vs-all::after,
+body.vs-cam-open #vs-lesson::before,body.vs-cam-open #vs-lesson::after,
+body.vs-cam-open #vs-tutor::before,body.vs-cam-open #vs-tutor::after{animation:none !important}
+body.vs-cam-open *:not(#scan-cam):not(#scan-cam *){-webkit-backdrop-filter:none !important;backdrop-filter:none !important}

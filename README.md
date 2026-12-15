@@ -1,6 +1,15 @@
-# Vortex Study PWA — v1.0.10
+# Vortex Study PWA — v1.0.12
 
 Target principale: **telefono Android in modalità installata (standalone)**.
+
+## Novità 1.0.12 (pieghevoli e tablet)
+- **Aggiornamenti**: l'app controlla la nuova versione al rientro, alla riconnessione, dopo la piegatura e ogni 20 minuti (prima solo all'avvio).
+- **Pieghevoli**: piegando/aprendo lo schermo il layout si ricalcola e la «tastiera» non resta segnata come aperta.
+- **Fotocamera**: anteprima 1920×1440 a 30 fps, animazioni/sfocature in pausa mentre è aperta, foto a piena risoluzione (ImageCapture), riapertura automatica se Android la spegne.
+
+## Novità 1.0.11 (modalità Bambini)
+- A lezione completata «Riassunto o mappa a mano» apre la schermata giusta.
+- «Scrivi il riassunto» apre il laboratorio invece di ricominciare la lezione.
 
 ## Novità 1.0.10 (pulsanti di fine lezione)
 - «Mappa» e «Mappa + Tutor» aprono davvero la mappa (prima restava sopra la Home).

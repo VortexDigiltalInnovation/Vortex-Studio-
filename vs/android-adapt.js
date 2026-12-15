@@ -55,6 +55,15 @@
     }
     window.addEventListener('resize', markKeyboard);
     window.addEventListener('orientationchange', onOrient);
+    /* 1.0.12 — Pieghevoli: piegando/aprendo lo schermo cambia la larghezza SENZA evento orientationchange.
+       Prima l'altezza di riferimento restava quella vecchia e la tastiera risultava «aperta» (barra nascosta, layout bloccato). */
+    var lastW = window.innerWidth, foldT = 0;
+    window.addEventListener('resize', function () {
+      if (Math.abs(window.innerWidth - lastW) < 80) return;
+      lastW = window.innerWidth;
+      document.body.classList.remove('vs-keyboard');
+      clearTimeout(foldT); foldT = setTimeout(onOrient, 120);
+    });
     document.addEventListener('focusin', function (e) {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) scrollFocusedIntoView();
     });

@@ -7,5 +7,5 @@
     "e2e": "for f in tests/e2e-*.js; do node $f . /tmp || exit 1; done",
     "test": "npm run check && npm run unit && npm run e2e"
   },
-  "version": "1.0.10"
+  "version": "1.0.12"
 }

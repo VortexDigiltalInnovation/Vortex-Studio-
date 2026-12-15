@@ -167,6 +167,14 @@ try{const q=new URLSearchParams(location.search).get('a');const a=q&&ALL.find(x=
   let had=!!navigator.serviceWorker.controller;
   const reg=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
   document.readyState==='complete'?reg():addEventListener('load',reg);
+  /* 1.0.12 — Una PWA installata non ricarica mai la pagina: il browser cerca la nuova versione solo all'avvio. Su telefoni/pieghevoli
+     che tengono l'app in memoria per giorni, gli aggiornamenti non arrivavano. Ora si controlla al rientro nell'app, alla riconnessione,
+     dopo una piegatura e ogni 20 minuti (al massimo una volta ogni 30 s). */
+  let lastChk=0,foldChk=0;const chk=()=>{const n=Date.now();if(n-lastChk<30000)return;lastChk=n;navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
+  addEventListener('focus',chk);addEventListener('pageshow',chk);addEventListener('online',chk);
+  addEventListener('resize',()=>{clearTimeout(foldChk);foldChk=setTimeout(chk,1500)});
+  setInterval(chk,20*60*1000);
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}
    const u=document.createElement('div');u.className='vs-card upd';u.innerHTML=`<span class="vs-card-ic">${ic('wand')}</span><div class="tx"><b>Nuova versione pronta</b><small>Ricarica per usare le novità.</small></div><div class="bt"><button type="button" class="go">Aggiorna</button><button type="button" class="no">Dopo</button></div>`;
    u.querySelector('.go').onclick=()=>location.reload();u.querySelector('.no').onclick=()=>u.remove();document.body.appendChild(u)})}

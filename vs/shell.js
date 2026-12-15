@@ -1128,6 +1128,7 @@
   var buddyTimer = null;
   function buddy(text, actions) {
     var el = document.getElementById('vs-buddy'); if (!el) return;
+    if (document.body.classList.contains('kids-on')) return;   // 1.0.11: in modalità Bambini il fumetto copriva i pulsanti di fine lezione
     if (document.querySelector('.modal-backdrop.open')) return;   // v40.1: il fumetto non copre i comandi di una finestra aperta (es. «Crea lezione» nello scanner)
     var acts = (actions || []).map(function (a) { return '<button type="button" data-ai-act="' + a.act + '">' + esc(a.label) + '</button>'; }).join('');
     var face = charImg(charId()) ? '<img src="' + charImg(charId()) + '" alt="">' : charEmoji();

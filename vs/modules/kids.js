@@ -491,10 +491,12 @@
         main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
         const ftThen = $('k-ft-then'); if (ftThen) ftThen.onclick = () => chooseThen();
       };
+      // 1.0.11: i laboratori si caricano al primo uso; prima i pulsanti non facevano nulla finché il modulo non era caricato
+      function openHand(o) { if (window.AlgorHand) return window.AlgorHand.open(o); if (window.VSLabLoader) return window.VSLabLoader.openHand(o); }
       function act(a) {
         if (a === 'scan') return openScanner();
-        if (a === 'hand') return window.AlgorHand && window.AlgorHand.open({});
-        if (a === 'mathlab') return window.AlgorMath && window.AlgorMath.open();
+        if (a === 'hand') return openHand({});
+        if (a === 'mathlab') return window.AlgorMath ? window.AlgorMath.open() : window.VSLabLoader && window.VSLabLoader.openMath();
         if (a === 'grammarlab') {
           if (window.VSGrammarLab && typeof window.VSGrammarLab.open === 'function') return window.VSGrammarLab.open();
           try { alert('Laboratorio analisi non caricato. Aggiorna l\'app con Ricarica pulita.'); } catch(e){window.VSLog&&VSLog.warn('kids',e)}
@@ -750,7 +752,7 @@
         }, () => { P.i++; renderChunk(); }, P);
         if (c.t === 'move') wireMove(() => { P.i++; renderChunk(); });
         if ($('kp-summary')) $('kp-summary').onclick = () => window.AlgorSummary && window.AlgorSummary.open(L);
-        if ($('kp-hand')) $('kp-hand').onclick = () => window.AlgorHand && window.AlgorHand.open({ lessonId: L.id });
+        if ($('kp-hand')) $('kp-hand').onclick = () => openHand({ lessonId: L.id });
         if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);   // 41.35: la voce NON parte più da sola (solo se attivi «Lettura automatica» nelle impostazioni): si usa il pulsante «Leggi»
       }
 
@@ -1316,7 +1318,7 @@
       }
       // Lezione aperta (dallo scanner o altrove) → lettore a pezzetti
       window.addEventListener('am:lesson-open', e => {
-        if (!K.enabled) return;
+        if (!K.enabled || window.__vsView === 'summary') return;   // 1.0.11: «Scrivi il riassunto» apre il laboratorio, non riavvia la lezione
         const wantQuiz = window.__vsView === 'quiz';   // 42.9f: «Verifica» dal percorso apre solo le domande
         setTimeout(() => {
           const ml = $('modal-lesson'); if (ml) ml.classList.remove('open');
