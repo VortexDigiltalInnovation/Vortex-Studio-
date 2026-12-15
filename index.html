@@ -1889,10 +1889,18 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
 
     /* Lezioni */
     .k-lessons { display: flex; flex-direction: column; gap: 10px; }
-    .k-lesson-item { display: flex; align-items: center; gap: 12px; border: 2px solid var(--k-line); background: var(--k-card); border-radius: 20px; padding: 12px 14px; cursor: pointer; text-align: left; font-size: 1em; color: var(--k-ink); }
+    .k-lesson-row { display: flex; align-items: stretch; gap: 8px; }
+    .k-lesson-row .k-lesson-item { flex: 1; min-width: 0; }
+    .k-lesson-actions { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+    .k-lesson-item { display: flex; align-items: center; gap: 12px; border: 2px solid var(--k-line); background: var(--k-card); border-radius: 20px; padding: 12px 14px; cursor: pointer; text-align: left; font-size: 1em; color: var(--k-ink); width: 100%; }
     .k-lesson-item .li-ico { font-size: 34px; }
     .k-lesson-item b { flex: 1; font-size: 1.05em; }
     .k-lesson-item small { color: var(--k-muted); display: block; font-weight: 500; font-size: .8em; }
+    .k-lesson-item .li-go { font-size: 22px; opacity: .7; }
+    .k-end-more { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: stretch; }
+    .k-end-more-panel { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+    .k-end-more-panel[hidden] { display: none !important; }
+    .k-end-more .k-btn { width: 100%; }
 
     /* Onboarding & genitori */
     .k-buddies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

@@ -860,10 +860,12 @@
           const keys = [...groups.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, 'it', { numeric: true }));
           return keys.map(g => (keys.length > 1 || g ? `<div class="k-unit-title">${g ? '📁 ' + esc(g) : 'Altre lezioni'}</div>` : '') + groups.get(g).map(x => {
             const p = K.progress[x.id];
-            return `<div class="k-lesson-item" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button class="k-lesson-item" data-l="${x.id}" style="flex:1;min-width:140px;margin:0;border:0;background:transparent;box-shadow:none;"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc((window.AlgorScanner.SUBJECTS[x.subject] || {}).name || '')}${p ? ' · riprendi da dove eri' : ''}</small></b><span style="font-size:24px;">▶️</span></button>
-              <button type="button" class="k-icon-btn" data-modes="${x.id}" aria-label="Altri modi di spiegazione" title="Altri modi" style="flex:none;">✨</button>
-              <button type="button" class="k-icon-btn" data-prova="${x.id}" aria-label="Prova autentica" title="Prova autentica" style="flex:none;">📝</button>
+            return `<div class="k-lesson-row">
+              <button type="button" class="k-lesson-item" data-l="${x.id}"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc((window.AlgorScanner.SUBJECTS[x.subject] || {}).name || '')}${p ? ' · riprendi da dove eri' : ''}</small></b><span class="li-go" aria-hidden="true">▶️</span></button>
+              <div class="k-lesson-actions">
+                <button type="button" class="k-icon-btn" data-modes="${x.id}" aria-label="Altri modi di spiegazione" title="Altri modi">✨</button>
+                <button type="button" class="k-icon-btn" data-prova="${x.id}" aria-label="Prova autentica" title="Prova autentica">📝</button>
+              </div>
             </div>`;
           }).join('')).join('');
         })() : `<div class="k-card" style="text-align:center;"><div style="font-size:56px;">📖</div><p class="k-sub">Ancora nessuna lezione. Fotografa la pagina del libro e la preparo io.</p></div>`}</div></div>`;
@@ -1475,13 +1477,18 @@
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
             <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="missions">🎁 Premi</button></div>
-            <button class="k-btn good" id="kp-modes-end" style="align-self:center;">✨ Cambia modo di spiegazione</button>
-            <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
-            <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
-            <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>
-            <button class="k-btn ghost" id="kp-ar" style="align-self:center;">📷 Concetti sul libro (AR)</button>
-            <button class="k-btn warm" id="kp-prova" style="align-self:center;">📝 Fai la prova autentica</button>
-            <button class="k-btn ghost" id="kp-teach" style="align-self:center;">🎓 Spiega al buddy</button>`;
+            <button class="k-btn good" id="kp-modes-end" style="align-self:stretch;">✨ Cambia modo di spiegazione</button>
+            <div class="k-end-more">
+              <button type="button" class="k-speak" id="kp-more-toggle" aria-expanded="false">Altre azioni ▾</button>
+              <div class="k-end-more-panel" id="kp-more-panel" hidden>
+                <button class="k-btn ghost" id="kp-again">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai da capo'}</button>
+                <button class="k-btn ghost" id="kp-prova">📝 Prova autentica</button>
+                <button class="k-btn ghost" id="kp-teach">🎓 Spiega al buddy</button>
+                <button class="k-btn ghost" id="kp-ar">📷 Concetti sul libro (AR)</button>
+                <button class="k-btn ghost" id="kp-hand">✋ A mano</button>
+                <button class="k-btn ghost" id="kp-summary">✍️ Riassunto</button>
+              </div>
+            </div>`;
           if (!P.finished) {
             P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
             if (!P.verify) {
@@ -1518,11 +1525,20 @@
           if (!L) return;
           hush();
           sfx.tap();
-          // Esci dal pezzetto corrente senza perdere la lezione: si sceglie un altro modo
+          // Esci dal pezzetto e torna alla scelta modi (il percorso si può riprendere dopo)
+          try { P = null; } catch (_e) {}
           go('choose4', L);
         };
         const modesBtn = $('kp-modes'); if (modesBtn) modesBtn.onclick = openModes;
         const modesEnd = $('kp-modes-end'); if (modesEnd) modesEnd.onclick = openModes;
+        const moreT = $('kp-more-toggle'), moreP = $('kp-more-panel');
+        if (moreT && moreP) moreT.onclick = () => {
+          const open = moreP.hasAttribute('hidden');
+          if (open) moreP.removeAttribute('hidden'); else moreP.setAttribute('hidden', '');
+          moreT.setAttribute('aria-expanded', open ? 'true' : 'false');
+          moreT.textContent = open ? 'Altre azioni ▴' : 'Altre azioni ▾';
+          sfx.tap();
+        };
         const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
         const rs = $('kp-restart'); if (rs) rs.onclick = () => {
           if (P.i === 0) return toast('Sei già all\'inizio');
@@ -1556,18 +1572,24 @@
       // ---------------------------------------------------------------
       // Quiz per bambini: niente fretta, riprova sempre
       // ---------------------------------------------------------------
+      function quizOrder(q, reshuffle) {
+        try {
+          if (window.AlgorMix && typeof window.AlgorMix.order === 'function') return window.AlgorMix.order(q, reshuffle);
+        } catch (_e) {}
+        return (q.options || []).map((_, i) => i);
+      }
       function quizHtml(q) {
         return `<div class="k-card" style="display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div class="l-tag" style="font-size:.8em;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--k-accent);">❓ Domanda${q.type ? ' · ' + esc(q.type) : ''}</div><span id="kq-combo"></span></div>
           <div class="k-q-text">${esc(q.question)}</div>
-          <div class="k-opts">${window.AlgorMix.order(q, true).map((j, pos) => `<button class="k-opt" data-o="${j}"><span class="o-shape" style="background:${OPT_STYLE[pos % 4].c}">${OPT_STYLE[pos % 4].s}</span><span>${esc(q.options[j])}</span></button>`).join('')}</div>
+          <div class="k-opts">${quizOrder(q, true).map((j, pos) => `<button class="k-opt" data-o="${j}"><span class="o-shape" style="background:${OPT_STYLE[pos % 4].c}">${OPT_STYLE[pos % 4].s}</span><span>${esc(q.options[j])}</span></button>`).join('')}</div>
           <div class="k-feedback" id="kq-fb"></div>
           <div class="k-row" style="gap:8px;"><button class="k-speak" id="kq-say">🔊 Leggi la domanda</button></div>
         </div><button class="k-btn good" id="kq-next" style="display:none;">Avanti →</button>`;
       }
       function wireQuiz(q, onAnswer, onNext, ctx) {
         let tries = 0, solved = false;
-        $('kq-say').onclick = () => say(q.question + '. ' + window.AlgorMix.order(q).map((j, pos) => `Risposta ${pos + 1}: ${q.options[j]}`).join('. '));
+        $('kq-say').onclick = () => say(q.question + '. ' + quizOrder(q).map((j, pos) => `Risposta ${pos + 1}: ${q.options[j]}`).join('. '));
         const comboEl = $('kq-combo');
         const showCombo = () => { comboEl.innerHTML = ctx.combo >= 2 ? `<span class="k-combo">🔥 ${ctx.combo} di fila</span>` : ''; };
         showCombo();
