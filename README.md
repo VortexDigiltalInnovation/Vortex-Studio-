@@ -2,7 +2,7 @@
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
-## Novità 1.0.13 (wow + 4 modi + memoria + missioni + AR leggera + barra)
+## Novità 1.0.13 (wow + AR + movimento + prove autentiche + barra)
 - **Scansione magica potenziata**: animazione più cinematografica (luce, scintille, figure che volano verso la lezione), feedback visivo più ricco e rispetto di «riduci movimento».
 - **Buddy che parla dopo la scansione** (Modalità Bambini): il compagno commenta a voce quante figure ha trovato e che le sta mettendo nella lezione.
 - **Spiegamelo a modo tuo** (dopo una scansione fresca in Modalità Bambini):
@@ -16,6 +16,9 @@ Target principale: **telefono Android in modalità installata (standalone)**.
   - si scelgono in Sfide; avanzano completando lezioni della materia;
   - 4 capitoli per arco, stelle bonus e annuncio vocale a ogni tappa;
   - card in Home con progresso capitolo.
+- **Studio in movimento**: rileva la camminata (accelerometro); in Home può proporre un ripasso solo-voce; tile dedicata con carte, parole chiave e quiz a tasti grandi, lettura automatica delle domande.
+- **Prove autentiche**: mini-verifica “da scuola” generata dalla lezione (domande aperte + quiz); una domanda alla volta, traccia dopo la risposta, autovalutazione onesta, punteggio finale; accesso da fine lezione e dalla lista lezioni (📝).
+- **Spiega al buddy** (Feynman): il bambino insegna l’argomento al compagno; poi 1–2 domande di controllo (aperte o quiz), stelle e ricordo in memoria; tile in Home e da fine lezione.
 - In modalità Bambini, quando la barra inferiore si abbassa (scroll), `#kids-app` arriva fino al bordo dello schermo: non resta più una striscia in cui potevano trasparire altri comandi o layer della versione adulti. La linguetta per rimostrare la barra resta sopra.
 
 ## Novità 1.0.12 (pieghevoli e tablet)

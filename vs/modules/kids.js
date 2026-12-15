@@ -704,6 +704,8 @@
           ['Studio', [
             { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
             { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: sessionCount() ? (sessionCount() === 1 ? '1 carta da ripassare oggi' : sessionCount() + ' carte da ripassare oggi') : 'Quiz veloci', badge: sessionCount() },
+            { go: 'walk', ico: '🚶', t: 'Studio in movimento', s: 'Ripasso a voce mentre cammini' },
+            { go: 'teach', ico: '🎓', t: 'Spiega al buddy', s: 'Insegnagli tu: impara spiegando' },
             { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa valutati dal Tutor' }
           ]],
           ['Laboratori', [
@@ -858,13 +860,381 @@
           const keys = [...groups.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, 'it', { numeric: true }));
           return keys.map(g => (keys.length > 1 || g ? `<div class="k-unit-title">${g ? '📁 ' + esc(g) : 'Altre lezioni'}</div>` : '') + groups.get(g).map(x => {
             const p = K.progress[x.id];
-            return `<button class="k-lesson-item" data-l="${x.id}"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc((window.AlgorScanner.SUBJECTS[x.subject] || {}).name || '')}${p ? ' · riprendi da dove eri' : ''}</small></b><span style="font-size:24px;">▶️</span></button>`;
+            return `<div class="k-lesson-item" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button class="k-lesson-item" data-l="${x.id}" style="flex:1;min-width:140px;margin:0;border:0;background:transparent;box-shadow:none;"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc((window.AlgorScanner.SUBJECTS[x.subject] || {}).name || '')}${p ? ' · riprendi da dove eri' : ''}</small></b><span style="font-size:24px;">▶️</span></button>
+              <button type="button" class="k-icon-btn" data-modes="${x.id}" aria-label="Altri modi di spiegazione" title="Altri modi" style="flex:none;">✨</button>
+              <button type="button" class="k-icon-btn" data-prova="${x.id}" aria-label="Prova autentica" title="Prova autentica" style="flex:none;">📝</button>
+            </div>`;
           }).join('')).join('');
         })() : `<div class="k-card" style="text-align:center;"><div style="font-size:56px;">📖</div><p class="k-sub">Ancora nessuna lezione. Fotografa la pagina del libro e la preparo io.</p></div>`}</div></div>`;
         wire();
         main.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b.dataset.act));
         main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === b.dataset.l); if (x) go('player', x); });
+        main.querySelectorAll('[data-prova]').forEach(b => b.onclick = () => {
+          const x = L.find(y => y.id === b.dataset.prova);
+          if (x) { sfx.tap(); go('prova', x); }
+        });
+        main.querySelectorAll('[data-modes]').forEach(b => b.onclick = () => {
+          const x = L.find(y => y.id === b.dataset.modes);
+          if (x) { sfx.tap(); go('choose4', x); }
+        });
       };
+
+      // ---------------------------------------------------------------
+      // Spiega al buddy (tecnica di Feynman: insegna per imparare)
+      // ---------------------------------------------------------------
+      let TE = null;
+      function teachTopics() {
+        const L = lessons();
+        if (!L.length) return [];
+        // Preferisci lezioni recenti / in memoria
+        const mem = ensureMemory();
+        const order = new Map(mem.topics.map((t, i) => [t.id, i]));
+        return L.slice().sort((a, b) => {
+          const ia = order.has(a.id) ? order.get(a.id) : 999;
+          const ib = order.has(b.id) ? order.get(b.id) : 999;
+          return ia - ib;
+        });
+      }
+      function buildTeachChecks(L) {
+        const checks = [];
+        (L.keyTerms || []).filter(k => k && k.term && k.definition).slice(0, 3).forEach(k => {
+          checks.push({
+            t: 'open',
+            q: 'Allora… cos’è «' + k.term + '», in una frase?',
+            ok: k.definition
+          });
+        });
+        (L.quiz || []).slice(0, 2).forEach(q => checks.push({ t: 'quiz', q }));
+        (L.sections || []).slice(0, 1).forEach(s => {
+          if (s && s.title) {
+            checks.push({
+              t: 'open',
+              q: 'E «' + s.title + '»: qual è la cosa più importante da ricordare?',
+              ok: String(s.content || '').slice(0, 180)
+            });
+          }
+        });
+        return checks.sort(() => Math.random() - 0.5).slice(0, 2);
+      }
+      SCREENS.teach = (Larg) => {
+        const list = teachTopics();
+        if (Larg && Larg.id) {
+          TE = { L: Larg, phase: 'explain', checks: buildTeachChecks(Larg), ci: 0, stars: 0, ok: 0 };
+          return renderTeach();
+        }
+        if (!list.length) {
+          main.innerHTML = `<div class="k-wrap" data-read>${back()}
+            <div style="font-size:64px;text-align:center;">🎓</div>
+            <h2 class="k-title">Prima serve una lezione</h2>
+            <p class="k-sub">Fotografa un compito: poi potrai spiegarmelo tu, come un piccolo insegnante.</p>
+            <button class="k-btn" data-act="scan">📸 Fotografa il compito</button></div>`;
+          wire();
+          const b = main.querySelector('[data-act]'); if (b) b.onclick = openScanner;
+          return;
+        }
+        main.innerHTML = `<div class="k-wrap" data-read>${back()}
+          <h2 class="k-title">🎓 Spiega al ${esc(buddyName())}</h2>
+          <p class="k-sub">Scegli cosa vuoi insegnarmi. Se riesci a spiegarmelo in modo semplice, vuol dire che l’hai capito per davvero.</p>
+          <div class="k-lessons">${list.slice(0, 12).map(x =>
+            `<button class="k-lesson-item" data-teach="${x.id}"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc(subjName(x.subject))}</small></b><span style="font-size:22px;">🎓</span></button>`
+          ).join('')}</div></div>`;
+        wire();
+        main.querySelectorAll('[data-teach]').forEach(b => b.onclick = () => {
+          const x = list.find(y => y.id === b.dataset.teach);
+          if (!x) return;
+          sfx.tap();
+          TE = { L: x, phase: 'explain', checks: buildTeachChecks(x), ci: 0, stars: 0, ok: 0 };
+          renderTeach();
+        });
+      };
+      function renderTeach() {
+        if (!TE || !TE.L) return go('home');
+        const L = TE.L;
+        const bn = buddyName();
+
+        if (TE.phase === 'done') {
+          const line = TE.ok >= 1
+            ? `Hai insegnato bene «${L.topic}» a ${bn}. Quando spieghi, il cervello fissa meglio.`
+            : `Grazie per la spiegazione su «${L.topic}». Riproviamo dopo un pezzetto di studio.`;
+          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;" data-read>
+            <div class="k-buddy happy has-card" style="width:130px;height:130px;">${buddyFaceHtml()}</div>
+            <h2 class="k-title">Grazie, maestro!</h2>
+            <p class="k-sub" style="font-size:1.12em;">${esc(line)}</p>
+            <p class="k-sub">Stelle guadagnate: <b>${TE.stars}</b></p>
+            <div class="k-row" style="width:100%;">
+              <button class="k-btn ghost" data-go="home">🏠 Casa</button>
+              <button class="k-btn" id="kte-again">Un altro argomento</button>
+            </div>
+          </div>`;
+          wire();
+          sfx.done(); confetti(90);
+          if (TE.stars) addStars(Math.min(5, TE.stars), $('k-stars'));
+          try { rememberStudy(L, { done: true }); } catch (_e) {}
+          say(line);
+          $('kte-again').onclick = () => { sfx.tap(); TE = null; go('teach'); };
+          return;
+        }
+
+        if (TE.phase === 'explain') {
+          const tips = [
+            'Usa parole semplici, come se avessi 7 anni.',
+            'Puoi fare un esempio della vita vera.',
+            'Se ti blocchi, guarda solo il titolo e riparti.'
+          ];
+          main.innerHTML = `<div class="k-wrap" data-read>${back('teach', 'Cambia')}
+            <div class="k-card k-buddy-card">
+              <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}</div>
+              <div style="flex:1;min-width:0;">
+                <div class="k-bubble">Non lo so ancora bene… mi spieghi tu «${escPlain(L.topic)}»?</div>
+              </div>
+            </div>
+            <div class="k-card k-learn">
+              <div class="l-tag">🎓 Sei l’insegnante</div>
+              <div class="k-q-text" style="font-size:1.35em;">Spiega a ${esc(bn)} di cosa parla questa lezione.</div>
+              <p class="k-sub">${esc(pick(tips))}</p>
+              ${(L.keyTerms || []).length ? `<p class="k-sub" style="margin-top:8px;"><b>Parole utili:</b> ${esc((L.keyTerms || []).slice(0, 4).map(k => k.term).filter(Boolean).join(' · '))}</p>` : ''}
+            </div>
+            <button class="k-btn good" id="kte-done" style="min-height:56px;font-size:1.1em;">Ho spiegato ✓</button>
+            <button class="k-speak" id="kte-prompt">🔊 Cosa devo fare?</button>
+            <button class="k-btn ghost" id="kte-hint">💡 Dammi un indizio</button>
+          </div>`;
+          wire();
+          const intro = `${bn} non lo sa ancora. Spiegagli tu: ${L.topic}. Usa parole semplici.`;
+          setTimeout(() => say(intro), 280);
+          $('kte-prompt').onclick = () => say(intro);
+          $('kte-hint').onclick = () => {
+            const h = L.intro || ((L.sections || [])[0] && (L.sections[0].title + '. ' + String(L.sections[0].content || '').slice(0, 120))) || (L.keyTerms && L.keyTerms[0] && (L.keyTerms[0].term + ': ' + L.keyTerms[0].definition)) || 'Riparti dal titolo e di’ la cosa più importante.';
+            toast('Indizio pronto');
+            say('Indizio: ' + plain(h));
+          };
+          $('kte-done').onclick = () => {
+            sfx.good();
+            TE.stars += 2;
+            TE.phase = TE.checks.length ? 'check' : 'done';
+            TE.ci = 0;
+            // Piccolo feedback immediato del buddy
+            say(pick([
+              'Grazie! Ora ti faccio una domanda per vedere se ho capito.',
+              'Ok, sto imparando. Una domanda veloce.',
+              'Interessante! Dimmi ancora una cosa.'
+            ]));
+            setTimeout(renderTeach, 400);
+          };
+          return;
+        }
+
+        // phase === 'check'
+        const ch = TE.checks[TE.ci];
+        if (!ch) { TE.phase = 'done'; return renderTeach(); }
+
+        if (ch.t === 'quiz') {
+          main.innerHTML = `<div class="k-wrap" data-read>${back('teach')}
+            <div class="k-card k-buddy-card">
+              <div class="k-buddy has-card" style="width:72px;height:72px;">${buddyFace()}</div>
+              <div class="k-bubble" style="flex:1;">Ho una domanda su quello che mi hai spiegato…</div>
+            </div>
+            <p class="k-sub" style="font-weight:700;">${subjIco(L.subject)} Controllo ${TE.ci + 1}/${TE.checks.length}</p>
+            ${quizHtml(ch.q)}
+            <button class="k-speak" id="kte-say">🔊 Leggi</button>
+          </div>`;
+          wire();
+          const q = ch.q;
+          setTimeout(() => say(q.question), 250);
+          if ($('kte-say')) $('kte-say').onclick = () => say(q.question);
+          wireQuiz(q, first => {
+            if (first) { TE.ok++; TE.stars += 2; }
+            window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: L.subject, done: false, score: 0, total: 0, lessonId: L.id, question: q, kids: true } }));
+          }, () => {
+            TE.ci++;
+            if (TE.ci >= TE.checks.length) TE.phase = 'done';
+            renderTeach();
+          }, TE);
+          return;
+        }
+
+        main.innerHTML = `<div class="k-wrap" data-read>${back('teach')}
+          <div class="k-card k-buddy-card">
+            <div class="k-buddy has-card" style="width:72px;height:72px;">${buddyFace()}</div>
+            <div class="k-bubble" style="flex:1;">${esc(ch.q)}</div>
+          </div>
+          <p class="k-sub" style="font-weight:700;">Controllo ${TE.ci + 1}/${TE.checks.length}</p>
+          <p class="k-sub">Rispondi a voce o nella mente, poi confronta con la traccia.</p>
+          <button class="k-btn good" id="kte-reveal" style="min-height:54px;">Ho risposto — mostra traccia</button>
+          <div id="kte-okbox" style="display:none;" class="k-card"><b>Traccia</b><p class="k-sub" style="margin:6px 0 0;">${esc(ch.ok)}</p></div>
+          <div class="k-row" id="kte-grade" style="display:none;">
+            <button class="k-btn warm" data-tg="0" style="flex:1;min-height:52px;">Non ancora</button>
+            <button class="k-btn good" data-tg="1" style="flex:1;min-height:52px;">Giusto!</button>
+          </div>
+          <button class="k-speak" id="kte-say">🔊 Rileggi la domanda</button>
+        </div>`;
+        wire();
+        setTimeout(() => say(ch.q), 250);
+        $('kte-say').onclick = () => say(ch.q);
+        $('kte-reveal').onclick = () => {
+          $('kte-okbox').style.display = '';
+          $('kte-reveal').style.display = 'none';
+          $('kte-grade').style.display = '';
+          if (ch.ok) say('Traccia: ' + plain(ch.ok));
+          sfx.tap();
+        };
+        main.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
+          const g = +b.dataset.tg;
+          if (g) { TE.ok++; TE.stars += 2; sfx.good(); }
+          else sfx.retry();
+          TE.ci++;
+          if (TE.ci >= TE.checks.length) TE.phase = 'done';
+          renderTeach();
+        });
+      }
+
+      // ---------------------------------------------------------------
+      // Prova autentica (mini-verifica “da scuola” dalla lezione)
+      // ---------------------------------------------------------------
+      function buildProva(L) {
+        const items = [];
+        const terms = (L.keyTerms || []).filter(k => k && k.term && String(k.definition || '').trim().length > 3);
+        terms.slice(0, 3).forEach(k => {
+          items.push({
+            t: 'open',
+            prompt: 'Spiega con parole tue: che cos’è «' + k.term + '»?',
+            hint: k.definition,
+            topic: L.topic,
+            subject: L.subject
+          });
+        });
+        (L.sections || []).slice(0, 2).forEach(s => {
+          if (!s || !s.title || !s.content) return;
+          items.push({
+            t: 'open',
+            prompt: 'In due o tre frasi: qual è l’idea principale di «' + s.title + '»?',
+            hint: String(s.content).slice(0, 220),
+            topic: L.topic,
+            subject: L.subject
+          });
+        });
+        (L.quiz || []).slice(0, 2).forEach(q => {
+          items.push({ t: 'quiz', q, L });
+        });
+        // Mescola leggero ma tieni almeno 3 domande se possibile
+        const mixed = items.sort(() => Math.random() - 0.5).slice(0, 5);
+        if (!mixed.length && L.intro) {
+          mixed.push({
+            t: 'open',
+            prompt: 'Racconta con parole tue di cosa parla «' + (L.topic || 'questa lezione') + '».',
+            hint: String(L.intro).slice(0, 220),
+            topic: L.topic,
+            subject: L.subject
+          });
+        }
+        return mixed;
+      }
+      let PR = null;
+      SCREENS.prova = (L) => {
+        if (!L) return go('lessons');
+        const items = buildProva(L);
+        if (!items.length) {
+          main.innerHTML = `<div class="k-wrap" data-read>${back('lessons')}
+            <h2 class="k-title">Prova non pronta</h2>
+            <p class="k-sub">Questa lezione non ha ancora abbastanza materiale. Studiala un po’ e riprova.</p>
+            <button class="k-btn" data-go="player">Studia la lezione</button></div>`;
+          wire();
+          main.querySelector('[data-go="player"]').onclick = () => { sfx.tap(); go('player', L); };
+          return;
+        }
+        PR = { L, items, i: 0, stars: 0, ok: 0, answers: [] };
+        renderProva();
+      };
+      function renderProva() {
+        if (!PR) return go('home');
+        const L = PR.L;
+        const it = PR.items[PR.i];
+        if (!it) {
+          const tot = PR.items.length;
+          const score = tot ? Math.round((PR.ok / tot) * 100) : 0;
+          const verdict = score >= 80 ? 'Ottimo lavoro: prova superata in scioltezza.' :
+            score >= 50 ? 'Buona prova: ripassa i punti deboli e riprova.' :
+              'Hai fatto il primo passo. Rivedi la lezione e ritenta la prova.';
+          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;" data-read>
+            <div class="k-buddy happy has-card" style="width:120px;height:120px;">${buddyFace()}</div>
+            <h2 class="k-title">Prova completata</h2>
+            <p class="k-sub" style="font-size:1.15em;"><b>${score}%</b> · ${PR.ok} su ${tot} ben fatte · ${PR.stars} ⭐</p>
+            <p class="k-sub">${esc(verdict)}</p>
+            <div class="k-row" style="width:100%;">
+              <button class="k-btn ghost" data-go="home">🏠 Casa</button>
+              <button class="k-btn" id="kp-retry-prova">↺ Ritenta</button>
+            </div>
+            <button class="k-btn ghost" id="kp-prova-study">Studia ancora a pezzetti</button>
+          </div>`;
+          wire();
+          sfx.done(); confetti(100);
+          addStars(Math.max(2, Math.min(6, PR.ok + 1)), $('k-stars'));
+          say('Prova completata. ' + verdict);
+          $('kp-retry-prova').onclick = () => { sfx.tap(); go('prova', L); };
+          $('kp-prova-study').onclick = () => { sfx.tap(); P = null; go('player', L); };
+          return;
+        }
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center;">${back('lessons', 'Esci')}
+          <span class="k-sub" style="font-weight:700;">📝 Prova ${PR.i + 1}/${PR.items.length}</span></div>
+          <div class="k-path">${PR.items.map((_, j) => `<span class="k-dot ${j < PR.i ? 'done' : j === PR.i ? 'now' : ''}"></span>`).join('')}</div>
+          <p class="k-sub" style="font-weight:700;">${subjIco(L.subject)} ${escPlain(L.topic)}</p>`;
+
+        if (it.t === 'quiz') {
+          main.innerHTML = `<div class="k-wrap" data-read>${head}${quizHtml(it.q)}
+            <button class="k-speak" id="kpv-say">🔊 Leggi la domanda</button></div>`;
+          wire();
+          const q = it.q;
+          const readQ = () => say(q.question + '. ' + (window.AlgorMix ? window.AlgorMix.order(q).map((j, pos) => `Risposta ${pos + 1}: ${q.options[j]}`).join('. ') : ''));
+          setTimeout(readQ, 280);
+          if ($('kpv-say')) $('kpv-say').onclick = readQ;
+          wireQuiz(q, first => {
+            PR.answers.push({ ok: first, type: 'quiz' });
+            if (first) { PR.ok++; PR.stars += 2; }
+            window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: L.subject, done: false, score: 0, total: 0, lessonId: L.id, question: q, kids: true } }));
+          }, () => { PR.i++; renderProva(); }, PR);
+          return;
+        }
+
+        // Domanda aperta: pensa → svela traccia → autovalutazione onesta
+        main.innerHTML = `<div class="k-wrap" data-read>${head}
+          <div class="k-card k-learn" style="min-height:36vh;">
+            <div class="l-tag">📝 Domanda aperta</div>
+            <div class="k-q-text" style="font-size:1.3em;line-height:1.4;" id="kpv-q">${esc(it.prompt)}</div>
+            <p class="k-sub" id="kpv-help">Rispondi ad alta voce o nella mente. Poi scopri la traccia.</p>
+            <div id="kpv-hint" style="display:none;margin-top:12px;padding:12px;border-radius:14px;background:var(--k-accent-soft,rgba(108,92,231,.12));">
+              <b style="font-size:.9em;">Traccia (non copiare a memoria)</b>
+              <p class="k-sub" style="margin:6px 0 0;font-size:1em;">${esc(it.hint)}</p>
+            </div>
+          </div>
+          <button class="k-btn good" id="kpv-reveal" style="min-height:54px;">Ho risposto — mostra la traccia</button>
+          <div class="k-row" id="kpv-grade" style="display:none;flex-wrap:wrap;">
+            <button class="k-btn warm" data-pg="0" style="min-height:52px;flex:1;">🤔 Ancora no</button>
+            <button class="k-btn" data-pg="1" style="min-height:52px;flex:1;">🙂 Quasi</button>
+            <button class="k-btn good" data-pg="2" style="min-height:52px;flex:1;">✅ Sì, chiara</button>
+          </div>
+          <button class="k-speak" id="kpv-say">🔊 Leggi la domanda</button>
+        </div>`;
+        wire();
+        setTimeout(() => say(it.prompt), 280);
+        $('kpv-say').onclick = () => say(it.prompt);
+        $('kpv-reveal').onclick = () => {
+          $('kpv-hint').style.display = '';
+          $('kpv-help').textContent = 'Confronta la tua risposta con la traccia. Quanto era chiara?';
+          $('kpv-reveal').style.display = 'none';
+          $('kpv-grade').style.display = '';
+          if (it.hint) say('Traccia: ' + it.hint);
+          sfx.tap();
+        };
+        main.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => {
+          const g = +b.dataset.pg;
+          PR.answers.push({ ok: g >= 1, grade: g, type: 'open' });
+          if (g >= 2) { PR.ok++; PR.stars += 2; sfx.good(); addStars(2, b); }
+          else if (g === 1) { PR.ok += 0.5; PR.stars += 1; sfx.good(); addStars(1, b); }
+          else { sfx.retry(); toast('Va bene: la rivediamo nella lezione'); }
+          PR.i++;
+          renderProva();
+        });
+      }
 
       // ---------------------------------------------------------------
       // Lettore a pezzetti
@@ -949,15 +1319,15 @@
         let ico = '📘';
         try { ico = (window.AlgorScanner && window.AlgorScanner.SUBJECTS[L.subject] || {}).icon || '📘'; } catch (_e) {}
         let h = `<div class="k-wrap" data-read>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('home', 'Basta per oggi')}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Lezioni')}</div>
           <div class="k-card k-buddy-card" style="margin-top:4px;">
             <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}</div>
             <div style="flex:1;min-width:0;">
-              <div class="k-bubble" id="k-c4-bubble">Ho preparato «${topic}». Come vuoi che te la spieghi?</div>
+              <div class="k-bubble" id="k-c4-bubble">Ho preparato «${topic}». Come vuoi che te la spieghi? Puoi cambiare idea quando vuoi.</div>
             </div>
           </div>
           <h2 class="k-title" style="font-size:1.25em;margin:4px 0 2px;">${ico} Spiegamelo a modo tuo</h2>
-          <p class="k-sub" style="margin:0 0 6px;">Scegli quello che ti va meglio adesso.</p>
+          <p class="k-sub" style="margin:0 0 6px;">Scegli un modo. Se non ti piace, torna qui e proovane un altro.</p>
           <div class="k-tiles" style="grid-template-columns:1fr 1fr;">
             <button class="k-tile" data-c4="listen"><span class="t-ico">🗣️</span><b>Ascoltami</b><small>Te la leggo pezzo per pezzo</small></button>
             <button class="k-tile" data-c4="map"><span class="t-ico">🗺️</span><b>La mappa</b><small>Vedi il percorso in sintesi</small></button>
@@ -997,8 +1367,11 @@
               return;
             }
             if (m === 'ar') {
-              if (window.VSARConcepts) window.VSARConcepts.open(L);
-              else toast('AR non disponibile in questa versione');
+              if (window.VSARConcepts) {
+                window.VSARConcepts.open(L).then(() => {
+                  // Dopo aver chiuso l'AR si resta liberi di scegliere un altro modo
+                });
+              } else toast('AR non disponibile in questa versione');
               return;
             }
           };
@@ -1063,7 +1436,11 @@
         hush();
         if (c.t !== 'end' && !P.verify) { K.progress[L.id] = P.i; save(); }
         const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">${back('lessons', 'Basta per oggi')}<span class="k-sub" style="font-size:.85em;font-weight:700;">${P.i + 1} / ${P.chunks.length}</span></div>${pathHtml()}
-          <div class="k-row" style="gap:8px;justify-content:flex-start;margin:-2px 0 2px;">${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}</div>`;   // 41.35: via il pulsante «Voce»: la voce parte solo se tocchi «Leggi»
+          <div class="k-row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap;margin:-2px 0 2px;">
+            <button class="k-speak" id="kp-modes">✨ Altri modi</button>
+            ${P.i > 0 && ['quiz', 'move', 'end'].includes(c.t) ? '<button class="k-speak" id="kp-hprev">← Indietro</button>' : ''}
+            ${c.t === 'end' ? '' : '<button class="k-speak" id="kp-restart">↺ Da capo</button>'}
+          </div>`;   // 41.35: via il pulsante «Voce»: la voce parte solo se tocchi «Leggi»
         let h = `<div class="k-wrap">${head}`;
         if (c.t === 'learn') {
           h += `<div class="k-card k-learn"><div class="l-tag">${c.ico} ${esc(c.tag)}${c.part ? `<span style="margin-left:auto;opacity:.7;font-size:.9em;">${c.part}</span>` : ''}</div><div class="l-text">${highlight(c.text, L)}</div>
@@ -1098,10 +1475,13 @@
             <p class="k-sub" style="font-size:1.1em;">Hai guadagnato <b>${P.stars} stelle</b>${P.tot ? ` e risposto bene a ${P.ok} domande su ${P.tot}` : ''}. ${P.best >= 3 ? `La tua serie migliore: ${P.best} di fila.` : ''}</p>
             <p class="k-sub">${esc(pick(PRAISE))}</p></div>
             <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="missions">🎁 Premi</button></div>
+            <button class="k-btn good" id="kp-modes-end" style="align-self:center;">✨ Cambia modo di spiegazione</button>
             <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
             <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
             <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>
-            <button class="k-btn ghost" id="kp-ar" style="align-self:center;">📷 Concetti sul libro (AR)</button>`;
+            <button class="k-btn ghost" id="kp-ar" style="align-self:center;">📷 Concetti sul libro (AR)</button>
+            <button class="k-btn warm" id="kp-prova" style="align-self:center;">📝 Fai la prova autentica</button>
+            <button class="k-btn ghost" id="kp-teach" style="align-self:center;">🎓 Spiega al buddy</button>`;
           if (!P.finished) {
             P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
             if (!P.verify) {
@@ -1134,6 +1514,15 @@
         try { const AI = window.AlgorImages; if (AI && AI.decorateAt) { const anc = c.t === 'learn' ? main.querySelector('.k-learn .l-tag') : c.t === 'map' ? main.querySelector('.k-learn .k-q-text') : null; if (anc) AI.decorateAt(anc, L, c.t === 'learn' ? c.title : L.topic, c.t === 'learn' ? c.text : (c.d.intro || ''), c.t === 'learn' ? c.si : 0); } } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const nx = $('kp-next'), pv = $('kp-prev');
         // 41.19: tornare indietro in ogni pagina e ricominciare la lezione da capo (con un secondo tocco di conferma)
+        const openModes = () => {
+          if (!L) return;
+          hush();
+          sfx.tap();
+          // Esci dal pezzetto corrente senza perdere la lezione: si sceglie un altro modo
+          go('choose4', L);
+        };
+        const modesBtn = $('kp-modes'); if (modesBtn) modesBtn.onclick = openModes;
+        const modesEnd = $('kp-modes-end'); if (modesEnd) modesEnd.onclick = openModes;
         const hp = $('kp-hprev'); if (hp) hp.onclick = () => { if (!P) return go('lessons'); if (P.i > 0) { P.i--; sfx.tap(); renderChunk(); } };
         const rs = $('kp-restart'); if (rs) rs.onclick = () => {
           if (P.i === 0) return toast('Sei già all\'inizio');
@@ -1159,6 +1548,8 @@
           if (window.VSARConcepts) window.VSARConcepts.open(L);
           else toast('AR non disponibile in questa versione');
         };
+        if ($('kp-prova')) $('kp-prova').onclick = () => { sfx.tap(); go('prova', L); };
+        if ($('kp-teach')) $('kp-teach').onclick = () => { sfx.tap(); go('teach', L); };
         if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);   // 41.35: la voce NON parte più da sola (solo se attivi «Lettura automatica» nelle impostazioni): si usa il pulsante «Leggi»
       }
 
@@ -1211,6 +1602,214 @@
             if (tries === 1) { ctx.combo = 0; showCombo(); }
           }
         });
+      }
+
+      // ---------------------------------------------------------------
+      // Studio in movimento (ripasso audio mentre cammini)
+      // ---------------------------------------------------------------
+      let walkSense = { on: false, steps: 0, lastOffer: 0, score: 0, samples: [] };
+      function walkMagnitude(e) {
+        const a = e.accelerationIncludingGravity || e.acceleration;
+        if (!a || a.x == null) return 0;
+        return Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
+      }
+      function onDeviceMotion(e) {
+        if (!K.enabled || K.settings.reduceMotion) return;
+        const m = walkMagnitude(e);
+        if (!m) return;
+        const s = walkSense.samples;
+        s.push(m);
+        if (s.length > 24) s.shift();
+        if (s.length < 12) return;
+        // Varianza alta ≈ camminata / movimento ritmico
+        const avg = s.reduce((a, b) => a + b, 0) / s.length;
+        const varr = s.reduce((a, b) => a + (b - avg) ** 2, 0) / s.length;
+        walkSense.score = varr;
+        const walking = varr > 2.8 && avg > 8.5;
+        if (walking) walkSense.steps++;
+        else walkSense.steps = Math.max(0, walkSense.steps - 1);
+        // Offri al massimo ogni 10 minuti, solo in Home
+        if (walkSense.steps >= 8 && cur === 'home' && Date.now() - walkSense.lastOffer > 600000) {
+          walkSense.lastOffer = Date.now();
+          walkSense.steps = 0;
+          offerWalkStudy();
+        }
+      }
+      function startWalkSense() {
+        if (walkSense.on || !window.DeviceMotionEvent) return;
+        const boot = () => {
+          window.addEventListener('devicemotion', onDeviceMotion, { passive: true });
+          walkSense.on = true;
+        };
+        try {
+          if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            // iOS: permesso solo su gesto utente — si richiede al primo tocco «Studio in movimento»
+            return;
+          }
+          boot();
+        } catch (_e) { window.VSLog && VSLog.warn('kids', _e); }
+      }
+      function requestWalkPermissionThen(fn) {
+        const goFn = () => { startWalkSenseForced(); fn && fn(); };
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          DeviceMotionEvent.requestPermission().then(s => { if (s === 'granted') goFn(); else fn && fn(); }).catch(() => fn && fn());
+        } else goFn();
+      }
+      function startWalkSenseForced() {
+        if (walkSense.on) return;
+        try {
+          window.addEventListener('devicemotion', onDeviceMotion, { passive: true });
+          walkSense.on = true;
+        } catch (_e) { window.VSLog && VSLog.warn('kids', _e); }
+      }
+      function offerWalkStudy() {
+        // Banner non bloccante in Home
+        if (cur !== 'home') return;
+        const existing = main.querySelector('.k-walk-offer');
+        if (existing) return;
+        const ban = document.createElement('div');
+        ban.className = 'k-card k-walk-offer';
+        ban.innerHTML = `<p class="k-sub" style="margin:0 0 8px;font-weight:700;">🚶 Sembra che tu stia camminando</p>
+          <p class="k-sub" style="margin:0 0 10px;">Vuoi un ripasso solo con la voce, senza leggere?</p>
+          <div class="k-row"><button type="button" class="k-btn good" id="k-walk-yes">Sì, ripasso in movimento</button>
+          <button type="button" class="k-btn ghost" id="k-walk-no">No grazie</button></div>`;
+        const wrap = main.querySelector('.k-wrap');
+        if (wrap) wrap.insertBefore(ban, wrap.firstChild);
+        else main.insertBefore(ban, main.firstChild);
+        const yes = $('k-walk-yes'), no = $('k-walk-no');
+        if (yes) yes.onclick = () => { sfx.tap(); go('walk'); };
+        if (no) no.onclick = () => { ban.remove(); sfx.tap(); };
+        say('Sembra che tu stia camminando. Vuoi un ripasso solo con la voce?');
+      }
+      function buildWalkItems() {
+        let cards = [];
+        try { cards = window.AlgorHub.dueCards().slice(0, 8); } catch (_e) { window.VSLog && VSLog.warn('kids', _e); }
+        const qs = [];
+        lessons().slice(0, 8).forEach(L => (L.quiz || []).slice(0, 2).forEach(q => qs.push({ t: 'quiz', q, L })));
+        const terms = [];
+        lessons().slice(0, 6).forEach(L => (L.keyTerms || []).slice(0, 2).forEach(k => {
+          if (k && k.term && k.definition) terms.push({ t: 'term', term: k.term, def: k.definition, L });
+        }));
+        const items = [
+          ...cards.map(c => ({ t: 'card', c })),
+          ...qs,
+          ...terms
+        ].sort(() => Math.random() - 0.5).slice(0, 8);
+        return items;
+      }
+      let W = null;
+      SCREENS.walk = () => {
+        requestWalkPermissionThen(() => {});
+        const items = buildWalkItems();
+        if (!items.length) {
+          main.innerHTML = `<div class="k-wrap" data-read style="text-align:center;">${back()}
+            <div style="font-size:64px;margin:12px 0;">🚶</div>
+            <h2 class="k-title">Niente da ripassare in movimento</h2>
+            <p class="k-sub">Prima fotografa un compito o studia una lezione: poi potrò farti domande a voce mentre cammini.</p>
+            <button class="k-btn" data-act="scan">📸 Fotografa il compito</button></div>`;
+          wire();
+          const b = main.querySelector('[data-act]'); if (b) b.onclick = openScanner;
+          return;
+        }
+        W = { items, i: 0, stars: 0, ok: 0 };
+        renderWalk();
+      };
+      function renderWalk() {
+        if (!W) return go('home');
+        const it = W.items[W.i];
+        if (!it) {
+          main.innerHTML = `<div class="k-wrap" style="text-align:center;align-items:center;">
+            <div class="k-buddy happy has-card" style="width:120px;height:120px;">${buddyFace()}</div>
+            <h2 class="k-title">Ripasso in movimento finito</h2>
+            <p class="k-sub" style="font-size:1.15em;">Hai raccolto <b>${W.stars} stelle</b> camminando e studiando.</p>
+            <div class="k-row" style="width:100%;"><button class="k-btn ghost" data-go="home">🏠 Casa</button>
+            <button class="k-btn" data-go="walk">Ancora</button></div></div>`;
+          wire(); sfx.done(); addStars(2, $('k-stars'));
+          say('Ripasso in movimento finito. ' + pick(PRAISE));
+          return;
+        }
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center;">${back('home', 'Basta')}
+          <span class="k-sub" style="font-weight:700;">🚶 ${W.i + 1}/${W.items.length}</span></div>
+          <div class="k-path">${W.items.map((_, j) => `<span class="k-dot ${j < W.i ? 'done' : j === W.i ? 'now' : ''}"></span>`).join('')}</div>`;
+        if (it.t === 'card') {
+          let P; try { P = window.AlgorHub.cardParts(it.c); } catch { P = { q: it.c.front, a: it.c.back, why: '' }; }
+          main.innerHTML = `<div class="k-wrap">${head}
+            <div class="k-card k-learn" style="text-align:center;min-height:40vh;display:flex;flex-direction:column;justify-content:center;gap:14px;">
+              <div class="l-tag" style="justify-content:center;">🚶 Solo orecchie</div>
+              <div class="k-q-text" style="font-size:1.45em;line-height:1.35;" id="kw-q">${esc(P.q)}</div>
+              <p class="k-sub" id="kw-hint">Ascolta, pensa, poi tocca «Ho risposto»</p>
+            </div>
+            <button class="k-btn good" id="kw-reveal" style="min-height:56px;font-size:1.15em;">Ho risposto — mostra la risposta</button>
+            <div class="k-row" id="kw-grade" style="display:none;">
+              <button class="k-btn warm" data-wg="0" style="min-height:56px;flex:1;">🤔 Non ancora</button>
+              <button class="k-btn good" data-wg="2" style="min-height:56px;flex:1;">😄 La sapevo</button>
+            </div>
+            <button class="k-speak" id="kw-say">🔊 Rileggi la domanda</button></div>`;
+          wire();
+          const ask = () => say(P.q);
+          setTimeout(ask, 300);
+          $('kw-say').onclick = ask;
+          $('kw-reveal').onclick = () => {
+            $('kw-q').innerHTML = `<small class="kr-q">${esc(P.q)}</small><span class="kr-a" style="display:block;margin-top:10px;font-size:1.1em;">${esc(P.a)}</span>`;
+            $('kw-hint').textContent = 'Com’è andata?';
+            $('kw-reveal').style.display = 'none';
+            $('kw-grade').style.display = '';
+            say(P.a);
+            sfx.tap();
+          };
+          main.querySelectorAll('[data-wg]').forEach(b => b.onclick = () => {
+            const g = +b.dataset.wg;
+            try { window.AlgorHub.gradeCard(it.c, g); } catch (_e) { window.VSLog && VSLog.warn('kids', _e); }
+            const st = g ? 2 : 1;
+            W.stars += st; addStars(st, b);
+            if (g) { sfx.good(); W.ok++; } else toast('Va bene: la rivediamo');
+            W.i++; renderWalk();
+          });
+        } else if (it.t === 'term') {
+          main.innerHTML = `<div class="k-wrap">${head}
+            <div class="k-card k-learn word" style="text-align:center;min-height:40vh;display:flex;flex-direction:column;justify-content:center;gap:12px;">
+              <div class="l-tag" style="justify-content:center;">🪄 Parola in movimento</div>
+              <div class="w-term" style="font-size:1.8em;">${esc(it.term)}</div>
+              <p class="k-sub">Cosa significa? Pensaci, poi scopri la risposta.</p>
+            </div>
+            <button class="k-btn good" id="kw-reveal" style="min-height:56px;">Mostra il significato</button>
+            <div class="k-row" id="kw-grade" style="display:none;">
+              <button class="k-btn warm" data-wg="0" style="min-height:56px;flex:1;">Da ripassare</button>
+              <button class="k-btn good" data-wg="1" style="min-height:56px;flex:1;">Me la ricordo</button>
+            </div>
+            <button class="k-speak" id="kw-say">🔊 Leggi la parola</button></div>`;
+          wire();
+          setTimeout(() => say('Cosa significa: ' + it.term + '?'), 300);
+          $('kw-say').onclick = () => say(it.term);
+          $('kw-reveal').onclick = () => {
+            main.querySelector('.k-learn').insertAdjacentHTML('beforeend', `<div class="l-text" style="font-size:1.2em;margin-top:8px;">${esc(it.def)}</div>`);
+            $('kw-reveal').style.display = 'none';
+            $('kw-grade').style.display = '';
+            say(it.def);
+          };
+          main.querySelectorAll('[data-wg]').forEach(b => b.onclick = () => {
+            const g = +b.dataset.wg;
+            const st = g ? 2 : 1;
+            W.stars += st; addStars(st, b);
+            if (g) sfx.good();
+            W.i++; renderWalk();
+          });
+        } else {
+          // quiz a grandi tasti
+          main.innerHTML = `<div class="k-wrap">${head}
+            <p class="k-sub" style="font-weight:700;">${subjIco(it.L.subject)} ${esc(it.L.topic)}</p>
+            ${quizHtml(it.q)}
+            <button class="k-speak" id="kw-say">🔊 Leggi la domanda</button></div>`;
+          wire();
+          const q = it.q;
+          const readQ = () => say(q.question + '. ' + (window.AlgorMix ? window.AlgorMix.order(q).map((j, pos) => `Risposta ${pos + 1}: ${q.options[j]}`).join('. ') : q.options.join('. ')));
+          setTimeout(readQ, 300);
+          if ($('kw-say')) $('kw-say').onclick = readQ;
+          wireQuiz(q, first => {
+            if (first) { W.ok++; W.stars += 2; }
+            window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: it.L.subject, done: false, score: 0, total: 0, lessonId: it.L.id, question: q, kids: true } }));
+          }, () => { W.i++; renderWalk(); }, W);
+        }
       }
 
       // ---------------------------------------------------------------
@@ -1762,7 +2361,7 @@
         K.enabled = on; save();
         document.body.classList.toggle('kids-on', on);
         hush();
-        if (on) { applySettings(); go('home'); }
+        if (on) { applySettings(); startWalkSense(); go('home'); }
         // 41.9: il messaggio compariva a OGNI avvio dell'app da adulti e copriva la barra in basso: solo quando l'adulto sceglie «Versione completa» dall'Area genitori (non all'avvio)
         else { parentOk = false; if (announce) toast('Versione completa. Per tornare alla Modalità Bambini tocca «Bambini» in alto nella Home'); }
       }
@@ -1846,5 +2445,5 @@
       window.AlgorKids = { study(id) { const L = lessons().find(x => x.id === id) || (window.VSCore && window.VSCore.lesson(id)); if (!L) return false; try { window.VSShell && window.VSShell.hideLayers(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} if (!K.enabled) setKids(true); go('player', L); return true; }, open: () => setKids(true), close: () => setKids(false), go, get screen() { return cur; }, addStars, get state() { return K; }, buddyFace, stageOf, nextStage, say, hush };
       window.AlgorKids.verify = verifyNoQuiz;
       applySettings();
-      if (K.enabled) { document.body.classList.add('kids-on'); go('home'); }
+      if (K.enabled) { document.body.classList.add('kids-on'); startWalkSense(); go('home'); }
     })();
