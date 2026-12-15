@@ -238,7 +238,11 @@
     var el = $('#vs-all'); if (!el) return;
     var lvl = level(), who = lvl === 'kid' ? 'k' : 'a', groups = '', shown = {};
     var visible = CAPS.filter(function (c) { return !c.internal && !(c.adultOnly && lvl === 'kid'); });
-    function tile(id, lab, hint) { return '<button type="button" class="vs-panel vs-cap" data-cap="' + esc(id) + '">' + ic(CAPICON[id] || 'grid') + '<span class="vs-cap-t"><b>' + esc(lab) + '</b><small>' + esc(hint) + '</small></span></button>'; }
+    function tile(id, lab, hint) {
+      return '<button type="button" class="vs-panel vs-cap' + (lvl === 'adult' ? ' vs-cap--fx' : '') + '" data-cap="' + esc(id) + '">' +
+        ic(CAPICON[id] || 'grid') +
+        '<span class="vs-cap-t"><b>' + esc(lab) + '</b><small>' + esc(hint) + '</small></span></button>';
+    }
     MENU.forEach(function (g) {
       if (who === 'a' && (g[0] === 'Dati e profilo' || g[0] === 'Impostazioni e app')) return;   // 41.97: adulti → ⚙️
       if (who === 'k' && (g[0] === 'Impostazioni e app' || g[0] === 'Aiuto' || g[0] === 'Genitori')) return;   // 42.9m: Bambini → ⚙️ (Impostazioni)
@@ -255,14 +259,20 @@
         else if (!visible.some(function (x) { return x.id === m[0]; })) return;
         shown[m[0]] = 1; h += tile(m[0], m[1], m[2]);
       });
-      if (h) groups += '<h3 class="vs-h3">' + g[0] + '</h3><div class="vs-caps">' + h + '</div>';
+      if (h) {
+        groups += (lvl === 'adult' ? '<div class="vs-sec-label">' + esc(g[0]).toUpperCase() + '</div>' : '<h3 class="vs-h3">' + g[0] + '</h3>') +
+          '<div class="vs-caps">' + h + '</div>';
+      }
     });
     // rete di sicurezza: una funzione nuova non prevista dal menu compare comunque (41.90: senza secondo titolo «Altro», unificato nella stessa pagina)
     var rest = '';
     var planned = {}; MENU.forEach(function (g) { g[1].forEach(function (m) { planned[m[0]] = 1; }); });
     visible.forEach(function (c) { if (shown[c.id] || planned[c.id] || c.id === 'view-outline') return; if (DOCK_DUP[c.id] && lvl === 'adult') return; rest += tile(c.id, c.label, ''); });
-    if (rest) groups += '<div class="vs-caps">' + rest + '</div>';
-    el.innerHTML = '<div class="vs-wrap"><h2 class="vs-h2">' + (lvl === 'kid' ? 'Altro' : 'Strumenti') + '</h2><p class="vs-mu" style="margin:0 0 12px">' + (lvl === 'kid' ? 'Lezioni e strumenti. Le impostazioni sono nell’ingranaggio in alto.' : 'Mappa, laboratori e Tutor. Le impostazioni sono nell’ingranaggio in alto.') + '</p>' + groups + '</div>';
+    if (rest) groups += (lvl === 'adult' ? '<div class="vs-sec-label">ALTRO</div>' : '') + '<div class="vs-caps">' + rest + '</div>';
+    el.innerHTML = '<div class="vs-wrap' + (lvl === 'adult' ? ' vs-tools-fx' : '') + '">' +
+      (lvl === 'adult' ? '<p class="vs-sec-label">MODULO</p><h2 class="vs-h2">Strumenti</h2><p class="vs-mu" style="margin:0 0 14px">Laboratori, mappa e utilità. Impostazioni e motore AI sono nell’ingranaggio in alto.</p>'
+        : '<h2 class="vs-h2">Altro</h2><p class="vs-mu" style="margin:0 0 12px">Lezioni e strumenti. Le impostazioni sono nell’ingranaggio in alto.</p>') +
+      groups + '</div>';
   }
   function showAll() {
     /* current PRIMA di chiudere altro, altrimenti il MutationObserver richiama showHome e si blocca */
@@ -643,7 +653,8 @@
       var n = window.VSCore.next(d.id); if (!n || n.act === 'none') return;
       hideCarry();
       var c = document.createElement('div'); c.id = 'vs-carry'; c.setAttribute('role', 'status');
-      c.innerHTML = '<div class="cy-t"><b>✓ ' + esc(DONE_MSG[d.kind] || 'Fatto') + '</b><span>Ora: ' + esc(n.label) + '</span></div><button type="button" class="cy-go" data-cy="go">Vai</button><button type="button" class="cy-x" data-cy="x" aria-label="Più tardi">Dopo</button>';
+      c.className = 'vs-carry-fx';
+      c.innerHTML = '<div class="cy-t"><span class="cy-kicker">STEP COMPLETATO</span><b>✓ ' + esc(DONE_MSG[d.kind] || 'Fatto') + '</b><span>Ora: ' + esc(n.label) + '</span></div><button type="button" class="cy-go" data-cy="go">Continua →</button><button type="button" class="cy-x" data-cy="x" aria-label="Più tardi">Dopo</button>';
       c.addEventListener('click', function (e) {
         var b = e.target.closest('[data-cy]'); if (!b) return;
         hideCarry();
