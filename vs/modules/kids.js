@@ -74,7 +74,11 @@
           { id: 'r7', ico: '🍕', text: 'Pizza con gli amici (obiettivo)', cost: 250 }
         ],
         requests: [], moods: [], routines: [{ id: 'rt1', ico: '🎒', text: 'Prepara lo zaino per domani' }],
-        routineDone: {}, custom: [], steps: {}, days: {}, progress: {}, firstThen: null, lessonsDone: 0
+        routineDone: {}, custom: [], steps: {}, days: {}, progress: {}, firstThen: null, lessonsDone: 0,
+        /* Memoria del buddy: materie studiate, ultimi argomenti, serie di giorni */
+        memory: { subjects: {}, topics: [], lastStudyAt: 0, streak: 0, lastDay: '' },
+        /* Missioni narrative: arco attivo + avanzamento per materia */
+        quests: { active: null, progress: {}, completed: [] }
       };
       function load() {
         try {
@@ -367,6 +371,234 @@
         stanco: { t: 'Capito. Oggi facciamo pezzetti piccolissimi e un timer corto da 5 minuti.', s: 'timer' },
         arrabbiato: { t: 'Succede a tutti. Andiamo un momento nell\'angolo calma, poi decidi tu.', s: 'calm' }
       };
+      // ---------- Memoria del buddy ----------
+      function ensureMemory() {
+        if (!K.memory || typeof K.memory !== 'object') {
+          K.memory = { subjects: {}, topics: [], lastStudyAt: 0, streak: 0, lastDay: '' };
+        }
+        if (!K.memory.subjects) K.memory.subjects = {};
+        if (!Array.isArray(K.memory.topics)) K.memory.topics = [];
+        return K.memory;
+      }
+      function subjName(s) {
+        try { return (window.AlgorScanner && window.AlgorScanner.SUBJECTS[s] || {}).name || s || 'studio'; }
+        catch { return s || 'studio'; }
+      }
+      function rememberStudy(L, opts) {
+        if (!L) return;
+        opts = opts || {};
+        const mem = ensureMemory();
+        const sub = L.subject || 'altro';
+        const topic = plain(L.topic || '').slice(0, 80);
+        mem.subjects[sub] = (mem.subjects[sub] || 0) + 1;
+        if (topic) {
+          mem.topics = [{ id: L.id, topic: topic, subject: sub, at: Date.now() }]
+            .concat(mem.topics.filter(t => t.id !== L.id))
+            .slice(0, 12);
+        }
+        mem.lastStudyAt = Date.now();
+        const dk = dayKey();
+        if (mem.lastDay !== dk) {
+          const y = new Date(); y.setDate(y.getDate() - 1);
+          const yk = dayKey(y);
+          mem.streak = mem.lastDay === yk ? (mem.streak || 0) + 1 : 1;
+          mem.lastDay = dk;
+        }
+        if (opts.done) mem.subjects[sub] = (mem.subjects[sub] || 0); // già incrementato
+        save();
+      }
+      function topSubject() {
+        const mem = ensureMemory();
+        let best = null, n = 0;
+        Object.keys(mem.subjects).forEach(k => {
+          if (mem.subjects[k] > n) { n = mem.subjects[k]; best = k; }
+        });
+        return best ? { key: best, name: subjName(best), n: n } : null;
+      }
+      function buddyHomeLine(mood) {
+        const mem = ensureMemory();
+        const name = K.name ? (' ' + K.name) : '';
+        const last = mem.topics[0];
+        const top = topSubject();
+        const hours = mem.lastStudyAt ? (Date.now() - mem.lastStudyAt) / 36e5 : 99;
+        // Priorità: umore forte → memoria recente → serie → generico
+        if (mood && (mood.k === 'stanco' || mood.k === 'arrabbiato' || mood.k === 'carico')) {
+          return MOOD_TIP[mood.k].t;
+        }
+        if (last && hours < 8) {
+          return `Ciao${name}. L’ultima volta abbiamo fatto «${last.topic}». Vuoi continuare o provarne una nuova?`;
+        }
+        if (mem.streak >= 3) {
+          return `Ciao${name}. Sei a ${mem.streak} giorni di fila: che campione. Oggi cosa studiamo?`;
+        }
+        if (top && top.n >= 2) {
+          return `Ciao${name}. Ti vedo spesso su ${top.name}. Vuoi ripassare o cambiare materia?`;
+        }
+        if (mood && MOOD_TIP[mood.k]) return MOOD_TIP[mood.k].t;
+        return `Ciao${name}. Come ti senti oggi? Io sono pronto quando vuoi.`;
+      }
+      function buddyPraise(L, stats) {
+        const mem = ensureMemory();
+        const topic = plain((L && L.topic) || 'questa lezione');
+        const sub = subjName(L && L.subject);
+        const n = (mem.subjects[L && L.subject] || 1);
+        if (stats && stats.ok != null && stats.tot > 0 && stats.ok === stats.tot) {
+          return `Perfetto su «${topic}»: tutte le risposte giuste. ${sub} sta diventando un tuo punto di forza.`;
+        }
+        if (n >= 3) {
+          return `Ancora una lezione di ${sub} completata. Continui così e diventi un esperto di «${topic}».`;
+        }
+        if (mem.streak >= 2) {
+          return `Lezione completata e sei a ${mem.streak} giorni di fila. «${topic}» è fatta.`;
+        }
+        return `Lezione completata: «${topic}». ${pick(PRAISE)}`;
+      }
+
+      // ---------- Missioni narrative (archi per materia) ----------
+      const QUEST_ARCS = {
+        matematica: {
+          id: 'matematica', ico: '🔢', title: 'Il Regno dei Numeri',
+          blurb: 'Salva il regno dalle equazioni ribelli.',
+          chapters: [
+            { title: 'Il ponte spezzato', need: 1, story: 'Un ponte di numeri si è spezzato. Completa una lezione di matematica per riparare la prima travatura.' },
+            { title: 'La torre delle operazioni', need: 2, story: 'Nella torre le operazioni si sono mescolate. Studia ancora per rimettere in ordine addizioni e moltiplicazioni.' },
+            { title: 'Il drago delle frazioni', need: 2, story: 'Il drago custodisce il tesoro delle frazioni. Un’altra lezione e lo fai addormentare con la logica.' },
+            { title: 'La corona del re', need: 2, story: 'Ultima prova: completa le lezioni e riconsegna la corona al re dei Numeri. Il regno è salvo!' }
+          ]
+        },
+        scienze: {
+          id: 'scienze', ico: '🔬', title: 'Laboratorio Segreto',
+          blurb: 'Scopri i misteri della natura nel laboratorio nascosto.',
+          chapters: [
+            { title: 'La porta fluorescente', need: 1, story: 'Una porta fluorescente si apre solo a chi osserva la natura. Completa una lezione di scienze per entrare.' },
+            { title: 'Le cellule parlanti', need: 2, story: 'Le cellule hanno un messaggio. Studia per decifrarlo e avanzare nel laboratorio.' },
+            { title: 'La tempesta di atomi', need: 2, story: 'Gli atomi danzano in una tempesta. Porta ordine con un’altra lezione.' },
+            { title: 'Il cristallo della vita', need: 2, story: 'Raggiungi il cristallo: ultima lezione e il laboratorio rivela il suo segreto.' }
+          ]
+        },
+        storia: {
+          id: 'storia', ico: '🏺', title: 'Viaggio nel Tempo',
+          blurb: 'Ripara la macchina del tempo e salva il passato.',
+          chapters: [
+            { title: 'L’ingranaggio antico', need: 1, story: 'Manca un ingranaggio. Completa una lezione di storia per farlo girare di nuovo.' },
+            { title: 'Il mercato romano', need: 2, story: 'Sei nel mercato antico. Studia per capire le regole e non restare bloccato nel passato.' },
+            { title: 'La lettera del re', need: 2, story: 'Una lettera cambia la storia. Un’altra lezione e la consegni al momento giusto.' },
+            { title: 'Il ritorno a casa', need: 2, story: 'Ultima lezione: la macchina del tempo ti riporta al presente. Missione compiuta!' }
+          ]
+        },
+        italiano: {
+          id: 'italiano', ico: '📖', title: 'La Biblioteca Incantata',
+          blurb: 'Le parole sono scappate dai libri: riportale a casa.',
+          chapters: [
+            { title: 'Le lettere sparse', need: 1, story: 'Le lettere volano via. Completa una lezione di italiano per catturarne un gruppo.' },
+            { title: 'La frase spezzata', need: 2, story: 'Una frase è spezzata a metà. Studia per ricomporla e aprire il corridoio successivo.' },
+            { title: 'Il mostro dei refusi', need: 2, story: 'Un mostro mangia le parole sbagliate. Un’altra lezione e lo sconfiggi con la precisione.' },
+            { title: 'Il libro d’oro', need: 2, story: 'Ultima lezione: il libro d’oro si apre e la biblioteca torna a brillare.' }
+          ]
+        },
+        geografia: {
+          id: 'geografia', ico: '🌍', title: 'Mappa del Mondo Perduta',
+          blurb: 'Ricompone la mappa e salva i viaggiatori dispersi.',
+          chapters: [
+            { title: 'Il pezzo d’Europa', need: 1, story: 'Manca un pezzo d’Europa. Completa una lezione di geografia per ritrovarlo.' },
+            { title: 'I venti confusi', need: 2, story: 'I venti hanno mescolato i continenti. Studia per rimetterli al posto giusto.' },
+            { title: 'Il fiume nascosto', need: 2, story: 'Un fiume ha cambiato corso. Un’altra lezione e lo riporti sulla mappa.' },
+            { title: 'La bussola d’oro', need: 2, story: 'Ultima lezione: la bussola punta a casa. La mappa è completa!' }
+          ]
+        },
+        inglese: {
+          id: 'inglese', ico: '🇬🇧', title: 'Missione Word Island',
+          blurb: 'Raccogli le parole inglesi sparse sull’isola.',
+          chapters: [
+            { title: 'La spiaggia delle parole', need: 1, story: 'Parole inglesi sulla spiaggia. Completa una lezione di inglese per raccoglierne alcune.' },
+            { title: 'Il ponte dei verbi', need: 2, story: 'Il ponte si attiva solo con i verbi giusti. Studia per attraversarlo.' },
+            { title: 'La grotta dei dialoghi', need: 2, story: 'Nella grotta si parla solo inglese. Un’altra lezione e ne esci da campione.' },
+            { title: 'Il faro del vocabolario', need: 2, story: 'Ultima lezione: il faro si accende e l’isola è salva.' }
+          ]
+        },
+        altro: {
+          id: 'altro', ico: '⭐', title: 'Avventura dello Studioso',
+          blurb: 'Una missione per ogni materia: diventa un eroe dello studio.',
+          chapters: [
+            { title: 'Il primo sigillo', need: 1, story: 'Il primo sigillo si apre studiando. Completa una lezione qualsiasi.' },
+            { title: 'Il sentiero dei libri', need: 2, story: 'Il sentiero si allunga. Continua a studiare per avanzare.' },
+            { title: 'La prova del focus', need: 2, story: 'Concentrazione: un’altra lezione e superi la prova.' },
+            { title: 'La stella del sapere', need: 2, story: 'Ultima lezione: la stella del sapere è tua!' }
+          ]
+        }
+      };
+      function ensureQuests() {
+        if (!K.quests || typeof K.quests !== 'object') K.quests = { active: null, progress: {}, completed: [] };
+        if (!K.quests.progress) K.quests.progress = {};
+        if (!Array.isArray(K.quests.completed)) K.quests.completed = [];
+        return K.quests;
+      }
+      function questArcForSubject(sub) {
+        const k = (sub || '').toLowerCase();
+        if (QUEST_ARCS[k]) return QUEST_ARCS[k];
+        // alias comuni
+        if (/matem|math|geo|algebr|aritm/.test(k)) return QUEST_ARCS.matematica;
+        if (/scienz|natur|biolog|chimic|fisic/.test(k)) return QUEST_ARCS.scienze;
+        if (/stor/.test(k)) return QUEST_ARCS.storia;
+        if (/ital|gramm|lettur|scritt/.test(k)) return QUEST_ARCS.italiano;
+        if (/geogr|geo\b/.test(k)) return QUEST_ARCS.geografia;
+        if (/ingl|english/.test(k)) return QUEST_ARCS.inglese;
+        return QUEST_ARCS.altro;
+      }
+      function questProgress(arcId) {
+        const q = ensureQuests();
+        if (!q.progress[arcId]) q.progress[arcId] = { chapter: 0, toward: 0 };
+        return q.progress[arcId];
+      }
+      function activeQuest() {
+        const q = ensureQuests();
+        if (!q.active || !QUEST_ARCS[q.active]) return null;
+        const arc = QUEST_ARCS[q.active];
+        const pr = questProgress(arc.id);
+        if (pr.chapter >= arc.chapters.length) return null;
+        return { arc, pr, chapter: arc.chapters[pr.chapter] };
+      }
+      function startQuest(arcId) {
+        const q = ensureQuests();
+        if (!QUEST_ARCS[arcId]) return;
+        q.active = arcId;
+        const pr = questProgress(arcId);
+        if (pr.chapter >= QUEST_ARCS[arcId].chapters.length) {
+          pr.chapter = 0; pr.toward = 0;
+        }
+        save();
+      }
+      /** Avanza la missione narrativa se la lezione è della materia giusta (o missione «altro»). Ritorna messaggio o null. */
+      function advanceQuest(L) {
+        const aq = activeQuest();
+        if (!aq || !L) return null;
+        const arc = aq.arc;
+        const match = arc.id === 'altro' || questArcForSubject(L.subject).id === arc.id;
+        if (!match) return null;
+        const pr = aq.pr;
+        const ch = aq.chapter;
+        pr.toward = (pr.toward || 0) + 1;
+        let msg = null;
+        if (pr.toward >= ch.need) {
+          pr.toward = 0;
+          pr.chapter += 1;
+          if (pr.chapter >= arc.chapters.length) {
+            const q = ensureQuests();
+            if (!q.completed.includes(arc.id)) q.completed.push(arc.id);
+            q.active = null;
+            msg = `🏆 Missione completata: «${arc.title}»! Sei un eroe.`;
+            addStars(8);
+          } else {
+            const next = arc.chapters[pr.chapter];
+            msg = `📖 Capitolo sbloccato: «${next.title}». ${next.story}`;
+            addStars(4);
+          }
+        } else {
+          msg = `📖 Missione «${arc.title}»: ${pr.toward} di ${ch.need} per «${ch.title}».`;
+        }
+        save();
+        return msg;
+      }
       function missionsToday() {
         const dk = dayKey();
         const tomorrow = dayKey(new Date(Date.now() + 864e5));
@@ -416,8 +648,8 @@
         const st = stageOf();
         const pct = ns ? Math.round((K.totalStars - st.min) / (ns.min - st.min) * 100) : 100;
         const goal = K.settings.dailyGoal, got = day().stars;
-        const bubble = mood ? MOOD_TIP[mood.k].t : `Ciao${K.name ? ' ' + esc(K.name) : ''}. Come ti senti oggi?`;
-        const sug = mood ? MOOD_TIP[mood.k].s : '';
+        const bubble = esc(buddyHomeLine(mood));
+        const sug = mood ? MOOD_TIP[mood.k].s : (ensureMemory().topics[0] ? 'lessons' : '');
         const first = open[0];
         const rew = K.rewards.find(r => r.id === K.firstThen) || null;
         const reached = got >= goal;
@@ -442,9 +674,20 @@
           ? `<div class="k-card k-mood-help" role="status"><p class="k-sub" style="margin:0 0 10px"><b>${mood.k === 'arrabbiato' ? 'Facciamo 1 minuto di respiro nell\'Angolo calma prima di iniziare?' : 'Un minuto di pausa prima di iniziare?'}</b></p>
             <div class="k-row"><button type="button" class="k-btn calm" data-act="calm">🫧 Angolo calma</button>${mood.k === 'stanco' ? '<button type="button" class="k-btn ghost" data-act="move">🤸 Pausa movimento</button>' : ''}<button type="button" class="k-btn ghost" data-mood-hide>Dopo</button></div></div>`
           : '';
+        const aqHome = activeQuest();
+        const questHome = aqHome
+          ? `<div class="k-card k-quest" data-go="missions" role="button" tabindex="0" style="cursor:pointer;">
+              <p class="k-sub" style="margin:0 0 4px;font-weight:700;">${aqHome.arc.ico} Missione: ${esc(aqHome.arc.title)}</p>
+              <b style="font-size:1.05em;">${esc(aqHome.chapter.title)}</b>
+              <p class="k-sub" style="margin:6px 0 0;font-size:.9em;">${esc(aqHome.chapter.story)}</p>
+              <div class="k-progress k-progress--thin" style="margin-top:10px;"><div style="width:${Math.min(100, Math.round((aqHome.pr.toward || 0) / aqHome.chapter.need * 100))}%"></div></div>
+              <p class="k-sub" style="margin:4px 0 0;font-size:.8em;">${aqHome.pr.toward || 0} di ${aqHome.chapter.need} lezioni · tocca per i dettagli</p>
+            </div>`
+          : '';
         let h = `<div class="k-wrap">
           ${pathCard()}
           ${moodHelp}
+          ${questHome}
           ${(first || rew) ? ftHtml : buddyHtml}`;
         /* 42.9p — un'unica azione dominante: se non ci sono lezioni, il percorso («Crea la tua prima lezione») è già l'azione principale e non si ripete la CTA;
            con lezioni attive la scansione resta come azione secondaria, più piccola. Il check-in emotivo è una striscia compatta SOTTO l'azione principale. */
@@ -545,12 +788,25 @@
       }
       SCREENS.buddy = () => {
         const st = stageOf();
+        const mem = ensureMemory();
+        const top = topSubject();
+        const last = mem.topics[0];
+        let memHtml = '';
+        if (last || top || mem.streak > 0) {
+          const bits = [];
+          if (mem.streak >= 2) bits.push(`Serie: <b>${mem.streak} giorni</b> di fila`);
+          if (top) bits.push(`Materia preferita: <b>${esc(top.name)}</b> (${top.n} volte)`);
+          if (last) bits.push(`Ultimo argomento: <b>${esc(last.topic)}</b>`);
+          memHtml = `<div class="k-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 6px;">Cosa ricordo di te</h3>
+            <p class="k-sub" style="margin:0;line-height:1.5;">${bits.join('<br>')}</p></div>`;
+        }
         main.innerHTML = `<div class="k-wrap" data-read>${back()}
           <div class="k-card" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;">
             <div class="k-buddy happy has-card k-buddy--hero">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
             <h2 class="k-title">${esc(buddyName())} · ${esc(st.n)}</h2>
             <p class="k-sub">Hai raccolto ${K.totalStars} stelle in tutto. Ogni pezzetto di lavoro lo fa crescere.</p>
           </div>
+          ${memHtml}
           <div class="k-card"><div class="k-lessons">${STAGES.map(s => { const src = s.min === 0 ? IMG_EGG : (buddyImg(null, s.min) || buddyImg()); return `<div class="k-lesson-item" style="cursor:default;${K.totalStars >= s.min ? '' : 'opacity:.5;'}"><span class="li-ico li-img">${src ? '<img src="' + src + '" alt="">' : (BUDDIES[K.buddy] || BUDDIES.drago).e}</span><b>${esc(s.n)}<small>${s.min} stelle</small></b><span class="li-state ${K.totalStars >= s.min ? 'on' : 'off'}" role="img" aria-label="${K.totalStars >= s.min ? 'Raggiunto' : 'Da sbloccare'}"></span></div>`; }).join('')}</div></div>
           <button class="k-btn" id="k-buddy-talk">Fammi un complimento</button>
           <div class="k-card k-gal-card"><h3 class="k-title" style="font-size:1.1em;margin:0 0 4px;">Il mio compagno</h3>
@@ -564,7 +820,17 @@
               <button class="k-speak" id="k-reset-spend">Azzera quelle da spendere</button>
               <button class="k-speak" id="k-reset-all">Ricomincia da zero</button></div></div></div>`;
         wire();
-        $('k-buddy-talk').onclick = () => { const p = pick(PRAISE); say(p); toast(p); };
+        $('k-buddy-talk').onclick = () => {
+          const mem = ensureMemory();
+          const last = mem.topics[0];
+          const top = topSubject();
+          let p;
+          if (last && Math.random() < 0.5) p = `Mi è piaciuto quando abbiamo fatto «${last.topic}». Vuoi ripassarlo?`;
+          else if (top && top.n >= 2 && Math.random() < 0.5) p = `Sei bravo in ${top.name}: l’hai già studiata ${top.n} volte.`;
+          else if (mem.streak >= 3) p = `Sei a ${mem.streak} giorni di fila. Questa è vera costanza.`;
+          else p = pick(PRAISE);
+          say(p); toast(p);
+        };
         const keep = () => { const g = main.querySelector('.k-gal'); return g ? g.scrollLeft : 0; };
         main.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { K.buddy = b.dataset.b; sfx.good(); save(); renderTop(); SCREENS.buddy(); say(b.dataset.line); });
         main.querySelectorAll('[data-tchar]').forEach(b => b.onclick = () => { try { window.VSTutorChar.set(b.dataset.tchar); window.VSShell.refreshBar(); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} sfx.good(); SCREENS.buddy(); say(b.dataset.line); });
@@ -678,6 +944,7 @@
       }
       SCREENS.choose4 = (L) => {
         if (!L) return go('home');
+        try { rememberStudy(L); } catch (_e) {}
         const topic = esc(L.topic || 'la lezione');
         let ico = '📘';
         try { ico = (window.AlgorScanner && window.AlgorScanner.SUBJECTS[L.subject] || {}).icon || '📘'; } catch (_e) {}
@@ -689,13 +956,14 @@
               <div class="k-bubble" id="k-c4-bubble">Ho preparato «${topic}». Come vuoi che te la spieghi?</div>
             </div>
           </div>
-          <h2 class="k-title" style="font-size:1.25em;margin:4px 0 2px;">${ico} Spiegamelo in 4 modi</h2>
+          <h2 class="k-title" style="font-size:1.25em;margin:4px 0 2px;">${ico} Spiegamelo a modo tuo</h2>
           <p class="k-sub" style="margin:0 0 6px;">Scegli quello che ti va meglio adesso.</p>
           <div class="k-tiles" style="grid-template-columns:1fr 1fr;">
             <button class="k-tile" data-c4="listen"><span class="t-ico">🗣️</span><b>Ascoltami</b><small>Te la leggo pezzo per pezzo</small></button>
             <button class="k-tile" data-c4="map"><span class="t-ico">🗺️</span><b>La mappa</b><small>Vedi il percorso in sintesi</small></button>
             <button class="k-tile" data-c4="story"><span class="t-ico">🎬</span><b>La storia</b><small>Un racconto corto da ascoltare</small></button>
             <button class="k-tile" data-c4="hand"><span class="t-ico">✋</span><b>A mano</b><small>Scrivi o disegna, ti valuto</small></button>
+            <button class="k-tile" data-c4="ar" style="grid-column:1/-1"><span class="t-ico">📷</span><b>Concetti sul libro (AR)</b><small>Inquadra la pagina e tocca i concetti che galleggiano</small></button>
           </div>
           <button class="k-btn ghost" id="k-c4-path" style="align-self:center;margin-top:6px;">Vai al percorso normale →</button>
         </div>`;
@@ -726,6 +994,11 @@
             if (m === 'story') return go('story', L);
             if (m === 'hand') {
               openHand({ lessonId: L.id });
+              return;
+            }
+            if (m === 'ar') {
+              if (window.VSARConcepts) window.VSARConcepts.open(L);
+              else toast('AR non disponibile in questa versione');
               return;
             }
           };
@@ -827,13 +1100,31 @@
             <div class="k-row"><button class="k-btn ghost" data-go="home">🏠 Casa</button><button class="k-btn" data-go="review">🃏 Ripasso</button><button class="k-btn warm" data-go="missions">🎁 Premi</button></div>
             <button class="k-btn ghost" id="kp-again" style="align-self:center;">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai la lezione da capo'}</button>
             <button class="k-btn ghost" id="kp-summary" style="align-self:center;">✍️ Scrivi il riassunto</button>
-            <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>`;
+            <button class="k-btn ghost" id="kp-hand" style="align-self:center;">✋ Riassunto o mappa a mano</button>
+            <button class="k-btn ghost" id="kp-ar" style="align-self:center;">📷 Concetti sul libro (AR)</button>`;
           if (!P.finished) {
             P.finished = true; if (!P.verify) { delete K.progress[L.id]; if (!P.again) K.lessonsDone++; } save();
-            if (!P.verify) { try { window.VSCore && window.VSCore.markStudied(L.id); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)} }   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
+            if (!P.verify) {
+              try { window.VSCore && window.VSCore.markStudied(L.id); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}   // 41.17: finita la lezione passo-passo, il percorso passa a «Fissa»
+              try { rememberStudy(L, { done: true }); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
+            }
             try { window.AlgorHub.addMinutes(min); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
             if (P.tot) window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: false, subject: L.subject, done: true, score: P.ok, total: P.tot, lessonId: L.id, question: -1, kids: true, summary: true } }));
-            setTimeout(() => { sfx.done(); confetti(130); if (!P.again) addStars(3, $('k-stars')); say('Lezione completata. ' + pick(PRAISE)); }, 200);
+            let praise = buddyPraise(L, { ok: P.ok, tot: P.tot });
+            let questMsg = null;
+            if (!P.verify && !P.again) {
+              try { questMsg = advanceQuest(L); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
+            }
+            setTimeout(() => {
+              sfx.done(); confetti(130);
+              if (!P.again) addStars(3, $('k-stars'));
+              if (questMsg) {
+                say(praise + ' ' + questMsg);
+                toast(questMsg);
+              } else {
+                say(praise);
+              }
+            }, 200);
           }
         }
         main.innerHTML = h + '</div>';
@@ -863,6 +1154,11 @@
         if (c.t === 'move') wireMove(() => { P.i++; renderChunk(); });
         if ($('kp-summary')) $('kp-summary').onclick = () => window.AlgorSummary && window.AlgorSummary.open(L);
         if ($('kp-hand')) $('kp-hand').onclick = () => openHand({ lessonId: L.id });
+        if ($('kp-ar')) $('kp-ar').onclick = () => {
+          sfx.tap();
+          if (window.VSARConcepts) window.VSARConcepts.open(L);
+          else toast('AR non disponibile in questa versione');
+        };
         if (K.settings.autoRead && txt) setTimeout(() => say(txt), 300);   // 41.35: la voce NON parte più da sola (solo se attivi «Lettura automatica» nelle impostazioni): si usa il pulsante «Leggi»
       }
 
@@ -998,6 +1294,35 @@
           </div>`;
 
         if (tab === 'missioni') {
+          // Missione narrativa attiva o scelta arco
+          const aq = activeQuest();
+          const qState = ensureQuests();
+          if (aq) {
+            const pct = Math.min(100, Math.round((aq.pr.toward || 0) / aq.chapter.need * 100));
+            h += `<div class="k-card k-quest">
+              <p class="k-sub" style="margin:0 0 4px;font-weight:700;">${aq.arc.ico} Missione narrativa</p>
+              <h3 class="k-title" style="font-size:1.2em;margin:0 0 6px;">${esc(aq.arc.title)}</h3>
+              <b>Capitolo: ${esc(aq.chapter.title)}</b>
+              <p class="k-sub" style="margin:8px 0;">${esc(aq.chapter.story)}</p>
+              <div class="k-progress"><div style="width:${pct}%"></div></div>
+              <p class="k-sub" style="margin:6px 0 0;font-size:.85em;">${aq.pr.toward || 0} di ${aq.chapter.need} lezioni · Capitolo ${aq.pr.chapter + 1}/${aq.arc.chapters.length}</p>
+              <div class="k-row" style="margin-top:10px;"><button type="button" class="k-btn ghost small" id="kq-abandon">Cambia missione</button></div>
+            </div>`;
+          } else {
+            const arcs = Object.values(QUEST_ARCS);
+            h += `<div class="k-card k-quest">
+              <p class="k-sub" style="margin:0 0 6px;font-weight:700;">📖 Scegli una missione narrativa</p>
+              <p class="k-sub" style="margin:0 0 10px;">Studia lezioni di quella materia per avanzare nei capitoli e guadagnare stelle bonus.</p>
+              <div class="k-tiles" style="grid-template-columns:1fr 1fr;">
+                ${arcs.map(a => {
+                  const done = qState.completed.includes(a.id);
+                  const pr = questProgress(a.id);
+                  const label = done ? 'Rifai' : (pr.chapter > 0 ? 'Continua' : 'Inizia');
+                  return `<button type="button" class="k-tile" data-qstart="${a.id}"><span class="t-ico">${a.ico}</span><b>${esc(a.title)}</b><small>${esc(a.blurb)}${done ? ' · completata' : ''}</small><span class="k-sub" style="margin-top:4px;font-size:.8em;">${label}</span></button>`;
+                }).join('')}
+              </div>
+            </div>`;
+          }
           h += `<p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
           ms.forEach(m => {
             const steps = K.steps[m.key] || [];
@@ -1045,6 +1370,21 @@
           main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
           const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
           if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
+          main.querySelectorAll('[data-qstart]').forEach(b => b.onclick = () => {
+            startQuest(b.dataset.qstart);
+            sfx.good();
+            const arc = QUEST_ARCS[b.dataset.qstart];
+            if (arc) say(`Missione iniziata: ${arc.title}. ${arc.chapters[0].story}`);
+            go('missions');
+          });
+          const ab = $('kq-abandon');
+          if (ab) ab.onclick = () => {
+            const q = ensureQuests();
+            q.active = null;
+            save();
+            sfx.tap();
+            go('missions');
+          };
         } else {
           main.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
             const r = K.rewards.find(x => x.id === b.dataset.buy); if (!r || K.stars < r.cost) return;

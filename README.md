@@ -2,14 +2,20 @@
 
 Target principale: **telefono Android in modalità installata (standalone)**.
 
-## Novità 1.0.13 (wow + 4 modi + barra bambini)
+## Novità 1.0.13 (wow + 4 modi + memoria + missioni + AR leggera + barra)
 - **Scansione magica potenziata**: animazione più cinematografica (luce, scintille, figure che volano verso la lezione), feedback visivo più ricco e rispetto di «riduci movimento».
 - **Buddy che parla dopo la scansione** (Modalità Bambini): il compagno commenta a voce quante figure ha trovato e che le sta mettendo nella lezione.
-- **Spiegamelo in 4 modi** (dopo una scansione fresca in Modalità Bambini):
+- **Spiegamelo a modo tuo** (dopo una scansione fresca in Modalità Bambini):
   - 🗣️ Ascoltami — percorso a pezzetti con lettura
   - 🗺️ La mappa — salto alla sintesi del percorso
   - 🎬 La storia — racconto corto generato dalla lezione e letto ad alta voce
   - ✋ A mano — apre riassunto/mappa a mano
+  - 📷 **Concetti sul libro (AR)** — fotocamera + etichette che galleggiano; tocco = definizione a voce; parallasse con il movimento del telefono; badge AR+ se WebXR è supportato
+- **Memoria del buddy**: ricorda materie, ultimi argomenti e serie di giorni; fumetto in Home e complimenti contestuali; scheda «Cosa ricordo di te» nel profilo del compagno; lode personalizzata a fine lezione.
+- **Missioni narrative** a tema materia (Regno dei Numeri, Laboratorio Segreto, Viaggio nel Tempo, Biblioteca Incantata, Mappa del Mondo, Word Island…):
+  - si scelgono in Sfide; avanzano completando lezioni della materia;
+  - 4 capitoli per arco, stelle bonus e annuncio vocale a ogni tappa;
+  - card in Home con progresso capitolo.
 - In modalità Bambini, quando la barra inferiore si abbassa (scroll), `#kids-app` arriva fino al bordo dello schermo: non resta più una striscia in cui potevano trasparire altri comandi o layer della versione adulti. La linguetta per rimostrare la barra resta sopra.
 
 ## Novità 1.0.12 (pieghevoli e tablet)
