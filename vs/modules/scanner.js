@@ -2441,6 +2441,7 @@ ${text.slice(0, 100000)}`;   // 42.8: era 12000 caratteri
       // ------------------------------------------------------------------
       async function lessonToMap() {
         const L = scan.lesson; if (!L) return;
+        try { if (window.VSCore && window.VSCore.markMapSeen) window.VSCore.markMapSeen(L.id); } catch (_e) {}
         // 41.5: se per questa lezione esiste già una mappa salvata (magari corretta a mano) la riapro invece di rigenerarla
         const saved = VSApp.savedMapFor && VSApp.savedMapFor(L.id);
         const nodes = [];

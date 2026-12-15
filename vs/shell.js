@@ -111,9 +111,30 @@
     var lessons = window.VSCore.lessons();
     var cur = window.VSCore.current() || lessons[0] || null;
     var due = dueCount();
+    var nextHint = null;
+    try {
+      if (cur) {
+        var nx = window.VSCore.next(cur.id);
+        if (nx && nx.act === 'map') nextHint = 'Prossimo passo: mappa concettuale su «' + (cur.topic || 'la lezione') + '»';
+        else if (nx && nx.act === 'cards') nextHint = nx.label;
+        else if (nx && nx.act === 'quiz') nextHint = 'Prossimo passo: verifica';
+        else if (nx && nx.act === 'hand') nextHint = 'Prossimo passo: fissa a mano';
+        else if (nx && nx.act === 'tutor') nextHint = 'Prossimo passo: studia col Tutor';
+      }
+    } catch (_e) {}
     var insight = due > 0
       ? (due === 1 ? '1 carta di ripasso in scadenza' : due + ' carte di ripasso in scadenza')
-      : (cur ? 'Nessun ripasso urgente · puoi avanzare sul percorso' : 'Inizia scansionando una pagina del libro');
+      : (nextHint || (cur ? 'Nessun ripasso urgente · puoi avanzare sul percorso' : 'Inizia scansionando una pagina del libro'));
+    var todayMin = 0, weekCards = 0;
+    try {
+      var hubSt = window.AlgorHub && window.AlgorHub.state;
+      if (hubSt && hubSt.hub) {
+        var dayKey = new Date().toISOString().slice(0, 10);
+        var dayRec = (hubSt.hub.days || {})[dayKey] || (hubSt.hub.today || null);
+        if (dayRec && dayRec.min) todayMin = dayRec.min | 0;
+        weekCards = hubSt.hub.cardsReviewed | 0;
+      }
+    } catch (_e2) {}
     var html = '<div class="vs-wrap vs-cockpit">' +
       '<div class="vs-top vs-top--fx">' +
         '<div class="vs-brand"><img class="vs-logo" src="icons/logo-symbol.png" alt="" width="40" height="40">' +
@@ -154,17 +175,18 @@
     html += '<section class="vs-panel vs-panel--fx vs-panel--today">' +
       '<div class="vs-sec-label">02 · OGGI</div>' +
       '<div class="vs-metrics">' +
-        '<div class="vs-metric"><b>' + lessons.length + '</b><span>lezioni</span></div>' +
         '<div class="vs-metric' + (due ? ' vs-metric--hot' : '') + '"><b>' + due + '</b><span>in ripasso</span></div>' +
-        '<div class="vs-metric"><b>' + (cur ? '1' : '0') + '</b><span>in corso</span></div>' +
+        '<div class="vs-metric"><b>' + (todayMin || '·') + '</b><span>min oggi</span></div>' +
+        '<div class="vs-metric"><b>' + lessons.length + '</b><span>lezioni</span></div>' +
       '</div>' +
+      (weekCards ? '<p class="vs-mu vs-week-line">Carte ripassate in totale: <b>' + weekCards + '</b></p>' : '') +
       '<button type="button" class="vs-qbtn vs-qbtn--wide" data-act="due">' +
         '<span class="vs-qico">' + ic('cards') + '</span>' +
         '<b>Apri il ripasso</b><small>' + (due ? due + ' carte da consolidare' : 'Sei in pari — ripasso leggero disponibile') + '</small>' +
         (due ? '<i class="vs-qbadge">' + (due > 99 ? '99+' : due) + '</i>' : '') +
       '</button></section>';
 
-    /* 3. CREA */
+    /* 3. CREA — ingresso materiale (priorità alta, sotto il ciclo attivo) */
     html += '<section class="vs-panel vs-panel--fx vs-panel--create">' +
       '<div class="vs-sec-label">03 · CREA</div>' +
       '<button type="button" class="vs-scan-cta vs-scan-cta--fx" data-act="newlesson" aria-label="Crea una nuova lezione">' +
@@ -174,12 +196,15 @@
         '<span class="vs-scan-glow" aria-hidden="true"></span>' +
       '</button></section>';
 
-    /* Strumenti secondari */
-    html += '<section class="vs-quick vs-quick--fx">' +
-      '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Spiega e interroga</small></button>' +
-      '<button type="button" class="vs-qbtn" data-act="math"><span class="vs-qico">' + ic('flask') + '</span><b>Laboratori</b><small>Mate e analisi</small></button>' +
-      '<button type="button" class="vs-qbtn" data-act="lib"><span class="vs-qico">' + ic('book') + '</span><b>Libreria</b><small>Tutte le lezioni</small></button>' +
-      '<button type="button" class="vs-qbtn" data-act="all"><span class="vs-qico">' + ic('grid') + '</span><b>Strumenti</b><small>Mappa e altro</small></button>' +
+    /* Supporto al ciclo (non compete con Continua / Ripasso) */
+    html += '<section class="vs-support">' +
+      '<div class="vs-sec-label">SUPPORTO</div>' +
+      '<div class="vs-quick vs-quick--fx vs-quick--support">' +
+        (cur ? '<button type="button" class="vs-qbtn" data-act="tutor"><span class="vs-qico">' + ic('chat') + '</span><b>Tutor</b><small>Sul materiale in corso</small></button>' : '') +
+        '<button type="button" class="vs-qbtn" data-act="lib"><span class="vs-qico">' + ic('book') + '</span><b>Libreria</b><small>Tutte le lezioni</small></button>' +
+        '<button type="button" class="vs-qbtn" data-act="all"><span class="vs-qico">' + ic('grid') + '</span><b>Altri strumenti</b><small>Laboratori · mappa · utilità</small></button>' +
+      '</div>' +
+      '<p class="vs-mu vs-hierarchy-hint">Ciclo consigliato: <b>Continua</b> → studia → verifica → <b>Ripasso</b>. Il resto è supporto.</p>' +
       '</section>';
 
     html += '</div>';
@@ -208,17 +233,18 @@
   // niente doppioni (Home, «Vista Elenco» = lo switch Mappa/Elenco di Studio, «Tutor» ≠ Tutor della barra), e ogni voce dice cosa fa.
   // [id, etichetta, descrizione, per chi: 'a' adulti, 'k' bambini, 'ak' entrambi]
   var MENU = [
-    ['Studio', [
-      ['vs-map', 'Mappa concettuale', 'La mappa della lezione corrente', 'a'],
-      ['open-hub', 'Progressi, ripasso e diario', 'Carte da ripassare, Pomodoro e risultati', 'a']]],
-    ['Crea', [
-      ['open-ai', 'Mappa con l’AI', 'Scrivi un argomento e ottieni una mappa pronta', 'a'],
-      ['open-hand', 'Compito a mano', 'Riassunto o mappa scritti a mano: il Tutor li valuta', 'ak']]],
-    ['Strumenti', [
-      ['toggle-tutor', 'Narratore della mappa', 'Il professore legge e spiega la mappa a voce', 'ak'],
-      ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordarli e li scopri toccando', 'ak'],
-      ['open-mathlab', 'Matematica e geometria', 'Laboratori con figure, formule ed esercizi', 'a'],   // 42.9o: ai Bambini i laboratori sono già nella Home (gruppo «Laboratori»): non si ripetono in Altro
-      ['open-grammarlab', 'Analisi grammaticale e logica', 'Laboratorio con voce: parti del discorso e funzioni logiche', 'a']]],
+    /* Nucleo studio adulti = Home (Continua / Oggi / Crea). Qui solo supporto. */
+    ['Ciclo di studio', [
+      ['open-hub', 'Ripasso e progressi', 'Carte in scadenza, Pomodoro e risultati', 'a'],
+      ['vs-map', 'Mappa della lezione', 'Albero dei concetti della lezione corrente', 'a']]],
+    ['Approfondisci', [
+      ['toggle-tutor', 'Tutor sulla mappa', 'Spiega e interroga i nodi della mappa', 'ak'],
+      ['flashcard', 'Mappa a memoria', 'Nasconde i riquadri: provi a ricordare e scopri toccando', 'ak'],
+      ['open-hand', 'Fissa a mano', 'Riassunto o mappa scritti a mano: valutazione AI', 'ak'],
+      ['open-mathlab', 'Laboratorio matematica', 'Figure, formule ed esercizi guidati', 'a'],
+      ['open-grammarlab', 'Laboratorio analisi', 'Grammatica e logica con guida vocale', 'a']]],
+    ['Crea altro', [
+      ['open-ai', 'Mappa con l’AI', 'Scrivi un argomento e ottieni una mappa pronta', 'a']]],
     ['Le mie lezioni', [
       ['open-scan', 'Scansiona compito', 'Fotografa la pagina e creo la lezione', 'k'],
       ['open-lib', 'Tutte le lezioni', 'Elenco, diario e lezioni salvate', 'k'],
@@ -646,7 +672,7 @@
   }
   var carryT = 0;
   function hideCarry() { var c = $('#vs-carry'); if (c) c.remove(); clearTimeout(carryT); }
-  var DONE_MSG = { study: 'Studio completato', fix: 'Lavoro a mano salvato', check: 'Verifica fatta' };
+  var DONE_MSG = { study: 'Studio completato', map: 'Mappa aperta', fix: 'Lavoro a mano salvato', check: 'Verifica fatta' };
   function showCarry(d) {
     try {
       if (!d || !d.id || document.body.classList.contains('kids-on')) return;
@@ -692,11 +718,12 @@
         '<div class="vs-next-done"><b>' + esc(n.label) + '</b>' +
         (n.hint ? '<p class="vs-mu">' + esc(n.hint) + '</p>' : '') + '</div></div>';
     }
-    return '<div class="vs-panel vs-panel--fx vs-panel--next" data-next="' + n.act + '">' + head +
+    return '<div class="vs-panel vs-panel--fx vs-panel--next' + (n.act === 'map' ? ' vs-panel--map' : '') + '" data-next="' + n.act + '">' + head +
       '<div class="vs-next-cta">' +
-        '<p class="vs-mu vs-next-kicker">Prossimo passo consigliato</p>' +
+        '<p class="vs-mu vs-next-kicker">' + (n.act === 'map' ? 'PASSO MAPPA' : 'Prossimo passo consigliato') + '</p>' +
         '<h3 class="vs-h vs-next-title">' + esc(n.label) + '</h3>' +
         (n.hint ? '<p class="vs-mu">' + esc(n.hint) + '</p>' : '') +
+        (n.act === 'map' ? '<p class="vs-mu vs-map-tip">Organizza i nodi, collega i concetti, poi passa a verifica o fissa a mano.</p>' : '') +
         '<button type="button" class="vs-btn vs-btn--primary" data-act="next">' + esc(n.label) + '</button>' +
       '</div></div>';
   }
@@ -707,7 +734,7 @@
     var fmt10 = function (n) { return String(n).replace('.', ','); };
     var study = [
       ['read', 'Leggi', 'book', 'Testo e curiosità'],
-      ['map', 'Mappa', 'map', 'Albero dei concetti'],
+      ['map', 'Mappa', 'map', 'Concetti collegati · passo del percorso'],
       ['cards', 'Flashcard', 'cards', p.cardCount ? (p.dueCount ? p.dueCount + ' da ripassare' : p.cardCount + ' carte') : 'Da creare'],
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
@@ -1004,7 +1031,8 @@
     if (key === 'check' && level() === 'kid') { try { if (window.AlgorKids && window.AlgorKids.verify && window.AlgorKids.verify(id)) return; } catch(e){window.VSLog&&VSLog.warn('shell',e)} }   // 42.9h: Bambini senza domande → domande dalle parole chiave, mai il testo
     var st = P.stages.filter(function (x) { return x.k === key; })[0]; if (!st) return;
     var act = st.act;
-    if (key === 'fix') act = 'hand';   // 41.90: Fissa unificato — riassunto o mappa senza distinzione
+    if (key === 'fix') act = 'hand';   // 41.90: Fissa unificato — riassunto o mappa a mano
+    if (key === 'map') act = 'map';   // 1.0.13: mappa concettuale nel percorso
     runAct(id, act);
   }
   function runNext(id) {

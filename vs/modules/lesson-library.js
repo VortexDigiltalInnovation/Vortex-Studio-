@@ -115,7 +115,7 @@
         const fs = $('lib-subject').value;
         const all = S().getLessons().filter(l => (!fs || l.subject === fs) && (!q || (l.topic + ' ' + (l.unit || '') + ' ' + (l.summary || '')).toLowerCase().includes(q)));
         if (!all.length) {
-          $('lib-list').innerHTML = `<div class="lib-empty"><div style="font-size:44px;">📖</div>${S().getLessons().length ? 'Nessuna lezione trovata.' : 'Ancora nessuna lezione. Fotografa una pagina del libro per crearne una.'}</div>`;
+          $('lib-list').innerHTML = `<div class="lib-empty"><div class="lib-empty-ico" aria-hidden="true">◈</div><b>Nessuna lezione qui</b><p>${S().getLessons().length ? 'Prova a cambiare filtro o ricerca.' : 'Scansiona una pagina del libro per creare la prima lezione.'}</p></div>`;
           return;
         }
         const bySub = new Map();
@@ -123,22 +123,29 @@
         let h = '';
         bySub.forEach((units, sk) => {
           const n = [...units.values()].reduce((a, b) => a + b.length, 0);
-          h += `<div class="lib-subj"><h3>${esc(subjName(sk))} <small>${n === 1 ? '1 lezione' : n + ' lezioni'}</small></h3>`;
+          h += `<div class="lib-subj"><div class="lib-subj-label">MATERIA</div><h3>${esc(subjName(sk))} <small>${n === 1 ? '1 lezione' : n + ' lezioni'}</small></h3>`;
           const keys = [...units.keys()].sort((a, b) => a === NOUNIT ? 1 : b === NOUNIT ? -1 : a.localeCompare(b, 'it', { numeric: true }));
           keys.forEach(u => {
             const list = units.get(u).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
             const nu = u === NOUNIT;
             h += `<div class="lib-unit ${nu ? 'nounit' : ''}" data-sub="${sk}" data-unit="${esc(nu ? '' : u)}">
-              <div class="lib-unit-head"><b>${nu ? 'Senza unità' : '📁 ' + esc(u)}<small>${list.length === 1 ? '1 lezione' : list.length + ' lezioni'}</small></b>
-              ${list.length > 1 ? `<button class="btn lib-small-btn" data-merge>🔗 Unisci in una lezione</button>` : ''}
+              <div class="lib-unit-head"><b>${nu ? 'Senza unità' : esc(u)}<small>${list.length === 1 ? '1 lezione' : list.length + ' lezioni'}</small></b>
+              ${list.length > 1 ? `<button class="btn lib-small-btn" data-merge>Unisci</button>` : ''}
               ${nu ? '' : `<button class="lib-ico-btn" data-rename title="Rinomina unità" aria-label="Rinomina unità">✏️</button>`}</div>
-              ${list.map(l => `<div class="lib-row" data-id="${l.id}">
+              ${list.map(l => {
+                let nextLab = '';
+                try {
+                  const nx = window.VSCore && window.VSCore.next && window.VSCore.next(l.id);
+                  if (nx && nx.act !== 'none') nextLab = nx.label;
+                } catch (_e) {}
+                return `<div class="lib-row" data-id="${l.id}">
                 ${list.length > 1 ? `<input type="checkbox" data-chk ${lib.checked.has(l.id) ? 'checked' : ''} aria-label="Seleziona per unire" />` : ''}
                 <span class="vs-cover vs-cover--sm" data-cover="${l.id}"></span>
-                <div class="lr-main" data-open role="button" tabindex="0"><b>${esc(l.topic)}</b><small>${window.vsDate(l.updatedAt || l.createdAt || l.at) ? window.vsDate(l.updatedAt || l.createdAt || l.at) + ' · ' : ''}${(l.sections || []).length} ${(l.sections || []).length === 1 ? 'capitolo' : 'capitoli'} · ${(l.quiz || []).length} domande${l.pages > 1 ? ' · ' + l.pages + ' pagine' : ''}</small></div>
+                <div class="lr-main" data-open role="button" tabindex="0"><b>${esc(l.topic)}</b><small>${window.vsDate(l.updatedAt || l.createdAt || l.at) ? window.vsDate(l.updatedAt || l.createdAt || l.at) + ' · ' : ''}${(l.sections || []).length} ${(l.sections || []).length === 1 ? 'capitolo' : 'capitoli'} · ${(l.quiz || []).length} domande${l.pages > 1 ? ' · ' + l.pages + ' pagine' : ''}${nextLab ? ' · <span class="lib-next">' + esc(nextLab) + '</span>' : ''}</small></div>
                 <button class="lib-ico-btn" data-edit title="Modifica" aria-label="Modifica">✏️</button>
                 <button class="lib-ico-btn" data-move title="Sposta in un'unità" aria-label="Sposta in un'unità">📁</button>
-                <button class="lib-ico-btn danger" data-del title="Elimina" aria-label="Elimina">🗑️</button></div>`).join('')}
+                <button class="lib-ico-btn danger" data-del title="Elimina" aria-label="Elimina">🗑️</button></div>`;
+              }).join('')}
             </div>`;
           });
           h += `</div>`;
@@ -154,7 +161,17 @@
         const row = e.target.closest('.lib-row'), unitEl = e.target.closest('.lib-unit');
         const L = row ? S().getLessons().find(x => x.id === row.dataset.id) : null;
         if (row && e.target.matches('[data-chk]')) { e.target.checked ? lib.checked.add(L.id) : lib.checked.delete(L.id); return; }
-        if (L && e.target.closest('[data-open]')) { $('modal-lib').classList.remove('open'); S().openLesson(L); return; }
+        if (L && e.target.closest('[data-open]')) {
+          $('modal-lib').classList.remove('open');
+          try {
+            if (window.VSShell && typeof window.VSShell.openLesson === 'function') {
+              window.VSShell.openLesson(L.id || L);
+              return;
+            }
+          } catch (_e) {}
+          S().openLesson(L);
+          return;
+        }
         if (L && e.target.closest('[data-edit]')) { openEditor(L); return; }
         if (L && e.target.closest('[data-move]')) { askUnit([L.id], L.unit || '', L.subject); return; }
         if (L && e.target.closest('[data-del]')) { removeLesson(L.id); render(); return; }

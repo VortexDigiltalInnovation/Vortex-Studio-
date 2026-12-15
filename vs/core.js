@@ -80,7 +80,10 @@
       }
       window.__vsView = view;   // 42.9f: chi ascolta «lezione aperta» (Bambini) sa quale vista è stata chiesta
       try { window.AlgorScanner.openLesson(L); } finally { window.__vsView = null; }
-      if (view === 'map') { window.__vsMapOnly = true; try { click('#lesson-to-map'); } finally { window.__vsMapOnly = false; } }   // 41.5: solo la mappa, senza aprire il Prof. Leo
+      if (view === 'map') {
+        try { markMapSeen(id); } catch (_e) {}
+        window.__vsMapOnly = true; try { click('#lesson-to-map'); } finally { window.__vsMapOnly = false; }   // 41.5: solo la mappa, senza aprire il Prof. Leo
+      }
       else if (view === 'tutor') click('#lesson-to-map'); // la conversione apre già il Tutor
       else if (view === 'quiz') click('.lesson-tab[data-pane="quiz"]');
       else if (view === 'math') { var tx = window.AlgorScanner.lessonAsText(L); if (window.AlgorMath) window.AlgorMath.open(tx); else if (window.VSLabLoader) window.VSLabLoader.openMath(tx); }
@@ -115,19 +118,32 @@
     return { steps: steps, total: av.length, done: done.length, avg: avg, status: status, weakest: status === 'reinforce' && weakest ? weakest.kind : null, summary: parts_.join(', ') };
   }
 
-  // v18.8: il passo successivo consigliato per una lezione, calcolato dai dati reali (carte, scadenze, verifica).
-  // act: 'mkcards' | 'cards' | 'quiz' | 'tutor' | 'none'
+  // v18.8 / 1.0.13: passo successivo. act include anche 'map' (mappa nel flusso di studio).
+  // act: 'mkcards' | 'cards' | 'quiz' | 'tutor' | 'map' | 'hand' | 'none'
+  function mapSeen(id) { var m = readJSON(CORE_KEY, {}).mapSeen || {}; return !!m[id]; }
+  function markMapSeen(id) {
+    if (!id || mapSeen(id)) return;
+    var m = Object.assign({}, readJSON(CORE_KEY, {}).mapSeen || {}); m[id] = Date.now(); writeCore({ mapSeen: m });
+    emit('step-done', { id: id, kind: 'map' }); emit('lesson-changed', { id: id, reason: 'map' });
+  }
   function next(id) {
     var p = parts(id), L = lesson(id);
     if (!p || !L) return null;
     var canCards = (Array.isArray(L.keyTerms) && L.keyTerms.length > 0) || p.hasQuiz;
-    // 41.13 / 41.90: il percorso parte dallo studio. Fissa = riassunto O mappa (unificati, senza distinzione).
+    // 41.13 / 41.90: Fissa = riassunto O mappa a mano (unificati). La mappa digitale è uno step a parte nel percorso.
     var hasHand = p.hwSummary !== null || p.hwMap !== null;
     var bestHand = null;
     if (p.hwSummary !== null && p.hwMap !== null) bestHand = Math.max(p.hwSummary, p.hwMap);
     else if (p.hwSummary !== null) bestHand = p.hwSummary;
     else if (p.hwMap !== null) bestHand = p.hwMap;
-    if (!studied(id) && p.quizBest === null && !hasHand) return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento passo per passo; poi lo fissi e lo verifichi.' };
+    var hasMap = mapSeen(id);
+    // 1) Capire  2) Mappa  3) Ripasso scaduto  4) Verifica  5) Fissa  6) Flashcard
+    if (!studied(id) && p.quizBest === null && !hasHand && !hasMap) {
+      return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento; poi organizzi i concetti in mappa e verifichi.' };
+    }
+    if ((studied(id) || p.quizBest !== null || hasHand) && !hasMap) {
+      return { act: 'map', label: 'Apri la mappa concettuale', hint: 'Collega i concetti: vedi struttura, relazioni e punti chiave della lezione.' };
+    }
     if (p.dueCount) return { act: 'cards', label: 'Ripassa ' + p.dueCount + (p.dueCount === 1 ? ' carta' : ' carte'), hint: 'Sono scadute: ripassarle ora è il momento giusto.' };
     if (p.hasQuiz && p.quizBest === null) return { act: 'quiz', label: 'Fai la verifica', hint: 'Capisci cosa hai già chiaro.' };
     if (p.quizBest !== null && p.quizBest < 70) return { act: 'tutor', label: 'Rivedi col Tutor', hint: 'Verifica al ' + p.quizBest + '%: ripassa i punti deboli, poi riprova.' };
@@ -140,7 +156,7 @@
   }
 
 
-  // 41.13: il percorso di una lezione: Creata → Studia → Fissa → Verifica → Ripasso. Tutto calcolato dai dati reali.
+  // 1.0.13: Creata → Studia → Mappa → Fissa → Verifica → Ripasso
   function studied(id) { var m = readJSON(CORE_KEY, {}).studied || {}; return !!m[id]; }
   function markStudied(id) {
     if (!id || studied(id)) return;
@@ -150,10 +166,11 @@
   function path(id) {
     var p = parts(id), L = lesson(id); if (!p || !L) return null;
     var hasHand = p.hwSummary !== null || p.hwMap !== null;
-    var engaged = p.quizBest !== null || hasHand;
+    var engaged = p.quizBest !== null || hasHand || mapSeen(id);
     var st = [
       { k: 'create', label: 'Creata', done: true },
       { k: 'study', label: 'Studia', done: studied(id) || engaged, act: 'tutor' },
+      { k: 'map', label: 'Mappa', done: mapSeen(id), act: 'map' },
       { k: 'fix', label: 'Fissa', done: hasHand, act: 'hand' },
       { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
       { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }
@@ -200,5 +217,5 @@
     try { if (window.AlgorHub && window.AlgorHub.cardsFromLesson) { window.AlgorHub.cardsFromLesson(L); a[L.id] = 1; writeCore({ autoCards: a }); emit('lesson-changed', { id: L.id, reason: 'cards' }); } } catch (x) { /* nessuna carta creabile */ }
   });
 
-  window.VSCore = { version: window.VS_VERSION || '?', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, verification: verification, open: open, ai: ai, on: on, emit: emit };
+  window.VSCore = { version: window.VS_VERSION || '?', lessons: lessons, lesson: lesson, current: current, select: select, parts: parts, next: next, path: path, studied: studied, markStudied: markStudied, mapSeen: mapSeen, markMapSeen: markMapSeen, verification: verification, open: open, ai: ai, on: on, emit: emit };
 })();

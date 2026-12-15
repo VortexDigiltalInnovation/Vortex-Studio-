@@ -618,12 +618,12 @@
       const sessionCount = () => Math.min(6, dueCount());
 
       // 41.16: la Home dei Bambini segue lo stesso percorso degli adulti (Crea → Studia → Fissa → Verifica → Ripasso), con le sue icone.
-      const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
-      const KNEXT = { tutor: '🦉', cards: '🃏', quiz: '🎯', hand: '✍️', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
+      const KPATH = { create: ['📸', 'Crea'], study: ['🦉', 'Studia'], map: ['🗺️', 'Mappa'], fix: ['✍️', 'Fissa'], check: ['🎯', 'Verifica'], review: ['🃏', 'Ripasso'] };
+      const KNEXT = { tutor: '🦉', map: '🗺️', cards: '🃏', quiz: '🎯', hand: '✍️', 'hand-summary': '✍️', 'hand-map': '✍️', mkcards: '🃏' };
       function pathCard() {
         const C = window.VSCore; let L = null, P = null, n = null;
         try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
-        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const inner = `<i>${x.state === 'done' ? '✅' : KPATH[x.k][0]}</i><span>${KPATH[x.k][1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${KPATH[x.k][1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
+        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const kp = KPATH[x.k] || ['•', x.label || x.k]; const inner = `<i>${x.state === 'done' ? '✅' : kp[0]}</i><span>${kp[1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${kp[1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
         if (!L || !P) {
           const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
           return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
