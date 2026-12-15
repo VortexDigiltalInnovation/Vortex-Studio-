@@ -1993,6 +1993,298 @@ window.vsDate=function(t,o){var d=new Date(t);return (t==null||isNaN(d.getTime()
     .k-unit-title { font-weight: 800; font-size: .95em; color: var(--k-accent, #0f766e); margin: 8px 4px 0; }
     .k-roadmap { margin: 4px 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 6px; font-size: 1.1em; font-weight: 600; }
 
+    /* ========== UI quality 1.0.13 — polish bambini ========== */
+    body.kids-on #kids-app {
+      --k-radius: 22px;
+      --k-shadow: 0 10px 28px rgba(15, 23, 42, .07);
+      --k-shadow-sm: 0 4px 14px rgba(15, 23, 42, .06);
+    }
+    body.kids-on #kids-app .k-screen.active {
+      background:
+        radial-gradient(120% 80% at 10% -10%, rgba(139,124,255,.09), transparent 55%),
+        radial-gradient(90% 60% at 100% 0%, rgba(45,212,191,.07), transparent 50%),
+        var(--k-bg);
+    }
+    body.kids-on #kids-app .k-card {
+      border-radius: var(--k-radius);
+      border: 1px solid rgba(15,23,42,.06);
+      box-shadow: var(--k-shadow-sm);
+      background: linear-gradient(180deg, rgba(255,255,255,.92), var(--k-card));
+    }
+    body.kids-on #kids-app .k-top {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--k-card) 88%, transparent);
+      border-bottom: 1px solid rgba(15,23,42,.06);
+      box-shadow: 0 1px 0 rgba(255,255,255,.5) inset;
+    }
+    body.kids-on #kids-app .k-title {
+      letter-spacing: -.02em;
+      line-height: 1.18;
+    }
+    body.kids-on #kids-app .k-sub {
+      line-height: 1.55;
+      color: color-mix(in srgb, var(--k-muted) 92%, var(--k-ink));
+    }
+    body.kids-on #kids-app .k-tile {
+      border-radius: 22px;
+      border: 1px solid rgba(15,23,42,.08);
+      box-shadow: var(--k-shadow-sm);
+      background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+      padding: 16px 12px 14px;
+      transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
+      min-height: 128px;
+    }
+    body.kids-on #kids-app .k-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(15,23,42,.1);
+      border-color: rgba(108,92,231,.22);
+    }
+    body.kids-on #kids-app .k-tile:active {
+      transform: translateY(1px) scale(.985);
+    }
+    body.kids-on #kids-app .k-tile .t-ico {
+      font-size: 42px;
+      margin-bottom: 2px;
+    }
+    body.kids-on #kids-app .k-tile b {
+      font-size: 1.05em;
+      letter-spacing: -.015em;
+    }
+    body.kids-on #kids-app .k-tile small {
+      margin-top: 2px;
+      opacity: .95;
+    }
+    body.kids-on #kids-app .k-tile.suggest {
+      border-color: rgba(108,92,231,.35);
+      background: linear-gradient(180deg, #faf8ff, #f3efff);
+      box-shadow: 0 8px 22px rgba(108,92,231,.14);
+    }
+    body.kids-on #kids-app .k-bubble {
+      border-radius: 18px;
+      border: 1px solid rgba(108,92,231,.12);
+      box-shadow: 0 4px 16px rgba(108,92,231,.08);
+      line-height: 1.45;
+    }
+    body.kids-on #kids-app .k-buddy-card {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 16px;
+    }
+    body.kids-on #kids-app .k-quest {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(108,92,231,.18);
+      background:
+        linear-gradient(135deg, rgba(139,124,255,.1), rgba(45,212,191,.06)),
+        var(--k-card);
+      box-shadow: var(--k-shadow);
+    }
+    body.kids-on #kids-app .k-quest::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      background: linear-gradient(180deg, #8b7cf7, #2dd4bf);
+      border-radius: 5px 0 0 5px;
+    }
+    body.kids-on #kids-app .k-walk-offer {
+      border: 1px solid rgba(249,115,22,.25);
+      background: linear-gradient(135deg, rgba(255,237,213,.95), rgba(255,247,237,.98));
+      box-shadow: var(--k-shadow-sm);
+    }
+    body.kids-on #kids-app .k-lesson-item {
+      border-radius: 18px;
+      border: 1px solid rgba(15,23,42,.07);
+      box-shadow: var(--k-shadow-sm);
+      transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+    }
+    body.kids-on #kids-app .k-lesson-item:hover {
+      border-color: rgba(108,92,231,.25);
+      box-shadow: 0 8px 20px rgba(15,23,42,.08);
+    }
+    body.kids-on #kids-app .k-icon-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(15,23,42,.08);
+      background: linear-gradient(180deg, #fff, #f1f5f9);
+      box-shadow: 0 2px 6px rgba(15,23,42,.06);
+      font-size: 20px;
+      transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+    }
+    body.kids-on #kids-app .k-icon-btn:hover {
+      background: linear-gradient(180deg, #faf8ff, #f1eefc);
+      border-color: rgba(108,92,231,.28);
+    }
+    body.kids-on #kids-app .k-icon-btn:active {
+      transform: scale(.94);
+    }
+    body.kids-on #kids-app .k-speak {
+      border-radius: 14px;
+      border: 1px solid rgba(15,23,42,.08);
+      background: linear-gradient(180deg, #fff, #f8fafc);
+      color: var(--k-ink);
+      font-weight: 700;
+      min-height: 44px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 6px rgba(15,23,42,.05);
+      transition: transform .1s ease, background .12s ease;
+    }
+    body.kids-on #kids-app .k-speak:hover {
+      background: linear-gradient(180deg, #faf8ff, #f3efff);
+    }
+    body.kids-on #kids-app .k-speak:active {
+      transform: translateY(1px);
+    }
+    body.kids-on #kids-app #kp-modes,
+    body.kids-on #kids-app #kp-modes-end {
+      background: linear-gradient(135deg, #8b7cf7, #6c5ce7);
+      color: #fff !important;
+      border: none;
+      box-shadow: 0 4px 0 #4c3fb0, 0 6px 14px rgba(76,63,176,.25);
+      text-shadow: 0 1px 0 rgba(0,0,0,.12);
+    }
+    body.kids-on #kids-app #kp-modes:active,
+    body.kids-on #kids-app #kp-modes-end:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #4c3fb0, 0 3px 8px rgba(76,63,176,.2);
+    }
+    body.kids-on #kids-app .k-progress {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15,23,42,.06);
+      overflow: hidden;
+    }
+    body.kids-on #kids-app .k-progress > div {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #8b7cf7, #2dd4bf);
+      transition: width .35s cubic-bezier(.2,.8,.2,1);
+    }
+    body.kids-on #kids-app .k-progress--thin { height: 7px; }
+    body.kids-on #kids-app .k-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: rgba(15,23,42,.12);
+      transition: background .2s, transform .2s;
+    }
+    body.kids-on #kids-app .k-dot.now {
+      background: #6c5ce7;
+      transform: scale(1.25);
+      box-shadow: 0 0 0 3px rgba(108,92,231,.22);
+    }
+    body.kids-on #kids-app .k-dot.done {
+      background: #2dd4a8;
+    }
+    body.kids-on #kids-app .k-path {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 2px 0 4px;
+    }
+    body.kids-on #kids-app .k-learn {
+      border: 1px solid rgba(15,23,42,.06);
+      box-shadow: var(--k-shadow-sm);
+    }
+    body.kids-on #kids-app .k-learn .l-tag {
+      font-size: .82em;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      opacity: .85;
+      font-weight: 800;
+    }
+    body.kids-on #kids-app .k-opt {
+      border-radius: 16px;
+      min-height: 56px;
+      border: 2px solid rgba(15,23,42,.08);
+      box-shadow: 0 2px 8px rgba(15,23,42,.04);
+      transition: transform .1s ease, border-color .12s, background .12s;
+    }
+    body.kids-on #kids-app .k-opt:hover:not(:disabled) {
+      border-color: rgba(108,92,231,.3);
+      transform: translateY(-1px);
+    }
+    body.kids-on #kids-app .k-mood-strip {
+      border-radius: 20px;
+      padding: 14px 16px;
+    }
+    body.kids-on #kids-app .k-moods {
+      gap: 8px;
+    }
+    body.kids-on #kids-app .k-mood {
+      border-radius: 16px;
+      border: 1px solid rgba(15,23,42,.07);
+      background: #fff;
+      box-shadow: var(--k-shadow-sm);
+      transition: transform .12s ease, box-shadow .12s;
+    }
+    body.kids-on #kids-app .k-mood:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15,23,42,.1);
+    }
+    body.kids-on #kids-app .k-scan-cta {
+      border-radius: 20px;
+      box-shadow: 0 8px 22px rgba(108,92,231,.28);
+    }
+    body.kids-on #kids-app .k-scan-cta--secondary {
+      box-shadow: 0 4px 14px rgba(15,23,42,.08);
+      opacity: .98;
+    }
+    body.kids-on #kids-app .k-tabs-pill {
+      background: rgba(15,23,42,.06);
+      border-radius: 18px;
+      padding: 5px;
+    }
+    body.kids-on #kids-app .k-tabs-pill .k-tab.on {
+      box-shadow: 0 4px 12px rgba(15,23,42,.1);
+    }
+    body.kids-on #kids-app .k-mission {
+      border-radius: 20px;
+      border: 1px solid rgba(15,23,42,.07);
+      box-shadow: var(--k-shadow-sm);
+      padding: 14px 16px;
+    }
+    body.kids-on #kids-app .k-back {
+      min-height: 40px;
+      padding: 8px 4px;
+      border-radius: 10px;
+      color: color-mix(in srgb, var(--k-muted) 70%, var(--k-accent));
+    }
+    body.kids-on #kids-app .k-back:hover {
+      color: var(--k-accent);
+      background: rgba(108,92,231,.06);
+    }
+    /* Dark theme kids polish */
+    :root[data-vs-theme="dark"] body.kids-on #kids-app .k-card,
+    body.kids-on #kids-app.vs-dark .k-card {
+      background: linear-gradient(180deg, rgba(255,255,255,.04), var(--k-card));
+      border-color: rgba(255,255,255,.08);
+    }
+    :root[data-vs-theme="dark"] body.kids-on #kids-app .k-tile,
+    body.kids-on #kids-app.vs-dark .k-tile {
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border-color: rgba(255,255,255,.1);
+    }
+    :root[data-vs-theme="dark"] body.kids-on #kids-app .k-tile b,
+    body.kids-on #kids-app.vs-dark .k-tile b { color: #f8fafc !important; }
+    :root[data-vs-theme="dark"] body.kids-on #kids-app .k-tile small,
+    body.kids-on #kids-app.vs-dark .k-tile small { color: #94a3b8 !important; }
+    :root[data-vs-theme="dark"] body.kids-on #kids-app .k-speak,
+    body.kids-on #kids-app.vs-dark .k-speak {
+      background: rgba(255,255,255,.06);
+      border-color: rgba(255,255,255,.1);
+      color: #f1f5f9;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body.kids-on #kids-app .k-tile,
+      body.kids-on #kids-app .k-mood,
+      body.kids-on #kids-app .k-opt,
+      body.kids-on #kids-app .k-icon-btn { transition: none; }
+    }
+
     /* ===================== MOTORE AI LIBERO ===================== */
     .aieng-list { display: flex; flex-direction: column; gap: 8px; }
     .aieng-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 10px 12px; cursor: pointer; background: #fff; }
