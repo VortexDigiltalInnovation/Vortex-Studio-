@@ -709,14 +709,10 @@
           else s.state = 'todo';
         });
 
+        const icons = { create: '📸', study: '🦉', fix: '✍️', check: '🎯', review: '🃏' };
         const strip = (stages, id) => `<div class="kh-path" role="list" aria-label="Percorso di studio">${stages.map(x => {
-          const stepRel = KID_STEP_ICON[x.k];
-          let icoHtml;
-          if (x.state === 'done') icoHtml = '<span class="kh-dot done" aria-hidden="true">✓</span>';
-          else if (x.state === 'todo') icoHtml = '<span class="kh-dot todo" aria-hidden="true">🔒</span>';
-          else if (stepRel) icoHtml = `<span class="kh-dot cur kh-dot-img" aria-hidden="true">${kidImg(stepRel, 'kh-step-img', x.label)}</span>`;
-          else icoHtml = '<span class="kh-dot cur" aria-hidden="true">✍️</span>';
-          const body = `${icoHtml}<span class="kh-lab">${x.label}</span>${x.state === 'cur' ? '<span class="kh-tocca">Tocca a te</span>' : ''}`;
+          const ico = x.state === 'done' ? '✓' : (x.state === 'todo' ? '🔒' : icons[x.k]);
+          const body = `<span class="kh-dot ${x.state}" aria-hidden="true">${ico}</span><span class="kh-lab">${x.label}</span>${x.state === 'cur' ? '<span class="kh-tocca">Tocca a te</span>' : ''}`;
           return id
             ? `<button type="button" class="kh-step ${x.state}" data-kstep="${x.k}" data-id="${esc(id)}" role="listitem" aria-label="${x.label}">${body}</button>`
             : `<div class="kh-step ${x.state}" role="listitem">${body}</div>`;
@@ -766,23 +762,16 @@
 
       function ensureKidsDock() {
         let dock = document.getElementById('kh-dock');
-        const ni = (file) => kidImg('bottom_nav/' + file, 'kd-img', '');
-        const html = `
-          <button type="button" data-kd="home" class="on"><span class="kd-ico">${ni('nav_1_home.png')}</span><span class="kd-lab">Home</span></button>
-          <button type="button" data-kd="scan"><span class="kd-ico">${ni('nav_2_compiti.png')}</span><span class="kd-lab">Compiti</span></button>
-          <button type="button" data-kd="buddy" class="kd-center"><span class="kd-ico kd-dragon">${ni('nav_3_dragon.png')}</span><span class="kd-lab">Dragon</span></button>
-          <button type="button" data-kd="missions"><span class="kd-ico">${ni('nav_4_sfide.png')}</span><span class="kd-lab">Sfide</span></button>
-          <button type="button" data-kd="parent"><span class="kd-ico">${ni('nav_5_profilo.png')}</span><span class="kd-lab">Profilo</span></button>`;
-        if (dock) {
-          const on = ((dock.querySelector('[data-kd].on') || {}).dataset || {}).kd || 'home';
-          dock.innerHTML = html;
-          dock.querySelectorAll('[data-kd]').forEach(b => b.classList.toggle('on', b.dataset.kd === on));
-          return dock;
-        }
+        if (dock) return dock;
         dock = document.createElement('nav');
         dock.id = 'kh-dock';
         dock.setAttribute('aria-label', 'Navigazione bambini');
-        dock.innerHTML = html;
+        dock.innerHTML = `
+          <button type="button" data-kd="home" class="on"><span class="kd-ico">🏠</span><span class="kd-lab">Home</span></button>
+          <button type="button" data-kd="scan"><span class="kd-ico">📸</span><span class="kd-lab">Compiti</span></button>
+          <button type="button" data-kd="buddy" class="kd-center"><span class="kd-ico kd-dragon">🐲</span><span class="kd-lab">Dragon</span></button>
+          <button type="button" data-kd="missions"><span class="kd-ico">🏆</span><span class="kd-lab">Sfide</span></button>
+          <button type="button" data-kd="parent"><span class="kd-ico">👤</span><span class="kd-lab">Profilo</span></button>`;
         document.body.appendChild(dock);
         dock.addEventListener('click', e => {
           const b = e.target.closest('[data-kd]');
@@ -875,10 +864,8 @@
         }).map((x) => {
           const full = x[0] === 'diary' ? ' kh-tile-full' : '';
           const sugCls = sug === x[0] ? ' suggest' : '';
-          const iconRel = KID_TOOL_ICON[x[0]];
-          const ico = iconRel ? kidImg(iconRel, 'kh-tool-img', x[2]) : x[1];
           return `<button type="button" class="kh-tile${full}${sugCls}" data-act="${x[0]}">
-            <span class="kh-tico">${ico}</span>
+            <span class="kh-tico">${x[1]}</span>
             <span class="kh-ttext"><b>${esc(x[2])}</b><small>${esc(x[3])}</small></span>
             <span class="kh-chev" aria-hidden="true">›</span>
           </button>`;
@@ -886,11 +873,9 @@
 
         const moodHtml = !mood ? `<section class="kh-card kh-moods-card">
           <p class="kh-mood-title">Come ti senti adesso?</p>
-          <div class="kh-moods">${MOODS.map(m => {
-            const mi = KID_MOOD_ICON[m.k];
-            const face = mi ? kidImg(mi, 'kh-mood-img', m.n) : m.e;
-            return `<button type="button" class="kh-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span class="kh-mood-face">${face}</span><b>${esc(m.n)}</b></button>`;
-          }).join('')}</div>
+          <div class="kh-moods">${MOODS.map(m =>
+            `<button type="button" class="kh-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${esc(m.n)}</b></button>`
+          ).join('')}</div>
         </section>` : '';
 
         main.innerHTML = `<div class="k-wrap k-home2" data-read>
@@ -910,7 +895,7 @@
           </header>
 
           <button type="button" class="kh-scan" data-act="scan">
-            <span class="kh-scan-ico" aria-hidden="true">${kidImg('banner/icona_fotocamera_compito.png', 'kh-scan-img', '')}</span>
+            <span class="kh-scan-ico" aria-hidden="true">📸</span>
             <span class="kh-scan-txt">
               <b>Fotografa un nuovo compito</b>
               <small>Aggiungi subito i compiti di oggi!</small>
