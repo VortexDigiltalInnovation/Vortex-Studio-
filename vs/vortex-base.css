@@ -875,3 +875,18 @@ body:not(.kids-on) .vs-map-tip{
 }
 body:not(.kids-on) .vs-week-line{margin:0 0 10px;font-size:12.5px!important}
 body:not(.kids-on) .vs-week-line b{color:#a5f3fc}
+
+/* kids-on hide nav */
+html body.kids-on #vs-nav {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+}
+html body.kids-on {
+  --vs-navbox: 0px !important;
+  --vs-nav-h: 0px !important;
+}
+html body.kids-on.vs-shell #kids-app {
+  bottom: 0 !important;
+  inset: 0 !important;
+}

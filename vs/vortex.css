@@ -2594,34 +2594,47 @@ body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {
 }
 
 
-/* Nessuna barra inferiore in modalità bambini: toglie spazio vuoto */
-#kh-dock,
-body.kids-on #vs-nav,
-body.kids-on #vs-navgrip {
+/* ===== v1.0.31: elimina barra inferiore in kids (specificity massima) ===== */
+html body.kids-on #vs-nav,
+html body.kids-on.vs-shell #vs-nav,
+html body.kids-on.vs-kid #vs-nav,
+html body.kids-on #vs-nav#vs-nav,
+html body.kids-on.vs-shell #vs-nav#vs-nav,
+html body.kids-on:not([data-device="desktop"]) #vs-nav,
+html body.kids-on #vs-navgrip,
+html body.kids-on #kh-dock {
   display: none !important;
   height: 0 !important;
   min-height: 0 !important;
+  max-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
   opacity: 0 !important;
   visibility: hidden !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  transform: none !important;
+  bottom: -200px !important;
 }
-body.kids-on {
+html body.kids-on,
+html body.kids-on.vs-shell,
+html body.kids-on.vs-kid {
   --vs-navbox: 0px !important;
+  --vs-nav-h: 0px !important;
   --vs-stack: 0px !important;
 }
-body.kids-on.vs-shell #kids-app {
+html body.kids-on.vs-shell #kids-app,
+html body.kids-on #kids-app {
+  top: 0 !important;
+  right: 0 !important;
   bottom: 0 !important;
+  left: 0 !important;
   height: 100% !important;
-  max-height: none !important;
+  max-height: 100% !important;
+  inset: 0 !important;
 }
-body.kids-on #kids-app .k-wrap,
-body.kids-on #kids-app .k-home2 {
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
-}
-html.vs-nav-hidden body.kids-on.vs-shell #kids-app {
-  bottom: 0 !important;
+html body.kids-on #kids-app .k-wrap,
+html body.kids-on #kids-app .k-home2 {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
 }

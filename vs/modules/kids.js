@@ -145,6 +145,49 @@
 
       /* Asset grafici home bambini (3 temi) */
       
+      
+      function hideAppNavForKids() {
+        try {
+          document.documentElement.style.setProperty('--vs-navbox', '0px');
+          document.documentElement.style.setProperty('--vs-nav-h', '0px');
+          const nav = document.getElementById('vs-nav');
+          if (nav) {
+            nav.style.setProperty('display', 'none', 'important');
+            nav.style.setProperty('height', '0', 'important');
+            nav.setAttribute('hidden', '');
+            nav.setAttribute('aria-hidden', 'true');
+          }
+          const grip = document.getElementById('vs-navgrip');
+          if (grip) {
+            grip.style.setProperty('display', 'none', 'important');
+            grip.setAttribute('hidden', '');
+          }
+          const ka = document.getElementById('kids-app');
+          if (ka) {
+            ka.style.bottom = '0';
+            ka.style.inset = '0';
+          }
+        } catch (_) {}
+      }
+      function showAppNavAfterKids() {
+        try {
+          document.documentElement.style.removeProperty('--vs-navbox');
+          document.documentElement.style.removeProperty('--vs-nav-h');
+          const nav = document.getElementById('vs-nav');
+          if (nav) {
+            nav.style.removeProperty('display');
+            nav.style.removeProperty('height');
+            nav.removeAttribute('hidden');
+            nav.removeAttribute('aria-hidden');
+          }
+          const grip = document.getElementById('vs-navgrip');
+          if (grip) {
+            grip.style.removeProperty('display');
+            grip.removeAttribute('hidden');
+          }
+        } catch (_) {}
+      }
+
       function removeKidsDock() {
         const d = document.getElementById('kh-dock');
         if (d) d.remove();
@@ -345,6 +388,7 @@
         document.body.classList.toggle('vs-kids-home', name === 'home');
         document.body.classList.toggle('kh-home-mock', name === 'home');
         removeKidsDock();
+        hideAppNavForKids();
         main.classList.remove('active'); void main.offsetWidth; main.classList.add('active');
         (SCREENS[name] || SCREENS.home)(arg);
         main.scrollTop = 0;
@@ -894,6 +938,7 @@
 
         document.body.classList.add('kh-home-mock', 'vs-kids-home');
         removeKidsDock();
+        hideAppNavForKids();
 
         wire();
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
