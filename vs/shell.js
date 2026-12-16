@@ -44,7 +44,7 @@
   function $(s) { return document.querySelector(s); }
 
   /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
-  var NAV_ADULT = [['lessons', 'Libreria', 'book', 'Libreria delle lezioni'], ['home', 'Home', 'home'], ['all', 'Strumenti', 'grid', 'Strumenti e laboratori']];   // 41.97: 3 voci; Studio è una vista dentro la lezione, le impostazioni sono nell’ingranaggio
+  var NAV_ADULT = [['home', 'Home', 'home'], ['scan', 'Scanner', 'scan'], ['labs', 'Laboratori', 'flask'], ['map', 'Mappe', 'map'], ['profile', 'Profilo', 'user']];
   var NAV_KID = [
     ['kid-missions', 'Sfide', 'flag'], ['home', 'Home', 'home'], ['all', 'Altro', 'grid']];
   var DEST_CAP = { lessons: 'open-lib', study: 'open-hub', scan: 'open-scan', tutor: 'toggle-tutor' };
@@ -106,6 +106,41 @@
       '<button type="button" class="vs-btn vs-btn--primary" data-act="sync-open">Accedi o crea il profilo</button></div>' +
       '<button type="button" class="vs-link" data-act="sync-later" aria-label="Non ricordarmelo per 7 giorni" style="align-self:flex-start;min-width:44px;min-height:44px">✕</button></div></section>';
   }
+  /* Home Adulti «bento» (dal mockup): solo dati veri dell'app */
+  function adultHome(cur, due, nudge) {
+    var hub = {}; try { hub = window.AlgorHub.state.hub || {}; } catch (e) {}
+    var xp = hub.xp | 0, lv = 1; while (xp >= 50 * lv * (lv + 1)) lv++;
+    var lo = 50 * (lv - 1) * lv, hi = 50 * lv * (lv + 1), pc = Math.round((xp - lo) / (hi - lo) * 100);
+    var streak = 0, d = new Date(), days = hub.days || {};
+    for (var i = 0; i < 400; i++) { var r = days[d.toISOString().slice(0, 10)]; if (r && (r.min > 0 || r.xp > 0)) streak++; else if (i) break; d.setDate(d.getDate() - 1); }
+    var p = cur ? window.VSCore.path(cur.id) : null;
+    var st = p ? p.stages : [], done = st.filter(function (x) { return x.done; }).length, mp = st.length ? Math.round(done / st.length * 100) : 0;
+    function bar(v) { return '<i class="va-bar"><i style="width:' + v + '%"></i></i>'; }
+    function b(act, cls, inner, extra) { return '<button type="button" class="va-card ' + cls + '" data-act="' + act + '"' + (extra || '') + '>' + inner + '</button>'; }
+    function img(n) { return '<span class="va-img va-sk"><img src="vs/chars/' + n + '.webp" alt="" onload="this.parentNode.classList.remove(\'va-sk\')"></span>'; }
+    var id = cur ? ' data-id="' + esc(cur.id) + '"' : '';
+    return '<div class="va">' +
+      '<header class="va-top"><img src="icons/logo-symbol.png" alt="" width="44" height="44"><b class="va-name">VORTEX<span>STUDY</span></b>' +
+        '<div class="va-xp"><strong>Ciao!</strong>' + bar(pc) + '<small>' + xp + ' / ' + hi + ' XP · ' + streak + (streak === 1 ? ' giorno' : ' giorni') + ' 🔥</small></div>' +
+        '<button type="button" class="va-avatar" data-act="settings" aria-label="Profilo e impostazioni">' + ic('user') + '<small>LV ' + lv + '</small></button></header>' +
+      nudge +
+      '<div class="va-grid">' +
+        b('scan', 'va-scan', '<span class="va-frame">' + ic('scan') + '</span><h2>SCANNER AI &amp; STUDIO</h2><p>Inquadra libri o appunti per riassunto, mappa e quiz</p><span class="va-cta">SCANSIONA ORA</span>') +
+        b('tutor', 'va-tutor', img('robot') + '<h3>TUTOR AI</h3><p>Parla con me</p><span class="va-wave" aria-hidden="true"></span>') +
+        b('math', 'va-half', '<span class="va-art" aria-hidden="true">x² + y²<br>y = mx + q</span><h3>LABORATORI</h3><p>Matematica e grammatica</p>') +
+        b('map', 'va-half', '<svg class="va-net" viewBox="0 0 120 56" aria-hidden="true"><path d="M14 30L36 14L60 30L90 10M36 46L60 30L94 44L112 24"/><g><circle cx="14" cy="30" r="6"/><circle cx="36" cy="14" r="6"/><circle cx="36" cy="46" r="6"/><circle cx="60" cy="30" r="8"/><circle cx="90" cy="10" r="6"/><circle cx="94" cy="44" r="6"/><circle cx="112" cy="24" r="5"/></g></svg><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
+      '</div>' +
+      (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
+        '<div class="va-row"><span class="va-steps">' + done + ' di ' + st.length + ' passi</span><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
+      b('pick-tutor', 'va-evo', img('drago') + '<span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
+      '<div class="va-three">' +
+        b('due', '', ic('cards') + '<span>Ripasso<br>' + due + ' carte</span>') +
+        b('lib', '', ic('book') + '<span>Libreria<br>lezioni</span>') +
+        b('all', '', ic('grid') + '<span>Altri<br>strumenti</span>') +
+      '</div></div>';
+  }
+  function openMap() { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (!L) { openNewLessonSheet(); return; } hideLayers(); current = 'map'; window.VSCore.open(L.id, 'map'); markNav(); }
+
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -208,7 +243,7 @@
       '</section>';
 
     html += '</div>';
-    home.innerHTML = html;
+    home.innerHTML = adultHome(cur, due, nudgeShown() ? nudgeHtml() : '');
     try { if (window.AlgorCover) window.AlgorCover.paintAll(home); } catch (e) { /* ok */ }
   }
   function showHome() {
@@ -587,7 +622,7 @@
       if (st) { var bd = st.querySelector('.vs-badge'); if (n > 0) { if (!bd) { bd = document.createElement('span'); bd.className = 'vs-badge'; st.appendChild(bd); } bd.textContent = n > 99 ? '99+' : String(n); bd.setAttribute('aria-label', n + ' carte da ripassare'); } else if (bd) bd.remove(); }
     } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     var map = { 'open-lib': 'lessons', 'open-hub': level() === 'kid' ? 'study' : 'all', 'open-scan': 'scan', 'toggle-tutor': 'tutor', 'studio': 'lessons', 'study': 'all' };
-    var on = current === 'all' ? 'all' : current === 'home' ? 'home' : (map[current] || '');
+    var on = current === 'all' ? 'all' : current === 'home' ? 'home' : current === 'map' ? 'map' : (map[current] || '');
     Array.prototype.forEach.call(nav.querySelectorAll('[data-dest]'), function (b) {
       if (b.dataset.dest === on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -644,6 +679,9 @@
       current = 'study'; markNav(); return;
     }
     if (dest === 'home') { showHome(); return; }
+    if (dest === 'labs') { openLabsSheet(); return; }
+    if (dest === 'map') { openMap(); return; }
+    if (dest === 'profile') { openSettingsSheet(); return; }
     if (dest === 'all') { if (document.body.classList.contains('vs-all-on') && current === 'all') { hideAll(); showHome(); return; } showAll(); return; }
     if (dest.indexOf('kid-') === 0) { hideAll(); hideLesson(); hideHome(); current = 'home'; try { window.AlgorKids.go(dest.slice(4)); } catch (e) { /* schermata non disponibile */ } markNav(); return; }
     if (dest === 'tutor' && openStudyTutor()) return;
@@ -850,7 +888,8 @@
     else if (act === 'math') { openLabsSheet(); }   // 42.9m: «Laboratori» apre la scelta (prima apriva direttamente Matematica)
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openSettingsSheet(); }
-    else if (act === 'all') { showAll(); }
+    else if (act === 'map') openMap();
+      else if (act === 'all') { showAll(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
 
