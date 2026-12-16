@@ -646,74 +646,58 @@
         const L = lessons();
         const ns = nextStage();
         const st = stageOf();
-        const pct = ns ? Math.round((K.totalStars - st.min) / (ns.min - st.min) * 100) : 100;
         const goal = K.settings.dailyGoal, got = day().stars;
-        const bubble = esc(buddyHomeLine(mood));
-        const sug = mood ? MOOD_TIP[mood.k].s : (ensureMemory().topics[0] ? 'lessons' : '');
         const first = open[0];
         const rew = K.rewards.find(r => r.id === K.firstThen) || null;
-        const reached = got >= goal;
-        const buddyHtml = `<div class="k-card k-buddy-card">
-            <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}${st.acc ? `<span class="acc">${st.acc}</span>` : ''}</div>
-            <div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">
-              <div class="k-bubble" id="k-home-bubble">${bubble}</div>
-              <div class="k-stage">${esc(st.n)}${ns ? ` · prossimo livello: ${esc(ns.n)} tra ${ns.min - K.totalStars} ⭐` : ' · livello massimo'}</div>
-              <div class="k-progress"><div style="width:${pct}%"></div></div>
-            </div>
-          </div>`;
-        /* 41.94 — un solo widget contestuale: Prima / Poi se c'è un compito aperto o un premio scelto, altrimenti il compagno */
-        const ftHtml = `<div class="k-card k-ft-bar"><div class="k-firstthen k-firstthen--bar">
-            <div class="k-ft-box first" data-go="missions"><small>Prima</small><span class="ft-ico">${first ? first.ico : '📸'}</span><b>${first ? esc(first.text) : 'Fotografa un compito'}</b></div>
-            <div class="k-ft-arrow">➜</div>
-            <div class="k-ft-box then" id="k-ft-then"><small>Poi</small><span class="ft-ico">${rew ? rew.ico : '🎁'}</span><b>${rew ? esc(rew.text) : 'Scegli il premio'}</b></div>
-          </div>
-          <div class="k-progress k-progress--thin"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
-          <p class="k-sub k-ft-note">${reached ? `Obiettivo di oggi raggiunto 🎉 · ${got} ⭐` : `Obiettivo di oggi: ${got} di ${goal} stelle`}</p></div>`;
-        /* 42.9p — se il bambino è Stanco o Arrabbiato, un suggerimento mirato subito sotto l'azione principale */
         const moodHelp = (mood && (mood.k === 'stanco' || mood.k === 'arrabbiato') && K.settings._moodHide !== dayKey())
           ? `<div class="k-card k-mood-help" role="status"><p class="k-sub" style="margin:0 0 10px"><b>${mood.k === 'arrabbiato' ? 'Facciamo 1 minuto di respiro nell\'Angolo calma prima di iniziare?' : 'Un minuto di pausa prima di iniziare?'}</b></p>
             <div class="k-row"><button type="button" class="k-btn calm" data-act="calm">🫧 Angolo calma</button>${mood.k === 'stanco' ? '<button type="button" class="k-btn ghost" data-act="move">🤸 Pausa movimento</button>' : ''}<button type="button" class="k-btn ghost" data-mood-hide>Dopo</button></div></div>`
           : '';
-        const aqHome = activeQuest();
-        const questHome = aqHome
-          ? `<div class="k-card k-quest" data-go="missions" role="button" tabindex="0" style="cursor:pointer;">
-              <p class="k-sub" style="margin:0 0 4px;font-weight:700;">${aqHome.arc.ico} Missione: ${esc(aqHome.arc.title)}</p>
-              <b style="font-size:1.05em;">${esc(aqHome.chapter.title)}</b>
-              <p class="k-sub" style="margin:6px 0 0;font-size:.9em;">${esc(aqHome.chapter.story)}</p>
-              <div class="k-progress k-progress--thin" style="margin-top:10px;"><div style="width:${Math.min(100, Math.round((aqHome.pr.toward || 0) / aqHome.chapter.need * 100))}%"></div></div>
-              <p class="k-sub" style="margin:4px 0 0;font-size:.8em;">${aqHome.pr.toward || 0} di ${aqHome.chapter.need} lezioni · tocca per i dettagli</p>
-            </div>`
-          : '';
         const tile = (x, cls) => `<button type="button" class="k-tile ${cls || ''}" data-act="${x[0]}"><span class="t-ico">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`;
-        const sc = sessionCount();
         let streak = 0; try { const dd = window.AlgorHub.state.hub.days || {}, d = new Date(); for (let n = 0; n < 400; n++) { const r = dd[d.toISOString().slice(0, 10)]; if (r && (r.min > 0 || r.xp > 0)) streak++; else if (n) break; d.setDate(d.getDate() - 1); } } catch (_e) {}
         const done = !first ? ms.filter(m => m.done).pop() : null;
         const miss = rew ? Math.max(0, rew.cost - K.stars) : 0;
-        const mission = `<div class="k-card k-mission"><p class="k-sub">Missione del giorno</p>
-            <button type="button" class="k-mline" data-act="missions">${first ? first.ico + ' ' + esc(first.text) : done ? '✅ Fatto! ' + esc(done.text) : '📸 Fotografa un compito'}</button>
-            <button type="button" class="k-mline" id="k-ft-then">${rew ? rew.ico + ' Premio: ' + esc(rew.text) : '🎁 Scegli il premio'}</button>
-            ${rew ? `<p class="k-sub">${miss ? (miss === 1 ? 'Ti manca 1 stella' : 'Ti mancano ' + miss + ' stelle') + ' per il premio' : 'Hai le stelle per il premio! 🎉'}</p>` : ''}
-            <div class="k-progress k-progress--thin"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
-            <p class="k-sub">Obiettivo di oggi: ⭐ ${got} di ${goal} stelle</p></div>`;
+        const C = window.VSCore; let curL = null, curP = null, curN = null;
+        try { const ls = C && C.lessons ? C.lessons() : []; curL = (C && C.current && C.current()) || ls[0] || L[0] || null; if (curL && C && C.path) { curP = C.path(curL.id); curN = C.next ? C.next(curL.id) : null; } } catch (_e) {}
+        const defaultStages = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
+        const stages = (curP && Array.isArray(curP.stages) && curP.stages.length) ? curP.stages : defaultStages;
+        const stepHtml = stages.map(x => {
+          const kp = KPATH[x.k] || ['•', x.label || x.k];
+          const inner = `<i>${x.state === 'done' ? '✓' : x.state === 'todo' ? '🔒' : kp[0]}</i><span>${kp[1]}</span>`;
+          return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${curL ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(curL.id)}" aria-label="${kp[1]}: vai a questo passo">${inner}</button>` : inner}</li>`;
+        }).join('');
         const nCarte = sessionCount();
+        const dueTotal = dueCount();
+        const ctaLabel = curL
+          ? (nCarte ? `Ripassa ${nCarte} ${nCarte === 1 ? 'carta' : 'carte'} di questa lezione` : (curN && curN.act && curN.act !== 'none' ? `${esc(curN.label)} di questa lezione` : 'Ripassa questa lezione'))
+          : 'Crea la tua prima lezione';
+        const routeCard = `<div class="k-card k-route">
+            <p class="k-sub" style="margin:0">Continua da dove eri</p>
+            <h3 class="k-title" style="font-size:1.25em;margin:4px 0 12px;">${curL ? `${subjIco(curL.subject)} ${escPlain(curL.topic)}` : '📘 Il sistema circolatorio e il cuore'}</h3>
+            <ol class="k-route-steps" aria-label="Percorso di studio">${stepHtml}</ol>
+            <button type="button" class="k-btn k-route-go" data-kpath="${curL ? 'next' : 'scan'}" ${curL ? `data-id="${esc(curL.id)}"` : ''}>🃏 ${ctaLabel}</button>
+          </div>`;
+        const mission = `<div class="k-card k-mission">
+            <p class="k-sub">Missione del giorno</p>
+            <button type="button" class="k-mline" data-act="missions">${first ? first.ico + ' ' + esc(first.text) : done ? '✅ Fatto! ' + esc(done.text) : '🧹 Metti in ordine la scrivania'}</button>
+            <button type="button" class="k-mline" id="k-ft-then">${rew ? rew.ico + ' Premio: ' + esc(rew.text) : '🎮 Premio: 10 minuti di gioco'}</button>
+            ${rew ? `<p class="k-sub">${miss ? (miss === 1 ? 'Ti manca 1 stella' : 'Ti mancano ' + miss + ' stelle') + ' per il premio' : 'Hai le stelle per il premio! 🎉'}</p>` : `<p class="k-sub">${K.stars >= 15 ? 'Hai le stelle per il premio! 🎉' : `Obiettivo di oggi: ⭐ ${got} di ${goal} stelle`}</p>`}
+            <div class="k-progress k-progress--thin"><div style="width:${Math.min(100, Math.round(got / Math.max(1, goal) * 100))}%"></div></div>
+            <p class="k-sub">Obiettivo di oggi: ⭐ ${got} di ${goal} stelle</p>
+          </div>`;
         let h = `<div class="k-wrap k-home2">
           ${streak ? `<p class="k-streak">🔥 ${streak} ${streak === 1 ? 'giorno' : 'giorni'}</p>` : ''}
-          `;
-        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b><small>Aggiungi subito i compiti di oggi!</small></span></button>`;
-        if (!mood) {
-          h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
-            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
-        }
-        h += `${pathCard()}
+          <button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b><small>Aggiungi subito i compiti di oggi!</small></span></button>
+          <div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
+            <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>
+          ${routeCard}
           ${moodHelp}
-          ${questHome}
-          ${mission}`;
-        h += `<h3 class="k-h">I tuoi strumenti e giochi</h3><div class="k-tiles">${[
-            ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : L.length + ' lezioni'],
-            ['review', '🃏', 'Gioco del ripasso', nCarte ? nCarte + (nCarte === 1 ? ' carta oggi' : ' carte oggi') : 'Quiz veloci'],
+          ${mission}
+          <h3 class="k-h">I tuoi strumenti e giochi</h3><div class="k-tiles">${[
+            ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : (L.length ? L.length + ' lezioni' : '15 lezioni')],
+            ['review', '🃏', 'Gioco del ripasso', (nCarte || dueTotal) ? ((nCarte || dueTotal) + ((nCarte || dueTotal) === 1 ? ' carta oggi' : ' carte oggi')) : '6 carte oggi'],
             ['missions', '🚩', 'Sfide', 'Missioni e premi'],
-            ['mathlab', '🧮', 'Laboratorio numeri', 'Matematica']
-          ,
+            ['mathlab', '🧮', 'Laboratorio numeri', 'Matematica'],
             ['buddy', buddyFace(), (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!'],
             ['grammarlab', '📝', 'Laboratorio analisi', 'Grammatica e logica'],
             ['walk', '🚶', 'Studio in movimento', 'Ripasso a voce'],
@@ -723,7 +707,7 @@
             ['move', '🤸', 'Pausa movimento', 'Muoviti un minuto'],
             ['calm', '🫧', 'Angolo calma', 'Respira con me'],
             ['diary', '📈', 'Progressi e diario', 'I tuoi risultati']
-          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div></div>`;
+          ].map(x => tile(x, mood && MOOD_TIP[mood.k] && MOOD_TIP[mood.k].s === x[0] ? 'suggest' : '')).join('')}</div></div>`;
         main.innerHTML = h;
         wire();
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
