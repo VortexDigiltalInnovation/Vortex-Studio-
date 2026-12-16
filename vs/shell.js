@@ -734,7 +734,7 @@
     var fmt10 = function (n) { return String(n).replace('.', ','); };
     var study = [
       ['read', 'Leggi', 'book', 'Testo e curiosità'],
-      ['map', 'Mappa', 'map', 'Concetti collegati · passo del percorso'],
+      ['map', 'Mappa', 'map', 'Concetti collegati'],
       ['cards', 'Flashcard', 'cards', p.cardCount ? (p.dueCount ? p.dueCount + ' da ripassare' : p.cardCount + ' carte') : 'Da creare'],
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga']

@@ -1,4 +1,8 @@
-# Vortex Study PWA — v1.0.16
+# Vortex Study PWA — v1.0.17
+
+## Novità 1.0.17
+- Percorso senza il passo «Mappa» (Adulti e Bambini): la mappa si fa in «Fissa».
+- Mappa in «Fissa»: nuova consegna con schema di partenza e icone al posto delle emoji.
 
 ## Novità 1.0.16
 - AR: foto pop-up (fino a 3) che si alzano dalla pagina; tocco per ingrandire.

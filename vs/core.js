@@ -137,12 +137,9 @@
     else if (p.hwSummary !== null) bestHand = p.hwSummary;
     else if (p.hwMap !== null) bestHand = p.hwMap;
     var hasMap = mapSeen(id);
-    // 1) Capire  2) Mappa  3) Ripasso scaduto  4) Verifica  5) Fissa  6) Flashcard
+    // 1) Capire  3) Ripasso scaduto  4) Verifica  5) Fissa  6) Flashcard
     if (!studied(id) && p.quizBest === null && !hasHand && !hasMap) {
-      return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento; poi organizzi i concetti in mappa e verifichi.' };
-    }
-    if ((studied(id) || p.quizBest !== null || hasHand) && !hasMap) {
-      return { act: 'map', label: 'Apri la mappa concettuale', hint: 'Collega i concetti: vedi struttura, relazioni e punti chiave della lezione.' };
+      return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento; poi fissi i concetti e verifichi.' };
     }
     if (p.dueCount) return { act: 'cards', label: 'Ripassa ' + p.dueCount + (p.dueCount === 1 ? ' carta' : ' carte'), hint: 'Sono scadute: ripassarle ora è il momento giusto.' };
     if (p.hasQuiz && p.quizBest === null) return { act: 'quiz', label: 'Fai la verifica', hint: 'Capisci cosa hai già chiaro.' };
@@ -156,7 +153,7 @@
   }
 
 
-  // 1.0.13: Creata → Studia → Mappa → Fissa → Verifica → Ripasso
+  // 1.0.13: Creata → Studia → Fissa → Verifica → Ripasso
   function studied(id) { var m = readJSON(CORE_KEY, {}).studied || {}; return !!m[id]; }
   function markStudied(id) {
     if (!id || studied(id)) return;
@@ -170,7 +167,6 @@
     var st = [
       { k: 'create', label: 'Creata', done: true },
       { k: 'study', label: 'Studia', done: studied(id) || engaged, act: 'tutor' },
-      { k: 'map', label: 'Mappa', done: mapSeen(id), act: 'map' },
       { k: 'fix', label: 'Fissa', done: hasHand, act: 'hand' },
       { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
       { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }

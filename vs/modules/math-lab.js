@@ -743,29 +743,25 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     } else {
       // Mappa: mostra la gerarchia (primari → secondari) invece di 4 termini casuali
       const prim = (A.primary && A.primary.length) ? A.primary : A.terms.slice(0, A.branches);
-      const sec = (A.secondary && A.secondary.length) ? A.secondary : [];
-      const primHtml = prim.length ? `<div class="hw-map-hint"><div class="hw-map-label">Rami principali (idee chiave)</div><div class="hw-map-chips">${prim.map(t => `<span class="hw-chip primary">${esc(t)}</span>`).join('')}</div></div>` : '';
-      const secHtml = sec.length ? `<div class="hw-map-hint"><div class="hw-map-label">Collegamenti secondari / parole chiave</div><div class="hw-map-chips">${sec.map(t => `<span class="hw-chip">${esc(t)}</span>`).join('')}</div></div>` : '';
-      const geoTip = A.isGeo
-        ? `<div class="hw-geo-tip">🗺️ <b>Geografia:</b> nella mappa metti anche <b>posizione</b> e <b>confini</b> (con chi confina, mar, montagne). Se puoi, guarda la cartina della lezione prima di disegnare.</div>`
-        : '';
-      msg = `${k ? 'Ciao! ' : ''}Disegna a mano una <b>mappa concettuale</b> di <b>«${esc(L.topic)}»</b>.
-        Metti l’argomento <b>al centro</b>, poi almeno <b>${A.branches} rami</b> con le idee principali. Dai rami principali collegati i concetti secondari con frecce e una parola sul collegamento.`;
+      const sec = (A.secondary || []).filter(t => !prim.some(p => String(p).toLowerCase() === String(t).toLowerCase()));
+      const schema = `<figure class="hw-schema"><figcaption>Schema di partenza</figcaption><div class="hw-root">${esc(L.topic)}</div><ul>${prim.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${sec.length ? `<p><b>Da collegare ai rami:</b> ${sec.map(esc).join(', ')}</p>` : ''}</figure>`;
+      const geoTip = A.isGeo ? `<div class="hw-geo-tip"><b>Geografia:</b> indica anche posizione e confini (Stati vicini, mari, montagne).</div>` : '';
+      msg = `${k ? 'Ciao! ' : ''}Disegna a mano la mappa concettuale di <b>«${esc(L.topic)}»</b>: argomento al centro e almeno <b>${A.branches} rami</b>.`;
       list = [
-        'Centro: argomento in un riquadro grande',
-        'Rami principali = idee più importanti della lezione',
-        'Secondari = dettagli collegati ai rami (non tutti allo stesso livello)',
-        'Frecce con scritta breve sul legame (es. «confina con», «include», «causa»)'
+        '<b>Centro:</b> l’argomento, in un riquadro ben visibile',
+        '<b>Rami:</b> le idee principali della lezione',
+        '<b>Dettagli:</b> collegati al ramo a cui appartengono',
+        '<b>Legami:</b> frecce con una parola che spiega il rapporto'
       ];
-      extra = primHtml + secHtml + geoTip;
+      extra = schema + geoTip;
     }
     // Slot per eventuale cartina/immagine di riferimento (riempito dopo il render se disponibile)
     const imgSlot = H.kind === 'map' ? `<div class="hw-ref-img" id="hw-ref-img" data-topic="${esc(L.topic)}" data-subject="${esc(L.subject || '')}" hidden></div>` : '';
     return `<div><label class="av-label" for="hw-lesson">Argomento</label><select class="av-select" id="hw-lesson">${lessonOptions()}</select></div>
       <div><div class="av-label" style="margin-bottom:6px">Cosa scrivi?</div><div class="hw-choice">
-        <button class="hw-opt" data-kind="summary" aria-pressed="${H.kind === 'summary'}"><span class="ic">✍️</span><b>Riassunto</b><small>Poche righe con parole tue</small></button>
-        <button class="hw-opt" data-kind="map" aria-pressed="${H.kind === 'map'}"><span class="ic">🗺️</span><b>Mappa concettuale</b><small>Riquadri e frecce disegnati a mano</small></button></div></div>
-      <div class="hw-tutor"><div class="am-buddy" aria-hidden="true"></div><div class="bub">${msg}${extra}<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
+        <button class="hw-opt" data-kind="summary" aria-pressed="${H.kind === 'summary'}"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg></span><b>Riassunto</b><small>Poche righe con parole tue</small></button>
+        <button class="hw-opt" data-kind="map" aria-pressed="${H.kind === 'map'}"><span class="ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="2" y="16" width="8" height="5" rx="1"/><rect x="14" y="16" width="8" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg></span><b>Mappa concettuale</b><small>Riquadri e frecce disegnati a mano</small></button></div></div>
+      <div class="hw-tutor ${H.kind === 'map' ? 'plain' : ''}">${H.kind === 'map' ? '' : '<div class="am-buddy" aria-hidden="true"></div>'}<div class="bub">${msg}${extra}<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
       ${imgSlot}
       <label class="av-row" style="gap:8px"><input type="checkbox" id="hw-closed" ${H.closed ? 'checked' : ''} style="width:22px;height:22px"> <span><b>Sfida:</b> lo scrivo senza guardare la lezione</span></label>
       <div class="av-row"><button class="av-btn ghost" data-say>🔊 Ascolta la consegna</button><button class="av-btn" data-go="2">Ho scritto: faccio la foto ▸</button></div>`;
@@ -972,7 +968,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     };
     box.innerHTML = `<div class="pane-title">Elaborati a mano</div>
       <p class="av-note" style="margin:0">1) Scrivi o disegna su carta · 2) Scansiona il foglio · 3) Il Tutor AI lo legge, lo valuta rispetto a questa lezione e trasforma le lacune in flashcard.</p>
-      ${card('summary', '✍️', 'Riassunto a mano')}${card('map', '🗺️', 'Mappa concettuale a mano')}
+      ${card('summary', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg>', 'Riassunto a mano')}${card('map', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1"/><rect x="2" y="16" width="8" height="5" rx="1"/><rect x="14" y="16" width="8" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>', 'Mappa concettuale')}
       ${list.length ? `<div class="hw-hist">${list.map(x => `<button class="hw-h" data-hv="${esc(x.id)}">${x.thumb ? `<img src="${x.thumb}" alt="">` : `<span style="font-size:34px;width:64px;text-align:center">${x.kind === 'map' ? '🗺️' : '✍️'}</span>`}<span class="m"><b>${x.kind === 'map' ? 'Mappa concettuale' : 'Riassunto'}</b><small>${dt(x.at)} · ${esc(x.res && x.res.engine || '')}</small></span><span class="st"><span style="color:#f59e0b">${stars(x.stelle)}</span><br><small>${String(x.voto).replace('.', ',')}/10</small></span></button>`).join('')}</div>` : '<div class="empty-hint">Ancora nessun elaborato a mano per questo argomento.</div>'}`;
     box.onclick = e => {
       const s = e.target.closest('[data-hscan]'), a = e.target.closest('[data-hk]'), v = e.target.closest('[data-hv]');
