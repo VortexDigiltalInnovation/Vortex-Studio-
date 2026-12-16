@@ -1586,7 +1586,8 @@ html body #kids-app .k-top{gap:8px}
 
 /* 42.9p — Piano UX Bambini */
 html body .k-confetti{z-index:55}   /* sotto la barra in basso (z 60): i coriandoli non coprono più Missioni, Home, Altro */
-html body #kids-app .k-wrap{padding-bottom:calc(var(--vs-navbox,76px) + 28px + env(safe-area-inset-bottom,0px))}   /* l'ultima card non resta tagliata dalla barra */
+html body #kids-app .k-wrap{padding-bottom:12px}
+html body.kids-on #kids-app .k-wrap{padding-bottom:12px!important}   /* l'ultima card non resta tagliata dalla barra */
 /* Home: Prima / Poi come barra compatta */
 #kids-app .k-ft-bar{padding:10px 12px}
 #kids-app .k-firstthen--bar{gap:6px}
@@ -2594,12 +2595,15 @@ body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {
 }
 
 
-/* ===== v1.0.31: elimina barra inferiore in kids (specificity massima) ===== */
+/* ===== v1.0.32: niente striscia vuota in basso (kids) ===== */
+html body.kids-on {
+  --vs-navbox: 0px !important;
+  --vs-nav-h: 0px !important;
+  --vs-stack: 0px !important;
+  --vs-bar-h: 0px !important;
+}
 html body.kids-on #vs-nav,
-html body.kids-on.vs-shell #vs-nav,
-html body.kids-on.vs-kid #vs-nav,
 html body.kids-on #vs-nav#vs-nav,
-html body.kids-on.vs-shell #vs-nav#vs-nav,
 html body.kids-on:not([data-device="desktop"]) #vs-nav,
 html body.kids-on #vs-navgrip,
 html body.kids-on #kh-dock {
@@ -2609,32 +2613,38 @@ html body.kids-on #kh-dock {
   max-height: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
-  border: 0 !important;
+  border: none !important;
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
-  overflow: hidden !important;
-  transform: none !important;
-  bottom: -200px !important;
 }
-html body.kids-on,
-html body.kids-on.vs-shell,
-html body.kids-on.vs-kid {
-  --vs-navbox: 0px !important;
-  --vs-nav-h: 0px !important;
-  --vs-stack: 0px !important;
-}
+/* App area a tutto schermo: niente gap colorato sotto il contenuto */
 html body.kids-on.vs-shell #kids-app,
 html body.kids-on #kids-app {
   top: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
   left: 0 !important;
-  height: 100% !important;
-  max-height: 100% !important;
   inset: 0 !important;
+  height: 100% !important;
+  max-height: 100dvh !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  background: transparent !important;
 }
+html body.kids-on #kids-app #k-main,
+html body.kids-on #kids-app main {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  min-height: 0 !important;
+}
+/* Solo un piccolo respiro sotto l'ultima card, niente "barra" */
 html body.kids-on #kids-app .k-wrap,
 html body.kids-on #kids-app .k-home2 {
-  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: 12px !important;
+  margin-bottom: 0 !important;
+}
+/* Annulla padding storico legato alla nav */
+html body.kids-on #kids-app .k-wrap {
+  padding-bottom: 12px !important;
 }

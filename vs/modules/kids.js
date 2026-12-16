@@ -150,6 +150,7 @@
         try {
           document.documentElement.style.setProperty('--vs-navbox', '0px');
           document.documentElement.style.setProperty('--vs-nav-h', '0px');
+          document.documentElement.style.setProperty('--vs-stack', '0px');
           const nav = document.getElementById('vs-nav');
           if (nav) {
             nav.style.setProperty('display', 'none', 'important');
@@ -164,8 +165,14 @@
           }
           const ka = document.getElementById('kids-app');
           if (ka) {
-            ka.style.bottom = '0';
-            ka.style.inset = '0';
+            ka.style.setProperty('bottom', '0', 'important');
+            ka.style.setProperty('inset', '0', 'important');
+            ka.style.setProperty('padding-bottom', '0', 'important');
+          }
+          const main = document.getElementById('k-main');
+          if (main) {
+            main.style.setProperty('padding-bottom', '0', 'important');
+            main.style.setProperty('margin-bottom', '0', 'important');
           }
         } catch (_) {}
       }
