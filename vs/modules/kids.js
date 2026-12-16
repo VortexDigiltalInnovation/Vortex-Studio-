@@ -682,9 +682,9 @@
         const nCarte = (() => { try { return sessionCount(); } catch { return 0; } })();
         let goBtn = '';
         if (nCarte > 0) {
-          goBtn = `<button type="button" class="kh-cta-route" data-act="review"><span aria-hidden="true">🃏</span> Ripassa ${nCarte} carte di questa lezione</button>`;
+          goBtn = `<button type="button" class="kh-ribbon" data-act="review"><span aria-hidden="true">🃏</span> Ripassa ${nCarte} carte di questa lezione</button>`;
         } else if (n && n.act !== 'none') {
-          goBtn = `<button type="button" class="kh-cta-route" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>`;
+          goBtn = `<button type="button" class="kh-ribbon" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>`;
         } else {
           goBtn = `<p class="kh-sub" style="text-align:center;margin:8px 0 0">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`;
         }
@@ -786,7 +786,7 @@
 
         // Mission text like mockup
         const missionText = first ? `${first.ico || '🧹'} ${esc(first.text)}` : '🧹 Metti in ordine la scrivania';
-        const premioText = rew ? `🎮 Premio: ${esc(rew.text)}` : '🎁 Scegli il premio';
+        const premioText = rew ? `🎮 Premio: ${esc(rew.text)}` : '🎮 Premio: 10 minuti di gioco';
         const premioNote = rew
           ? (miss ? (miss === 1 ? 'Ti manca 1 stella per il premio' : `Ti mancano ${miss} stelle per il premio`) : 'Hai le stelle per il premio! 🎉')
           : 'Hai le stelle per il premio! 🎉';
@@ -813,6 +813,7 @@
           return `<button type="button" class="kh-tile${full}${sugCls}" data-act="${x[0]}">
             <span class="kh-tico">${x[1]}</span>
             <span class="kh-ttext"><b>${esc(x[2])}</b><small>${esc(x[3])}</small></span>
+            <span class="kh-chev" aria-hidden="true">›</span>
           </button>`;
         }).join('');
 
