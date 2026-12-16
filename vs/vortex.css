@@ -1843,8 +1843,9 @@ body.kids-on.kh-home-mock .k-home2 {
 
 .k-home2 {
   display: flex !important; flex-direction: column !important; gap: 12px !important;
-  padding: 14px 14px 20px !important; max-width: 430px !important; margin: 0 auto !important;
-  box-sizing: border-box !important;
+  padding: 14px 16px 20px !important; max-width: 430px !important; margin: 0 auto !important;
+  width: 100% !important; box-sizing: border-box !important;
+  overflow-x: hidden !important;
   font-family: Inter, system-ui, -apple-system, sans-serif !important;
 }
 
@@ -1993,43 +1994,81 @@ body.kids-on.kh-home-mock .k-home2 {
   background: linear-gradient(90deg, #a78bfa, #60a5fa);
 }
 
-/* Tools grid */
+/* Tools grid — 2 colonne uguali come mockup (minmax evita overflow) */
 .k-home2 .kh-section {
-  margin: 4px 2px 0 !important; font: 800 1rem/1.2 Inter, sans-serif !important;
-  color: var(--kh-ink) !important; text-transform: none !important;
+  margin: 8px 2px 6px !important;
+  font: 800 1.05rem/1.2 Inter, sans-serif !important;
+  color: var(--kh-ink) !important;
+  text-transform: none !important;
 }
-.k-home2 .kh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.k-home2 .kh-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
 .k-home2 .kh-tile {
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 10px 10px 12px; min-height: 62px; text-align: left;
-  border-radius: 14px; border: 1.5px solid var(--kh-line);
-  background: var(--kh-tile); color: var(--kh-ink); cursor: pointer;
-  box-shadow: 0 2px 8px rgba(30,27,75,.04); font: inherit;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding: 12px 12px !important;
+  min-height: 64px !important;
+  text-align: left !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--kh-line) !important;
+  background: var(--kh-tile) !important;
+  color: var(--kh-ink) !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 10px rgba(30,27,75,.05) !important;
+  font: inherit !important;
+  margin: 0 !important;
 }
 .k-home2 .kh-tico {
   width: 36px; height: 36px; border-radius: 10px; flex: none;
-  display: grid; place-items: center; font-size: 22px; background: #f5f3ff;
+  display: grid; place-items: center; font-size: 22px;
+  background: transparent;
 }
-.k-home2 .kh-ttext { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.k-home2 .kh-ttext {
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 0; flex: 1 1 auto; overflow: hidden;
+}
 .k-home2 .kh-ttext b {
-  font: 800 .88rem/1.15 Inter, sans-serif; color: var(--kh-ink);
+  font: 800 .88rem/1.2 Inter, sans-serif !important;
+  color: var(--kh-ink) !important;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .k-home2 .kh-ttext small {
-  font: 500 .72rem/1.15 Inter, sans-serif; color: var(--kh-mu);
+  font: 500 .75rem/1.2 Inter, sans-serif !important;
+  color: var(--kh-mu) !important;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* freccia solo su Reale; su Pastello/Carta come mockup senza › */
 .k-home2 .kh-chev {
-  flex: none; font-size: 20px; font-weight: 300; color: var(--kh-mu); opacity: .7;
-  line-height: 1; margin-left: 2px;
+  display: none;
+  flex: none; font-size: 18px; font-weight: 400;
+  color: var(--kh-mu); opacity: .55; line-height: 1;
 }
-.k-home2 .kh-tile-full { grid-column: 1 / -1; }
-.k-home2 .kh-grid .kh-tile:nth-child(n+13) { display: none; }
-.k-home2 .kh-grid.show-all .kh-tile:nth-child(n+13) { display: flex; }
+body.kids-on.ks-royal .k-home2 .kh-chev {
+  display: block;
+  color: #e8c878; opacity: .9;
+}
+.k-home2 .kh-tile-full {
+  grid-column: 1 / -1 !important;
+}
+/* mostra 12 tile (6 righe); diary è 13° e resta nascosto finché non "Mostra tutti"
+   — nel mockup Pastello diary è visibile in fondo: lo forziamo sempre visibile */
+.k-home2 .kh-grid .kh-tile:nth-child(n+13):not(.kh-tile-full) { display: none !important; }
+.k-home2 .kh-grid.show-all .kh-tile:nth-child(n+13) { display: flex !important; }
+.k-home2 .kh-grid .kh-tile.kh-tile-full { display: flex !important; }
 .k-home2 .kh-more {
-  display: block; width: 100%; margin: 2px 0 6px; padding: 10px;
+  display: block; width: 100%; margin: 4px 0 8px; padding: 12px;
   border: 0; border-radius: 12px; background: transparent;
-  color: var(--kh-mu); font: 800 .9rem/1 Inter, sans-serif;
+  color: var(--kh-mu); font: 800 .95rem/1 Inter, sans-serif;
   cursor: pointer; text-align: center;
 }
 .k-home2 .kh-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -2305,4 +2344,46 @@ body.kids-on.ks-pastel.kh-home-mock {
   --kh-ok: #22c55e;
   --kh-pill-bg: #ffffff;
   --kh-tile: #ffffff;
+}
+
+
+/* ===== FIX griglia strumenti: 2 colonne uguali (tutti i temi) ===== */
+body.kids-on.kh-home-mock .k-home2 .kh-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(64px, auto) !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-tile {
+  grid-column: auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  justify-self: stretch !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-tile.kh-tile-full {
+  grid-column: 1 / -1 !important;
+}
+/* Pastello: card bianche soft come mockup, senza freccia */
+body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-tile,
+body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-tile {
+  background: #ffffff !important;
+  border: 1px solid #e8ecf4 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 2px 12px rgba(30, 27, 75, 0.06) !important;
+}
+body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-chev,
+body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-chev {
+  display: none !important;
+}
+/* Carta: stesso layout, palette calda */
+body.kids-on.ks-paper.kh-home-mock .k-home2 .kh-tile {
+  background: #faf6ef !important;
+  border: 1px solid #d9c7b0 !important;
+  border-radius: 16px !important;
+}
+body.kids-on.ks-paper.kh-home-mock .k-home2 .kh-chev {
+  display: none !important;
 }
