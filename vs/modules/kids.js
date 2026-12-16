@@ -684,43 +684,35 @@
               <p class="k-sub" style="margin:4px 0 0;font-size:.8em;">${aqHome.pr.toward || 0} di ${aqHome.chapter.need} lezioni · tocca per i dettagli</p>
             </div>`
           : '';
-        let h = `<div class="k-wrap">
+        const tile = (x, cls) => `<button type="button" class="k-tile ${cls || ''}" data-act="${x[0]}"><span class="t-ico">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`;
+        const sc = sessionCount();
+        let h = `<div class="k-wrap k-home2">
           ${pathCard()}
           ${moodHelp}
           ${questHome}
-          ${(first || rew) ? ftHtml : buddyHtml}`;
-        /* 42.9p — un'unica azione dominante: se non ci sono lezioni, il percorso («Crea la tua prima lezione») è già l'azione principale e non si ripete la CTA;
-           con lezioni attive la scansione resta come azione secondaria, più piccola. Il check-in emotivo è una striscia compatta SOTTO l'azione principale. */
-        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan" aria-label="Fotografa il compito">
-          <span class="k-scan-ico" aria-hidden="true">📸</span>
-          <span class="k-scan-txt"><b>Fotografa un nuovo compito</b></span>
-        </button>`;
+          ${(first || rew) ? ftHtml : buddyHtml}
+          <div class="k-tiles k-four">${[
+            ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : L.length + ' lezioni'],
+            ['review', '🃏', 'Gioco del ripasso', sc ? sc + (sc === 1 ? ' carta oggi' : ' carte oggi') : 'Quiz veloci'],
+            ['mathlab', '🧮', 'Laboratorio numeri', 'Giochi di matematica'],
+            ['buddy', buddyFace(), (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!']
+          ].map(x => tile(x)).join('')}</div>`;
+        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b></span></button>`;
         if (!mood) {
           h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
             <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
         }
-        /* 41.94 / 42.x — Missioni&Premi e Ripasso sono già nella barra in basso: qui restano solo gli strumenti */
-        const groups = [
-          ['Studio', [
-            { go: 'lessons', ico: '📚', t: 'Le mie lezioni', s: L.length === 1 ? '1 lezione' : L.length + ' lezioni' },
-            { go: 'review', ico: '🃏', t: 'Gioco del ripasso', s: sessionCount() ? (sessionCount() === 1 ? '1 carta da ripassare oggi' : sessionCount() + ' carte da ripassare oggi') : 'Quiz veloci', badge: sessionCount() },
-            { go: 'walk', ico: '🚶', t: 'Studio in movimento', s: 'Ripasso a voce mentre cammini' },
-            { go: 'teach', ico: '🎓', t: 'Spiega al buddy', s: 'Insegnagli tu: impara spiegando' },
-            { go: 'hand', ico: '✋', t: 'Scrivo a mano', s: 'Riassunto o mappa valutati dal Tutor' }
-          ]],
-          ['Laboratori', [
-            { go: 'mathlab', ico: '🧮', t: 'Laboratorio numeri', s: 'Operazioni e figure passo-passo' },
-            { go: 'grammarlab', ico: '📝', t: 'Laboratorio analisi', s: 'Grammatica e logica con la voce' }
-          ]],
-          ['Benessere', [
-            { go: 'timer', ico: '⏳', t: 'Timer magico', s: 'Il tempo che si vede' },
-            { go: 'move', ico: '🤸', t: 'Pausa movimento', s: 'Muoviti un minuto' },
-            { go: 'calm', ico: '🫧', t: 'Angolo calma', s: 'Respira con me' },
-            { go: 'buddy', ico: buddyFace(), t: (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), s: stageOf().n }
-          ]]
-        ];
-        h += groups.map(g => `<div><h3 class="k-title" style="font-size:1.1em;margin:14px 0 10px;">${g[0]}</h3><div class="k-tiles">${g[1].map(t => `<button class="k-tile ${sug === t.go ? 'suggest' : ''}" data-act="${t.go}">${t.badge ? `<span class="t-badge">${t.badge}</span>` : ''}<span class="t-ico">${t.ico}</span><b>${esc(t.t)}</b><small>${esc(t.s)}</small></button>`).join('')}</div></div>`).join('');
-        h += `<p class="k-sub" style="text-align:center;font-size:.85em;">${esc(pick(MAGIC_TIPS))}</p></div>`;
+        h += `<div class="k-tiles">${tile(['missions', '🚩', 'Sfide', 'Missioni e premi'])}</div>
+          <details class="k-more"><summary>✨ Altri giochi e strumenti</summary><div class="k-tiles">${[
+            ['grammarlab', '📝', 'Laboratorio analisi', 'Grammatica e logica'],
+            ['walk', '🚶', 'Studio in movimento', 'Ripasso a voce'],
+            ['teach', '🎓', 'Spiega al buddy', 'Insegnagli tu'],
+            ['hand', '✋', 'Scrivo a mano', 'Riassunto o mappa'],
+            ['timer', '⏳', 'Timer magico', 'Il tempo che si vede'],
+            ['move', '🤸', 'Pausa movimento', 'Muoviti un minuto'],
+            ['calm', '🫧', 'Angolo calma', 'Respira con me'],
+            ['diary', '📈', 'Progressi e diario', 'I tuoi risultati']
+          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div></details></div>`;
         main.innerHTML = h;
         wire();
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
@@ -740,6 +732,7 @@
       function openHand(o) { if (window.AlgorHand) return window.AlgorHand.open(o); if (window.VSLabLoader) return window.VSLabLoader.openHand(o); }
       function act(a) {
         if (a === 'scan') return openScanner();
+        if (a === 'diary') return window.AlgorHub && window.AlgorHub.openHub();
         if (a === 'hand') return openHand({});
         if (a === 'mathlab') return window.AlgorMath ? window.AlgorMath.open() : window.VSLabLoader && window.VSLabLoader.openMath();
         if (a === 'grammarlab') {

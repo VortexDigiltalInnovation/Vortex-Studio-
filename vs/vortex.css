@@ -1724,3 +1724,33 @@ body:not(.kids-on) #vs-nav button[aria-current=page]::after{display:none!importa
 @media (prefers-reduced-motion:reduce){.va-sk{animation:none}}
 body.vs-home-on:not(.kids-on) #vs-fab{display:none!important}
 html body:not(.kids-on) nav#vs-nav#vs-nav button.vs-tab[aria-current=page],html body:not(.kids-on) #vs-nav#vs-nav button.vs-tab[aria-current=page]{background:var(--va-line)!important;background-image:none!important;color:var(--va-cy)!important;box-shadow:none!important}
+.va-path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));list-style:none;margin:8px 0 0;padding:0;text-align:center;font-size:11px;color:var(--va-mu)}
+.va-path i{display:grid;place-items:center;width:24px;height:24px;margin:0 auto 3px;border-radius:50%;border:2px solid var(--va-line);font-style:normal}
+.va-path .done i,.va-path .cur i{border-color:var(--va-cy);color:var(--va-cy)}.va-path .cur{color:var(--va-ink);font-weight:700}
+.va .va-go{width:100%}
+/* Adulti: niente voci doppie. In Home nessuna barra, altrove solo «Home» */
+body:not(.kids-on) #vs-nav button:not([data-dest=home]){display:none!important}
+body.vs-home-on:not(.kids-on) #vs-nav#vs-nav{display:none!important}
+body:not(.kids-on) #vs-nav#vs-nav{left:50%!important;right:auto!important;width:140px!important;transform:translateX(-50%)!important}
+body.vs-home-on:not(.kids-on) .va{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+body.vs-home-on:not(.kids-on) :is(#node-toolbar,.view-switcher,.zoom-controls,.toolbar,.canvas-toolbar,.bottom-toolbar){display:none!important}
+body:not(.kids-on) #vs-fab{display:none!important}
+body.vs-home-on:not(.kids-on) #canvas-controls{display:none!important}
+
+/* ===== Home Bambini pastello ===== */
+body.kids-on:has(.k-home2){--kh-bg:linear-gradient(160deg,#e9e4ff,#fff6e8 55%,#dff1ff);--kh-card:#fff;--kh-ink:#1c2150;--kh-mu:#454c78;--kh-line:#d9d6f3}
+@media (prefers-color-scheme:dark){body.kids-on:has(.k-home2){--kh-bg:linear-gradient(160deg,#241f4a,#1b2244 55%,#14304a);--kh-card:#2b2f5c;--kh-ink:#fff;--kh-mu:#d3d6f5;--kh-line:#4a4f86}}
+body.kids-on:has(.k-home2),body.kids-on:has(.k-home2) :is(#kids-app,main){background:var(--kh-bg)!important}
+body.kids-on:has(.k-home2) header,body.kids-on:has(.k-home2) header :is(#k-top-hello,h1,h2){background:transparent!important;color:var(--kh-ink)!important}
+body.kids-on .k-home2 :is(.k-card,.k-tile,.k-more summary){background:var(--kh-card)!important;color:var(--kh-ink)!important;border:1px solid var(--kh-line)!important;box-shadow:0 4px 14px #40388022!important}
+body.kids-on .k-home2 :is(h3,b,small,p,span){color:var(--kh-ink)!important}body.kids-on .k-home2 :is(small,.k-sub){color:var(--kh-mu)!important}
+body.kids-on .k-home2 .k-scan-cta{background:linear-gradient(90deg,#6d4fe0,#3f7fe8)!important;min-height:56px}
+body.kids-on .k-home2 :is(.k-scan-cta,.k-route-go) :is(b,span),body.kids-on .k-home2 .k-route-go{color:#fff!important}
+body.kids-on .k-home2 .k-route-go{background:linear-gradient(90deg,#6548dc,#1479b8)!important;min-height:56px}
+body.kids-on .k-home2 .k-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.kids-on .k-home2 .k-tiles>:only-child{grid-column:1/-1}
+body.kids-on .k-home2 .k-route-steps li.cur span::after{content:"Tocca a te";display:block;font-size:.75em;font-weight:800}
+.k-more summary{display:block;min-height:48px;padding:14px;border-radius:16px;font-weight:800;text-align:center;cursor:pointer}.k-more .k-tiles{margin-top:10px}
+body.kids-on:not(.vs-all-on):not(.vs-lesson-on):not(.vs-tutor-on):has(.k-home2) #vs-nav#vs-nav{display:none!important}
+body.kids-on:has(.k-home2) #canvas-controls{display:none!important}
+body.kids-on:not(.vs-all-on):has(.k-home2) #kids-app#kids-app{bottom:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}

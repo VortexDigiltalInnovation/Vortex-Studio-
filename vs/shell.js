@@ -131,12 +131,13 @@
         b('map', 'va-half', '<svg class="va-net" viewBox="0 0 120 56" aria-hidden="true"><path d="M14 30L36 14L60 30L90 10M36 46L60 30L94 44L112 24"/><g><circle cx="14" cy="30" r="6"/><circle cx="36" cy="14" r="6"/><circle cx="36" cy="46" r="6"/><circle cx="60" cy="30" r="8"/><circle cx="90" cy="10" r="6"/><circle cx="94" cy="44" r="6"/><circle cx="112" cy="24" r="5"/></g></svg><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
       '</div>' +
       (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
-        '<div class="va-row"><span class="va-steps">' + done + ' di ' + st.length + ' passi</span><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
+        '<ol class="va-path">' + st.map(function (x) { return '<li class="' + x.state + '"><i>' + (x.done ? '✓' : '') + '</i>' + x.label + '</li>'; }).join('') + '</ol>' +
+        '<div class="va-row"><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
       b('pick-tutor', 'va-evo', img('drago') + '<span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
       '<div class="va-three">' +
         b('due', '', ic('cards') + '<span>Ripasso<br>' + due + ' carte</span>') +
         b('lib', '', ic('book') + '<span>Libreria<br>lezioni</span>') +
-        b('all', '', ic('grid') + '<span>Altri<br>strumenti</span>') +
+        b('ar', '', ic('grid') + '<span>Concetti<br>in AR</span>') +
       '</div></div>';
   }
   function openMap() { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (!L) { openNewLessonSheet(); return; } hideLayers(); current = 'map'; window.VSCore.open(L.id, 'map'); markNav(); }
@@ -461,7 +462,8 @@
     return openChoiceSheet('Laboratori', [
       { icon: 'flask', label: 'Matematica e geometria', run: function () { try { if (window.AlgorMath) window.AlgorMath.open(); else if (window.VSLabLoader) window.VSLabLoader.openMath(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } } },
       { icon: 'pen', label: 'Analisi grammaticale e logica', run: function () { try { if (window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) window.VSLabLoader.openGrammar(); else openCapability('open-grammarlab'); } catch (x) { openCapability('open-grammarlab'); } } },
-      { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } }
+      { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } },
+      { icon: 'cards', label: 'Mappa a memoria', run: function () { openCapability('flashcard'); } }
     ], 'Scegli il laboratorio: figure e formule, analisi con la voce, elaborati scritti a mano.');
   }
   function openNewLessonSheet() {
@@ -543,10 +545,10 @@
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
-      { icon: 'user', label: 'Scegli il Tutor', run: function () { openCharPicker(); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
-      { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } }
+      { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } },
+      { icon: 'smile', label: 'Modalità Bambini', run: function () { try { window.VSLevel.set('kid'); } catch (x) {} } }
     ], 'Versione ' + (appVersion() || '?') + '.');
   }
   /* 42.9i — Sfondi animati: solo Home (adulti) e Home Bambini. Preferenza 'vs_bg_anim' = 'on' | 'off'.
@@ -889,6 +891,7 @@
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openSettingsSheet(); }
     else if (act === 'map') openMap();
+      else if (act === 'ar') { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (L && window.VSARConcepts) window.VSARConcepts.open(window.VSCore.lesson(L.id) || L); else openNewLessonSheet(); }
       else if (act === 'all') { showAll(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
   }
