@@ -1791,3 +1791,16 @@ body.va-poster:not(.kids-on) .va-grid h2{font-size:28px;line-height:.95;text-ali
 body.va-poster:not(.kids-on) .va .va-half:nth-child(3),body.va-poster:not(.kids-on) .va .va-three .va-card:nth-child(odd){background:#ffab6b}
 body.va-poster:not(.kids-on) .va .va-go{background:#0b0b0b;color:#fff}
 body.va-poster:not(.kids-on) .va-pic{filter:grayscale(1) contrast(1.15);mix-blend-mode:multiply;-webkit-mask-image:none;mask-image:none}
+/* ===== Bambini: Carta ===== */
+body.kids-on.ks-paper:has(.k-home2){--kh-bg:#e6d6c3;--kh-card:#f6efe2;--kh-ink:#2e2218;--kh-mu:#5c4733;--kh-line:#cdb596}
+body.kids-on.ks-paper .k-home2 :is(.k-scan-cta,.k-route-go){background:#865a3b!important}
+body.kids-on.ks-paper .k-home2 :is(.t-ico,.k-scan-ico){filter:sepia(.75)}
+/* ===== Bambini: Reale ===== */
+body.kids-on.ks-royal:has(.k-home2){--kh-bg:url(ui/k-damask.webp) #123847;--kh-card:#123e50;--kh-ink:#fbedc9;--kh-mu:#ecd9a8;--kh-line:#c39a4a}
+body.kids-on.ks-royal .k-home2 :is(.k-card,.k-tile){border:2px solid #c39a4a!important;border-radius:10px!important;box-shadow:inset 0 0 0 2px #0006,inset 0 0 0 3px #c39a4a66!important}
+body.kids-on.ks-royal .k-home2 :is(.k-scan-cta,.k-mood-strip,.k-mood,.k-route-go){background:#6e1a34!important;border:2px solid #c39a4a!important;color:#fbedc9!important}
+body.kids-on.ks-royal .k-home2 .k-mission{background:#f3e5c4!important;--kh-ink:#3a2412;--kh-mu:#5a4024}
+body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(4n+2),body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(4n+3){background:#62182f!important}
+body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(5n+4){background:#1d5a3a!important}
+body.kids-on.ks-royal:has(.k-home2) :is(h1,h2,h3),body.kids-on.ks-royal #k-top-hello{font-family:Georgia,"Times New Roman",serif}
+body.kids-on .k-home2 .k-scan-cta small{display:block;color:#fff!important;font-size:.82rem}

@@ -154,6 +154,10 @@
     Object.keys(HOME_SKINS).forEach(function (n) { document.body.classList.toggle('va-' + n, n === k); });
   }
   setHomeSkin(homeSkin());
+  var KID_SKINS = { pastel: 'Pastello', paper: 'Carta', royal: 'Reale' };
+  function kidSkin() { var k = ''; try { k = localStorage.getItem('vs_kids_skin') || ''; } catch (e) {} return KID_SKINS[k] ? k : 'pastel'; }
+  function setKidSkin(k) { try { localStorage.setItem('vs_kids_skin', k); } catch (e) {} Object.keys(KID_SKINS).forEach(function (n) { document.body.classList.toggle('ks-' + n, n === k); }); }
+  setKidSkin(kidSkin());
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -546,6 +550,7 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
+      { icon: 'spark', label: 'Grafica Home: ' + KID_SKINS[kidSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(KID_SKINS).map(function (k) { return { icon: 'spark', label: (k === kidSkin() ? '✓ ' : '') + KID_SKINS[k], run: function () { setKidSkin(k); openSettingsSheet(); } }; }), ''); } },
       { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch(x){window.VSLog&&VSLog.warn('shell',x)} } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
       { icon: 'refresh', label: 'Aggiornamenti e cache', run: function () { openUpdatePanel(); } },

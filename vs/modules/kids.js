@@ -698,22 +698,22 @@
         const nCarte = sessionCount();
         let h = `<div class="k-wrap k-home2">
           ${streak ? `<p class="k-streak">🔥 ${streak} ${streak === 1 ? 'giorno' : 'giorni'}</p>` : ''}
-          ${pathCard()}
-          ${moodHelp}
-          ${questHome}
-          ${mission}`;
-        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b></span></button>`;
+          `;
+        if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b><small>Aggiungi subito i compiti di oggi!</small></span></button>`;
         if (!mood) {
           h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
             <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
         }
-        h += `<h3 class="k-h">✨ Giochi e strumenti</h3><div class="k-tiles">${[
+        h += `${pathCard()}
+          ${moodHelp}
+          ${questHome}
+          ${mission}`;
+        h += `<h3 class="k-h">I tuoi strumenti e giochi</h3><div class="k-tiles">${[
             ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : L.length + ' lezioni'],
             ['review', '🃏', 'Gioco del ripasso', nCarte ? nCarte + (nCarte === 1 ? ' carta oggi' : ' carte oggi') : 'Quiz veloci'],
             ['missions', '🚩', 'Sfide', 'Missioni e premi'],
             ['mathlab', '🧮', 'Laboratorio numeri', 'Matematica']
-          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div>
-          <details class="k-more"><summary>Mostra tutti</summary><div class="k-tiles">${[
+          ,
             ['buddy', buddyFace(), (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!'],
             ['grammarlab', '📝', 'Laboratorio analisi', 'Grammatica e logica'],
             ['walk', '🚶', 'Studio in movimento', 'Ripasso a voce'],
@@ -723,7 +723,7 @@
             ['move', '🤸', 'Pausa movimento', 'Muoviti un minuto'],
             ['calm', '🫧', 'Angolo calma', 'Respira con me'],
             ['diary', '📈', 'Progressi e diario', 'I tuoi risultati']
-          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div></details></div>`;
+          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div></div>`;
         main.innerHTML = h;
         wire();
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
