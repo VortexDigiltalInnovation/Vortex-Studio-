@@ -1165,8 +1165,8 @@ body.vs-adult .macro-item.open .macro-btn{
 #kids-app .k-tile .t-ico img{
   width:100%;height:100%;border-radius:14px;object-fit:cover;
 }
-#kids-app .k-tile b,
-#kids-app .k-tile small{
+#kids-app .k-tile:not(.kh-tile) b,
+#kids-app .k-tile:not(.kh-tile) small{
   max-width:100%;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -1174,13 +1174,27 @@ body.vs-adult .macro-item.open .macro-btn{
   -webkit-box-orient:vertical;
   text-align:center;
 }
-#kids-app .k-tile b{
+#kids-app .k-tile:not(.kh-tile) b{
   -webkit-line-clamp:2;
   font-size:.95em;line-height:1.2;
 }
-#kids-app .k-tile small{
+#kids-app .k-tile:not(.kh-tile) small{
   -webkit-line-clamp:2;
   font-size:.72em;line-height:1.25;opacity:.85;
+}
+/* Home mock: mai ellipsis sui tool */
+#kids-app .kh-tile b,
+#kids-app .kh-tile small,
+#kids-app .kh-ttext b,
+#kids-app .kh-ttext small{
+  display:block !important;
+  max-width:none !important;
+  overflow:visible !important;
+  text-overflow:unset !important;
+  white-space:normal !important;
+  -webkit-line-clamp:unset !important;
+  line-clamp:unset !important;
+  -webkit-box-orient:unset !important;
 }
 #kids-app .k-tile .t-badge{
   position:absolute;top:8px;right:8px;
@@ -1842,8 +1856,8 @@ body.kids-on.kh-home-mock .k-home2 {
 }
 
 .k-home2 {
-  display: flex !important; flex-direction: column !important; gap: 12px !important;
-  padding: 14px 16px 20px !important; max-width: 430px !important; margin: 0 auto !important;
+  display: flex !important; flex-direction: column !important; gap: 8px !important;
+  padding: 10px 12px 16px !important; max-width: none !important; margin: 0 auto !important;
   width: 100% !important; box-sizing: border-box !important;
   overflow-x: hidden !important;
   font-family: Inter, system-ui, -apple-system, sans-serif !important;
@@ -1906,7 +1920,7 @@ body.kids-on.kh-home-mock .k-home2 {
   background: var(--kh-card) !important;
   border: 1.5px solid var(--kh-line) !important;
   border-radius: var(--kh-radius) !important;
-  padding: 14px 14px 12px !important;
+  padding: 12px !important;
   box-shadow: 0 3px 14px rgba(30,27,75,.05) !important;
   color: var(--kh-ink) !important;
 }
@@ -2004,22 +2018,22 @@ body.kids-on.kh-home-mock .k-home2 {
 .k-home2 .kh-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: 8px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
 .k-home2 .kh-tile {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 8px !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  padding: 12px 12px !important;
-  min-height: 64px !important;
+  padding: 10px !important;
+  min-height: 58px !important;
   text-align: left !important;
-  border-radius: 16px !important;
+  border-radius: 14px !important;
   border: 1px solid var(--kh-line) !important;
   background: var(--kh-tile) !important;
   color: var(--kh-ink) !important;
@@ -2034,18 +2048,24 @@ body.kids-on.kh-home-mock .k-home2 {
   background: transparent;
 }
 .k-home2 .kh-ttext {
-  display: flex; flex-direction: column; gap: 2px;
-  min-width: 0; flex: 1 1 auto; overflow: hidden;
+  display: flex; flex-direction: column; gap: 1px;
+  min-width: 0; flex: 1 1 auto;
 }
 .k-home2 .kh-ttext b {
-  font: 800 .88rem/1.2 Inter, sans-serif !important;
+  font: 800 .82rem/1.2 Inter, sans-serif !important;
   color: var(--kh-ink) !important;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  word-break: break-word;
 }
 .k-home2 .kh-ttext small {
-  font: 500 .75rem/1.2 Inter, sans-serif !important;
+  font: 500 .72rem/1.2 Inter, sans-serif !important;
   color: var(--kh-mu) !important;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  word-break: break-word;
 }
 /* freccia solo su Reale; su Pastello/Carta come mockup senza › */
 .k-home2 .kh-chev {
@@ -2347,12 +2367,16 @@ body.kids-on.ks-pastel.kh-home-mock {
 }
 
 
-/* ===== FIX griglia strumenti: 2 colonne uguali (tutti i temi) ===== */
+/* ===== FIX griglia + testo intero + spazi compatti ===== */
+body.kids-on.kh-home-mock .k-home2 {
+  gap: 8px !important;
+  padding: 10px 12px 14px !important;
+}
 body.kids-on.kh-home-mock .k-home2 .kh-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  grid-auto-rows: minmax(64px, auto) !important;
-  gap: 10px !important;
+  grid-auto-rows: auto !important;
+  gap: 8px !important;
   width: 100% !important;
   max-width: 100% !important;
 }
@@ -2361,29 +2385,210 @@ body.kids-on.kh-home-mock .k-home2 .kh-tile {
   width: auto !important;
   max-width: 100% !important;
   min-width: 0 !important;
+  min-height: 0 !important;
   justify-self: stretch !important;
+  align-items: flex-start !important;
+  padding: 10px !important;
+  gap: 8px !important;
 }
 body.kids-on.kh-home-mock .k-home2 .kh-tile.kh-tile-full {
   grid-column: 1 / -1 !important;
 }
-/* Pastello: card bianche soft come mockup, senza freccia */
+/* Niente tagli con … — testo leggibile per intero */
+body.kids-on.kh-home-mock .k-home2 .kh-ttext b,
+body.kids-on.kh-home-mock .k-home2 .kh-ttext small {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
+  hyphens: auto;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-ttext b {
+  font-size: .82rem !important;
+  line-height: 1.2 !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-ttext small {
+  font-size: .7rem !important;
+  line-height: 1.2 !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-tico {
+  width: 32px !important;
+  height: 32px !important;
+  font-size: 20px !important;
+  margin-top: 1px;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-card {
+  padding: 11px 12px !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-head {
+  gap: 8px !important;
+  padding: 0 !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-hello {
+  font-size: 1.35rem !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-scan {
+  min-height: 56px !important;
+  padding: 12px 14px !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-section {
+  margin: 4px 2px 2px !important;
+  font-size: .98rem !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-more {
+  margin: 0 !important;
+  padding: 8px !important;
+}
+/* Pastello */
 body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-tile,
 body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-tile {
   background: #ffffff !important;
   border: 1px solid #e8ecf4 !important;
-  border-radius: 16px !important;
-  box-shadow: 0 2px 12px rgba(30, 27, 75, 0.06) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(30, 27, 75, 0.05) !important;
 }
 body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-chev,
 body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-chev {
   display: none !important;
 }
-/* Carta: stesso layout, palette calda */
+/* Carta */
 body.kids-on.ks-paper.kh-home-mock .k-home2 .kh-tile {
   background: #faf6ef !important;
   border: 1px solid #d9c7b0 !important;
-  border-radius: 16px !important;
+  border-radius: 14px !important;
 }
 body.kids-on.ks-paper.kh-home-mock .k-home2 .kh-chev {
   display: none !important;
+}
+/* Reale: freccia ok, testo intero comunque */
+body.kids-on.ks-royal.kh-home-mock .k-home2 .kh-chev {
+  display: block !important;
+  align-self: center;
+}
+
+
+/* ===== v1.0.26: larghezza piena + testo intero (no ellipsis) ===== */
+body.kids-on.kh-home-mock #kids-app,
+body.kids-on.kh-home-mock #k-main {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+body.kids-on.kh-home-mock .k-home2 {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 10px 12px 16px !important;
+  box-sizing: border-box !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-tile,
+body.kids-on.kh-home-mock .k-home2 button.kh-tile {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  text-overflow: unset !important;
+  -webkit-line-clamp: unset !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-ttext,
+body.kids-on.kh-home-mock .k-home2 .kh-ttext b,
+body.kids-on.kh-home-mock .k-home2 .kh-ttext small,
+body.kids-on.kh-home-mock .k-home2 .kh-tile b,
+body.kids-on.kh-home-mock .k-home2 .kh-tile small {
+  display: block !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  white-space: normal !important;
+  -webkit-line-clamp: unset !important;
+  -webkit-box-orient: unset !important;
+  line-clamp: unset !important;
+  word-break: break-word !important;
+  hyphens: auto !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-ttext b,
+body.kids-on.kh-home-mock .k-home2 .kh-tile b {
+  font-size: .84rem !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  color: inherit !important;
+}
+body.kids-on.kh-home-mock .k-home2 .kh-ttext small,
+body.kids-on.kh-home-mock .k-home2 .kh-tile small {
+  font-size: .72rem !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  opacity: 1 !important;
+}
+/* Niente "Mostra tutti" se non serve — nascosto via classe */
+body.kids-on.kh-home-mock .k-home2 .kh-more[hidden] {
+  display: none !important;
+}
+
+
+/* ===== Asset grafici home bambini (3 temi) ===== */
+.k-home2 .kh-tool-img,
+.k-home2 .kh-mood-img,
+.k-home2 .kh-step-img,
+.k-home2 .kh-scan-img,
+#kh-dock .kd-img {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.k-home2 .kh-tico {
+  background: transparent !important;
+  overflow: visible;
+}
+.k-home2 .kh-tool-img {
+  width: 32px;
+  height: 32px;
+}
+.k-home2 .kh-mood-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 28px;
+}
+.k-home2 .kh-mood-img {
+  width: 36px;
+  height: 28px;
+}
+.k-home2 .kh-scan-img {
+  width: 36px;
+  height: 40px;
+}
+.k-home2 .kh-dot.kh-dot-img {
+  background: #fff !important;
+  border: 2.5px solid var(--kh-accent) !important;
+  padding: 2px;
+  overflow: hidden;
+}
+.k-home2 .kh-step-img {
+  width: 28px;
+  height: 28px;
+}
+#kh-dock .kd-img {
+  width: 28px;
+  height: 24px;
+  margin: 0 auto;
+}
+#kh-dock .kd-center .kd-img {
+  width: 32px;
+  height: 28px;
+}
+body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {
+  background: #1a4a5c !important;
+  border-color: #e8c878 !important;
 }

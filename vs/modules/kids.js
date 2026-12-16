@@ -142,6 +142,55 @@
       const stageOf = (t = K.totalStars) => STAGES.reduce((a, s) => t >= s.min ? s : a, STAGES[0]);
       const nextStage = (t = K.totalStars) => STAGES.find(s => s.min > t);
       const IMG_EGG = 'vs/chars/uovo.webp';
+
+      /* Asset grafici home bambini (3 temi) */
+      function kidThemeKey() {
+        try {
+          if (document.body.classList.contains('ks-paper')) return 'paper';
+          if (document.body.classList.contains('ks-royal')) return 'royal';
+          if (document.body.classList.contains('ks-pastel')) return 'pastel';
+          const k = localStorage.getItem('vs_kids_skin') || 'pastel';
+          return (k === 'paper' || k === 'royal') ? k : 'pastel';
+        } catch (_) { return 'pastel'; }
+      }
+      function kidAsset(rel) {
+        return 'vs/ui/kids/' + kidThemeKey() + '/' + rel;
+      }
+      const KID_TOOL_ICON = {
+        lessons: 'strumenti_icone/icona_le_mie_lezioni.png',
+        review: 'strumenti_icone/icona_gioco_del_ripasso.png',
+        missions: 'strumenti_icone/icona_sfide.png',
+        mathlab: 'strumenti_icone/icona_laboratorio_numeri.png',
+        buddy: 'strumenti_icone/icona_il_mio_drago.png',
+        grammarlab: 'strumenti_icone/icona_laboratorio_analisi.png',
+        walk: 'strumenti_icone/icona_studio_in_movimento.png',
+        teach: 'strumenti_icone/icona_spiega_al_buddy.png',
+        hand: 'strumenti_icone/icona_scrivo_a_mano.png',
+        timer: 'strumenti_icone/icona_timer_magico.png',
+        move: 'strumenti_icone/icona_pausa_movimento.png',
+        calm: 'strumenti_icone/icona_angolo_calma.png',
+        diary: 'strumenti_icone/icona_progressi_e_diario.png'
+      };
+      const KID_MOOD_ICON = {
+        felice: 'umore/umore_1_felice.png',
+        carico: 'umore/umore_2_carico.png',
+        cosi: 'umore/umore_3_cosi_cosi.png',
+        stanco: 'umore/umore_4_stanco.png',
+        arrabbiato: 'umore/umore_5_arrabbiato.png'
+      };
+      const KID_STEP_ICON = {
+        create: 'lezione/step_1_crea.png',
+        study: 'lezione/step_2_studia.png',
+        fix: 'lezione/step_3_fissa.png',
+        check: 'lezione/step_4_verifica.png',
+        review: 'lezione/step_5_ripasso.png'
+      };
+      function kidImg(rel, cls, alt) {
+        if (!rel) return '';
+        return `<img class="${cls || ''}" src="${kidAsset(rel)}" alt="${alt || ''}" draggable="false">`;
+      }
+
+
       /* 42.9b — immagini HD locali (sempre, anche se VSCharArt non è ancora pronto) */
       const BUDDY_IMG = {
         drago: 'vs/chars/drago.webp', volpe: 'vs/chars/volpe.webp', panda: 'vs/chars/panda.webp',
@@ -660,10 +709,14 @@
           else s.state = 'todo';
         });
 
-        const icons = { create: '📸', study: '🦉', fix: '✍️', check: '🎯', review: '🃏' };
         const strip = (stages, id) => `<div class="kh-path" role="list" aria-label="Percorso di studio">${stages.map(x => {
-          const ico = x.state === 'done' ? '✓' : (x.state === 'todo' ? '🔒' : icons[x.k]);
-          const body = `<span class="kh-dot ${x.state}" aria-hidden="true">${ico}</span><span class="kh-lab">${x.label}</span>${x.state === 'cur' ? '<span class="kh-tocca">Tocca a te</span>' : ''}`;
+          const stepRel = KID_STEP_ICON[x.k];
+          let icoHtml;
+          if (x.state === 'done') icoHtml = '<span class="kh-dot done" aria-hidden="true">✓</span>';
+          else if (x.state === 'todo') icoHtml = '<span class="kh-dot todo" aria-hidden="true">🔒</span>';
+          else if (stepRel) icoHtml = `<span class="kh-dot cur kh-dot-img" aria-hidden="true">${kidImg(stepRel, 'kh-step-img', x.label)}</span>`;
+          else icoHtml = '<span class="kh-dot cur" aria-hidden="true">✍️</span>';
+          const body = `${icoHtml}<span class="kh-lab">${x.label}</span>${x.state === 'cur' ? '<span class="kh-tocca">Tocca a te</span>' : ''}`;
           return id
             ? `<button type="button" class="kh-step ${x.state}" data-kstep="${x.k}" data-id="${esc(id)}" role="listitem" aria-label="${x.label}">${body}</button>`
             : `<div class="kh-step ${x.state}" role="listitem">${body}</div>`;
@@ -713,16 +766,23 @@
 
       function ensureKidsDock() {
         let dock = document.getElementById('kh-dock');
-        if (dock) return dock;
+        const ni = (file) => kidImg('bottom_nav/' + file, 'kd-img', '');
+        const html = `
+          <button type="button" data-kd="home" class="on"><span class="kd-ico">${ni('nav_1_home.png')}</span><span class="kd-lab">Home</span></button>
+          <button type="button" data-kd="scan"><span class="kd-ico">${ni('nav_2_compiti.png')}</span><span class="kd-lab">Compiti</span></button>
+          <button type="button" data-kd="buddy" class="kd-center"><span class="kd-ico kd-dragon">${ni('nav_3_dragon.png')}</span><span class="kd-lab">Dragon</span></button>
+          <button type="button" data-kd="missions"><span class="kd-ico">${ni('nav_4_sfide.png')}</span><span class="kd-lab">Sfide</span></button>
+          <button type="button" data-kd="parent"><span class="kd-ico">${ni('nav_5_profilo.png')}</span><span class="kd-lab">Profilo</span></button>`;
+        if (dock) {
+          const on = ((dock.querySelector('[data-kd].on') || {}).dataset || {}).kd || 'home';
+          dock.innerHTML = html;
+          dock.querySelectorAll('[data-kd]').forEach(b => b.classList.toggle('on', b.dataset.kd === on));
+          return dock;
+        }
         dock = document.createElement('nav');
         dock.id = 'kh-dock';
         dock.setAttribute('aria-label', 'Navigazione bambini');
-        dock.innerHTML = `
-          <button type="button" data-kd="home" class="on"><span class="kd-ico">🏠</span><span class="kd-lab">Home</span></button>
-          <button type="button" data-kd="scan"><span class="kd-ico">📸</span><span class="kd-lab">Compiti</span></button>
-          <button type="button" data-kd="buddy" class="kd-center"><span class="kd-ico kd-dragon">🐲</span><span class="kd-lab">Dragon</span></button>
-          <button type="button" data-kd="missions"><span class="kd-ico">🏆</span><span class="kd-lab">Sfide</span></button>
-          <button type="button" data-kd="parent"><span class="kd-ico">👤</span><span class="kd-lab">Profilo</span></button>`;
+        dock.innerHTML = html;
         document.body.appendChild(dock);
         dock.addEventListener('click', e => {
           const b = e.target.closest('[data-kd]');
@@ -807,11 +867,18 @@
           ['diary', '📈', 'Progressi e diario', 'I tuoi risultati']
         ];
 
-        const tileHtml = tiles.map((x, i) => {
+        const seenActs = new Set();
+        const tileHtml = tiles.filter(x => {
+          if (seenActs.has(x[0])) return false;
+          seenActs.add(x[0]);
+          return true;
+        }).map((x) => {
           const full = x[0] === 'diary' ? ' kh-tile-full' : '';
           const sugCls = sug === x[0] ? ' suggest' : '';
+          const iconRel = KID_TOOL_ICON[x[0]];
+          const ico = iconRel ? kidImg(iconRel, 'kh-tool-img', x[2]) : x[1];
           return `<button type="button" class="kh-tile${full}${sugCls}" data-act="${x[0]}">
-            <span class="kh-tico">${x[1]}</span>
+            <span class="kh-tico">${ico}</span>
             <span class="kh-ttext"><b>${esc(x[2])}</b><small>${esc(x[3])}</small></span>
             <span class="kh-chev" aria-hidden="true">›</span>
           </button>`;
@@ -819,9 +886,11 @@
 
         const moodHtml = !mood ? `<section class="kh-card kh-moods-card">
           <p class="kh-mood-title">Come ti senti adesso?</p>
-          <div class="kh-moods">${MOODS.map(m =>
-            `<button type="button" class="kh-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${esc(m.n)}</b></button>`
-          ).join('')}</div>
+          <div class="kh-moods">${MOODS.map(m => {
+            const mi = KID_MOOD_ICON[m.k];
+            const face = mi ? kidImg(mi, 'kh-mood-img', m.n) : m.e;
+            return `<button type="button" class="kh-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span class="kh-mood-face">${face}</span><b>${esc(m.n)}</b></button>`;
+          }).join('')}</div>
         </section>` : '';
 
         main.innerHTML = `<div class="k-wrap k-home2" data-read>
@@ -841,7 +910,7 @@
           </header>
 
           <button type="button" class="kh-scan" data-act="scan">
-            <span class="kh-scan-ico" aria-hidden="true">📸</span>
+            <span class="kh-scan-ico" aria-hidden="true">${kidImg('banner/icona_fotocamera_compito.png', 'kh-scan-img', '')}</span>
             <span class="kh-scan-txt">
               <b>Fotografa un nuovo compito</b>
               <small>Aggiungi subito i compiti di oggi!</small>
@@ -862,8 +931,7 @@
           </section>
 
           <h3 class="kh-section">I tuoi strumenti e giochi</h3>
-          <div class="kh-grid" id="kh-tiles">${tileHtml}</div>
-          <button type="button" class="kh-more" id="kh-more">Mostra tutti</button>
+          <div class="kh-grid" id="kh-tiles" class="show-all">${tileHtml}</div>
         </div>`;
 
         document.body.classList.add('kh-home-mock', 'vs-kids-home');
@@ -903,13 +971,6 @@
           sfx.tap();
           const btn = $('k-top-read');
           if (btn) btn.click(); else readPage();
-        };
-        const more = main.querySelector('#kh-more');
-        if (more) more.onclick = () => {
-          const grid = main.querySelector('#kh-tiles');
-          if (!grid) return;
-          grid.classList.toggle('show-all');
-          more.textContent = grid.classList.contains('show-all') ? 'Mostra meno' : 'Mostra tutti';
         };
       };
 
