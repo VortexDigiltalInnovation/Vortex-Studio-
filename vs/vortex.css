@@ -2592,3 +2592,7 @@ body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {
   background: #1a4a5c !important;
   border-color: #e8c878 !important;
 }
+
+
+/* Barra inferiore bambini rimossa (duplicata rispetto alla nav app) */
+#kh-dock { display: none !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }

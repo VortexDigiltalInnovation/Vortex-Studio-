@@ -144,6 +144,12 @@
       const IMG_EGG = 'vs/chars/uovo.webp';
 
       /* Asset grafici home bambini (3 temi) */
+      
+      function removeKidsDock() {
+        const d = document.getElementById('kh-dock');
+        if (d) d.remove();
+      }
+
       function kidThemeKey() {
         try {
           if (document.body.classList.contains('ks-paper')) return 'paper';
@@ -338,14 +344,7 @@
         document.body.classList.toggle('vs-reading', name === 'player');
         document.body.classList.toggle('vs-kids-home', name === 'home');
         document.body.classList.toggle('kh-home-mock', name === 'home');
-        try {
-          const dock = document.getElementById('kh-dock');
-          if (dock) {
-            dock.hidden = name !== 'home';
-            if (name === 'home') dock.querySelectorAll('[data-kd]').forEach(b => b.classList.toggle('on', b.dataset.kd === 'home'));
-          }
-        } catch (_e) {}
-        rebind = () => go(cur, arg);
+        removeKidsDock();
         main.classList.remove('active'); void main.offsetWidth; main.classList.add('active');
         (SCREENS[name] || SCREENS.home)(arg);
         main.scrollTop = 0;
@@ -760,33 +759,7 @@
         return go('lessons');
       }
 
-      function ensureKidsDock() {
-        let dock = document.getElementById('kh-dock');
-        if (dock) return dock;
-        dock = document.createElement('nav');
-        dock.id = 'kh-dock';
-        dock.setAttribute('aria-label', 'Navigazione bambini');
-        dock.innerHTML = `
-          <button type="button" data-kd="home" class="on"><span class="kd-ico">🏠</span><span class="kd-lab">Home</span></button>
-          <button type="button" data-kd="scan"><span class="kd-ico">📸</span><span class="kd-lab">Compiti</span></button>
-          <button type="button" data-kd="buddy" class="kd-center"><span class="kd-ico kd-dragon">🐲</span><span class="kd-lab">Dragon</span></button>
-          <button type="button" data-kd="missions"><span class="kd-ico">🏆</span><span class="kd-lab">Sfide</span></button>
-          <button type="button" data-kd="parent"><span class="kd-ico">👤</span><span class="kd-lab">Profilo</span></button>`;
-        document.body.appendChild(dock);
-        dock.addEventListener('click', e => {
-          const b = e.target.closest('[data-kd]');
-          if (!b) return;
-          sfx.tap();
-          const a = b.dataset.kd;
-          if (a === 'scan') return openScanner();
-          if (a === 'parent') {
-            try { if (window.VSShell && window.VSShell.openSettings) return window.VSShell.openSettings(); } catch (_) {}
-            return go('parent');
-          }
-          go(a);
-        });
-        return dock;
-      }
+      
 
       SCREENS.home = () => {
         if (!K.onboarded) { ob.step = 0; return SCREENS.onboard(); }
@@ -920,12 +893,7 @@
         </div>`;
 
         document.body.classList.add('kh-home-mock', 'vs-kids-home');
-        ensureKidsDock();
-        const dock = document.getElementById('kh-dock');
-        if (dock) {
-          dock.hidden = false;
-          dock.querySelectorAll('[data-kd]').forEach(b => b.classList.toggle('on', b.dataset.kd === 'home'));
-        }
+        removeKidsDock();
 
         wire();
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
