@@ -108,6 +108,8 @@
   }
   /* Home Adulti «bento» (dal mockup): solo dati veri dell'app */
   function adultHome(cur, due, nudge) {
+    var sk = homeSkin();
+    function art(n) { return 'vs/ui/' + (sk === 'metal' ? 'm-' : sk === 'poster' && /scan|math|drago/.test(n) ? 'p-' : '') + n + '.webp'; }
     var hub = {}; try { hub = window.AlgorHub.state.hub || {}; } catch (e) {}
     var xp = hub.xp | 0, lv = 1; while (xp >= 50 * lv * (lv + 1)) lv++;
     var lo = 50 * (lv - 1) * lv, hi = 50 * lv * (lv + 1), pc = Math.round((xp - lo) / (hi - lo) * 100);
@@ -125,15 +127,15 @@
         '<button type="button" class="va-avatar" data-act="settings" aria-label="Profilo e impostazioni">' + ic('user') + '<small>LV ' + lv + '</small></button></header>' +
       nudge +
       '<div class="va-grid">' +
-        b('scan', 'va-scan', '<img class="va-pic " src="vs/ui/scan.webp" alt=""><h2>SCANNER AI &amp; STUDIO</h2><p>Inquadra libri o appunti per riassunto, mappa e quiz</p><span class="va-cta">SCANSIONA ORA</span>') +
-        b('tutor', 'va-tutor', '<img class="va-pic " src="vs/ui/tutor.webp" alt=""><h3>TUTOR AI</h3><p>Parla con me</p><span class="va-wave" aria-hidden="true"></span>') +
-        b('math', 'va-half', '<img class="va-pic " src="vs/ui/math.webp" alt=""><h3>LABORATORIO MATEMATICA</h3><p>Figure e formule</p>') +
-        b('map', 'va-half', '<img class="va-pic " src="vs/ui/maps.webp" alt=""><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
+        b('scan', 'va-scan', '<img class="va-pic " src="' + art('scan') + '" alt=""><h2>SCANNER AI &amp; STUDIO</h2><p>Inquadra libri o appunti per riassunto, mappa e quiz</p><span class="va-cta">SCANSIONA ORA</span>') +
+        b('tutor', 'va-tutor', '<img class="va-pic " src="' + art('tutor') + '" alt=""><h3>TUTOR AI</h3><p>Parla con me</p><span class="va-wave" aria-hidden="true"></span>') +
+        b('math', 'va-half', '<img class="va-pic " src="' + art('math') + '" alt=""><h3>LABORATORIO MATEMATICA</h3><p>Figure e formule</p>') +
+        b('map', 'va-half', '<img class="va-pic " src="' + art('maps') + '" alt=""><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
       '</div>' +
       (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
         '<ol class="va-path">' + st.map(function (x) { return '<li class="' + x.state + '"><i>' + (x.done ? '✓' : '') + '</i>' + x.label + '</li>'; }).join('') + '</ol>' +
         '<div class="va-row"><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
-      b('pick-tutor', 'va-evo', '<img class="va-pic va-mini" src="vs/ui/drago.webp" alt=""><span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
+      b('pick-tutor', 'va-evo', '<img class="va-pic va-mini" src="' + art('drago') + '" alt=""><span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
       '<div class="va-three">' +
         b('grammar', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M9 15l1-3 8-8 2 2-8 8z"/></svg><span>Laboratorio<br>Grammatica</span>') +
         b('voice', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg><span>Sintesi<br>Vocale AI</span>') +
@@ -145,7 +147,13 @@
   }
   function openMap() { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (!L) { openNewLessonSheet(); return; } hideLayers(); current = 'map'; window.VSCore.open(L.id, 'map'); markNav(); }
 
-  try { if (localStorage.getItem('vs_home_theme') === 'light') document.body.classList.add('va-light'); } catch (e) {}
+  var HOME_SKINS = { night: 'Notte', light: 'Chiaro', metal: 'Metallo', poster: 'Poster' };
+  function homeSkin() { var k = ''; try { k = localStorage.getItem('vs_home_theme') || ''; } catch (e) {} return HOME_SKINS[k] ? k : 'night'; }
+  function setHomeSkin(k) {
+    try { localStorage.setItem('vs_home_theme', k); } catch (e) {}
+    Object.keys(HOME_SKINS).forEach(function (n) { document.body.classList.toggle('va-' + n, n === k); });
+  }
+  setHomeSkin(homeSkin());
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -548,7 +556,7 @@
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
-      { icon: 'spark', label: 'Tema Home: ' + (document.body.classList.contains('va-light') ? 'Chiaro' : 'Notte'), run: function () { var l = document.body.classList.toggle('va-light'); try { localStorage.setItem('vs_home_theme', l ? 'light' : 'night'); } catch (e) {} openSettingsSheet(); } },
+      { icon: 'spark', label: 'Grafica Home: ' + HOME_SKINS[homeSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(HOME_SKINS).map(function (k) { return { icon: 'spark', label: (k === homeSkin() ? '✓ ' : '') + HOME_SKINS[k], run: function () { setHomeSkin(k); renderHome(); openSettingsSheet(); } }; }), ''); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
       { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } },
