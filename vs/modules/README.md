@@ -1,4 +1,4 @@
-# Moduli Vortex Study v25
+# Moduli Vortex Study
 
 - `map-core.js` — mappa, stato e `window.VSApp`
 - `scanner.js` — OCR, materia, creazione lezione, controllo ripetizioni, quiz bilanciati

@@ -17,7 +17,7 @@ const NET_TIMEOUT_MS = 3000;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo-symbol.png',
-  './vs/ui/logo.webp', './vs/ui/scan.webp', './vs/ui/tutor.webp', './vs/ui/math.webp', './vs/ui/maps.webp', './vs/ui/drago.webp', './vs/ui/m-scan.webp', './vs/ui/m-tutor.webp', './vs/ui/m-math.webp', './vs/ui/m-maps.webp', './vs/ui/m-drago.webp', './vs/ui/m-fur.webp', './vs/ui/p-scan.webp', './vs/ui/p-drago.webp', './vs/ui/p-math.webp', './vs/ui/p-heart.webp', './vs/ui/k-damask.webp', './vs/vortex-base.css', './vs/vortex.css',
+  './vs/ui/logo.webp', './vs/ui/scan.webp', './vs/ui/tutor.webp', './vs/ui/math.webp', './vs/ui/maps.webp', './vs/ui/drago.webp', './vs/ui/m-scan.webp', './vs/ui/m-tutor.webp', './vs/ui/m-math.webp', './vs/ui/m-maps.webp', './vs/ui/m-drago.webp', './vs/ui/m-fur.webp', './vs/ui/p-scan.webp', './vs/ui/p-drago.webp', './vs/ui/p-math.webp', './vs/ui/p-heart.webp', './vs/ui/k-damask.webp', './vs/vortex-base.css', './vs/app-base.css', './vs/app-lab.css', './vs/vortex.css',
   './vs/reorg.js', './vs/icons.js', './vs/voice.js', './vs/lab-loader.js', './vs/android-adapt.js',
   './vs/modules/map-core.js', './vs/modules/curriculum.js',
   './vs/modules/scanner.js', './vs/modules/hub.js', './vs/modules/kids.js',
@@ -46,7 +46,8 @@ const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'e
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(VERSION)
-      .then(c => c.addAll(SHELL))
+      // File per file: se uno manca (404) gli altri vengono comunque messi in cache, invece di perdere tutta la precache.
+      .then(c => Promise.allSettled(SHELL.map(u => c.add(u))).then(r => { const bad = SHELL.filter((u, i) => r[i].status === 'rejected'); if (bad.length) console.warn('[sw] precache: file non scaricati', bad); }))
       .then(() => self.skipWaiting())
       .catch(err => console.warn('[sw] install cache failed', err))
   );
