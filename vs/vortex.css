@@ -1689,7 +1689,7 @@ body.vs-cam-open *:not(#scan-cam):not(#scan-cam *){-webkit-backdrop-filter:none 
 
 /* ===== Home Adulti bento ===== */
 body:not(.kids-on){--va-bg:#10151d;--va-card:#1a222d;--va-line:#34404f;--va-ink:#f2f6fb;--va-mu:#a5b1c2;--va-cy:#4fe3ee;--va-vi:#9b6ef3;--va-on:#06222a}
-@media (prefers-color-scheme:light){body:not(.kids-on){--va-bg:#eef2f7;--va-card:#fff;--va-line:#ccd5e2;--va-ink:#131a25;--va-mu:#4b596d;--va-cy:#007c8a;--va-vi:#6d3fd1;--va-on:#fff}}
+body.va-light:not(.kids-on){--va-bg:#eef2f7;--va-card:#fff;--va-line:#ccd5e2;--va-ink:#131a25;--va-mu:#4b596d;--va-cy:#007c8a;--va-vi:#6d3fd1;--va-on:#fff}
 body.vs-home-on:not(.kids-on) #vs-home{background:var(--va-bg)!important}
 body.vs-home-on:not(.kids-on) #vs-buddy{display:none!important}
 .va{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 100px);display:flex;flex-direction:column;gap:10px;color:var(--va-ink)}
@@ -1754,3 +1754,21 @@ body.kids-on .k-home2 .k-route-steps li.cur span::after{content:"Tocca a te";dis
 body.kids-on:not(.vs-all-on):not(.vs-lesson-on):not(.vs-tutor-on):has(.k-home2) #vs-nav#vs-nav{display:none!important}
 body.kids-on:has(.k-home2) #canvas-controls{display:none!important}
 body.kids-on:not(.vs-all-on):has(.k-home2) #kids-app#kids-app{bottom:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
+
+.va-pic{display:block;width:100%;height:auto;border-radius:10px;-webkit-mask-image:radial-gradient(closest-side,#000 82%,transparent 125%);mask-image:radial-gradient(closest-side,#000 82%,transparent 125%)}
+.va-scan .va-pic{max-width:200px;margin:0 auto}.va-half .va-pic{height:74px;object-fit:contain}.va-evo .va-mini{width:46px;flex:none;-webkit-mask-image:none;mask-image:none}
+.va .va-three .va-card{min-height:52px}.va .va-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Notte anche con il telefono in chiaro */
+body.vs-home-on:not(.kids-on){background:var(--va-bg)!important}
+body.vs-home-on:not(.kids-on) #vs-home#vs-home{bottom:0!important}
+body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three){background:var(--va-card)!important;border:1px solid var(--va-line)!important;color:var(--va-ink)!important}
+body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three) :is(b,p,span){color:var(--va-ink)!important}
+body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three) button[data-act="sync-open"]{color:#06222a!important}
+body.kids-on .k-home2 .k-route-steps li.done i{background:#1f9d55!important;color:#fff!important;font-style:normal;font-weight:900}
+body.kids-on .k-home2 h3{text-transform:none!important}body.kids-on .k-home2 .k-sub{font-size:.95rem;margin:4px 0}
+body.kids-on .k-home2 .k-mline{display:block;width:100%;min-height:44px;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-weight:800;color:var(--kh-ink)}
+.k-home2 .k-streak{align-self:flex-end;margin:0;padding:6px 14px;border-radius:20px;background:var(--kh-card);font-weight:800}
+body.kids-on .k-home2 .k-tiles .k-tile{display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center;text-align:left;padding:10px!important;min-height:64px!important}
+body.kids-on .k-home2 .k-tile .t-ico{grid-row:span 2;width:38px;height:38px;font-size:26px;margin:0;display:grid;place-items:center}
+body.kids-on .k-home2 .k-tile .t-ico img{max-width:100%;max-height:100%}
+body.kids-on .k-home2 .k-tile :is(b,small){margin:0;font-size:.95rem;line-height:1.2}body.kids-on .k-home2 .k-tile small{font-size:.82rem}

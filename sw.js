@@ -17,7 +17,7 @@ const NET_TIMEOUT_MS = 3000;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo-symbol.png',
-  './vs/vortex-base.css', './vs/vortex.css',
+  './vs/ui/logo.webp', './vs/ui/scan.webp', './vs/ui/tutor.webp', './vs/ui/math.webp', './vs/ui/maps.webp', './vs/ui/drago.webp', './vs/vortex-base.css', './vs/vortex.css',
   './vs/reorg.js', './vs/icons.js', './vs/voice.js', './vs/lab-loader.js', './vs/android-adapt.js',
   './vs/modules/map-core.js', './vs/modules/curriculum.js',
   './vs/modules/scanner.js', './vs/modules/hub.js', './vs/modules/kids.js',

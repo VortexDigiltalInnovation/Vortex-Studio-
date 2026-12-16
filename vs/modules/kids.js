@@ -623,7 +623,7 @@
       function pathCard() {
         const C = window.VSCore; let L = null, P = null, n = null;
         try { const ls = C.lessons() || []; L = C.current() || ls[0] || null; if (L) { P = C.path(L.id); n = C.next(L.id); } } catch { L = null; }
-        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const kp = KPATH[x.k] || ['•', x.label || x.k]; const inner = `<i>${x.state === 'done' ? '✅' : kp[0]}</i><span>${kp[1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${kp[1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
+        const strip = (stages, id) => `<ol class="k-route-steps" aria-label="Percorso di studio">${stages.map(x => { const kp = KPATH[x.k] || ['•', x.label || x.k]; const inner = `<i>${x.state === 'done' ? '✓' : x.state === 'todo' ? '🔒' : kp[0]}</i><span>${kp[1]}</span>`; return `<li class="${x.state}"${x.state === 'cur' ? ' aria-current="step"' : ''}>${id ? `<button type="button" class="k-route-step" data-kstep="${x.k}" data-id="${esc(id)}" aria-label="${kp[1]}: vai a questo passo">${inner}</button>` : inner}</li>`; }).join('')}</ol>`;
         if (!L || !P) {
           const st = ['create', 'study', 'fix', 'check', 'review'].map((k, i) => ({ k, state: i ? 'todo' : 'cur' }));
           return `<div class="k-card k-route"><p class="k-sub" style="margin:0">Il tuo percorso</p><h3 class="k-title" style="font-size:1.25em;margin:2px 0 4px;">Prima crea la lezione</h3>
@@ -686,24 +686,35 @@
           : '';
         const tile = (x, cls) => `<button type="button" class="k-tile ${cls || ''}" data-act="${x[0]}"><span class="t-ico">${x[1]}</span><b>${esc(x[2])}</b><small>${esc(x[3])}</small></button>`;
         const sc = sessionCount();
+        let streak = 0; try { const dd = window.AlgorHub.state.hub.days || {}, d = new Date(); for (let n = 0; n < 400; n++) { const r = dd[d.toISOString().slice(0, 10)]; if (r && (r.min > 0 || r.xp > 0)) streak++; else if (n) break; d.setDate(d.getDate() - 1); } } catch (_e) {}
+        const done = !first ? ms.filter(m => m.done).pop() : null;
+        const miss = rew ? Math.max(0, rew.cost - K.stars) : 0;
+        const mission = `<div class="k-card k-mission"><p class="k-sub">Missione del giorno</p>
+            <button type="button" class="k-mline" data-act="missions">${first ? first.ico + ' ' + esc(first.text) : done ? '✅ Fatto! ' + esc(done.text) : '📸 Fotografa un compito'}</button>
+            <button type="button" class="k-mline" id="k-ft-then">${rew ? rew.ico + ' Premio: ' + esc(rew.text) : '🎁 Scegli il premio'}</button>
+            ${rew ? `<p class="k-sub">${miss ? (miss === 1 ? 'Ti manca 1 stella' : 'Ti mancano ' + miss + ' stelle') + ' per il premio' : 'Hai le stelle per il premio! 🎉'}</p>` : ''}
+            <div class="k-progress k-progress--thin"><div style="width:${Math.min(100, Math.round(got / goal * 100))}%"></div></div>
+            <p class="k-sub">Obiettivo di oggi: ⭐ ${got} di ${goal} stelle</p></div>`;
+        const sc = sessionCount();
         let h = `<div class="k-wrap k-home2">
+          ${streak ? `<p class="k-streak">🔥 ${streak} ${streak === 1 ? 'giorno' : 'giorni'}</p>` : ''}
           ${pathCard()}
           ${moodHelp}
           ${questHome}
-          ${(first || rew) ? ftHtml : buddyHtml}
-          <div class="k-tiles k-four">${[
-            ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : L.length + ' lezioni'],
-            ['review', '🃏', 'Gioco del ripasso', sc ? sc + (sc === 1 ? ' carta oggi' : ' carte oggi') : 'Quiz veloci'],
-            ['mathlab', '🧮', 'Laboratorio numeri', 'Giochi di matematica'],
-            ['buddy', buddyFace(), (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!']
-          ].map(x => tile(x)).join('')}</div>`;
+          ${mission}`;
         if (L.length) h += `<button type="button" class="k-scan-cta k-scan-cta--secondary" data-act="scan"><span class="k-scan-ico" aria-hidden="true">📸</span><span class="k-scan-txt"><b>Fotografa un nuovo compito</b></span></button>`;
         if (!mood) {
           h += `<div class="k-card k-mood-strip"><p class="k-sub" style="margin:0 0 6px;font-weight:700">Come ti senti adesso?</p>
             <div class="k-moods">${MOODS.map(m => `<button class="k-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${m.n}</b></button>`).join('')}</div></div>`;
         }
-        h += `<div class="k-tiles">${tile(['missions', '🚩', 'Sfide', 'Missioni e premi'])}</div>
-          <details class="k-more"><summary>✨ Altri giochi e strumenti</summary><div class="k-tiles">${[
+        h += `<h3 class="k-h">✨ Giochi e strumenti</h3><div class="k-tiles">${[
+            ['lessons', '📚', 'Le mie lezioni', L.length === 1 ? '1 lezione' : L.length + ' lezioni'],
+            ['review', '🃏', 'Gioco del ripasso', sc ? sc + (sc === 1 ? ' carta oggi' : ' carte oggi') : 'Quiz veloci'],
+            ['missions', '🚩', 'Sfide', 'Missioni e premi'],
+            ['mathlab', '🧮', 'Laboratorio numeri', 'Matematica']
+          ].map(x => tile(x, sug === x[0] ? 'suggest' : '')).join('')}</div>
+          <details class="k-more"><summary>Mostra tutti</summary><div class="k-tiles">${[
+            ['buddy', buddyFace(), (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!'],
             ['grammarlab', '📝', 'Laboratorio analisi', 'Grammatica e logica'],
             ['walk', '🚶', 'Studio in movimento', 'Ripasso a voce'],
             ['teach', '🎓', 'Spiega al buddy', 'Insegnagli tu'],

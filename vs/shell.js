@@ -120,28 +120,32 @@
     function img(n) { return '<span class="va-img va-sk"><img src="vs/chars/' + n + '.webp" alt="" onload="this.parentNode.classList.remove(\'va-sk\')"></span>'; }
     var id = cur ? ' data-id="' + esc(cur.id) + '"' : '';
     return '<div class="va">' +
-      '<header class="va-top"><img src="icons/logo-symbol.png" alt="" width="44" height="44"><b class="va-name">VORTEX<span>STUDY</span></b>' +
+      '<header class="va-top"><img src="vs/ui/logo.webp" alt="" width="44" height="44"><b class="va-name">VORTEX<span>STUDY</span></b>' +
         '<div class="va-xp"><strong>Ciao!</strong>' + bar(pc) + '<small>' + xp + ' / ' + hi + ' XP · ' + streak + (streak === 1 ? ' giorno' : ' giorni') + ' 🔥</small></div>' +
         '<button type="button" class="va-avatar" data-act="settings" aria-label="Profilo e impostazioni">' + ic('user') + '<small>LV ' + lv + '</small></button></header>' +
       nudge +
       '<div class="va-grid">' +
-        b('scan', 'va-scan', '<span class="va-frame">' + ic('scan') + '</span><h2>SCANNER AI &amp; STUDIO</h2><p>Inquadra libri o appunti per riassunto, mappa e quiz</p><span class="va-cta">SCANSIONA ORA</span>') +
-        b('tutor', 'va-tutor', img('robot') + '<h3>TUTOR AI</h3><p>Parla con me</p><span class="va-wave" aria-hidden="true"></span>') +
-        b('math', 'va-half', '<span class="va-art" aria-hidden="true">x² + y²<br>y = mx + q</span><h3>LABORATORI</h3><p>Matematica e grammatica</p>') +
-        b('map', 'va-half', '<svg class="va-net" viewBox="0 0 120 56" aria-hidden="true"><path d="M14 30L36 14L60 30L90 10M36 46L60 30L94 44L112 24"/><g><circle cx="14" cy="30" r="6"/><circle cx="36" cy="14" r="6"/><circle cx="36" cy="46" r="6"/><circle cx="60" cy="30" r="8"/><circle cx="90" cy="10" r="6"/><circle cx="94" cy="44" r="6"/><circle cx="112" cy="24" r="5"/></g></svg><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
+        b('scan', 'va-scan', '<img class="va-pic " src="vs/ui/scan.webp" alt=""><h2>SCANNER AI &amp; STUDIO</h2><p>Inquadra libri o appunti per riassunto, mappa e quiz</p><span class="va-cta">SCANSIONA ORA</span>') +
+        b('tutor', 'va-tutor', '<img class="va-pic " src="vs/ui/tutor.webp" alt=""><h3>TUTOR AI</h3><p>Parla con me</p><span class="va-wave" aria-hidden="true"></span>') +
+        b('math', 'va-half', '<img class="va-pic " src="vs/ui/math.webp" alt=""><h3>LABORATORIO MATEMATICA</h3><p>Figure e formule</p>') +
+        b('map', 'va-half', '<img class="va-pic " src="vs/ui/maps.webp" alt=""><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
       '</div>' +
       (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
         '<ol class="va-path">' + st.map(function (x) { return '<li class="' + x.state + '"><i>' + (x.done ? '✓' : '') + '</i>' + x.label + '</li>'; }).join('') + '</ol>' +
         '<div class="va-row"><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
-      b('pick-tutor', 'va-evo', img('drago') + '<span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
+      b('pick-tutor', 'va-evo', '<img class="va-pic va-mini" src="vs/ui/drago.webp" alt=""><span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
       '<div class="va-three">' +
-        b('due', '', ic('cards') + '<span>Ripasso<br>' + due + ' carte</span>') +
-        b('lib', '', ic('book') + '<span>Libreria<br>lezioni</span>') +
-        b('ar', '', ic('grid') + '<span>Concetti<br>in AR</span>') +
+        b('grammar', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M9 15l1-3 8-8 2 2-8 8z"/></svg><span>Laboratorio<br>Grammatica</span>') +
+        b('voice', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg><span>Sintesi<br>Vocale AI</span>') +
+        b('ar', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg><span>Concetti<br>AR 3D</span>') +
+      '</div><div class="va-three va-two">' +
+        b('due', '', ic('cards') + '<span>Ripasso · ' + due + ' carte</span>') +
+        b('lib', '', ic('book') + '<span>Libreria lezioni</span>') +
       '</div></div>';
   }
   function openMap() { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (!L) { openNewLessonSheet(); return; } hideLayers(); current = 'map'; window.VSCore.open(L.id, 'map'); markNav(); }
 
+  try { if (localStorage.getItem('vs_home_theme') === 'light') document.body.classList.add('va-light'); } catch (e) {}
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -461,8 +465,7 @@
   function openLabsSheet() {
     return openChoiceSheet('Laboratori', [
       { icon: 'flask', label: 'Matematica e geometria', run: function () { try { if (window.AlgorMath) window.AlgorMath.open(); else if (window.VSLabLoader) window.VSLabLoader.openMath(); else openCapability('open-mathlab'); } catch (x) { openCapability('open-mathlab'); } } },
-      { icon: 'pen', label: 'Analisi grammaticale e logica', run: function () { try { if (window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) window.VSLabLoader.openGrammar(); else openCapability('open-grammarlab'); } catch (x) { openCapability('open-grammarlab'); } } },
-      { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } },
+            { icon: 'pen', label: 'Riassunto e compiti a mano', run: function () { openCapability('open-hand'); } },
       { icon: 'cards', label: 'Mappa a memoria', run: function () { openCapability('flashcard'); } }
     ], 'Scegli il laboratorio: figure e formule, analisi con la voce, elaborati scritti a mano.');
   }
@@ -545,6 +548,7 @@
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
+      { icon: 'spark', label: 'Tema Home: ' + (document.body.classList.contains('va-light') ? 'Chiaro' : 'Notte'), run: function () { var l = document.body.classList.toggle('va-light'); try { localStorage.setItem('vs_home_theme', l ? 'light' : 'night'); } catch (e) {} openSettingsSheet(); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
       { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } },
@@ -891,6 +895,8 @@
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
     else if (act === 'settings') { openSettingsSheet(); }
     else if (act === 'map') openMap();
+      else if (act === 'grammar') { try { if (window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) window.VSLabLoader.openGrammar(); else openCapability('open-grammarlab'); } catch (x) { openCapability('open-grammarlab'); } }
+      else if (act === 'voice') { var V = window.VSCore.current() || window.VSCore.lessons()[0]; if (V && window.VSTutor) window.VSTutor.open(V.id, { oral: true }); else openNewLessonSheet(); }
       else if (act === 'ar') { var L = window.VSCore.current() || window.VSCore.lessons()[0]; if (L && window.VSARConcepts) window.VSARConcepts.open(window.VSCore.lesson(L.id) || L); else openNewLessonSheet(); }
       else if (act === 'all') { showAll(); }
     else if (act === 'kids') { try { window.VSLevel.set('kid'); } catch (x) { /* livello assente */ } }
