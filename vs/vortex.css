@@ -2594,5 +2594,34 @@ body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {
 }
 
 
-/* Barra inferiore bambini rimossa (duplicata rispetto alla nav app) */
-#kh-dock { display: none !important; height: 0 !important; overflow: hidden !important; pointer-events: none !important; }
+/* Nessuna barra inferiore in modalità bambini: toglie spazio vuoto */
+#kh-dock,
+body.kids-on #vs-nav,
+body.kids-on #vs-navgrip {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+body.kids-on {
+  --vs-navbox: 0px !important;
+  --vs-stack: 0px !important;
+}
+body.kids-on.vs-shell #kids-app {
+  bottom: 0 !important;
+  height: 100% !important;
+  max-height: none !important;
+}
+body.kids-on #kids-app .k-wrap,
+body.kids-on #kids-app .k-home2 {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html.vs-nav-hidden body.kids-on.vs-shell #kids-app {
+  bottom: 0 !important;
+}
