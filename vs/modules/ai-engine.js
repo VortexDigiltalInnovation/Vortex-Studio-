@@ -269,7 +269,9 @@
             messages: req.raw ? [{ role: 'user', content: userContent }] : [{ role: 'system', content: system }, { role: 'user', content: userContent }],   // 41.85: lezioni e scanner (richieste in stile Gemini) senza il prompt da tutor, come con la chiave nel browser
             temperature: req.temperature ?? 0.35,
             max_tokens: req.json ? 32768 : 16384,   // 42.8: tetti alzati (il Worker li porta al massimo reale di ogni provider). 41.90: senza questo il server tagliava la lezione a 4096 token (JSON incompleto → «AI non disponibile»)
-            ...(req.json ? { response_format: { type: 'json_object' } } : {})
+            ...(req.json ? { response_format: { type: 'json_object' } } : {}),
+            // 1.0.35: domande del Tutor e strumenti brevi (senza foto, non lezioni/scanner) -> prima Groq sul server: risposta in frazioni di secondo. Si disattiva con cfg.groqFast = false.
+            ...(!req.raw && !(req.images && req.images.length) && cfg.groqFast !== false ? { prefer: 'fast' } : {})
           })
         });
         const data = await response.json().catch(() => ({}));
@@ -794,7 +796,7 @@
                 else if (!d.ok) add('fail', 'Server protetto · diagnostica', 'Errore ' + d.status + (dj.error && dj.error.message ? ': ' + dj.error.message : ''));
                 else {
                   const live = dj.providers.filter(p => p.configured);
-                  if (!live.length) add('fail', 'Server protetto · provider', 'Nessun provider configurato sul server (manca GEMINI_API_KEY, OPENAI_API_KEY o il binding AI).');
+                  if (!live.length) add('fail', 'Server protetto · provider', 'Nessun provider configurato sul server (manca GEMINI_API_KEY, GROQ_API_KEY, OPENAI_API_KEY o il binding AI).');
                   const anyOk = live.some(p => p.ok);
                   live.forEach(p => add(p.ok ? 'ok' : anyOk ? 'warn' : 'fail', 'Provider · ' + p.provider, p.ok ? `Risponde in ${p.ms} ms${p.images ? ', legge le immagini' : ', solo testo'}.` : `Errore ${p.status}: ${p.error || 'nessun dettaglio'}${anyOk ? ' — il server passa in automatico agli altri provider.' : ''}`));
                   dj.providers.filter(p => !p.configured).forEach(p => add('off', 'Provider · ' + p.provider, 'Non configurato.'));
@@ -910,7 +912,18 @@
       }
       const nameOf = pv => pv === 'gemini' ? 'Gemini AI' : (NAMES[pv] || pv);
 
-      window.AlgorAI = { skipped: skippedNow, withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
+      // 1.0.35: dettatura con Whisper (Groq) tramite il server personale. Serve l'indirizzo HTTPS e il token del backend AI.
+      const whisperReady = () => proxyReady() && cfg.whisper !== false && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+      async function whisper(blob, ext, lang, prompt) {
+        const base = String(cfg.proxyUrl || '').trim().replace(/\/+$/, '');
+        const fd = new FormData(); fd.append('file', blob, 'dettatura.' + ext); if (lang) fd.append('language', lang); if (prompt) fd.append('prompt', prompt);
+        let r; try { r = await nativeFetch(base + '/v1/audio/transcriptions', { method: 'POST', headers: { 'Authorization': 'Bearer ' + proxyTok() }, body: fd }); }
+        catch (e) { throw new Error('Server non raggiungibile'); }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(proxyErr(r.status, j));
+        return j;
+      }
+      window.AlgorAI = { whisperReady, whisper, skipped: skippedNow, withProvider, effectiveKey, isFree: k => k === FREE, label, generate, open, provider, canReadPhotos, engines, ask, nameOf, get config() { return cfg; }, chromeCheck, withTimeout, classifyError: classifyAiError, DEFAULT_TIMEOUT_MS };
       // Se Puter era collegato ma la sessione è scaduta, lo scopro al primo uso
       if (cfg.puterOn) loadPuter().then(P => { try { if (P.auth && !P.auth.isSignedIn()) { cfg.puterOn = false; save(); } } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} }).catch(() => { });
       chromeCheck();

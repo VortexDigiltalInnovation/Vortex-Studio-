@@ -569,11 +569,61 @@ Restituisci SOLO JSON: {"voto": numero da 3 a 10 (anche mezzi voti), "feedback":
       // ------------------------------------------------------------------
       let dict = { rec: null, target: null, btn: null, base: '' };
       function stopDictation() {
+        if (dict.w) { try { dict.w.finish(); } catch (e) { /* */ } dict.w = null; }
         if (dict.rec) { try { dict.rec.stop(); } catch(e){window.VSLog&&VSLog.warn('hub',e)} }
         if (dict.btn) dict.btn.classList.remove('recording');
         dict.rec = null;
       }
+      // 1.0.35: dettatura con Whisper (Groq) dal server personale: funziona anche dove il riconoscimento del browser manca o e' instabile (iPhone, Firefox).
+      // Registra finche' non smetti di parlare (o tocchi di nuovo il microfono), poi trascrive in italiano. Se il server non risponde, si usa il browser.
+      async function whisperDictation(target, btn, onFinal, fallback) {
+        if (dict.w && dict.btn === btn) { try { dict.w.finish(); } catch (e) { /* */ } return; }
+        stopDictation();
+        let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
+        catch (e) { VSApp.toast('Consenti l\'uso del microfono per dettare'); return; }
+        const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+        const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
+        const parts = []; mr.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+        let an = null, src = null, buf = null, timer = null, spoke = false, closed = false;
+        const ac0 = dict.ac;
+        try { const C = window.AudioContext || window.webkitAudioContext; let ac = ac0; if (C && !ac) ac = new C(); if (ac) { if (ac.state === 'suspended') await ac.resume().catch(() => { }); if (ac.state === 'running') { an = ac.createAnalyser(); an.fftSize = 1024; src = ac.createMediaStreamSource(stream); src.connect(an); buf = new Uint8Array(an.fftSize); } dict.ac = ac; } } catch (e) { an = null; }
+        const t0 = Date.now(); let last = t0, floor = 0, nf = 0;
+        const finish = (discard) => {
+          if (closed) return; closed = true; clearInterval(timer); try { src && src.disconnect(); } catch (e) { /* */ }
+          btn.classList.remove('recording'); dict.w = null;
+          mr.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (discard || !parts.length) return;
+            const type = (mr.mimeType || mime || 'audio/webm').split(';')[0];
+            VSApp.toast('Trascrivo…');
+            try {
+              const j = await window.AlgorAI.whisper(new Blob(parts, { type }), /mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm', 'it', 'Dettatura di una domanda o di un appunto scolastico in italiano.');
+              if (j.nospeech || j.suspect || !String(j.text || '').trim()) { VSApp.toast('Non ho sentito nulla: riprova'); }
+              else { target.value = (target.value ? target.value.trim() + ' ' : '') + j.text.trim(); target.dispatchEvent(new Event('input', { bubbles: true })); if (onFinal) onFinal(); }
+            } catch (e) { if (fallback) fallback(); else VSApp.toast('Dettatura non riuscita: ' + e.message); }
+          };
+          try { mr.state !== 'inactive' ? mr.stop() : mr.onstop(); } catch (e) { mr.onstop(); }
+        };
+        dict = { rec: null, w: { finish: () => finish(false) }, target, btn, base: '', ac: dict.ac };
+        btn.classList.add('recording'); mr.start(250);
+        timer = setInterval(() => {
+          const now = Date.now();
+          if (an) {
+            an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
+            const rms = Math.sqrt(sum / buf.length);
+            if (now - t0 < 500) { floor += rms; nf++; return; }
+            if (rms > Math.max((floor / Math.max(nf, 1)) * 2.8, 0.02)) { spoke = true; last = now; }
+            if (spoke && now - last > 1800) finish(false); else if (!spoke && now - t0 > 9000) finish(true);
+          }
+          if (now - t0 > 60000) finish(false);
+        }, 80);
+      }
       function toggleDictation(target, btn, onFinal) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (window.AlgorAI && window.AlgorAI.whisperReady && window.AlgorAI.whisperReady()) return whisperDictation(target, btn, onFinal, SR ? () => { toggleDictationBrowser(target, btn, onFinal); } : null);
+        return toggleDictationBrowser(target, btn, onFinal);
+      }
+      function toggleDictationBrowser(target, btn, onFinal) {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) { VSApp.toast('Dettatura non supportata da questo browser'); return; }
         if (dict.rec && dict.btn === btn) { stopDictation(); return; }
@@ -599,7 +649,7 @@ Restituisci SOLO JSON: {"voto": numero da 3 a 10 (anche mezzi voti), "feedback":
       // Microfono nel modulo domande del Tutor
       (function addTutorMic() {
         const form = $('tutor-ask-form');
-        if (!form || !(window.SpeechRecognition || window.webkitSpeechRecognition)) return;
+        if (!form || !(window.SpeechRecognition || window.webkitSpeechRecognition || (window.AlgorAI && window.AlgorAI.whisperReady && window.AlgorAI.whisperReady()))) return;
         const mic = document.createElement('button');
         mic.type = 'button'; mic.className = 'tutor-mic-btn'; mic.title = 'Fai la domanda a voce';
         mic.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>';
