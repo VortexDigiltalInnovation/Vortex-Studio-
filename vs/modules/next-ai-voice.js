@@ -112,10 +112,42 @@ window.AlgorVoiceAI={
   resume:()=>{try{window.__aiPaused=false;aiCtx&&aiCtx.resume()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}},
   stop:()=>{window.__aiPlaying=false;window.__aiPaused=false;stopAI();try{aiCtx&&aiCtx.close()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}aiCtx=null}
 };
+/* 1.0.36 — Voce del server (Groq Orpheus) per i testi in INGLESE. Orpheus non legge l'italiano: l'italiano resta come prima (voce AI Gemini o del telefono).
+   Se il server non risponde si ripiega sulla voce del telefono. */
+const srvReady=()=>{try{return !!(window.AlgorAI&&window.AlgorAI.speakReady&&window.AlgorAI.speakReady())}catch{return false}};
+const srvCache=new Map();
+async function fetchSrv(text){
+  if(srvCache.has(text))return srvCache.get(text);
+  const ab=await window.AlgorAI.speak(text,ls('am_ttsvoice')||(kidsOn()?'hannah':'autumn'));
+  const buf=await aiCtx.decodeAudioData(ab.slice(0));
+  srvCache.set(text,buf);if(srvCache.size>25)srvCache.delete(srvCache.keys().next().value);return buf}
+function playServer(u,self,oSpeak,oCancel){
+  const text=prep(u.text);if(!text)return false;
+  const chs=split(text,190).map(c=>c.slice(0,200));
+  const tok=++aiTok;oCancel.call(self);
+  (async()=>{
+    let started=false;
+    const fallback=rest=>{const x=new SpeechSynthesisUtterance(rest.join(' '));x.__am=1;x.lang=u.lang||'en-US';x.rate=u.rate||1;x.onend=e=>u.onend&&u.onend(e);x.onerror=e=>u.onerror&&u.onerror(e);if(!started){started=true;u.onstart&&u.onstart({})}oSpeak.call(self,x)};
+    try{
+      aiCtx=aiCtx||new (window.AudioContext||window.webkitAudioContext)();
+      try{await aiCtx.resume()}catch(_e){window.VSLog&&VSLog.warn('next-ai-voice',_e)}
+      let next=fetchSrv(chs[0]);
+      for(let i=0;i<chs.length;i++){
+        let buf;try{buf=await next}catch(e){if(tok!==aiTok)return;fallback(chs.slice(i));return}
+        if(tok!==aiTok)return;
+        if(i+1<chs.length){next=fetchSrv(chs[i+1]);next.catch(()=>{})}
+        if(!started){started=true;u.onstart&&u.onstart({})}
+        await new Promise(res=>{const s=aiCtx.createBufferSource();s.buffer=buf;s.playbackRate.value=Math.min(1.25,Math.max(.8,(u.rate||1)*VS.rate));s.connect(aiCtx.destination);s.onended=res;aiSrc=s;s.start()});
+        if(tok!==aiTok)return}
+      aiSrc=null;u.onend&&u.onend({})
+    }catch(e){if(tok!==aiTok)return;fallback(chs)}
+  })();
+  return true}
 if(typeof SpeechSynthesis!=='undefined'&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
   const P=SpeechSynthesis.prototype,oSpeak=P.speak,oCancel=P.cancel;
   P.cancel=function(){stopAI();return oCancel.call(this)};
   P.speak=function(u){
+    if(u&&!u.__am&&/^en/i.test(u.lang||'')&&srvReady()&&playServer(u,this,oSpeak,oCancel))return;
     if(!u||u.__am||(u.lang&&!/^it/i.test(u.lang)))return oSpeak.call(this,u);
     const text=prep(u.text);if(!text)return oSpeak.call(this,u);
     const kid=kidsOn(),self=this;
@@ -168,6 +200,10 @@ if(exb){const box=document.createElement('div');box.className='form-group';box.s
   $('am-voice-test').onclick=()=>{speechSynthesis.cancel();aiBad=0;const o=$('am-ai-out'),u=new SpeechSynthesisUtterance('Ciao! Oggi studiamo insieme. Nel diciannovesimo secolo, il 5% delle persone sapeva leggere. Che cosa scopriremo?');u.lang='it-IT';speechSynthesis.speak(u);
     const pv=pickVoice();if(o)o.textContent=VS.ai&&realKey()?'⏳ Provo la voce AI…':(VS.ai?'Voce AI attiva ma manca la chiave Gemini: uso la voce del telefono'+(pv?' ('+pv.name+')':'')+'.':'Voce del telefono: '+(pv?pv.name:'predefinita (nessuna voce italiana trovata)')+'.');
     if(VS.ai&&realKey())setTimeout(()=>{const t=window.__amTts;if(o)o.textContent=t.ok?'✅ Voce AI funzionante ('+t.model+').':'⚠️ Voce AI non disponibile: '+(t.err||'nessuna risposta')+(t.tried.length?' · '+t.tried.join(' | '):'')+'. Uso la voce del telefono'+(pv?' ('+pv.name+')':'')+'.'},4500)};
+  {const tb=document.createElement('button');tb.type='button';tb.className='btn';tb.textContent='🔊 Prova la voce del server (inglese)';
+    tb.onclick=()=>{if(!srvReady()){alert('Per la voce del server servono l\'indirizzo e il token del server AI (pannello Motore AI).');return}
+      speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Hello! This is your study voice. Today we will learn something new together.');u.lang='en-US';speechSynthesis.speak(u)};
+    const t=$('am-voice-test');if(t&&t.parentNode)t.parentNode.appendChild(tb)}
   
   const out=$('am-ai-out');
   $('am-ai-test').onclick=async()=>{
