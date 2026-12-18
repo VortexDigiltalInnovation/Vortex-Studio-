@@ -1,6 +1,8 @@
-/* Vortex Study — AR Concetti (v2 wow)
-   Fotocamera + overlay olografico. WebXR se disponibile; altrimenti parallasse + animazioni.
-   Quiz "Trova il concetto", connessioni, snapshot, panel definizioni. */
+/* Vortex Study — AR Concetti (v4 MindAR image tracking)
+   1) MindAR: tracking reale dell'immagine della pagina scansionata (feature matching)
+   2) Fallback CV: rilevamento quad della pagina + parallasse
+   3) WebXR hit-test se disponibile
+   Quiz, connessioni, snapshot, panel definizioni. */
 (function () {
   'use strict';
 
@@ -92,6 +94,16 @@
     '.vs-ar-burst{position:absolute;pointer-events:none;width:12px;height:12px;border-radius:50%;',
     'background:#5eead4;box-shadow:0 0 12px #2dd4bf;animation:vsArBurst .7s ease-out forwards}',
     '@keyframes vsArBurst{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}',
+    '.vs-ar-page{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}',
+    '.vs-ar-page polygon{fill:rgba(94,234,212,.07);stroke:#5eead4;stroke-width:2.5;stroke-dasharray:10 7;',
+    'vector-effect:non-scaling-stroke;transition:opacity .3s,stroke .3s}',
+    '.vs-ar-page.lost polygon{opacity:.3;stroke:#94a3b8;stroke-dasharray:4 8}',
+    '.vs-ar-page.locked polygon{opacity:1;stroke:#5eead4;stroke-dasharray:none;filter:drop-shadow(0 0 10px rgba(45,212,191,.5))}',
+    '.vs-ar-page line.fold{stroke:rgba(94,234,212,.75);stroke-width:1.5;stroke-dasharray:6 5}',
+    '.vs-ar-badge.tracking{background:linear-gradient(135deg,#0d9488,#14b8a6);box-shadow:0 0 18px rgba(45,212,191,.55)}',
+    '.vs-ar-badge.searching{background:rgba(51,65,85,.9)}',
+    '.vs-ar-chip.anchored{transition:left .07s linear,top .07s linear}',
+    '.vs-ar-chip.lost-track{opacity:.4;filter:grayscale(.35)}',
     '@media (prefers-reduced-motion:reduce){',
     '.vs-ar-scan,.vs-ar-scan i,.vs-ar-chip,.vs-ar-links line{animation:none!important}}'
   ].join('');
@@ -150,21 +162,489 @@
     try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (e) {}
   }
 
-  function layoutPositions(n) {
-    var presets = [
-      [22, 28], [78, 26], [50, 48], [18, 62], [82, 60],
-      [35, 78], [65, 22], [48, 68], [28, 44], [72, 42]
-    ];
+  function hashStr(s) {
+    var h = 2166136261;
+    s = String(s || '');
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967295;
+  }
+
+  /** Layout UV-friendly per libro aperto (due pagine).
+      Se passi i concepts, distribuisce in modo stabile per termine (hash)
+      e mette topic in alto, term a metà, remember in basso. */
+  function layoutPositions(n, concepts) {
     var pts = [];
+    var leftSlots = [
+      [16, 22], [24, 34], [14, 48], [26, 60], [18, 74]
+    ];
+    var rightSlots = [
+      [74, 22], [84, 34], [72, 48], [86, 60], [78, 74]
+    ];
+    if (concepts && concepts.length) {
+      // assegna metà sinistra / metà destra bilanciando
+      var left = [], right = [];
+      concepts.forEach(function (c, i) {
+        var side = (hashStr(c.term) > 0.5) ? 'R' : 'L';
+        // topic preferisce alto-centro, remember basso
+        if (c.kind === 'topic') side = i % 2 ? 'R' : 'L';
+        (side === 'L' ? left : right).push({ c: c, i: i });
+      });
+      // ribilancia se una pagina è troppo piena
+      while (left.length > right.length + 1) right.push(left.pop());
+      while (right.length > left.length + 1) left.push(right.pop());
+      function place(group, slots) {
+        group.forEach(function (item, k) {
+          var base = slots[k % slots.length].slice();
+          var jx = (hashStr(item.c.term + 'x') - 0.5) * 8;
+          var jy = (hashStr(item.c.term + 'y') - 0.5) * 6;
+          // kind bias verticale
+          if (item.c.kind === 'topic') jy -= 6;
+          if (item.c.kind === 'remember') jy += 6;
+          var x = Math.max(12, Math.min(88, base[0] + jx));
+          var y = Math.max(16, Math.min(82, base[1] + jy));
+          pts[item.i] = [x, y];
+        });
+      }
+      place(left, leftSlots);
+      place(right, rightSlots);
+      // riempi eventuali buchi
+      for (var i = 0; i < n; i++) if (!pts[i]) pts[i] = leftSlots[i % leftSlots.length].slice();
+      return pts;
+    }
+    var presets = leftSlots.concat(rightSlots);
     for (var i = 0; i < n; i++) pts.push(presets[i % presets.length].slice());
     return pts;
   }
 
-  function supportsWebXrAr() {
+function supportsWebXrAr() {
     return !!(navigator.xr && navigator.xr.isSessionSupported);
   }
 
+  /* ========== Page tracking (CV, no external deps) ==========
+     Rileva il rettangolo chiaro della pagina/libro nella fotocamera,
+     stima i 4 angoli, mappa i concetti in coordinate UV sulla pagina.
+     Supporta libro aperto (due pagine): fold verticale al centro. */
+  function createPageTracker() {
+    var proc = document.createElement('canvas');
+    var pctx = proc.getContext('2d', { willReadFrequently: true });
+    var W = 160, H = 120;
+    proc.width = W; proc.height = H;
+    var smooth = null; // {tl,tr,br,bl} in 0..1 normalized
+    var locked = false;
+    var lostFrames = 0;
+    var LOCK_NEED = 3;
+    var lockCount = 0;
+
+    function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+    function detect(video) {
+      if (!video || !video.videoWidth) return null;
+      pctx.drawImage(video, 0, 0, W, H);
+      var img = pctx.getImageData(0, 0, W, H);
+      var d = img.data;
+      var n = W * H;
+      // luminance + "paper score" (bright, low saturation)
+      var paper = new Uint8Array(n);
+      var sumL = 0;
+      for (var i = 0, p = 0; i < n; i++, p += 4) {
+        var r = d[p], g = d[p + 1], b = d[p + 2];
+        var l = (r * 0.299 + g * 0.587 + b * 0.114) | 0;
+        sumL += l;
+        var maxc = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        var minc = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        var sat = maxc === 0 ? 0 : (maxc - minc) / maxc;
+        // pagina = luminosa e poco satura
+        paper[i] = (l > 95 && sat < 0.28) || (l > 130 && sat < 0.38) ? 1 : 0;
+      }
+      var meanL = sumL / n;
+      // se troppo scuro (poca luce) abbassa soglia
+      if (meanL < 60) {
+        for (var i = 0, p = 0; i < n; i++, p += 4) {
+          var l = (d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114) | 0;
+          if (l > 55) paper[i] = 1;
+        }
+      }
+      // dilatazione leggera 1px
+      var dil = new Uint8Array(n);
+      for (var y = 1; y < H - 1; y++) {
+        for (var x = 1; x < W - 1; x++) {
+          var i = y * W + x;
+          if (paper[i] || paper[i - 1] || paper[i + 1] || paper[i - W] || paper[i + W]) dil[i] = 1;
+        }
+      }
+      // bounding box della regione paper più grande (flood fill sul blob centrale)
+      // Approccio: prendi tutti i pixel paper, se coprono abbastanza area usa estremi per quadranti
+      var count = 0;
+      var minX = W, maxX = 0, minY = H, maxY = 0;
+      for (var y = 0; y < H; y++) {
+        for (var x = 0; x < W; x++) {
+          if (!dil[y * W + x]) continue;
+          count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      var areaFrac = count / n;
+      // pagina deve occupare una fetta ragionevole dello schermo
+      if (areaFrac < 0.12 || areaFrac > 0.92) return null;
+      var bw = maxX - minX, bh = maxY - minY;
+      if (bw < W * 0.35 || bh < H * 0.28) return null;
+      // aspetto libro aperto tipicamente largo
+      var aspect = bw / Math.max(1, bh);
+      if (aspect < 0.55) return null; // troppo stretto = non una pagina
+
+      // Angoli per quadrante: punto paper più estremo in ogni angolo del bbox
+      function corner(x0, x1, y0, y1, preferX, preferY) {
+        var best = null, bestScore = -1e9;
+        for (var y = y0; y <= y1; y++) {
+          for (var x = x0; x <= x1; x++) {
+            if (!dil[y * W + x]) continue;
+            // score: distanza dal centro bbox verso l'angolo preferito
+            var sx = preferX < 0 ? (x0 + x1) / 2 - x : x - (x0 + x1) / 2;
+            var sy = preferY < 0 ? (y0 + y1) / 2 - y : y - (y0 + y1) / 2;
+            var sc = sx * 1.2 + sy;
+            if (sc > bestScore) { bestScore = sc; best = { x: x, y: y }; }
+          }
+        }
+        if (!best) {
+          return {
+            x: preferX < 0 ? x0 : x1,
+            y: preferY < 0 ? y0 : y1
+          };
+        }
+        return best;
+      }
+      var mx = (minX + maxX) >> 1;
+      var my = (minY + maxY) >> 1;
+      var tl = corner(minX, mx, minY, my, -1, -1);
+      var tr = corner(mx, maxX, minY, my, +1, -1);
+      var br = corner(mx, maxX, my, maxY, +1, +1);
+      var bl = corner(minX, mx, my, maxY, -1, +1);
+
+      // normalizza 0..1
+      return {
+        tl: { x: tl.x / W, y: tl.y / H },
+        tr: { x: tr.x / W, y: tr.y / H },
+        br: { x: br.x / W, y: br.y / H },
+        bl: { x: bl.x / W, y: bl.y / H },
+        area: areaFrac,
+        aspect: aspect
+      };
+    }
+
+    function lerpPt(a, b, t) {
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+
+    function smoothQuad(q) {
+      if (!q) {
+        lostFrames++;
+        if (lostFrames > 12) {
+          locked = false;
+          lockCount = 0;
+          smooth = null;
+        }
+        return smooth;
+      }
+      lostFrames = 0;
+      if (!smooth) {
+        smooth = q;
+        lockCount = 1;
+        locked = false;
+        return smooth;
+      }
+      var a = 0.28; // smoothing factor
+      smooth = {
+        tl: lerpPt(smooth.tl, q.tl, a),
+        tr: lerpPt(smooth.tr, q.tr, a),
+        br: lerpPt(smooth.br, q.br, a),
+        bl: lerpPt(smooth.bl, q.bl, a),
+        area: q.area,
+        aspect: q.aspect
+      };
+      lockCount++;
+      if (lockCount >= LOCK_NEED) locked = true;
+      return smooth;
+    }
+
+    /** UV (0..1 sulla pagina) → coordinate normalizzate schermo 0..1 */
+    function uvToScreen(u, v, quad) {
+      // bilinear: top = lerp(tl,tr,u), bot = lerp(bl,br,u), then lerp(top,bot,v)
+      var top = lerpPt(quad.tl, quad.tr, u);
+      var bot = lerpPt(quad.bl, quad.br, u);
+      return lerpPt(top, bot, v);
+    }
+
+    /** Converte posizione layout (% schermo "virtuale") in UV pagina.
+        Layout pensato per libro aperto: x 10-90 → u 0-1, y 18-82 → v 0-1 */
+    function layoutToUv(px, py) {
+      var u = clamp01((px - 10) / 80);
+      var v = clamp01((py - 16) / 68);
+      return { u: u, v: v };
+    }
+
+    return {
+      update: function (video) {
+        var raw = detect(video);
+        return smoothQuad(raw);
+      },
+      isLocked: function () { return locked && !!smooth; },
+      getQuad: function () { return smooth; },
+      mapLayout: function (px, py) {
+        if (!smooth) return null;
+        var uv = layoutToUv(px, py);
+        var s = uvToScreen(uv.u, uv.v, smooth);
+        return { x: s.x * 100, y: s.y * 100, u: uv.u, v: uv.v };
+      },
+      reset: function () {
+        smooth = null; locked = false; lostFrames = 0; lockCount = 0;
+      }
+    };
+  }
+
+
+
+  /* ========== MindAR image tracking ==========
+     Usa le foto pagina salvate in IndexedDB (VSPageFigs) come target.
+     Compila .mind a runtime (con cache), poi Controller.processVideo. */
+  // Offline-first: vendor in vs/vendor/mind-ar/, poi CDN
+  var MINDAR_LOCAL = 'vs/vendor/mind-ar/mindar-image.prod.js';
+  (function () {
+    try {
+      var scripts = document.getElementsByTagName('script');
+      for (var i = scripts.length - 1; i >= 0; i--) {
+        var src = scripts[i].src || '';
+        if (src.indexOf('ar-concepts.js') !== -1) {
+          // vs/modules/ar-concepts.js → vs/vendor/mind-ar/mindar-image.prod.js
+          MINDAR_LOCAL = src.replace(/modules\/ar-concepts\.js.*$/, 'vendor/mind-ar/mindar-image.prod.js');
+          break;
+        }
+      }
+    } catch (e) {}
+  })();
+  var MINDAR_CDN = 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+  var mindarLoadPromise = null;
+  var MIND_DB = 'vs_mindar_v1';
+
+  function loadMindAR() {
+    if (window.MINDAR && window.MINDAR.IMAGE && window.MINDAR.IMAGE.Controller) {
+      return Promise.resolve(window.MINDAR.IMAGE);
+    }
+    if (mindarLoadPromise) return mindarLoadPromise;
+    function adopt(mod) {
+      var API = (window.MINDAR && window.MINDAR.IMAGE) || {
+        Controller: mod.Controller || (mod.default && mod.default.Controller),
+        Compiler: mod.Compiler || (mod.default && mod.default.Compiler)
+      };
+      if (!window.MINDAR) window.MINDAR = {};
+      if (!window.MINDAR.IMAGE) window.MINDAR.IMAGE = API;
+      // se il modulo ha già settato window.MINDAR.IMAGE, usalo
+      return window.MINDAR.IMAGE;
+    }
+    mindarLoadPromise = import(MINDAR_LOCAL).then(adopt).catch(function () {
+      return import(MINDAR_CDN).then(adopt);
+    }).catch(function (err) {
+      mindarLoadPromise = null;
+      throw err;
+    });
+    return mindarLoadPromise;
+  }
+
+  function mindDb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error('no-idb'));
+      var r = indexedDB.open(MIND_DB, 1);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains('targets')) d.createObjectStore('targets');
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function mindGet(key) {
+    return mindDb().then(function (d) {
+      return new Promise(function (res, rej) {
+        var q = d.transaction('targets').objectStore('targets').get(key);
+        q.onsuccess = function () { res(q.result); };
+        q.onerror = function () { rej(q.error); };
+      });
+    }).catch(function () { return undefined; });
+  }
+  function mindPut(key, val) {
+    return mindDb().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction('targets', 'readwrite');
+        t.objectStore('targets').put(val, key);
+        t.oncomplete = function () { res(); };
+        t.onerror = function () { rej(t.error); };
+      });
+    }).catch(function () {});
+  }
+
+  function loadHtmlImage(src) {
+    return new Promise(function (res, rej) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { res(img); };
+      img.onerror = function () { rej(new Error('img-load')); };
+      img.src = src;
+    });
+  }
+
+  /** Ridimensiona per compilazione più veloce (max lato 640) */
+  function resizeForMind(img, maxSide) {
+    maxSide = maxSide || 640;
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    var scale = Math.min(1, maxSide / Math.max(w, h));
+    if (scale >= 0.99) return img;
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function getLessonPageDataUrls(lesson) {
+    if (!lesson || !lesson.id) return Promise.resolve([]);
+    if (window.VSPageFigs && typeof window.VSPageFigs._get === 'function') {
+      return window.VSPageFigs._get('pages', lesson.id).then(function (pages) {
+        return Array.isArray(pages) ? pages.filter(Boolean) : [];
+      }).catch(function () { return []; });
+    }
+    return Promise.resolve([]);
+  }
+
+  function compileMindTarget(pageDataUrls, onProgress) {
+    return loadMindAR().then(function (API) {
+      var Compiler = API.Compiler;
+      if (!Compiler) return Promise.reject(new Error('no-compiler'));
+      // carica e ridimensiona immagini
+      return Promise.all(pageDataUrls.slice(0, 2).map(function (src) {
+        return loadHtmlImage(src).then(function (img) { return resizeForMind(img, 640); });
+      })).then(function (images) {
+        if (!images.length) return Promise.reject(new Error('no-images'));
+        var compiler = new Compiler();
+        return compiler.compileImageTargets(images, function (p) {
+          if (onProgress) onProgress(p);
+        }).then(function () {
+          var buffer = compiler.exportData();
+          return buffer;
+        });
+      });
+    });
+  }
+
+  /** Proietta punto marker-space → % schermo usando worldMatrix + projectionMatrix column-major */
+  function projectMindPoint(wx, wy, wz, worldMatrix, projMatrix) {
+    var m = worldMatrix, p = projMatrix;
+    var x = m[0] * wx + m[4] * wy + m[8] * wz + m[12];
+    var y = m[1] * wx + m[5] * wy + m[9] * wz + m[13];
+    var z = m[2] * wx + m[6] * wy + m[10] * wz + m[14];
+    var w = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
+    var cx = p[0] * x + p[4] * y + p[8] * z + p[12] * w;
+    var cy = p[1] * x + p[5] * y + p[9] * z + p[13] * w;
+    var cz = p[2] * x + p[6] * y + p[10] * z + p[14] * w;
+    var cw = p[3] * x + p[7] * y + p[11] * z + p[15] * w;
+    if (Math.abs(cw) < 1e-8) return null;
+    var inv = 1 / cw;
+    var ndcX = cx * inv;
+    var ndcY = cy * inv;
+    // NDC → percentuale viewport (y invertita)
+    return {
+      x: (ndcX * 0.5 + 0.5) * 100,
+      y: (-ndcY * 0.5 + 0.5) * 100
+    };
+  }
+
+  /**
+   * Avvia tracking MindAR su un <video> già in play.
+   * onTrack(quad|null, locked) dove quad ha tl,tr,br,bl in % schermo 0-100.
+   * Ritorna { stop, isLocked }
+   */
+  function startMindARController(video, mindBuffer, onTrack) {
+    return loadMindAR().then(function (API) {
+      var Controller = API.Controller;
+      var inputW = 640;
+      var inputH = 480;
+      // adatta al video se già disponibile
+      if (video.videoWidth && video.videoHeight) {
+        var aspect = video.videoWidth / video.videoHeight;
+        inputW = 640;
+        inputH = Math.round(640 / aspect);
+      }
+      var locked = false;
+      var lastWorld = null;
+      var dims = null;
+      var controller = new Controller({
+        inputWidth: inputW,
+        inputHeight: inputH,
+        maxTrack: 1,
+        onUpdate: function (data) {
+          if (!data || data.type !== 'updateMatrix') return;
+          if (!data.worldMatrix) {
+            locked = false;
+            lastWorld = null;
+            if (onTrack) onTrack(null, false);
+            return;
+          }
+          locked = true;
+          lastWorld = data.worldMatrix;
+          // dimensioni target
+          var md = controller.markerDimensions && controller.markerDimensions[data.targetIndex || 0];
+          var tw = md ? md[0] : 1, th = md ? md[1] : 1;
+          var aspect = th / Math.max(1, tw);
+          var halfW = 0.5;
+          var halfH = 0.5 * aspect;
+          // angoli piano immagine (centro origine, Y up)
+          var corners = [
+            projectMindPoint(-halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),  // tl
+            projectMindPoint(halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),   // tr
+            projectMindPoint(halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix),  // br
+            projectMindPoint(-halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix)   // bl
+          ];
+          if (corners.some(function (c) { return !c; })) {
+            if (onTrack) onTrack(null, false);
+            return;
+          }
+          var quad = {
+            tl: { x: corners[0].x / 100, y: corners[0].y / 100 },
+            tr: { x: corners[1].x / 100, y: corners[1].y / 100 },
+            br: { x: corners[2].x / 100, y: corners[2].y / 100 },
+            bl: { x: corners[3].x / 100, y: corners[3].y / 100 }
+          };
+          if (onTrack) onTrack(quad, true);
+        }
+      });
+      // add targets from buffer
+      var blob = new Blob([mindBuffer], { type: 'application/octet-stream' });
+      var url = URL.createObjectURL(blob);
+      return controller.addImageTargets(url).then(function (info) {
+        URL.revokeObjectURL(url);
+        dims = info && info.dimensions;
+        controller.processVideo(video);
+        return {
+          stop: function () {
+            try { controller.stopProcessVideo(); } catch (e) {}
+            try { controller.dispose(); } catch (e) {}
+          },
+          isLocked: function () { return locked; },
+          getController: function () { return controller; }
+        };
+      }).catch(function (err) {
+        URL.revokeObjectURL(url);
+        throw err;
+      });
+    });
+  }
+
   function burstAt(root, x, y) {
+
     if (calm()) return;
     for (var i = 0; i < 8; i++) {
       var p = document.createElement('span');
@@ -203,12 +683,16 @@
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Concetti in realtà aumentata');
     root.innerHTML =
-      '<div class="vs-ar-hint">Inquadra il libro — i concetti galleggiano sulla pagina</div>' +
+      '<div class="vs-ar-hint">Inquadra la pagina del libro — image tracking</div>' +
       '<div class="vs-ar-prog" id="vs-ar-prog">0/' + concepts.length + '</div>' +
-      '<div class="vs-ar-badge">AR</div>' +
+      '<div class="vs-ar-badge searching">AR</div>' +
       '<video playsinline autoplay muted></video>' +
       '<div class="vs-ar-veil"></div>' +
       '<div class="vs-ar-scan" aria-hidden="true"><i></i></div>' +
+      '<svg class="vs-ar-page lost" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">' +
+      '<polygon points="10,15 90,15 90,85 10,85"/>' +
+      '<line class="fold" x1="50" y1="15" x2="50" y2="85"/>' +
+      '</svg>' +
       '<svg class="vs-ar-links" aria-hidden="true"></svg>' +
       '<div class="vs-ar-stage"></div>' +
       '<div class="vs-ar-panel" id="vs-ar-panel"><span class="vs-ar-kind"></span><h3></h3><p></p></div>' +
@@ -232,7 +716,7 @@
     var stream = null;
     var chips = [];
     var orient = { beta: 0, gamma: 0 };
-    var base = layoutPositions(concepts.length);
+    var base = layoutPositions(concepts.length, concepts);
     var toastTimer = 0;
     var raf = 0;
     var reduced = calm();
@@ -240,6 +724,13 @@
     var mode = 'explore'; // explore | quiz
     var quizTarget = null;
     var quizScore = 0;
+    var pageTracker = createPageTracker();
+    var pageSvg = root.querySelector('.vs-ar-page');
+    var tracking = false;
+    var frameSkip = 0;
+    var mindSession = null; // { stop, isLocked }
+    var mindMode = false;   // true se image tracking MindAR attivo
+    var useCvFallback = true;
 
     function showToast(msg) {
       toast.textContent = msg;
@@ -404,6 +895,67 @@
       updateProg();
     }
 
+    function updatePageOutline(quad, isLocked) {
+      if (!pageSvg) return;
+      if (!quad) {
+        pageSvg.classList.add('lost');
+        pageSvg.classList.remove('locked');
+        return;
+      }
+      var pts = [
+        (quad.tl.x * 100).toFixed(2) + ',' + (quad.tl.y * 100).toFixed(2),
+        (quad.tr.x * 100).toFixed(2) + ',' + (quad.tr.y * 100).toFixed(2),
+        (quad.br.x * 100).toFixed(2) + ',' + (quad.br.y * 100).toFixed(2),
+        (quad.bl.x * 100).toFixed(2) + ',' + (quad.bl.y * 100).toFixed(2)
+      ].join(' ');
+      var poly = pageSvg.querySelector('polygon');
+      if (poly) poly.setAttribute('points', pts);
+      // fold line at mid of top/bottom edges
+      var mx1 = ((quad.tl.x + quad.tr.x) / 2 * 100).toFixed(2);
+      var my1 = ((quad.tl.y + quad.tr.y) / 2 * 100).toFixed(2);
+      var mx2 = ((quad.bl.x + quad.br.x) / 2 * 100).toFixed(2);
+      var my2 = ((quad.bl.y + quad.br.y) / 2 * 100).toFixed(2);
+      var fold = pageSvg.querySelector('line.fold');
+      if (fold) {
+        fold.setAttribute('x1', mx1); fold.setAttribute('y1', my1);
+        fold.setAttribute('x2', mx2); fold.setAttribute('y2', my2);
+      }
+      pageSvg.classList.toggle('locked', !!isLocked);
+      pageSvg.classList.toggle('lost', !isLocked);
+    }
+
+    function applyTracking() {
+      var locked = pageTracker.isLocked();
+      tracking = locked;
+      if (badge) {
+        badge.classList.toggle('tracking', locked);
+        badge.classList.toggle('searching', !locked);
+        badge.textContent = locked ? 'TRACK' : 'AR';
+      }
+      if (locked) {
+        if (scanFrame) scanFrame.style.opacity = '0';
+        chips.forEach(function (el) {
+          var px = parseFloat(el.dataset.x);
+          var py = parseFloat(el.dataset.y);
+          var m = pageTracker.mapLayout(px, py);
+          if (!m) return;
+          el.style.left = m.x.toFixed(2) + '%';
+          el.style.top = m.y.toFixed(2) + '%';
+          el.classList.add('anchored');
+          el.classList.remove('lost-track');
+          el.style.setProperty('--px', '0px');
+          el.style.setProperty('--py', '0px');
+        });
+        drawLinks();
+      } else {
+        chips.forEach(function (el) {
+          el.classList.remove('anchored');
+          el.classList.add('lost-track');
+        });
+        applyParallax();
+      }
+    }
+
     function applyParallax() {
       if (reduced) return;
       var dx = (orient.gamma || 0) * 0.38;
@@ -416,7 +968,6 @@
         var y = parseFloat(el.dataset.y) + dy * depth * 0.12;
         el.style.left = x + '%';
         el.style.top = y + '%';
-        // float animation handles translate(-50%,-50%); parallax adds 3d offset via filter/perspective proxy
         el.style.setProperty('--px', (dx * depth) + 'px');
         el.style.setProperty('--py', (dy * depth) + 'px');
       });
@@ -429,8 +980,124 @@
     }
 
     function tick() {
-      applyParallax();
+      frameSkip++;
+      if (root.classList.contains('xr')) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      // MindAR gestisce i frame internamente (processVideo); qui aggiorniamo solo fallback CV / parallasse
+      if (mindMode) {
+        // outline e chip aggiornati da onTrack MindAR
+        if (!mindSession || !mindSession.isLocked()) {
+          // mentre cerca: leggero parallasse
+          if (frameSkip % 2 === 0) applyParallax();
+        }
+      } else if (useCvFallback && frameSkip % 2 === 0 && video && video.readyState >= 2) {
+        var quad = pageTracker.update(video);
+        updatePageOutline(quad, pageTracker.isLocked());
+        applyTracking();
+        if (pageTracker.isLocked() && root.querySelector('.vs-ar-hint')) {
+          var h = root.querySelector('.vs-ar-hint');
+          if (h && h.dataset.trackHint !== '1') {
+            h.dataset.trackHint = '1';
+            h.textContent = 'Pagina agganciata — muovi il telefono, i concetti restano sul libro';
+          }
+        }
+      } else if (!pageTracker.isLocked()) {
+        applyParallax();
+      }
       raf = requestAnimationFrame(tick);
+    }
+
+    function onMindTrack(quad, isLocked) {
+      updatePageOutline(quad, isLocked);
+      tracking = !!isLocked;
+      if (badge) {
+        badge.classList.toggle('tracking', isLocked);
+        badge.classList.toggle('searching', !isLocked);
+        badge.textContent = isLocked ? 'MIND' : 'AR';
+      }
+      if (isLocked && quad) {
+        if (scanFrame) scanFrame.style.opacity = '0';
+        // spinge il quad nel pageTracker smooth per riusare mapLayout
+        pageTracker.reset();
+        // inject synthetic locked quad
+        try {
+          // mapLayout usa smooth interno: simuliamo aggiornando via update con video null → usiamo API diretta
+          // workaround: posizione diretta UV→quad
+          chips.forEach(function (el) {
+            var px = parseFloat(el.dataset.x);
+            var py = parseFloat(el.dataset.y);
+            var u = Math.max(0, Math.min(1, (px - 10) / 80));
+            var v = Math.max(0, Math.min(1, (py - 16) / 68));
+            // bilinear
+            function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
+            var top = lerp(quad.tl, quad.tr, u);
+            var bot = lerp(quad.bl, quad.br, u);
+            var p = lerp(top, bot, v);
+            el.style.left = (p.x * 100).toFixed(2) + '%';
+            el.style.top = (p.y * 100).toFixed(2) + '%';
+            el.classList.add('anchored');
+            el.classList.remove('lost-track');
+            el.style.setProperty('--px', '0px');
+            el.style.setProperty('--py', '0px');
+          });
+          drawLinks();
+          var h = root.querySelector('.vs-ar-hint');
+          if (h && h.dataset.trackHint !== '1') {
+            h.dataset.trackHint = '1';
+            h.textContent = 'Image tracking attivo — i concetti restano sulla pagina';
+          }
+        } catch (e) {}
+      } else {
+        chips.forEach(function (el) {
+          el.classList.remove('anchored');
+          el.classList.add('lost-track');
+        });
+      }
+    }
+
+    function startMindARFromLesson() {
+      if (!lesson || !lesson.id) return Promise.resolve(false);
+      showToast('Preparo il tracking della pagina…');
+      return getLessonPageDataUrls(lesson).then(function (pages) {
+        if (!pages.length) {
+          showToast('Nessuna foto pagina: uso tracking generico');
+          return false;
+        }
+        var cacheKey = 'mind_' + lesson.id + '_v1';
+        return mindGet(cacheKey).then(function (cached) {
+          if (cached && cached.byteLength) return cached;
+          showToast('Compilo le feature della pagina (una tantum)…');
+          return compileMindTarget(pages, function (p) {
+            if (badge) badge.textContent = Math.round(p) + '%';
+          }).then(function (buf) {
+            mindPut(cacheKey, buf);
+            return buf;
+          });
+        }).then(function (buffer) {
+          if (!buffer) return false;
+          return startMindARController(video, buffer, onMindTrack).then(function (session) {
+            mindSession = session;
+            mindMode = true;
+            useCvFallback = false;
+            pageTracker.reset();
+            if (badge) {
+              badge.textContent = 'MIND';
+              badge.classList.add('searching');
+            }
+            showToast('Inquadra la stessa pagina del libro');
+            try { speak('Inquadra la pagina del libro. I concetti si attaccheranno alle figure della pagina.'); } catch (e) {}
+            return true;
+          });
+        });
+      }).catch(function (err) {
+        console.warn('MindAR unavailable', err);
+        showToast('Image tracking non disponibile — uso tracking pagina');
+        mindMode = false;
+        useCvFallback = true;
+        return false;
+      });
     }
 
     function takeSnapshot() {
@@ -498,8 +1165,8 @@
         } else startQuiz();
       }
       if (a === 'shuffle') {
-        base = layoutPositions(concepts.length).map(function (p) {
-          return [p[0] + Math.random() * 12 - 6, p[1] + Math.random() * 12 - 6];
+        base = layoutPositions(concepts.length, concepts).map(function (p) {
+          return [p[0] + Math.random() * 10 - 5, p[1] + Math.random() * 10 - 5];
         });
         placeChips(true);
         showToast('Concetti rimescolati');
@@ -643,6 +1310,9 @@
       root: root,
       stop: function () {
         try { cancelAnimationFrame(raf); } catch (e) {}
+        try { pageTracker.reset(); } catch (e) {}
+        try { if (mindSession) mindSession.stop(); } catch (e) {}
+        mindSession = null; mindMode = false;
         try { if (xr && xr.session) xr.session.end().catch(function () {}); } catch (e) {}
         try { window.removeEventListener('deviceorientation', onOrient); } catch (e) {}
         try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
@@ -704,11 +1374,12 @@
       return video.play().catch(function () {});
     }).then(function (live) {
       if (live === false || !root.isConnected) return false;
+      // avvia sempre il loop di rendering
+      raf = requestAnimationFrame(tick);
       if (!reduced && window.DeviceOrientationEvent) {
         var needPerm = typeof DeviceOrientationEvent.requestPermission === 'function';
         var startOrient = function () {
           window.addEventListener('deviceorientation', onOrient, { passive: true });
-          raf = requestAnimationFrame(tick);
         };
         if (needPerm) {
           DeviceOrientationEvent.requestPermission().then(function (state) {
@@ -718,6 +1389,15 @@
           startOrient();
         }
       }
+
+      // MindAR image tracking (foto pagina della lezione) — async, non blocca l'UI
+      startMindARFromLesson().then(function (ok) {
+        if (!ok) {
+          // resta sul fallback CV page tracker
+          useCvFallback = true;
+          mindMode = false;
+        }
+      });
 
       if (supportsWebXrAr()) {
         navigator.xr.isSessionSupported('immersive-ar').then(function (ok) {

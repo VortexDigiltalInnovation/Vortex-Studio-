@@ -1132,7 +1132,7 @@
       /** Rileva esercizi di matematica da svolgere (non solo teoria) — v42.9aa */
       function detectMathExercise(text) {
         const raw = String(text || '');
-        const t = ' ' + raw.toLowerCase().replace(/[’`]/g, "'") + ' ';
+        const t = ' ' + raw.toLowerCase().replace(/[’`']/g, "'") + ' ';
         let score = 0;
         const cues = [
           'calcola', 'calcolare', 'risolvi', 'risolvere', 'trova il valore', 'trova l\'area', 'trova il perimetro',
@@ -1150,6 +1150,40 @@
         if (/\b(cm|mm|m|km)\b/i.test(raw) && /(area|perimetro|volume|misur)/i.test(t)) score += 2;
         // consegne da compito
         if (/\b(eserciz[io]|problema)\s*\d/i.test(raw)) score += 1;
+
+        // --- Penalità forti per pagine di Geografia / regioni (evita falsi positivi su schede territoriali) ---
+        // Pattern tipici: superficie, abitanti, densità, capoluogo, % montagna/collina/pianura, km², ab/km², clima, confini...
+        const geoStrong = [
+          'superficie', 'abitanti', 'densità', 'densita', 'capoluogo', 'ab/km', 'ab / km',
+          'montagna', 'collina', 'pianura', 'territorio', 'regione', 'regioni',
+          'clima', 'confina', 'confine', 'confini', 'posizione e territorio',
+          'friuli', 'venezia giulia', 'veneto', 'lombardia', 'piemonte', 'liguria',
+          'toscana', 'lazio', 'campania', 'sicilia', 'sardegna', 'puglia',
+          'alpi', 'appennin', 'prealpi', 'carso', 'laguna', 'golfo di'
+        ];
+        let geoHits = 0;
+        geoStrong.forEach(k => { if (t.includes(k)) geoHits++; });
+        // Schema classico "pagina regione" primaria
+        if (/(superficie|abitanti|densit)/.test(t) && /capoluogo|regione|territorio/.test(t)) geoHits += 4;
+        if (/\d+\s*%\s*(montagna|collina|pianura)/.test(t) || /\d+\s*ab\s*\/\s*km/.test(t)) geoHits += 3;
+        if (/km²|km2|km\s*²/.test(t) && /(superficie|estension|territorio)/.test(t)) geoHits += 2;
+        // Esercizi tipici di geografia (completa, cancella l'alternativa, osserva la carta...) non sono matematica
+        if (/(completa scrivendo|cancella l.alternativa|osserva la carta|imparo con la carta|strategie di studio)/.test(t)) geoHits += 3;
+
+        if (geoHits >= 3) {
+          // Forte contesto geografico: richiede segnali matematici molto chiari (equazioni, operatori, "calcola/risolvi")
+          const strongMath = /calcola|risolvi|equazione|disequazione|espressione|semplifica|perimetro|ipotenusa|cateto|m\.c\.m|m\.c\.d/.test(t)
+            || /\d+\s*[+\-×x*÷]\s*\d+\s*=/.test(raw)
+            || /\b[a-z]\s*=\s*\d/i.test(raw);
+          if (!strongMath) {
+            score = Math.min(score, 1); // sotto la soglia → non è esercizio di matematica
+          } else {
+            score = Math.max(0, score - 4); // riduci ma non azzerare se ci sono indizi forti
+          }
+        } else if (geoHits >= 1) {
+          score = Math.max(0, score - 2);
+        }
+
         // evita falsi positivi su sola teoria narrativa senza numeri
         const hasNum = /\d/.test(raw);
         if (!hasNum && score < 6) score = Math.min(score, 2);

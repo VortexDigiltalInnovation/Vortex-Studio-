@@ -1,3 +1,26 @@
+# Vortex Study PWA — v1.0.39
+
+## Novità 1.0.39
+- **MindAR offline**: libreria inclusa in `vs/vendor/mind-ar/` (niente CDN obbligatorio); fallback CDN se manca il vendor.
+- **Posizionamento concetti migliorato**: distribuzione stabile sinistra/destra sul libro aperto (hash del termine), topic in alto, remember in basso.
+- Service worker aggiornato per precache dei file MindAR.
+
+# Vortex Study PWA — v1.0.38
+
+## Novità 1.0.38
+- **AR MindAR image tracking**: le foto pagina della lezione (IndexedDB) vengono compilate a runtime in target `.mind` e tracciate con feature matching (MindAR). I concetti restano ancorati all'immagine del libro.
+- Fallback automatico sul tracking CV della pagina se MindAR non è disponibile o non ci sono foto scansionate.
+- Cache del target compilato per lezione (riaperture istantanee).
+
+## Novità 1.0.37
+- AR page tracking CV (quad) + fix scanner Geografia ≠ Matematica.
+
+# Vortex Study PWA — v1.0.37
+
+## Novità 1.0.37
+- **AR page tracking**: rilevamento della pagina del libro dalla fotocamera (quad), ancoraggio dei concetti alle due pagine aperte, outline e badge TRACK.
+- **Scanner**: non confonde più le schede di Geografia (regioni, superficie, abitanti, densità…) con esercizi di Matematica.
+
 # Vortex Study PWA — v1.0.17
 
 ## Novità 1.0.17
