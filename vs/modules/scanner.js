@@ -1,4 +1,4 @@
-/* Vortex Study v25 — modulo: Scanner OCR, riconoscimento materia, creazione lezione */
+/* Vortex Study v26 — modulo: Scanner OCR (refactor materia + multi-pagina), riconoscimento materia, creazione lezione */
 /**
      * ============================================================================
      * 12. SCANNER OCR → RICONOSCIMENTO MATERIA → LEZIONE CON ANEDDOTI E QUIZ
@@ -877,6 +877,21 @@
         const shortLines = lines.filter(l => l.length > 8 && l.length < 55 && !/[.:;]$/.test(l.trim())).length;
         if (lines.length > 6 && shortLines / lines.length > 0.6) scores.letteratura += 4;
 
+        // Hard boost: scheda "regione italiana" (primaria) → geografia
+        const geoRegion = /(superficie|abitanti|densit|capoluogo)/.test(t) &&
+          /(regione|territorio|confina|montagna|collina|pianura|clima)/.test(t);
+        if (geoRegion) scores.geografia = (scores.geografia || 0) + 14;
+        if (/(friuli|venezia giulia|lombardia|piemonte|liguria|toscana|lazio|campania|sicilia|sardegna|puglia|veneto)/.test(t) &&
+            /(regione|capoluogo|territorio|clima)/.test(t)) {
+          scores.geografia = (scores.geografia || 0) + 10;
+        }
+        // Penalizza matematica su testi narrativi di geografia/storia senza operatori
+        if ((scores.geografia || 0) > 8 || (scores.storia || 0) > 8) {
+          if (!/[=+×÷]|calcola|risolvi|equazione/.test(text)) {
+            scores.matematica = Math.min(scores.matematica || 0, 2);
+          }
+        }
+
         const ranking = Object.entries(scores).sort((a, b) => b[1] - a[1]);
         const total = ranking.reduce((s, r) => s + r[1], 0) || 1;
         const [bestKey, bestScore] = ranking[0];
@@ -1389,17 +1404,40 @@
         showGrammarExerciseBanner(text);
         showMathExerciseBanner(text);
         updateMakeLessonGuidance(text);
+        // banner multi-pagina + riepilogo OCR
+        try {
+          let box = $('scan-pages-summary');
+          if (!box) {
+            box = document.createElement('div');
+            box.id = 'scan-pages-summary';
+            box.style.cssText = 'margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(15,118,110,.08);border:1px solid rgba(15,118,110,.2);font-size:13px;line-height:1.4';
+            const pane = $('scan-pane-2');
+            if (pane) pane.insertBefore(box, pane.firstChild);
+          }
+          const n = (scan.images && scan.images.length) || 0;
+          const words = (text || '').trim().split(/\s+/).filter(Boolean).length;
+          const lvl = scan.levelDet && scan.levelDet.level ? scan.levelDet.level : '';
+          box.innerHTML = '<b>' + (n > 1 ? n + ' pagine unite' : (n === 1 ? '1 pagina' : 'Testo')) +
+            '</b> · ~' + words + ' parole' +
+            (lvl ? ' · livello stimato: ' + lvl : '') +
+            '<div style="opacity:.75;margin-top:4px;font-size:12px;">Controlla la materia e correggi il testo se serve, poi prepara la lezione.</div>';
+        } catch (_e) {}
         goStep(2);
       }
 
       function renderSubjectBadge(key, conf, ranking) {
-        const s = SUBJECTS[key];
+        const s = SUBJECTS[key] || SUBJECTS.scienze;
         $('subject-icon').textContent = s.icon;
         $('subject-name').textContent = s.name;
-        $('subject-conf').textContent = conf == null ? 'Materia scelta da te' :
-          `Materia riconosciuta · affidabilità ${conf > 0.55 ? 'alta' : conf > 0.3 ? 'media' : 'bassa'} (${Math.round(conf * 100)}%)`;
-        const alts = (ranking || []).filter(r => r.key !== key).slice(0, 2).map(r => SUBJECTS[r.key].name);
-        $('subject-alt').textContent = alts.length ? 'Altre possibili: ' + alts.join(', ') + ' — puoi correggerla dal menu' : '';
+        const confLabel = conf == null ? 'Materia scelta da te' :
+          (conf > 0.55 ? 'Alta' : conf > 0.3 ? 'Media' : 'Bassa') + ' affidabilità' +
+          (conf != null ? ' (' + Math.round(conf * 100) + '%)' : '');
+        $('subject-conf').textContent = conf == null ? confLabel : 'Materia riconosciuta · ' + confLabel;
+        const alts = (ranking || []).filter(r => r.key !== key).slice(0, 2)
+          .map(r => (SUBJECTS[r.key] ? SUBJECTS[r.key].name : r.key) + (r.pct ? ' ' + r.pct + '%' : ''));
+        $('subject-alt').textContent = alts.length
+          ? 'Altre possibili: ' + alts.join(' · ') + ' — correggi dal menu se serve'
+          : 'Nessuna alternativa forte — la materia sembra corretta';
       }
 
       // ------------------------------------------------------------------

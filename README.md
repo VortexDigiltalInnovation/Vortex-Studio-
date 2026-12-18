@@ -1,3 +1,16 @@
+# Vortex Study PWA — v1.0.42
+
+## Novità 1.0.42
+- **AR UI nuova**: HUD stato tracking (Ricerca/Agganciato), dock inferiore glass, chip ridisegnati, progress pill.
+- **Scanner refactor**: riconoscimento Geografia più robusto sulle schede regione; riepilogo multi-pagina nello step 2; badge materia più chiaro; step UI aggiornati.
+
+# Vortex Study PWA — v1.0.41
+
+## Novità 1.0.41
+- **AR Ricalcola tracking**: pulsante nella barra AR per ricompilare le feature dalle foto pagina (invalida la cache).
+- **Crop + contrasto** automatici prima della compilazione MindAR (meno sfondo, tracking più stabile).
+- **Dual-page**: foto molto larghe o 2 pagine → fino a 2 target; concetti sinistra/destra ancorati alla pagina corretta.
+
 # Vortex Study PWA — v1.0.40
 
 ## Novità 1.0.40

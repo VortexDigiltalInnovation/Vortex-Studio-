@@ -1,4 +1,4 @@
-/* Vortex Study — AR Concetti (v4 MindAR image tracking)
+/* Vortex Study — AR Concetti (v5 MindAR + ricalcola + crop + dual-page)
    1) MindAR: tracking reale dell'immagine della pagina scansionata (feature matching)
    2) Fallback CV: rilevamento quad della pagina + parallasse
    3) WebXR hit-test se disponibile
@@ -7,106 +7,119 @@
   'use strict';
 
   var css = [
-    '.vs-ar{position:fixed;inset:0;z-index:120000;background:#000;color:#fff;display:flex;flex-direction:column;',
+    '.vs-ar{position:fixed;inset:0;z-index:120000;background:#020617;color:#fff;display:flex;flex-direction:column;',
     'font-family:Inter,system-ui,sans-serif;touch-action:none;user-select:none;overflow:hidden}',
     '.vs-ar video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '.vs-ar-veil{position:absolute;inset:0;pointer-events:none;background:',
-    'radial-gradient(ellipse 80% 50% at 50% 0%,rgba(45,212,191,.12),transparent 55%),',
-    'linear-gradient(180deg,rgba(0,0,0,.35) 0%,transparent 18%,transparent 72%,rgba(0,0,0,.55) 100%)}',
+    'radial-gradient(ellipse 90% 55% at 50% 0%,rgba(45,212,191,.14),transparent 50%),',
+    'linear-gradient(180deg,rgba(2,6,23,.55) 0%,transparent 22%,transparent 68%,rgba(2,6,23,.75) 100%)}',
+    /* HUD top */
+    '.vs-ar-hud{position:absolute;left:0;right:0;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;',
+    'display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}',
+    '.vs-ar-hud > *{pointer-events:auto}',
+    '.vs-ar-status{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;',
+    'background:rgba(15,23,42,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);',
+    'border:1px solid rgba(148,163,184,.25);box-shadow:0 8px 24px rgba(0,0,0,.35)}',
+    '.vs-ar-status .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 3px rgba(148,163,184,.2)}',
+    '.vs-ar-status.locked .dot{background:#2dd4bf;box-shadow:0 0 0 3px rgba(45,212,191,.35);animation:vsArPulseDot 1.4s ease-in-out infinite}',
+    '.vs-ar-status.searching .dot{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.25);animation:vsArPulseDot .9s ease-in-out infinite}',
+    '@keyframes vsArPulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.7}}',
+    '.vs-ar-status b{font:700 12px/1 Inter,system-ui;letter-spacing:.04em;text-transform:uppercase;color:#e2e8f0}',
+    '.vs-ar-status span{font:500 12px/1.2 Inter,system-ui;color:#94a3b8}',
+    '.vs-ar-prog{padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.72);backdrop-filter:blur(12px);',
+    'border:1px solid rgba(148,163,184,.25);font:700 12px/1 Inter,system-ui;color:#5eead4}',
+    /* scan frame */
     '.vs-ar-scan{position:absolute;left:50%;top:42%;width:min(78vw,320px);height:min(42vh,240px);',
-    'transform:translate(-50%,-50%);border-radius:18px;pointer-events:none;opacity:.85;',
-    'box-shadow:0 0 0 2px rgba(94,234,212,.35),0 0 40px rgba(45,212,191,.15);',
+    'transform:translate(-50%,-50%);border-radius:22px;pointer-events:none;opacity:.9;',
+    'box-shadow:0 0 0 1.5px rgba(94,234,212,.4),0 0 48px rgba(45,212,191,.12);',
     'animation:vsArPulse 2.4s ease-in-out infinite}',
-    '.vs-ar-scan::before,.vs-ar-scan::after{content:"";position:absolute;width:22px;height:22px;border-color:#5eead4;border-style:solid}',
-    '.vs-ar-scan::before{left:-2px;top:-2px;border-width:3px 0 0 3px;border-radius:6px 0 0 0}',
-    '.vs-ar-scan::after{right:-2px;bottom:-2px;border-width:0 3px 3px 0;border-radius:0 0 6px 0}',
-    '.vs-ar-scan i{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#5eead4,transparent);',
-    'animation:vsArSweep 2.2s linear infinite;box-shadow:0 0 12px #5eead4}',
-    '@keyframes vsArSweep{0%{top:8%}100%{top:92%}}',
-    '@keyframes vsArPulse{0%,100%{opacity:.55}50%{opacity:1}}',
-    '@keyframes vsArFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-6px)}}',
-    '@keyframes vsArIn{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}',
-    '@keyframes vsArGlow{0%,100%{box-shadow:0 0 0 1px rgba(94,234,212,.3),0 8px 28px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 2px rgba(94,234,212,.7),0 0 24px rgba(45,212,191,.45),0 8px 28px rgba(0,0,0,.45)}}',
+    '.vs-ar-scan::before,.vs-ar-scan::after{content:"";position:absolute;width:24px;height:24px;border-color:#5eead4;border-style:solid}',
+    '.vs-ar-scan::before{left:-2px;top:-2px;border-width:3px 0 0 3px;border-radius:8px 0 0 0}',
+    '.vs-ar-scan::after{right:-2px;bottom:-2px;border-width:0 3px 3px 0;border-radius:0 0 8px 0}',
+    '.vs-ar-scan i{position:absolute;left:8%;right:8%;height:2px;border-radius:2px;',
+    'background:linear-gradient(90deg,transparent,#5eead4,transparent);',
+    'animation:vsArSweep 2.2s linear infinite;box-shadow:0 0 14px #5eead4}',
+    '@keyframes vsArSweep{0%{top:10%}100%{top:90%}}',
+    '@keyframes vsArPulse{0%,100%{opacity:.5}50%{opacity:1}}',
+    '@keyframes vsArFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-5px)}}',
+    '@keyframes vsArIn{from{opacity:0;transform:translate(-50%,-50%) scale(.5)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}',
+    '@keyframes vsArGlow{0%,100%{box-shadow:0 0 0 1px rgba(94,234,212,.35),0 10px 28px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 2px rgba(94,234,212,.8),0 0 28px rgba(45,212,191,.45),0 10px 28px rgba(0,0,0,.4)}}',
+    /* stage + chips */
     '.vs-ar-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
     '.vs-ar-links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
-    '.vs-ar-links line{stroke:rgba(94,234,212,.35);stroke-width:1.5;stroke-dasharray:4 6;animation:vsArDash 1.2s linear infinite}',
-    '@keyframes vsArDash{to{stroke-dashoffset:-20}}',
-    '.vs-ar-chip{position:absolute;pointer-events:auto;min-height:48px;max-width:min(260px,52vw);padding:10px 14px 10px 12px;',
-    'border-radius:20px;border:1.5px solid rgba(255,255,255,.45);',
-    'background:linear-gradient(145deg,rgba(15,23,42,.78),rgba(15,23,42,.55));',
-    'backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);',
-    'color:#f8fafc;font:700 14px/1.25 Inter,system-ui;text-align:left;',
-    'box-shadow:0 0 0 1px rgba(94,234,212,.2),0 10px 28px rgba(0,0,0,.4);cursor:pointer;',
-    'transform:translate(-50%,-50%);animation:vsArIn .55s cubic-bezier(.2,1.1,.3,1) both, vsArFloat 3.6s ease-in-out infinite;',
-    'transition:background .2s,border-color .2s,box-shadow .2s}',
-    '.vs-ar-chip .vs-ar-ico{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:10px;',
-    'background:rgba(45,212,191,.2);font-size:15px;margin-right:8px;vertical-align:middle}',
-    '.vs-ar-chip .vs-ar-label{display:inline-block;vertical-align:middle;max-width:calc(100% - 40px)}',
-    '.vs-ar-chip small{display:block;font:500 11px/1.3 Inter,system-ui;color:#94a3b8;margin-top:3px;opacity:.95}',
-    '.vs-ar-chip.on{background:linear-gradient(145deg,rgba(45,212,191,.95),rgba(94,234,212,.88));color:#0f172a;',
-    'border-color:#fff;animation:vsArIn .4s both, vsArGlow 1.6s ease-in-out infinite}',
+    '.vs-ar-links line{stroke:rgba(94,234,212,.28);stroke-width:1.2;stroke-dasharray:5 6}',
+    '.vs-ar-chip{position:absolute;pointer-events:auto;min-height:48px;max-width:min(270px,58vw);',
+    'padding:11px 16px 11px 12px;border:0;border-radius:18px;cursor:pointer;text-align:left;',
+    'display:flex;align-items:center;gap:10px;transform:translate(-50%,-50%);',
+    'background:rgba(15,23,42,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);',
+    'border:1px solid rgba(94,234,212,.32);color:#f8fafc;',
+    'box-shadow:0 12px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.06);',
+    'animation:vsArIn .45s cubic-bezier(.2,.9,.2,1) both, vsArFloat 3.2s ease-in-out infinite;',
+    'transition:left .08s linear,top .08s linear,background .2s,border-color .2s,opacity .2s}',
+    '.vs-ar-chip .vs-ar-ico{flex:none;width:28px;height:28px;border-radius:10px;display:grid;place-items:center;',
+    'background:rgba(45,212,191,.15);font-size:15px}',
+    '.vs-ar-chip .vs-ar-label{display:flex;flex-direction:column;gap:2px;min-width:0}',
+    '.vs-ar-chip .vs-ar-label>span:first-child{font:800 13.5px/1.2 Inter,system-ui;letter-spacing:-.01em}',
+    '.vs-ar-chip small{font:500 11.5px/1.25 Inter,system-ui;color:#94a3b8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+    '.vs-ar-chip.on{background:linear-gradient(145deg,rgba(45,212,191,.95),rgba(94,234,212,.88));color:#0f172a;border-color:transparent}',
     '.vs-ar-chip.on small{color:#134e4a}',
     '.vs-ar-chip.quiz-target{animation:vsArIn .4s both, vsArGlow .9s ease-in-out infinite}',
-    '.vs-ar-chip.quiz-wrong{background:rgba(239,68,68,.75)!important;border-color:#fecaca!important}',
-    '.vs-ar-chip.found{opacity:.55;filter:saturate(.6)}',
+    '.vs-ar-chip.quiz-wrong{background:rgba(239,68,68,.8)!important;border-color:#fecaca!important}',
+    '.vs-ar-chip.found{opacity:.5;filter:saturate(.55)}',
     '.vs-ar-chip.found::after{content:"✓";position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;',
-    'background:#2dd4bf;color:#0f172a;font:800 12px/22px system-ui;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}',
-    '.vs-ar-bar{position:relative;z-index:2;margin-top:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;',
-    'padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.82))}',
-    '.vs-ar-bar button{min-height:48px;border:0;border-radius:14px;padding:0 14px;font:700 14px Inter,system-ui;cursor:pointer}',
-    '.vs-ar-bar .x{background:rgba(255,255,255,.12);color:#fff}',
-    '.vs-ar-bar .go{background:linear-gradient(135deg,#2dd4bf,#5eead4);color:#0f172a;flex:1;min-width:120px}',
-    '.vs-ar-bar .sec{background:rgba(255,255,255,.1);color:#e2e8f0;border:1px solid rgba(255,255,255,.15)}',
-    '.vs-ar-bar button:disabled{opacity:.45}',
-    '.vs-ar-hint{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);',
-    'z-index:2;max-width:min(380px,92vw);text-align:center;padding:8px 16px;border-radius:999px;',
-    'background:rgba(15,23,42,.72);backdrop-filter:blur(8px);font:600 13px/1.35 Inter,system-ui;pointer-events:none;',
-    'border:1px solid rgba(94,234,212,.2)}',
-    '.vs-ar-badge{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2;',
-    'padding:6px 12px;border-radius:999px;background:linear-gradient(135deg,rgba(45,212,191,.9),rgba(56,189,248,.85));',
-    'color:#0f172a;font:800 11px Inter,system-ui;letter-spacing:.06em;box-shadow:0 4px 14px rgba(45,212,191,.35)}',
-    '.vs-ar-prog{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2;',
-    'padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);font:700 12px Inter,system-ui;',
-    'border:1px solid rgba(255,255,255,.12)}',
-    '.vs-ar-toast{position:absolute;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);',
-    'z-index:3;max-width:min(360px,92vw);padding:14px 18px;border-radius:18px;background:rgba(15,23,42,.94);',
-    'border:1px solid rgba(94,234,212,.4);font:600 14px/1.45 Inter,system-ui;text-align:center;opacity:0;',
-    'transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 12px 40px rgba(0,0,0,.45)}',
+    'background:#2dd4bf;color:#0f172a;font:800 12px/22px Inter,system-ui;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}',
+    '.vs-ar-chip.anchored{transition:left .07s linear,top .07s linear}',
+    '.vs-ar-chip.lost-track{opacity:.4;filter:grayscale(.35)}',
+    /* bottom dock */
+    '.vs-ar-dock{position:relative;z-index:6;margin-top:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));',
+    'display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,transparent,rgba(2,6,23,.55) 30%,rgba(2,6,23,.88))}',
+    '.vs-ar-hint-line{text-align:center;font:500 12.5px/1.35 Inter,system-ui;color:#cbd5e1;padding:0 8px}',
+    '.vs-ar-bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}',
+    '.vs-ar-bar button{min-height:48px;min-width:48px;border:0;border-radius:16px;padding:0 14px;',
+    'font:700 13px/1 Inter,system-ui;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;',
+    'background:rgba(255,255,255,.1);color:#f1f5f9;border:1px solid rgba(255,255,255,.12);',
+    'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .12s,background .15s}',
+    '.vs-ar-bar button:active{transform:scale(.96)}',
+    '.vs-ar-bar .x{background:rgba(255,255,255,.08)}',
+    '.vs-ar-bar .go{background:linear-gradient(135deg,#14b8a6,#2dd4bf);color:#042f2e;border:0;flex:1;min-width:110px;',
+    'box-shadow:0 8px 24px rgba(20,184,166,.35)}',
+    '.vs-ar-bar .sec{background:rgba(255,255,255,.08);color:#e2e8f0}',
+    '.vs-ar-bar button:disabled{opacity:.4}',
+    /* toast + panel */
+    '.vs-ar-toast{position:absolute;left:50%;bottom:calc(118px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);',
+    'z-index:7;max-width:min(92vw,360px);padding:10px 14px;border-radius:14px;opacity:0;pointer-events:none;',
+    'background:rgba(15,23,42,.92);border:1px solid rgba(94,234,212,.25);font:500 13px/1.4 Inter,system-ui;color:#e2e8f0;',
+    'transition:opacity .25s,transform .25s;box-shadow:0 12px 32px rgba(0,0,0,.45)}',
     '.vs-ar-toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}',
-    '.vs-ar-panel{position:absolute;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:4;',
-    'padding:16px 18px;border-radius:20px;background:linear-gradient(160deg,rgba(15,23,42,.96),rgba(30,41,59,.94));',
-    'border:1px solid rgba(94,234,212,.35);box-shadow:0 20px 50px rgba(0,0,0,.5);',
+    '.vs-ar-panel{position:absolute;left:12px;right:12px;bottom:calc(108px + env(safe-area-inset-bottom,0px));z-index:8;',
+    'padding:16px 16px 14px;border-radius:20px;background:linear-gradient(165deg,rgba(15,23,42,.96),rgba(30,41,59,.94));',
+    'border:1px solid rgba(94,234,212,.3);box-shadow:0 24px 48px rgba(0,0,0,.5);',
     'transform:translateY(120%);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.2,1),opacity .3s;pointer-events:none}',
     '.vs-ar-panel.open{transform:translateY(0);opacity:1;pointer-events:auto}',
-    '.vs-ar-panel h3{margin:0 0 6px;font:800 1.05rem/1.25 Inter,system-ui;color:#5eead4}',
+    '.vs-ar-panel h3{margin:0 0 6px;font:800 1.08rem/1.25 Inter,system-ui;color:#5eead4;letter-spacing:-.02em}',
     '.vs-ar-panel p{margin:0;font:500 14px/1.5 Inter,system-ui;color:#e2e8f0}',
-    '.vs-ar-panel .vs-ar-kind{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;',
-    'background:rgba(45,212,191,.15);color:#99f6e4;font:700 11px Inter,system-ui;letter-spacing:.03em}',
-    '.vs-ar.xr{background:transparent}.vs-ar.xr video,.vs-ar.xr .vs-ar-veil,.vs-ar.xr .vs-ar-scan{display:none}',
-    '.vs-ar-pics{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
-    '.vs-ar-pic{position:absolute;pointer-events:auto;width:128px;height:96px;padding:4px;border:0;border-radius:12px;',
-    'background:#fff;transform-origin:50% 100%;box-shadow:0 14px 28px rgba(0,0,0,.5)}',
-    '.vs-ar-pic img{width:100%;height:100%;object-fit:contain;border-radius:8px}',
-    '.vs-ar-pic.big{left:50%!important;top:42%!important;transform:translate(-50%,-50%)!important;width:92vw;height:58vh;z-index:5}',
-    '.vs-ar svg.vs-ar-world{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}',
-    '.vs-ar svg.vs-ar-world line{stroke:#5eead4;stroke-width:2}',
-    '.vs-ar svg.vs-ar-world ellipse{fill:rgba(45,212,191,.35);stroke:#5eead4;stroke-width:2}',
-    '.vs-ar-burst{position:absolute;pointer-events:none;width:12px;height:12px;border-radius:50%;',
-    'background:#5eead4;box-shadow:0 0 12px #2dd4bf;animation:vsArBurst .7s ease-out forwards}',
-    '@keyframes vsArBurst{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}',
+    '.vs-ar-panel .vs-ar-kind{display:inline-block;margin-bottom:8px;padding:4px 10px;border-radius:999px;',
+    'background:rgba(45,212,191,.12);color:#5eead4;font:700 11px/1 Inter,system-ui;letter-spacing:.04em;text-transform:uppercase}',
+    /* page outline + extras */
     '.vs-ar-page{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}',
     '.vs-ar-page polygon{fill:rgba(94,234,212,.07);stroke:#5eead4;stroke-width:2.5;stroke-dasharray:10 7;',
     'vector-effect:non-scaling-stroke;transition:opacity .3s,stroke .3s}',
-    '.vs-ar-page.lost polygon{opacity:.3;stroke:#94a3b8;stroke-dasharray:4 8}',
+    '.vs-ar-page.lost polygon{opacity:.25;stroke:#94a3b8;stroke-dasharray:4 8}',
     '.vs-ar-page.locked polygon{opacity:1;stroke:#5eead4;stroke-dasharray:none;filter:drop-shadow(0 0 10px rgba(45,212,191,.5))}',
     '.vs-ar-page line.fold{stroke:rgba(94,234,212,.75);stroke-width:1.5;stroke-dasharray:6 5}',
-    '.vs-ar-badge.tracking{background:linear-gradient(135deg,#0d9488,#14b8a6);box-shadow:0 0 18px rgba(45,212,191,.55)}',
-    '.vs-ar-badge.searching{background:rgba(51,65,85,.9)}',
-    '.vs-ar-chip.anchored{transition:left .07s linear,top .07s linear}',
-    '.vs-ar-chip.lost-track{opacity:.4;filter:grayscale(.35)}',
+    '.vs-ar-badge{display:none}',
+    '.vs-ar.xr{background:transparent}.vs-ar.xr video,.vs-ar.xr .vs-ar-veil,.vs-ar.xr .vs-ar-scan{display:none}',
+    '.vs-ar-pics{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
+    '.vs-ar-pic{position:absolute;pointer-events:auto;width:128px;height:96px;padding:4px;border:0;border-radius:14px;',
+    'background:rgba(15,23,42,.85);box-shadow:0 10px 28px rgba(0,0,0,.4);overflow:hidden}',
+    '.vs-ar-pic img{width:100%;height:100%;object-fit:cover;border-radius:10px}',
+    '.vs-ar-burst{position:absolute;pointer-events:none;width:12px;height:12px;border-radius:50%;',
+    'background:#5eead4;animation:vsArBurst .7s ease-out forwards}',
+    '@keyframes vsArBurst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}',
     '@media (prefers-reduced-motion:reduce){',
-    '.vs-ar-scan,.vs-ar-scan i,.vs-ar-chip,.vs-ar-links line{animation:none!important}}'
+    '.vs-ar-scan,.vs-ar-scan i,.vs-ar-chip,.vs-ar-links line,.vs-ar-status .dot{animation:none!important}}'
   ].join('');
+
 
   var st = document.createElement('style');
   st.textContent = css;
@@ -497,17 +510,88 @@ function supportsWebXrAr() {
     });
   }
 
-  /** Ridimensiona per compilazione più veloce (max lato 640) */
-  function resizeForMind(img, maxSide) {
-    maxSide = maxSide || 640;
-    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-    var scale = Math.min(1, maxSide / Math.max(w, h));
-    if (scale >= 0.99) return img;
+  /** Ritaglia la zona "carta" e migliora contrasto per feature tracking più stabili */
+  function preparePageForTracking(img, maxSide) {
+    maxSide = maxSide || 720;
+    var w0 = img.naturalWidth || img.width;
+    var h0 = img.naturalHeight || img.height;
+    var scale0 = Math.min(1, 900 / Math.max(w0, h0));
+    var sw = Math.max(1, Math.round(w0 * scale0));
+    var sh = Math.max(1, Math.round(h0 * scale0));
     var c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * scale));
-    c.height = Math.max(1, Math.round(h * scale));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c;
+    c.width = sw; c.height = sh;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, sw, sh);
+    var id = ctx.getImageData(0, 0, sw, sh);
+    var d = id.data;
+    // stima carta: pixel chiari
+    var minX = sw, minY = sh, maxX = 0, maxY = 0, hit = 0;
+    for (var y = 0; y < sh; y += 2) {
+      for (var x = 0; x < sw; x += 2) {
+        var i = (y * sw + x) * 4;
+        var l = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+        if (l > 100) {
+          hit++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    var margin = 4;
+    if (hit > (sw * sh) / 40) {
+      minX = Math.max(0, minX - margin);
+      minY = Math.max(0, minY - margin);
+      maxX = Math.min(sw - 1, maxX + margin);
+      maxY = Math.min(sh - 1, maxY + margin);
+    } else {
+      minX = 0; minY = 0; maxX = sw - 1; maxY = sh - 1;
+    }
+    var cw = Math.max(32, maxX - minX + 1);
+    var ch = Math.max(32, maxY - minY + 1);
+    // contrasto leggero sulla regione
+    var crop = document.createElement('canvas');
+    var scale = Math.min(1, maxSide / Math.max(cw, ch));
+    crop.width = Math.max(32, Math.round(cw * scale));
+    crop.height = Math.max(32, Math.round(ch * scale));
+    var cctx = crop.getContext('2d');
+    cctx.imageSmoothingEnabled = true;
+    cctx.drawImage(c, minX, minY, cw, ch, 0, 0, crop.width, crop.height);
+    try {
+      var id2 = cctx.getImageData(0, 0, crop.width, crop.height);
+      var d2 = id2.data;
+      // stretch contrasto semplice
+      var lo = 255, hi = 0;
+      for (var j = 0; j < d2.length; j += 4) {
+        var L = d2[j] * 0.299 + d2[j + 1] * 0.587 + d2[j + 2] * 0.114;
+        if (L < lo) lo = L;
+        if (L > hi) hi = L;
+      }
+      var range = Math.max(40, hi - lo);
+      for (var j = 0; j < d2.length; j += 4) {
+        for (var k = 0; k < 3; k++) {
+          var v = (d2[j + k] - lo) * (255 / range);
+          d2[j + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+        }
+      }
+      cctx.putImageData(id2, 0, 0);
+    } catch (e) {}
+    return crop;
+  }
+
+  /** Se l'immagine è molto larga (libro aperto), spezza in sinistra/destra */
+  function splitIfSpread(canvas) {
+    var w = canvas.width, h = canvas.height;
+    if (w / h < 1.25) return [canvas];
+    var mid = Math.floor(w / 2);
+    var left = document.createElement('canvas');
+    left.width = mid; left.height = h;
+    left.getContext('2d').drawImage(canvas, 0, 0, mid, h, 0, 0, mid, h);
+    var right = document.createElement('canvas');
+    right.width = w - mid; right.height = h;
+    right.getContext('2d').drawImage(canvas, mid, 0, w - mid, h, 0, 0, w - mid, h);
+    return [left, right];
   }
 
   function getLessonPageDataUrls(lesson) {
@@ -520,21 +604,39 @@ function supportsWebXrAr() {
     return Promise.resolve([]);
   }
 
+  function mindDel(key) {
+    return mindDb().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction('targets', 'readwrite');
+        t.objectStore('targets').delete(key);
+        t.oncomplete = function () { res(); };
+        t.onerror = function () { rej(t.error); };
+      });
+    }).catch(function () {});
+  }
+
   function compileMindTarget(pageDataUrls, onProgress) {
     return loadMindAR().then(function (API) {
       var Compiler = API.Compiler;
       if (!Compiler) return Promise.reject(new Error('no-compiler'));
-      // carica e ridimensiona immagini
       return Promise.all(pageDataUrls.slice(0, 2).map(function (src) {
-        return loadHtmlImage(src).then(function (img) { return resizeForMind(img, 640); });
-      })).then(function (images) {
+        return loadHtmlImage(src).then(function (img) {
+          var prepared = preparePageForTracking(img, 720);
+          return splitIfSpread(prepared);
+        });
+      })).then(function (groups) {
+        var images = [];
+        groups.forEach(function (g) {
+          g.forEach(function (im) {
+            if (images.length < 2) images.push(im);
+          });
+        });
         if (!images.length) return Promise.reject(new Error('no-images'));
         var compiler = new Compiler();
         return compiler.compileImageTargets(images, function (p) {
           if (onProgress) onProgress(p);
         }).then(function () {
-          var buffer = compiler.exportData();
-          return buffer;
+          return { buffer: compiler.exportData(), targetCount: images.length };
         });
       });
     });
@@ -567,74 +669,90 @@ function supportsWebXrAr() {
    * onTrack(quad|null, locked) dove quad ha tl,tr,br,bl in % schermo 0-100.
    * Ritorna { stop, isLocked }
    */
-  function startMindARController(video, mindBuffer, onTrack) {
+  function startMindARController(video, mindBuffer, onTrack, targetCount) {
+    targetCount = Math.max(1, Math.min(2, targetCount || 1));
     return loadMindAR().then(function (API) {
       var Controller = API.Controller;
       var inputW = 640;
       var inputH = 480;
-      // adatta al video se già disponibile
       if (video.videoWidth && video.videoHeight) {
         var aspect = video.videoWidth / video.videoHeight;
         inputW = 640;
         inputH = Math.round(640 / aspect);
       }
-      var locked = false;
-      var lastWorld = null;
-      var dims = null;
+      var quads = [null, null];
+      var lockedFlags = [false, false];
       var controller = new Controller({
         inputWidth: inputW,
         inputHeight: inputH,
-        maxTrack: 1,
+        maxTrack: targetCount,
         onUpdate: function (data) {
           if (!data || data.type !== 'updateMatrix') return;
+          var ti = data.targetIndex || 0;
           if (!data.worldMatrix) {
-            locked = false;
-            lastWorld = null;
-            if (onTrack) onTrack(null, false);
+            lockedFlags[ti] = false;
+            quads[ti] = null;
+          } else {
+            var md = controller.markerDimensions && controller.markerDimensions[ti];
+            var tw = md ? md[0] : 1, th = md ? md[1] : 1;
+            var asp = th / Math.max(1, tw);
+            var halfW = 0.5;
+            var halfH = 0.5 * asp;
+            var corners = [
+              projectMindPoint(-halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),
+              projectMindPoint(halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),
+              projectMindPoint(halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix),
+              projectMindPoint(-halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix)
+            ];
+            if (corners.some(function (c) { return !c; })) {
+              lockedFlags[ti] = false;
+              quads[ti] = null;
+            } else {
+              lockedFlags[ti] = true;
+              quads[ti] = {
+                tl: { x: corners[0].x / 100, y: corners[0].y / 100 },
+                tr: { x: corners[1].x / 100, y: corners[1].y / 100 },
+                br: { x: corners[2].x / 100, y: corners[2].y / 100 },
+                bl: { x: corners[3].x / 100, y: corners[3].y / 100 }
+              };
+            }
+          }
+          var any = lockedFlags[0] || lockedFlags[1];
+          if (!any) {
+            if (onTrack) onTrack(null, false, quads);
             return;
           }
-          locked = true;
-          lastWorld = data.worldMatrix;
-          // dimensioni target
-          var md = controller.markerDimensions && controller.markerDimensions[data.targetIndex || 0];
-          var tw = md ? md[0] : 1, th = md ? md[1] : 1;
-          var aspect = th / Math.max(1, tw);
-          var halfW = 0.5;
-          var halfH = 0.5 * aspect;
-          // angoli piano immagine (centro origine, Y up)
-          var corners = [
-            projectMindPoint(-halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),  // tl
-            projectMindPoint(halfW, halfH, 0, data.worldMatrix, controller.projectionMatrix),   // tr
-            projectMindPoint(halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix),  // br
-            projectMindPoint(-halfW, -halfH, 0, data.worldMatrix, controller.projectionMatrix)   // bl
-          ];
-          if (corners.some(function (c) { return !c; })) {
-            if (onTrack) onTrack(null, false);
-            return;
+          // quad combinato: se due pagine, unione; altrimenti la singola
+          var q0 = quads[0], q1 = quads[1];
+          var combined = null;
+          if (q0 && q1) {
+            combined = {
+              tl: q0.tl, tr: q1.tr, br: q1.br, bl: q0.bl,
+              left: q0, right: q1
+            };
+          } else {
+            combined = q0 || q1;
+            if (combined) {
+              combined.left = q0 || combined;
+              combined.right = q1 || combined;
+            }
           }
-          var quad = {
-            tl: { x: corners[0].x / 100, y: corners[0].y / 100 },
-            tr: { x: corners[1].x / 100, y: corners[1].y / 100 },
-            br: { x: corners[2].x / 100, y: corners[2].y / 100 },
-            bl: { x: corners[3].x / 100, y: corners[3].y / 100 }
-          };
-          if (onTrack) onTrack(quad, true);
+          if (onTrack) onTrack(combined, true, quads);
         }
       });
-      // add targets from buffer
       var blob = new Blob([mindBuffer], { type: 'application/octet-stream' });
       var url = URL.createObjectURL(blob);
       return controller.addImageTargets(url).then(function (info) {
         URL.revokeObjectURL(url);
-        dims = info && info.dimensions;
         controller.processVideo(video);
         return {
           stop: function () {
             try { controller.stopProcessVideo(); } catch (e) {}
             try { controller.dispose(); } catch (e) {}
           },
-          isLocked: function () { return locked; },
-          getController: function () { return controller; }
+          isLocked: function () { return !!(lockedFlags[0] || lockedFlags[1]); },
+          getController: function () { return controller; },
+          targetCount: targetCount
         };
       }).catch(function (err) {
         URL.revokeObjectURL(url);
@@ -683,9 +801,11 @@ function supportsWebXrAr() {
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Concetti in realtà aumentata');
     root.innerHTML =
-      '<div class="vs-ar-hint">Inquadra la pagina del libro — image tracking</div>' +
-      '<div class="vs-ar-prog" id="vs-ar-prog">0/' + concepts.length + '</div>' +
-      '<div class="vs-ar-badge searching">AR</div>' +
+      '<div class="vs-ar-hud">' +
+        '<div class="vs-ar-status searching" id="vs-ar-status"><i class="dot" aria-hidden="true"></i>' +
+          '<div><b id="vs-ar-status-title">Ricerca</b><span id="vs-ar-status-sub">Inquadra la pagina</span></div></div>' +
+        '<div class="vs-ar-prog" id="vs-ar-prog">0/' + concepts.length + '</div>' +
+      '</div>' +
       '<video playsinline autoplay muted></video>' +
       '<div class="vs-ar-veil"></div>' +
       '<div class="vs-ar-scan" aria-hidden="true"><i></i></div>' +
@@ -697,11 +817,15 @@ function supportsWebXrAr() {
       '<div class="vs-ar-stage"></div>' +
       '<div class="vs-ar-panel" id="vs-ar-panel"><span class="vs-ar-kind"></span><h3></h3><p></p></div>' +
       '<div class="vs-ar-toast" aria-live="polite"></div>' +
-      '<div class="vs-ar-bar">' +
-      '<button type="button" class="x" data-ar="close">Chiudi</button>' +
-      '<button type="button" class="sec" data-ar="quiz">Quiz</button>' +
-      '<button type="button" class="sec" data-ar="snap">Foto</button>' +
-      '<button type="button" class="go" data-ar="shuffle">Rimescola</button>' +
+      '<div class="vs-ar-dock">' +
+        '<div class="vs-ar-hint-line" id="vs-ar-hint">Inquadra la pagina del libro — i concetti si agganciano da soli</div>' +
+        '<div class="vs-ar-bar">' +
+          '<button type="button" class="x" data-ar="close" aria-label="Chiudi">✕</button>' +
+          '<button type="button" class="sec" data-ar="quiz">Quiz</button>' +
+          '<button type="button" class="sec" data-ar="snap">Foto</button>' +
+          '<button type="button" class="sec" data-ar="recalc" title="Ricalcola tracking">↺</button>' +
+          '<button type="button" class="go" data-ar="shuffle">Rimescola</button>' +
+        '</div>' +
       '</div>';
     document.body.appendChild(root);
 
@@ -711,7 +835,10 @@ function supportsWebXrAr() {
     var toast = root.querySelector('.vs-ar-toast');
     var panel = root.querySelector('#vs-ar-panel');
     var prog = root.querySelector('#vs-ar-prog');
-    var badge = root.querySelector('.vs-ar-badge');
+    var badge = root.querySelector('#vs-ar-status'); // status pill (compat name)
+    var statusTitle = root.querySelector('#vs-ar-status-title');
+    var statusSub = root.querySelector('#vs-ar-status-sub');
+    var hintLine = root.querySelector('#vs-ar-hint');
     var scanFrame = root.querySelector('.vs-ar-scan');
     var stream = null;
     var chips = [];
@@ -731,6 +858,16 @@ function supportsWebXrAr() {
     var mindSession = null; // { stop, isLocked }
     var mindMode = false;   // true se image tracking MindAR attivo
     var useCvFallback = true;
+
+
+    function setArStatus(kind, title, sub) {
+      if (badge) {
+        badge.classList.remove('searching', 'locked', 'tracking');
+        if (kind) badge.classList.add(kind);
+      }
+      if (statusTitle && title) statusTitle.textContent = title;
+      if (statusSub && sub) statusSub.textContent = sub;
+    }
 
     function showToast(msg) {
       toast.textContent = msg;
@@ -792,7 +929,7 @@ function supportsWebXrAr() {
         var w = c.term.replace(/[.:;]+$/, '').split(/\s+/);
         var short = w.slice(0, 4).join(' ') + (w.length > 4 ? '…' : '');
         el.innerHTML = '<span class="vs-ar-ico" aria-hidden="true">' + ico + '</span>' +
-          '<span class="vs-ar-label">' + short +
+          '<span class="vs-ar-label"><span>' + short + '</span>' +
           (c.def ? '<small>' + (c.def.length > 48 ? c.def.slice(0, 48) + '…' : c.def) + '</small>' : '') +
           '</span>';
         var p = base[i];
@@ -927,11 +1064,9 @@ function supportsWebXrAr() {
     function applyTracking() {
       var locked = pageTracker.isLocked();
       tracking = locked;
-      if (badge) {
-        badge.classList.toggle('tracking', locked);
-        badge.classList.toggle('searching', !locked);
-        badge.textContent = locked ? 'TRACK' : 'AR';
-      }
+      setArStatus(locked ? 'locked' : 'searching',
+        locked ? 'Pagina OK' : 'Ricerca',
+        locked ? 'Tracking CV attivo' : 'Cerca la pagina');
       if (locked) {
         if (scanFrame) scanFrame.style.opacity = '0';
         chips.forEach(function (el) {
@@ -996,8 +1131,8 @@ function supportsWebXrAr() {
         var quad = pageTracker.update(video);
         updatePageOutline(quad, pageTracker.isLocked());
         applyTracking();
-        if (pageTracker.isLocked() && root.querySelector('.vs-ar-hint')) {
-          var h = root.querySelector('.vs-ar-hint');
+        if (pageTracker.isLocked() && hintLine || root.querySelector('#vs-ar-hint')) {
+          var h = hintLine || root.querySelector('#vs-ar-hint');
           if (h && h.dataset.trackHint !== '1') {
             h.dataset.trackHint = '1';
             h.textContent = 'Pagina agganciata — muovi il telefono, i concetti restano sul libro';
@@ -1009,32 +1144,34 @@ function supportsWebXrAr() {
       raf = requestAnimationFrame(tick);
     }
 
-    function onMindTrack(quad, isLocked) {
+    function onMindTrack(quad, isLocked, quads) {
       updatePageOutline(quad, isLocked);
       tracking = !!isLocked;
-      if (badge) {
-        badge.classList.toggle('tracking', isLocked);
-        badge.classList.toggle('searching', !isLocked);
-        badge.textContent = isLocked ? 'MIND' : 'AR';
-      }
+      setArStatus(isLocked ? 'locked' : 'searching',
+        isLocked ? 'Agganciato' : 'Ricerca',
+        isLocked ? 'Concetti sulla pagina' : 'Muovi piano sul libro');
       if (isLocked && quad) {
         if (scanFrame) scanFrame.style.opacity = '0';
-        // spinge il quad nel pageTracker smooth per riusare mapLayout
         pageTracker.reset();
-        // inject synthetic locked quad
         try {
-          // mapLayout usa smooth interno: simuliamo aggiornando via update con video null → usiamo API diretta
-          // workaround: posizione diretta UV→quad
+          function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
+          function mapOn(q, u, v) {
+            var top = lerp(q.tl, q.tr, u);
+            var bot = lerp(q.bl, q.br, u);
+            return lerp(top, bot, v);
+          }
           chips.forEach(function (el) {
             var px = parseFloat(el.dataset.x);
             var py = parseFloat(el.dataset.y);
-            var u = Math.max(0, Math.min(1, (px - 10) / 80));
+            // pagina sinistra se x < 50, destra altrimenti
+            var useLeft = px < 50;
+            var pageQ = useLeft ? (quad.left || quad) : (quad.right || quad);
+            // UV locali sulla singola pagina
+            var u = useLeft
+              ? Math.max(0, Math.min(1, (px - 10) / 40))
+              : Math.max(0, Math.min(1, (px - 50) / 40));
             var v = Math.max(0, Math.min(1, (py - 16) / 68));
-            // bilinear
-            function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
-            var top = lerp(quad.tl, quad.tr, u);
-            var bot = lerp(quad.bl, quad.br, u);
-            var p = lerp(top, bot, v);
+            var p = mapOn(pageQ, u, v);
             el.style.left = (p.x * 100).toFixed(2) + '%';
             el.style.top = (p.y * 100).toFixed(2) + '%';
             el.classList.add('anchored');
@@ -1043,7 +1180,7 @@ function supportsWebXrAr() {
             el.style.setProperty('--py', '0px');
           });
           drawLinks();
-          var h = root.querySelector('.vs-ar-hint');
+          var h = hintLine || root.querySelector('#vs-ar-hint');
           if (h && h.dataset.trackHint !== '1') {
             h.dataset.trackHint = '1';
             h.textContent = 'Image tracking attivo — i concetti restano sulla pagina';
@@ -1057,37 +1194,58 @@ function supportsWebXrAr() {
       }
     }
 
-    function startMindARFromLesson() {
+    function startMindARFromLesson(force) {
       if (!lesson || !lesson.id) return Promise.resolve(false);
-      showToast('Preparo il tracking della pagina…');
+      showToast(force ? 'Ricalcolo tracking della pagina…' : 'Preparo il tracking della pagina…');
       return getLessonPageDataUrls(lesson).then(function (pages) {
         if (!pages.length) {
           showToast('Nessuna foto pagina: uso tracking generico');
           return false;
         }
-        var cacheKey = 'mind_' + lesson.id + '_v1';
-        return mindGet(cacheKey).then(function (cached) {
-          if (cached && cached.byteLength) return cached;
-          showToast('Compilo le feature della pagina (una tantum)…');
+        var cacheKey = 'mind_' + lesson.id + '_v2';
+        var targetCount = 1;
+        function compileFresh() {
+          showToast('Compilo le feature della pagina…');
           return compileMindTarget(pages, function (p) {
-            if (badge) badge.textContent = Math.round(p) + '%';
-          }).then(function (buf) {
+            setArStatus('searching', 'Compilo', Math.round(p) + '% feature');
+          }).then(function (res) {
+            // res = { buffer, targetCount }
+            var buf = res && res.buffer ? res.buffer : res;
+            targetCount = (res && res.targetCount) || 1;
             mindPut(cacheKey, buf);
+            mindPut(cacheKey + '_meta', { targetCount: targetCount, at: Date.now() });
             return buf;
           });
-        }).then(function (buffer) {
+        }
+        var loadBuf = force
+          ? mindDel(cacheKey).then(function () { return mindDel(cacheKey + '_meta'); }).then(compileFresh)
+          : mindGet(cacheKey).then(function (cached) {
+              if (cached && cached.byteLength) {
+                return mindGet(cacheKey + '_meta').then(function (meta) {
+                  if (meta && meta.targetCount) targetCount = meta.targetCount;
+                  return cached;
+                });
+              }
+              return compileFresh();
+            });
+        return loadBuf.then(function (buffer) {
           if (!buffer) return false;
-          return startMindARController(video, buffer, onMindTrack).then(function (session) {
+          // stop sessione precedente
+          try { if (mindSession) mindSession.stop(); } catch (e) {}
+          mindSession = null;
+          return startMindARController(video, buffer, onMindTrack, targetCount).then(function (session) {
             mindSession = session;
             mindMode = true;
             useCvFallback = false;
             pageTracker.reset();
-            if (badge) {
-              badge.textContent = 'MIND';
-              badge.classList.add('searching');
-            }
-            showToast('Inquadra la stessa pagina del libro');
-            try { speak('Inquadra la pagina del libro. I concetti si attaccheranno alle figure della pagina.'); } catch (e) {}
+            setArStatus('searching', 'MindAR', 'Inquadra la pagina target');
+            var tip = targetCount > 1
+              ? 'Inquadra il libro aperto (due pagine)'
+              : 'Inquadra la stessa pagina del libro';
+            showToast(tip);
+            try { speak(tip + '. I concetti si attaccano alla pagina.'); } catch (e) {}
+            var h = hintLine || root.querySelector('#vs-ar-hint');
+            if (h) { h.dataset.trackHint = ''; h.textContent = tip; }
             return true;
           });
         });
@@ -1097,6 +1255,18 @@ function supportsWebXrAr() {
         mindMode = false;
         useCvFallback = true;
         return false;
+      });
+    }
+
+    function recalculateTracking() {
+      if (!lesson || !lesson.id) {
+        showToast('Nessuna lezione con foto pagina');
+        return;
+      }
+      showToast('Ricalcolo in corso…');
+      setArStatus('searching', 'Ricalcolo', 'Compilazione feature…');
+      startMindARFromLesson(true).then(function (ok) {
+        if (!ok) showToast('Ricalcolo non riuscito — resta il tracking generico');
       });
     }
 
@@ -1154,6 +1324,7 @@ function supportsWebXrAr() {
       if (a === 'close') close();
       if (a === 'xr') startXR();
       if (a === 'snap') takeSnapshot();
+      if (a === 'recalc') recalculateTracking();
       if (a === 'quiz') {
         if (mode === 'quiz') {
           mode = 'explore';
@@ -1195,7 +1366,7 @@ function supportsWebXrAr() {
         root.classList.add('xr');
         if (scanFrame) scanFrame.style.display = 'none';
         var gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true });
-        var hint = root.querySelector('.vs-ar-hint');
+        var hint = hintLine || root.querySelector('#vs-ar-hint');
         var go = root.querySelector('[data-ar="xr"],[data-ar="shuffle"]');
         var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.classList.add('vs-ar-world');
