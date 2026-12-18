@@ -1,3 +1,25 @@
+# Vortex Study PWA — v1.0.46
+
+## Novità 1.0.46
+- **Modalità Bambini alleggerita**: compagni, frasi, missioni narrative, icone e percorsi (25 blocchi di solo dato) spostati in `vs/modules/kids-data.js`. `kids.js` scende da 184 KB a 172 KB; comportamento invariato (dati verificati identici agli originali).
+
+# Vortex Study PWA — v1.0.45
+
+## Novità 1.0.45
+- **Controllo sicurezza degli `innerHTML`**: verificati ~230 punti dove il testo entra nell'HTML. Lezioni, mappe e matematica erano già protetti (escape alla costruzione).
+- Corretti i due punti rimasti scoperti: nome/emoji/immagine del personaggio nel Tutor e nomi delle voci di sintesi vocale (ora con escape completo).
+
+# Vortex Study PWA — v1.0.44
+
+## Novità 1.0.44
+- **Scanner alleggerito**: dizionario materie, aneddoti, curiosità e stopword spostati in `vs/modules/scanner-data.js` (solo dati, nessuna logica). `scanner.js` scende da 207 KB a 184 KB; comportamento invariato.
+
+# Vortex Study PWA — v1.0.43
+
+## Novità 1.0.43
+- **CSS unificato**: 4 fogli di stile ridotti a 2 (`vs/base.css` = vortex-base + app-base; `vs/theme.css` = app-lab + vortex), con lo stesso ordine di cascata di prima. Meno richieste e meno stratificazione.
+- Service worker e avviso «grafica non aggiornata» aggiornati ai nuovi nomi.
+
 # Vortex Study PWA — v1.0.42
 
 ## Novità 1.0.42
