@@ -965,6 +965,23 @@
         main.querySelectorAll('[data-kpath]').forEach(b => b.onclick = () => { sfx.tap(); pathGo(b.dataset.kpath, b.dataset.id); });
         const ftThen = $('k-ft-then');
         if (ftThen) ftThen.onclick = () => chooseThen();
+        const khTheme = main.querySelector('#kh-theme');
+        if (khTheme) khTheme.onclick = () => {
+          sfx.tap();
+          try {
+            if (window.VSShell && window.VSShell.cycleTheme) window.VSShell.cycleTheme();
+            else {
+              // fallback locale se shell non pronta
+              const order = ['pastel', 'paper', 'royal'];
+              let cur = 'pastel';
+              try { cur = localStorage.getItem('vs_kids_skin') || 'pastel'; } catch (_) {}
+              const next = order[(order.indexOf(cur) + 1) % order.length];
+              try { localStorage.setItem('vs_kids_skin', next); } catch (_) {}
+              order.forEach(n => document.body.classList.toggle('ks-' + n, n === next));
+              go(cur || 'home');
+            }
+          } catch (_) {}
+        };
         const khSet = main.querySelector('#kh-settings');
         if (khSet) khSet.onclick = () => {
           sfx.tap();

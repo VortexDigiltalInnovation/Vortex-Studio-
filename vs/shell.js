@@ -158,6 +158,45 @@
   function kidSkin() { var k = ''; try { k = localStorage.getItem('vs_kids_skin') || ''; } catch (e) {} return KID_SKINS[k] ? k : 'pastel'; }
   function setKidSkin(k) { try { localStorage.setItem('vs_kids_skin', k); } catch (e) {} Object.keys(KID_SKINS).forEach(function (n) { document.body.classList.toggle('ks-' + n, n === k); }); }
   setKidSkin(kidSkin());
+
+  /** Ruota il tema: Adulti = HOME_SKINS, Bambini = KID_SKINS */
+  function cycleTheme() {
+    var kids = document.body.classList.contains('kids-on');
+    var keys, next, label;
+    if (kids) {
+      keys = Object.keys(KID_SKINS);
+      next = keys[(Math.max(0, keys.indexOf(kidSkin())) + 1) % keys.length];
+      setKidSkin(next);
+      label = 'Tema: ' + KID_SKINS[next];
+      try {
+        if (window.AlgorKids && typeof window.AlgorKids.go === 'function') {
+          var scr = window.AlgorKids.screen || 'home';
+          window.AlgorKids.go(scr);
+        }
+      } catch (e) { window.VSLog && VSLog.warn('shell', e); }
+    } else {
+      keys = Object.keys(HOME_SKINS);
+      next = keys[(Math.max(0, keys.indexOf(homeSkin())) + 1) % keys.length];
+      setHomeSkin(next);
+      label = 'Tema: ' + HOME_SKINS[next];
+      try { renderHome(); } catch (e) { window.VSLog && VSLog.warn('shell', e); }
+    }
+    try {
+      if (window.VSApp && VSApp.toast) VSApp.toast(label);
+      else if (typeof placeToast === 'function') { /* noop */ }
+    } catch (e) {}
+    // aggiorna etichetta sul pulsante se presente
+    try {
+      document.querySelectorAll('[data-act="theme"], #kh-theme, #vs-theme-cycle').forEach(function (b) {
+        b.setAttribute('title', label);
+        b.setAttribute('aria-label', label + ' (tocca per cambiare)');
+        var t = b.querySelector('.vs-theme-label');
+        if (t) t.textContent = kids ? KID_SKINS[next] : HOME_SKINS[next];
+      });
+    } catch (e) {}
+    return next;
+  }
+
   function renderHome() {
     var home = $('#vs-home'); if (!home) return;
     var lessons = window.VSCore.lessons();
@@ -194,6 +233,8 @@
         '<button type="button" class="vs-vtag" data-act="ver" title="Versione dell\'app: tocca per cercare aggiornamenti" aria-label="Versione ' + esc(appVersion()) + ': tocca per cercare aggiornamenti">v' + esc(appVersion()) + '</button>' +
         '<span class="vs-sp"></span>' +
         '<div class="vs-top-right" id="vs-top-right">' +
+          '<button type="button" class="vs-kidbtn vs-top-theme" data-act="theme" id="vs-theme-cycle" aria-label="Cambia tema" title="Cambia tema">' +
+            '<span aria-hidden="true">🎨</span><span class="vs-gl vs-theme-label">' + (HOME_SKINS[homeSkin()] || 'Tema') + '</span></button>' +
           '<button type="button" class="vs-kidbtn vs-top-gear" data-act="settings" aria-label="Impostazioni">' + ic('cog') + '</button>' +
           '<button type="button" class="vs-kidbtn vs-top-kids" data-act="kids" aria-label="Apri la Modalità Bambini" title="Modalità Bambini">' + ic('kids') + '<span class="vs-gl"> Bambini</span></button>' +
           '<button type="button" class="vs-kidbtn vs-top-guide" data-act="guide" aria-label="Apri la guida passo passo" title="Guida"><span>?<span class="vs-gl"> Guida</span></span></button>' +
@@ -550,6 +591,7 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
+      { icon: 'spark', label: '🎨 Cambia tema → ' + KID_SKINS[kidSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + KID_SKINS[kidSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(KID_SKINS).map(function (k) { return { icon: 'spark', label: (k === kidSkin() ? '✓ ' : '') + KID_SKINS[k], run: function () { setKidSkin(k); openSettingsSheet(); } }; }), ''); } },
       { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch(x){window.VSLog&&VSLog.warn('shell',x)} } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
@@ -561,6 +603,7 @@
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
+      { icon: 'spark', label: '🎨 Cambia tema → ' + HOME_SKINS[homeSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + HOME_SKINS[homeSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(HOME_SKINS).map(function (k) { return { icon: 'spark', label: (k === homeSkin() ? '✓ ' : '') + HOME_SKINS[k], run: function () { setHomeSkin(k); renderHome(); openSettingsSheet(); } }; }), ''); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
@@ -906,6 +949,7 @@
     else if (act === 'pick-tutor') openCharPicker();
     else if (act === 'math') { openLabsSheet(); }   // 42.9m: «Laboratori» apre la scelta (prima apriva direttamente Matematica)
     else if (act === 'ver') { var vb = document.getElementById('vs-ver'); if (vb) vb.click(); }
+    else if (act === 'theme') { cycleTheme(); }
     else if (act === 'settings') { openSettingsSheet(); }
     else if (act === 'map') openMap();
       else if (act === 'grammar') { try { if (window.VSLabLoader && !window.VSLabLoader.isGrammarReady()) window.VSLabLoader.openGrammar(); else openCapability('open-grammarlab'); } catch (x) { openCapability('open-grammarlab'); } }
@@ -1617,7 +1661,7 @@
       hideHome(); hideAll(); renderLesson();
       document.body.classList.add('vs-lesson-on'); current = 'lessons'; markNav();
       return true;
-    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }, openCapability: openCapability, openSettings: openSettingsSheet, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
+    }, go: go, closeGuide: closeOnboard, runNext: runNext, runStep: runStep, refreshBar: function () { try { updateBar(); } catch(e){window.VSLog&&VSLog.warn('shell',e)} }, openCapability: openCapability, openSettings: openSettingsSheet, cycleTheme: cycleTheme, homeSkin: homeSkin, kidSkin: kidSkin, setHomeSkin: setHomeSkin, setKidSkin: setKidSkin, level: level, caps: function () { return CAPS; }, refresh: function () { var b = document.body.classList; if (b.contains('vs-home-on')) renderHome(); if (b.contains('vs-lesson-on')) renderLesson(); } };
   window.VSShell = api;
 
   // v18.3: pulsante "Ferma la voce" sempre disponibile finché qualcosa sta parlando (Adulto, Bambini, Tutor, modali).

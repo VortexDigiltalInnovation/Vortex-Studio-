@@ -1,3 +1,11 @@
+# Vortex Study PWA — v1.0.40
+
+## Novità 1.0.40
+- **Pulsante tema a rotazione** in Adulti e Bambini (🎨): cicla gli skin disponibili a ogni tocco.
+  - Adulti: Notte → Chiaro → Metallo → Poster → …
+  - Bambini: Pastello → Carta → Reale → …
+- Stessa azione anche da Impostazioni («Cambia tema»).
+
 # Vortex Study PWA — v1.0.39
 
 ## Novità 1.0.39
