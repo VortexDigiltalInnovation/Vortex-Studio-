@@ -1174,12 +1174,18 @@
     var bar = document.getElementById('vs-tutorbar'); if (!bar) return;
     var m = momentSuggest(); barMove = m;
     var av = bar.querySelector('.vs-tb-av'), nm = bar.querySelector('.vs-tb-tx b'), hi = bar.querySelector('.vs-tb-tx small'), go_ = bar.querySelector('.vs-tb-go');
-    if (av) {
-      var src = charImg(charId());
-      if (src) { av.classList.add('has-card'); av.innerHTML = '<img src="' + src + '" alt="">'; }
-      else { av.classList.remove('has-card'); av.textContent = charEmoji(); }
+    if (av) {   // 1.0.48: si riscrive solo ciò che è cambiato (prima ogni 1,5 s si rifaceva tutto e si svegliavano gli osservatori)
+      var src = charImg(charId()), cur = av.firstElementChild;
+      if (src) {
+        if (!av.classList.contains('has-card')) av.classList.add('has-card');
+        if (!(cur && cur.tagName === 'IMG' && cur.getAttribute('src') === src)) av.innerHTML = '<img src="' + src + '" alt="">';
+      } else {
+        if (av.classList.contains('has-card')) av.classList.remove('has-card');
+        var em = charEmoji(); if (cur || av.textContent !== em) av.textContent = em;
+      }
     }
-    if (nm) nm.textContent = level() === 'kid' ? 'Tutor' : 'Chiedi al Tutor';   // 41.15: bambini, telefono stretto: il titolo lungo finiva sotto la pillola
+    var nmText = level() === 'kid' ? 'Tutor' : 'Chiedi al Tutor';
+    if (nm && nm.textContent !== nmText) nm.textContent = nmText;   // 41.15: bambini, telefono stretto: il titolo lungo finiva sotto la pillola
     if (hi && hi.textContent !== m.hint) hi.textContent = m.hint;
     if (go_ && go_.textContent !== m.label) go_.textContent = m.label;
   }
@@ -1188,15 +1194,14 @@
     var src = charImg(charId());
     var due = 0; try { due = dueCards(); } catch (e) { due = 0; }
     var badge = due > 0 ? '<span class="vs-fab-badge" aria-hidden="true">' + (due > 99 ? '99+' : due) + '</span>' : '';
-    if (src) {
-      fab.classList.add('vs-card-fab');
-      fab.innerHTML = '<img src="' + src + '" alt="">' + badge;
-    } else {
-      fab.classList.remove('vs-card-fab');
-      fab.innerHTML = '<span style="font-size:28px;line-height:1">' + charEmoji() + '</span>' + badge;
-    }
-    fab.title = charName() + (due ? ' · ' + due + ' carte da ripassare' : ' · ' + engineName());
-    fab.setAttribute('aria-label', 'Apri il prof ' + charName() + (due ? ', ' + due + ' carte da ripassare' : ''));
+    // 1.0.48: scrittura solo se cambia qualcosa (prima, ogni 1,5 s, classe/titolo/etichetta/contenuto venivano riscritti)
+    var html = src ? '<img src="' + src + '" alt="">' + badge : '<span style="font-size:28px;line-height:1">' + charEmoji() + '</span>' + badge;
+    if (fab.classList.contains('vs-card-fab') !== !!src) fab.classList.toggle('vs-card-fab', !!src);
+    if (fab.__vsHtml !== html || !fab.firstChild) { fab.innerHTML = html; fab.__vsHtml = html; }
+    var ttl = charName() + (due ? ' · ' + due + ' carte da ripassare' : ' · ' + engineName());
+    if (fab.title !== ttl) fab.title = ttl;
+    var aria = 'Apri il prof ' + charName() + (due ? ', ' + due + ' carte da ripassare' : '');
+    if (fab.getAttribute('aria-label') !== aria) fab.setAttribute('aria-label', aria);
   }
   function aiLesson() { try { return ai.lessonId ? window.VSCore.lesson(ai.lessonId) : null; } catch (e) { return null; } }
   function dueCards() { try { return window.AlgorHub.dueCards().length; } catch (e) { return 0; } }

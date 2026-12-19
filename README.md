@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.49
+
+## Novità 1.0.49
+- **Schermo fermo = DOM fermo**: il pulsante del Prof, la barra del Tutor e il controllo voce venivano riscritti ogni 0,3–1,5 s anche senza cambiamenti, svegliando 4 osservatori della pagina (compreso quello delle icone). Ora si scrive solo ciò che cambia. Misurato in Home Adulti, 10 s a riposo: chiamate degli osservatori 28 → 0, modifiche al DOM ~85 → 0. In Home Bambini: chiamate 53 → 15 (1.0.42 → 1.0.49).
+
 # Vortex Study PWA — v1.0.48
 
 ## Novità 1.0.48

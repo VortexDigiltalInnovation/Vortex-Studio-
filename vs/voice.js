@@ -28,8 +28,8 @@ var lastKey='';
 function rateLabel(){return VSVoice.mult===1?'1x':VSVoice.mult+'x';}
 function render(){
   var sp=speaking(), pa=paused(), c=ctx(), key=(sp?'s':'i')+(pa?'p':'')+(c?c.label:'')+VSVoice.mult;
-  if(!sp&&!c){box.hidden=true;lastKey='';return;}
-  box.hidden=false; if(key===lastKey) return; lastKey=key;
+  if(!sp&&!c){if(!box.hidden)box.hidden=true;lastKey='';return;}   /* 1.0.48: niente riscritture a vuoto ogni 300 ms */
+  if(box.hidden)box.hidden=false; if(key===lastKey) return; lastKey=key;
   if(sp){
     box.innerHTML='<button type="button" data-v="pause" aria-label="'+(pa?'Riprendi':'Pausa')+'">'+(pa?'▶ Riprendi':'⏸ Pausa')+'</button>'+
       '<button type="button" data-v="rate" aria-label="Velocità della voce">'+rateLabel()+'</button>'+
