@@ -1,6 +1,7 @@
 # Vortex Study PWA — v1.0.46
 
 ## Novità 1.0.46
+- **Test aggiornato**: `tests/e2e-percorso-principale.js` usa il pulsante «Scansiona ora» della nuova Home. Percorso completo (foto → lezione → quiz → flashcard) verificato con Playwright, Adulti e Bambini.
 - **Modalità Bambini alleggerita**: compagni, frasi, missioni narrative, icone e percorsi (25 blocchi di solo dato) spostati in `vs/modules/kids-data.js`. `kids.js` scende da 184 KB a 172 KB; comportamento invariato (dati verificati identici agli originali).
 
 # Vortex Study PWA — v1.0.45

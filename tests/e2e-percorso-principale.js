@@ -45,8 +45,8 @@ async function run(browser, port, mode) {
   // 2) scanner → incolla testo → lezione
   // percorso reale dell'utente: Adulti = pulsante «Nuova lezione» in Home → «Da una foto del libro»; Bambini = apertura diretta (il pulsante dei Bambini cambia spesso)
   if (mode === 'adult') {
-    const cta = pg.locator('.vs-scan-cta[data-act="newlesson"]');
-    ok(await cta.count() > 0 && await cta.first().isVisible(), 'in Home c\'è il pulsante «Crea una nuova lezione»');
+    const cta = pg.locator('.va-card[data-act="scan"], .vs-scan-cta[data-act="newlesson"]');  /* Home ridisegnata: «Scansiona ora» (vecchio pulsante «Crea una nuova lezione» ancora accettato) */
+    ok(await cta.count() > 0 && await cta.first().isVisible(), 'in Home c\'è il pulsante per scansionare / creare una lezione');
     await cta.first().click({ timeout: 5000 }).catch(() => { }); await pg.waitForTimeout(400);
     await pg.locator('#vs-update-panel [data-ch="0"]').click({ timeout: 5000 }).catch(() => { }); await pg.waitForTimeout(400);
   } else { await pg.evaluate(() => document.getElementById('btn-open-scan').click()); await pg.waitForTimeout(300); }
