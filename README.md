@@ -1,3 +1,19 @@
+# Vortex Study PWA — v1.0.51
+
+## Novità 1.0.51
+- **Lezione da un argomento** (nuovo pulsante in Home): scrivi poche parole e scegli il livello (primaria, medie, superiori, università). L'app cerca su fonti libere (Wikipedia, Wikibooks, Wikiversità, licenza CC BY-SA), ti fa scegliere le fonti, divide il materiale in più lezioni collegate se l'argomento è vasto (fino a 8) e le crea con quiz e controllo qualità. Il livello adatta le frasi (più brevi alle elementari/medie) e, con un'AI attiva, anche il linguaggio. Ogni lezione riporta fonte e link. Le lezioni di uno stesso argomento sono raggruppate nella Libreria sotto la stessa unità.
+- **Skuola.net**: i suoi documenti hanno diritti riservati e non vengono prelevati; nella schermata c'è il collegamento per cercare l'argomento lì e poi incollare il testo nello Scanner.
+
+# Vortex Study PWA — v1.0.50
+
+## Novità 1.0.50
+- **Scanner diviso davvero**: 52 blocchi (79 KB) di logica che non toccano lo stato della schermata (rilevamento materia e livello, esercizi, quiz locale, fusione e controllo qualità delle lezioni, salvataggio, pre-elaborazione immagini) spostati in `vs/modules/scanner-logic.js`. `scanner.js` scende da 184 KB a 104 KB. Fatto con un'analisi delle dipendenze (parser), non a occhio: nessun riferimento nascosto allo stato rimasto nel file principale.
+
+# Vortex Study PWA — v1.0.50
+
+## Novità 1.0.50
+- **Scanner diviso davvero**: 52 blocchi (77 KB) di analisi e creazione delle lezioni (riconoscimento materia e livello, esercizi, quiz locale, fusione e controllo qualità, pre-elaborazione immagini, lettura e salvataggio lezioni) spostati in `vs/modules/scanner-logic.js`. `scanner.js` passa da 184 KB a 104 KB. Lo spostamento è stato fatto con un parser (solo funzioni senza stato condiviso) e verificato: nessun riferimento nuovo a nomi non dichiarati, tutta la suite e2e ok.
+
 # Vortex Study PWA — v1.0.49
 
 ## Novità 1.0.49

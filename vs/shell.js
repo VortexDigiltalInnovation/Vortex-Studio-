@@ -135,6 +135,7 @@
       (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
         '<ol class="va-path">' + st.map(function (x) { return '<li class="' + x.state + '"><i>' + (x.done ? '✓' : '') + '</i>' + x.label + '</li>'; }).join('') + '</ol>' +
         '<div class="va-row"><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
+      b('topic', 'va-evo', ic('spark') + '<span><b>Lezione da un argomento</b><small>Due parole e il livello: cerco io le fonti</small></span>') +
       b('pick-tutor', 'va-evo', '<img class="va-pic va-mini" src="' + art('drago') + '" alt=""><span><b>Il tuo compagno</b><small>Livello ' + lv + '</small>' + bar(pc) + '</span>') +
       '<div class="va-three">' +
         b('grammar', '', '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M9 15l1-3 8-8 2 2-8 8z"/></svg><span>Laboratorio<br>Grammatica</span>') +
