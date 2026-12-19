@@ -33,16 +33,19 @@ srv.listen(0, async () => {
     console.log(c0.n);
     let t = await open(c0, false); const g = await geo(t.pg);
     ok(g.dev === c0.dev, 'riconosciuto come «' + c0.dev + '»', g.dev);
-    ok(c0.nav === 'bottom' ? (g.nav && g.nav.l === 0 && g.nav.r === g.vw && g.nav.b === g.vh) : (g.nav && g.nav.l === 0 && g.nav.t === 0 && g.nav.r < 400), 'la barra è ' + (c0.nav === 'bottom' ? 'in basso' : 'a sinistra'), JSON.stringify(g.nav));
+    /* Home ridisegnata: la barra non c'è in Home (ha i suoi menu); compare, come pillola in basso, nelle altre schermate: lo si verifica dopo aver aperto lo Scanner (vedi sotto) */
     ok(g.home && g.home.r <= g.vw && g.home.b <= g.vh, 'Home Adulti dentro lo schermo', JSON.stringify(g.home));
-    ok(!g.gl, 'nessuna etichetta «Bambini/Guida» che esce dai tasti'); await t.c.close();
+    ok(!g.gl, 'nessuna etichetta «Bambini/Guida» che esce dai tasti');
+    await t.pg.evaluate(() => { const e = document.querySelector('#vs-home [data-act="scan"]'); if (e) e.click(); }); await t.pg.waitForTimeout(900); const n = await geo(t.pg);
+    ok(n.nav && n.nav.l >= 0 && n.nav.r <= n.vw && n.nav.b <= n.vh && n.nav.b >= n.vh - 24, 'fuori dalla Home la barra (tasto Home) è visibile in basso, dentro lo schermo', JSON.stringify(n.nav)); await t.c.close();
     t = await open(c0, true); const k = await geo(t.pg);
     ok(k.kids && k.kids.r <= k.vw && k.kids.b <= k.vh, 'Home Bambini dentro lo schermo (nessun bordo fuori)', JSON.stringify(k.kids)); await t.c.close();
   }
   console.log('Cambio di orientamento (iPad)'); let t = await open(CASES[0], false);
+  await t.pg.evaluate(() => { const e = document.querySelector('#vs-home [data-act="scan"]'); if (e) e.click(); }); await t.pg.waitForTimeout(900);
   await t.pg.setViewportSize({ width: 1024, height: 768 }); await t.pg.waitForTimeout(700);
-  let g = await geo(t.pg); ok(g.dev === 'tablet' && g.nav && g.nav.b === 768 && g.nav.r === 1024, 'da verticale a orizzontale resta tablet con la barra in basso', JSON.stringify(g));
-  await t.pg.setViewportSize({ width: 768, height: 1024 }); await t.pg.waitForTimeout(700); g = await geo(t.pg); ok(g.dev === 'tablet' && g.nav && g.nav.b === 1024, 'e torna in verticale senza rotture', JSON.stringify(g));
+  let g = await geo(t.pg); ok(g.dev === 'tablet' && g.nav && g.nav.b <= 768 && g.nav.b >= 744 && g.nav.r <= 1024, 'da verticale a orizzontale resta tablet con la barra in basso', JSON.stringify(g));
+  await t.pg.setViewportSize({ width: 768, height: 1024 }); await t.pg.waitForTimeout(700); g = await geo(t.pg); ok(g.dev === 'tablet' && g.nav && g.nav.b <= 1024 && g.nav.b >= 1000, 'e torna in verticale senza rotture', JSON.stringify(g));
   console.log('Lezione su tablet: intestazione'); 
   const h = await t.pg.evaluate(async () => { const keys = Object.keys(AlgorScanner.SUBJECTS); AlgorScanner.openLesson({ id: 'tabL', subject: keys[0], topic: 'Gli antichi romani e il loro grande impero', intro: 'Intro.', keyTerms: [], engine: 'test', sections: [{ title: 'Uno', content: 'Testo ' .repeat(30) }], quiz: [], flashcards: [] }); await new Promise(r => setTimeout(r, 900));
     const R = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), w: Math.round(b.width) }; };

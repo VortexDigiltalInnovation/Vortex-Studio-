@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var ov = null, msg = '', busy = false, shownLink = '', mode = 'login', draft = { name: '', url: '', token: '' };
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return window.VSEsc(s); }
   function aiCfg() { try { return JSON.parse(localStorage.getItem('algormind_ai_engine_v1') || '{}') || {}; } catch (e) { return {}; } }
   function when(t) { if (!t) return 'mai'; var d = new Date(t); if (isNaN(d.getTime())) return 'mai'; var m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'adesso' : m < 60 ? m + ' min fa' : d.toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   var INP = 'width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:12px;font:500 15px system-ui,sans-serif;margin:4px 0 10px';

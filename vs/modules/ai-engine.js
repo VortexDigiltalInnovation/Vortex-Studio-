@@ -13,7 +13,7 @@
       const CFG_KEY = 'algormind_ai_engine_v1';
       const FREE = 'algormind-free-ai';
       const $ = id => document.getElementById(id);
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const esc = window.VSEsc;
       const WEBLLM_MODELS = [
         { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', n: 'Qwen 2.5 · 1.5B', size: 'circa 1 GB', note: 'Veloce, va bene su quasi tutti i PC' },
         { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', n: 'Qwen 2.5 · 3B', size: 'circa 2 GB', note: 'Più preciso in italiano' },

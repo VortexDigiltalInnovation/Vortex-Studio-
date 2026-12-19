@@ -1,7 +1,17 @@
+# Vortex Study PWA — v1.0.48
+
+## Novità 1.0.48
+- **Meno lavoro a vuoto in `shell.js`**: due osservatori che guardavano tutto il corpo della pagina sono diventati uno solo (stesso ordine di esecuzione), e il controllo della posizione degli avvisi, che girava ogni 150 ms anche senza avvisi, parte solo quando un avviso è in vista (misurato: 0 timer a riposo, 1 con l'avviso, 0 dopo). Il controllo del tasto «Ferma la voce» salta i giri a pagina nascosta.
+
+# Vortex Study PWA — v1.0.47
+
+## Novità 1.0.47
+- **Escape HTML centralizzato**: la funzione che protegge il testo dentro l'HTML era copiata in 16 punti, con piccole differenze. Ora vive in `vs/esc.js` (caricato per primo) e ogni modulo la usa. Null/undefined diventano testo vuoto ovunque (prima 4 copie scrivevano «null»), e il Laboratorio Grammatica ora protegge anche l'apostrofo.
+
 # Vortex Study PWA — v1.0.46
 
 ## Novità 1.0.46
-- **Test aggiornato**: `tests/e2e-percorso-principale.js` usa il pulsante «Scansiona ora» della nuova Home. Percorso completo (foto → lezione → quiz → flashcard) verificato con Playwright, Adulti e Bambini.
+- **Test aggiornati alla nuova Home**: `e2e-percorso-principale.js` usa «Scansiona ora»; `e2e-tablet.js` controlla la barra (ora una pillola in basso, nascosta in Home) dopo aver aperto lo Scanner. Suite e2e completa: 7 su 7. Percorso completo (foto → lezione → quiz → flashcard) verificato con Playwright, Adulti e Bambini.
 - **Modalità Bambini alleggerita**: compagni, frasi, missioni narrative, icone e percorsi (25 blocchi di solo dato) spostati in `vs/modules/kids-data.js`. `kids.js` scende da 184 KB a 172 KB; comportamento invariato (dati verificati identici agli originali).
 
 # Vortex Study PWA — v1.0.45

@@ -40,7 +40,7 @@
   };
   var CAPICON = { 'open-scan': 'scan', 'open-hub': 'chart', 'open-lib': 'book', 'open-mathlab': 'flask', 'open-grammarlab': 'pen', 'open-hand': 'pen', 'vs-sync': 'user', 'vs-xtoggle': 'grid', 'open-ai': 'spark', 'vs-data': 'user', 'vs-map': 'map', 'toggle-tutor': 'chat', 'flashcard': 'cards', 'open-export': 'save', 'aiengine': 'chip', 'kids': 'smile', 'help': 'help', 'view-outline': 'list', 'vs-backup': 'save', 'vs-update': 'spark', 'vs-adult': 'lock' };
   function ic(n) { return '<svg class="vs-ic" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[n] || '') + '</svg>'; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return window.VSEsc(s); }
   function $(s) { return document.querySelector(s); }
 
   /* 41.74: Scansione fusa nella Home (CTA principale). Barra più leggera: Home, Lezioni, Studio, Ripasso, Altro */
@@ -694,7 +694,7 @@
   function syncModalClass(){try{var any=!!document.querySelector('.modal-backdrop.open, [id^="modal-"].open, .sh-ov.open');document.body.classList.toggle('vs-modal-open',any);
     // 41.5: «vs-lesson-open» segue la finestra della lezione: prima restava accesa dopo la chiusura (es. Mappa/Elenco) e nascondeva la mappa
     document.body.classList.toggle('vs-lesson-open',!!document.querySelector('#modal-lesson.open'));}catch(e){window.VSLog&&VSLog.warn('shell',e)}}
-  new MutationObserver(syncModalClass).observe(document.body,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
+  // 1.0.48: syncModalClass e refreshOpenModals ascoltano gli stessi cambiamenti: un solo osservatore (più sotto) li chiama in sequenza
   function closeModals() {
     try { Array.prototype.forEach.call(document.querySelectorAll('[id^="modal-"].open, .modal-backdrop.open, .sh-ov.open'), function (m) { m.classList.remove('open'); }); document.body.classList.remove('sh-lock'); syncModalClass(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
@@ -712,7 +712,7 @@
     if (!stillOpen && level() === 'kid') { current = 'home'; markNav(); return; }   // 41.16: ai Bambini, chiusa una finestra si resta dove si era (prima compariva la Home adulti)
     if (!stillOpen && current !== 'home' && current !== 'studio' && current !== 'all') showHome();   // 41.5 + 41.79: né Studio né Altro vengono rubati dall'observer
   }
-  try { new MutationObserver(refreshOpenModals).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
+  try { new MutationObserver(function () { syncModalClass(); refreshOpenModals(); }).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); } catch(e){window.VSLog&&VSLog.warn('shell',e)}
   document.addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-lesson]');
     if (!del) return;
@@ -1589,13 +1589,21 @@
 
 
   /* ---------- avvisi: uno alla volta, mai sopra ai comandi protetti ---------- */
-  var TOAST_MS = 2600, queue = [], activeToast = null, pumping = false;
+  var TOAST_MS = 2600, queue = [], activeToast = null, pumping = false, toastBox = null, toastTimer = 0;
+  // 1.0.48: il controllo periodico (ogni 150 ms) gira solo finché c'è un avviso in vista, non più a vuoto per sempre
+  function toastWatch() {
+    if (toastTimer) return;
+    toastTimer = setInterval(function () {
+      if (activeToast && activeToast.isConnected && toastBox) placeToast(toastBox, activeToast); else { clearInterval(toastTimer); toastTimer = 0; }
+    }, 150);
+  }
   function visibleRect(e) {
     var r = e.getBoundingClientRect(), cs = getComputedStyle(e);
     return (r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden') ? r : null;
   }
   // Sposta il contenitore verso l'alto finché l'avviso non tocca nessun [data-vs-protect] visibile.
   function placeToast(box, t) {
+    toastBox = box; toastWatch();
     var dk = parseInt(document.body.style.getPropertyValue('--dock-h'), 10) || 0, lift = Math.max(12, dk + 10), i, hit;   // 41.12: sempre sopra il pannello in basso
     for (i = 0; i < 6; i++) {
       box.style.setProperty('bottom', lift + 'px', 'important'); // v13 forza il bottom con !important (body.sh)
@@ -1640,7 +1648,6 @@
     }).observe(box, { childList: true });
     nextToast(); // avvisi già presenti prima dell'avvio della shell
     // i comandi protetti possono comparire mentre l'avviso è già in vista (es. si apre la mappa): riposiziona
-    setInterval(function () { if (activeToast && activeToast.isConnected) placeToast(box, activeToast); }, 150);
   }
 
   var lastLevel = null;
@@ -1672,7 +1679,7 @@
     b.innerHTML = ic('x') + '<span>Ferma la voce</span>'; b.hidden = true;
     b.addEventListener('click', function () { try { ss.cancel(); } catch (x) { /* ok */ } b.hidden = true; });
     document.body.appendChild(b);
-    setInterval(function () { var on = false; try { on = !!(ss.speaking || ss.pending); } catch (x) { /* ok */ } if (b.hidden === on) b.hidden = !on; }, 300);
+    setInterval(function () { if (document.hidden) return; var on = false; try { on = !!(ss.speaking || ss.pending); } catch (x) { /* ok */ } if (b.hidden === on) b.hidden = !on; }, 300);
   }
   function init() {
     build();

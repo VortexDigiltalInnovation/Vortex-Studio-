@@ -20,7 +20,7 @@
       const scan = { images: [], text: '', subjectKey: null, ranking: [], lesson: null, speaking: false };
 
       const $ = id => document.getElementById(id);
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const esc = window.VSEsc;
       const getApiKey = () => window.AlgorAI.effectiveKey();
       // v18.8: ordine di visualizzazione delle risposte, mescolato a ogni schermata (prima la giusta era quasi sempre la prima).
       // ord[posizione mostrata] = indice originale in q.options: i dati salvati e q.answer restano invariati. Vero/Falso resta fisso.

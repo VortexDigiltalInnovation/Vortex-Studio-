@@ -6,7 +6,7 @@
     (function setupSummaryLab() {
       const $ = id => document.getElementById(id);
       const S = () => window.AlgorScanner;
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const esc = window.VSEsc;
       const toast = m => ((window.VSApp && typeof VSApp.toast === 'function') ? VSApp.toast(m) : console.log(m));
       const DRAFT_KEY = 'algormind_summary_drafts_v1';
       const loadDrafts = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch { return {}; } };

@@ -5,7 +5,7 @@
     (function setupLessonLibrary() {
       const $ = id => document.getElementById(id);
       const S = () => window.AlgorScanner;
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const esc = window.VSEsc;
       const toast = m => ((window.VSApp && typeof VSApp.toast === 'function') ? VSApp.toast(m) : console.log(m));
       const clone = o => JSON.parse(JSON.stringify(o));
       const NOUNIT = '\u0000';

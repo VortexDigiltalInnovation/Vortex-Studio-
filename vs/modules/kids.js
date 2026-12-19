@@ -8,7 +8,7 @@
       const KEY = 'algormind_kids_v1';
       const DIARY_KEY = 'algormind_diary_v1';
       const $ = id => document.getElementById(id);
-      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const esc = window.VSEsc;
       /* Toglie markdown leggero (**grassetto**, *corsivo*, `code`) per titoli UI */
       const plain = s => String(s ?? '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/_{1,2}([^_]+)_{1,2}/g, '$1').trim();
       const escPlain = s => esc(plain(s));

@@ -4,7 +4,7 @@
   'use strict';
   const E = window.AMEngine;
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = window.VSEsc;
   const kids = () => document.body.classList.contains('kids-on');
   const fmt = E.fmt;
   function toast(m) { try { if ((window.VSApp && typeof VSApp.toast === 'function')) return VSApp.toast(m); } catch(_e){window.VSLog&&VSLog.warn('math-lab',_e)} alert(m); }

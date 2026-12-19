@@ -658,9 +658,7 @@
     }
   }
 
-  function esc(s) {
-    return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  }
+  function esc(s) { return window.VSEsc(s); }
 
   function extractExerciseSentences(text) {
     const lines = String(text || '').split(/\n+/).map(l => l.trim()).filter(Boolean);

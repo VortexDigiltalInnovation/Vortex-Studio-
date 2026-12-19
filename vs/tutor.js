@@ -357,7 +357,7 @@
     var ch = window.VSTutorChar || {};
     var charLine = el('p', 'vs-tt-char');
     var chImg = ch.img ? ch.img() : null;
-    var escT = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var escT = window.VSEsc;
     charLine.innerHTML = (chImg ? '<span class="vs-tt-face"><img src="' + escT(chImg) + '" alt=""></span>' : '<span>' + escT(ch.emoji || '') + '</span>') + '<b>' + escT(ch.name || 'Tutor') + '</b>';
     wrap.insertBefore(charLine, wrap.firstChild);
     root.appendChild(wrap);

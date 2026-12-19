@@ -45,7 +45,7 @@ const sp=document.createElement('div');sp.style.cssText='position:absolute;width
 sp.innerHTML='<svg xmlns="http://www.w3.org/2000/svg">'+Object.keys(P).map(k=>`<symbol id="i-${k}" viewBox="0 0 24 24">${P[k]}</symbol>`).join('')+'</svg>';
 document.body.appendChild(sp);
 const ic=(n,c)=>`<svg class="sh-ic ${c||''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const esc = window.VSEsc;
 document.body.classList.add('sh');
 
 /* ---- Registro unico delle azioni: alimenta aiuto e scorciatoie ?a= ---- */

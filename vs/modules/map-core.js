@@ -1,5 +1,5 @@
 /* v40.1: escape per testo (AI, nodi, domande) inserito via innerHTML */
-function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function vsEscHtml(s) { return window.VSEsc(s); }
 /* Vortex Study v25 — modulo: Mappa concettuale, stato applicazione e preset di studio */
 // PWA: registrazione del service worker e installazione sono in shell (VSInstall)
 
@@ -153,7 +153,7 @@ function vsEscHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fu
       boxes.forEach(b => { b.innerHTML = html; });
       try { document.dispatchEvent(new CustomEvent('vs-maps-changed', { detail: { n: a.length } })); } catch(e){window.VSLog&&VSLog.warn('map-core',e)}
     }
-    const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const escHtml = window.VSEsc;
 
     function saveState() {
       try {
