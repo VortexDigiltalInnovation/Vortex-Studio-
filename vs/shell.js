@@ -836,6 +836,7 @@
     var study = [
       ['read', 'Leggi', 'book', 'Testo e curiosità'],
       ['map', 'Mappa', 'map', 'Concetti collegati'],
+      ['aimap', 'Mappa dell\'app', 'map', 'Confrontala con la nostra'],
       ['cards', 'Flashcard', 'cards', p.cardCount ? (p.dueCount ? p.dueCount + ' da ripassare' : p.cardCount + ' carte') : 'Da creare'],
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
       ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
@@ -921,6 +922,7 @@
     }
     if (!v) return;
     notice = null;
+    if (v === 'aimap') { try { window.VSAIMap.openCompare({ lessonId: sel }); } catch (x) { window.VSLog && VSLog.warn('shell', x); } return; }   // 1.0.52
     if (v === 'cards' && !core.parts(sel).cardCount) { notice = 'cards'; renderLesson(); return; }
     if (v === 'quiz' && !core.parts(sel).hasQuiz) { notice = 'quiz'; renderLesson(); return; }
     if (v === 'hand-summary' || v === 'hand-map') { renderLesson(); try { var hop = { lessonId: sel, kind: v === 'hand-map' ? 'map' : 'summary' }; if (window.AlgorHand) window.AlgorHand.open(hop); else if (window.VSLabLoader) window.VSLabLoader.openHand(hop); } catch (x) { /* modulo non disponibile */ } return; }

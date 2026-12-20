@@ -1,3 +1,22 @@
+# Vortex Study PWA — v1.0.55-hub
+
+## Novità 1.0.55-hub
+- Jarvis può aprire il timer Pomodoro con la durata richiesta (15, 25, 45 o 50 minuti).
+
+## Novità 1.0.54-hub
+- Ponte con Jarvis v2: riepilogo aggiornato appena l'app salva, esito delle azioni, parametri ripuliti, nuovi tentativi se l'app non è ancora pronta.
+
+## Novità 1.0.53-hub
+- Versione «hub»: ponte con Jarvis (Super AI Hub) già presente, nessun altro cambiamento.
+
+## Novità 1.0.52
+- **La mappa dell'app, salvata con la lezione.** Per ogni lezione l'app costruisce la propria mappa concettuale (centro = argomento, 4-7 rami, sotto-nodi brevi, una parola su ogni collegamento) e la salva dentro la lezione (campo `aiMap`): si sincronizza con le lezioni, resta nei backup e sparisce quando si elimina la lezione. Con un motore AI attivo la mappa è fatta dall'AI (solo fatti della lezione, al massimo 30 nodi); senza AI, o se l'AI sbaglia, la costruisce il dispositivo da capitoli e parole chiave e lo dice. Le lezioni appena create ricevono la mappa da sole (in coda, una alla volta); quelle vecchie la ricevono la prima volta che si apre il confronto.
+- **Confronto con la nostra.** Tre punti d'ingresso: il pulsante «Confronta» accanto a «Mappa a mano» nello Studio, il riquadro «Mappa dell'app» nella schermata della lezione, e «Confronta con la mappa dell'app» dentro il compito a mano. Si sceglie quale mappa nostra usare (digitale o a mano). La finestra mostra la percentuale di concetti dell'app che la nostra mappa ha, i rami principali (presente / in parte / manca), i concetti che mancano, quelli solo nostri e quelli in comune, più le due mappe ad albero con i segni.
+- Il confronto legge le **parole dei riquadri, non i collegamenti**: funziona offline, ma un concetto scritto in modo molto diverso può risultare «mancante». «Solo nella nostra» non significa errore.
+- Se la lezione viene modificata dopo la creazione della mappa, compare «Aggiorna la mappa». «Aprila nello Studio» apre una **copia** (titolo «… (mappa dell'app)») che non tocca la mappa vostra.
+- Tolto il doppio caricamento di `scanner-logic.js` (in `index.html` e nel precache del service worker).
+- Nuovo `vs/modules/ai-map.js`; test: `node tests/unit-mappa-app.js .` (serve `jsdom`).
+
 # Vortex Study PWA — v1.0.51
 
 ## Novità 1.0.51

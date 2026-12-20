@@ -845,7 +845,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     if (r.approx && hasAI()) h += '<button class="av-btn soft" data-reai>🤖 Rivaluta con l’AI</button>';
     if (rec.kind === 'map' && rec.structure && (rec.structure.rami || []).length) h += '<button class="av-btn soft" data-tomap>🗺️ Trasforma in mappa digitale</button>';
     const L = lessonById(rec.lessonId);
-    const ref = rec.kind === 'map' && L ? `<details><summary class="av-label" style="cursor:pointer">Confronta con la mappa della lezione</summary><div class="av-box" style="margin-top:8px"><b>${esc(L.topic)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:14px">${(L.sections || []).map(s => `<li>${esc(s.title)}</li>`).join('')}</ul>${(L.keyTerms || []).length ? `<p class="av-note" style="margin:6px 0 0">Parole chiave: ${(L.keyTerms || []).map(k => esc(k.term)).join(', ')}</p>` : ''}</div></details>` : '';
+    const ref = rec.kind === 'map' && L ? `<details><summary class="av-label" style="cursor:pointer">Confronta con la mappa della lezione</summary><div class="av-box" style="margin-top:8px"><b>${esc(L.topic)}</b><ul style="margin:6px 0 0;padding-left:20px;font-size:14px">${(L.sections || []).map(s => `<li>${esc(s.title)}</li>`).join('')}</ul>${(L.keyTerms || []).length ? `<p class="av-note" style="margin:6px 0 0">Parole chiave: ${(L.keyTerms || []).map(k => esc(k.term)).join(', ')}</p>` : ''}<button class="av-btn soft" style="margin-top:10px" data-cmpmap="${esc(rec.id)}">Confronta con la mappa dell\u2019app</button></div></details>` : '';
     return (h ? `<div class="av-row">${h}</div>` : '') + ref;
   }
   async function reEvalAI() {
@@ -895,6 +895,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     else if (d.fixeval != null) await reEvalText();
     else if (d.oral != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId, { oral: true }); } }
     else if (d.tutor != null) { const rec = H.rec; if (rec && window.VSTutor) { closeModal(H.el); window.VSTutor.open(rec.lessonId); } }
+    else if (d.cmpmap != null) { const rec = H.rec; if (rec && window.VSAIMap) window.VSAIMap.openCompare({ lessonId: rec.lessonId, ourKey: 'hw:' + rec.id }); }   // 1.0.52
     else if (d.tomap != null) {
       const rec = H.rec; if (!rec || !rec.structure) return;
       VSApp.loadMap((rec.structure.centro || rec.topic) + ' (la mia mappa)', structureToNodes(rec.structure, rec.topic));

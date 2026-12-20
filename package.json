@@ -4,8 +4,9 @@
   "scripts": {
     "check": "node tools/check-version.js",
     "unit": "node tests/unit-sync.js .",
+    "unit-mappa": "node tests/unit-mappa-app.js .",
     "e2e": "for f in tests/e2e-*.js; do node $f . /tmp || exit 1; done",
     "test": "npm run check && npm run unit && npm run e2e"
   },
-  "version": "1.0.51"
+  "version": "1.0.55-hub"
 }
