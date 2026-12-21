@@ -583,6 +583,7 @@
         const labels = { create: 'Crea', study: 'Studia', fix: 'Fissa', check: 'Verifica', review: 'Ripasso' };
         const stageMap = {};
         if (P && P.stages) P.stages.forEach(s => { stageMap[s.k] = s.state; });
+        if (P && !stageMap.check) order.splice(order.indexOf('check'), 1);
         if (stageMap.drill) { order.splice(2, 0, 'drill'); labels.drill = 'Esercizi'; }
         let curK = P && P.current ? P.current : (L ? null : 'create');
         if (curK === 'map') curK = 'study';
@@ -624,7 +625,11 @@
 
         const nCarte = (() => { try { return sessionCount(); } catch { return 0; } })();
         let goBtn = '';
-        if (nCarte > 0) {
+        const nextFirst = n && n.act !== 'none' && n.act !== 'cards';
+        if (nextFirst) {
+          goBtn = `<button type="button" class="kh-ribbon" data-kpath="next" data-id="${esc(L.id)}">${n.act === 'drill' ? '🧮' : (KNEXT[n.act] || '➡️')} ${esc(n.label)}</button>`
+            + (nCarte > 0 ? `<button type="button" class="kh-second" data-act="review">🃏 Ripassa ${nCarte} carte</button>` : '');
+        } else if (nCarte > 0) {
           goBtn = `<button type="button" class="kh-ribbon" data-act="review"><span aria-hidden="true">🃏</span> Ripassa ${nCarte} carte di questa lezione</button>`;
         } else if (n && n.act !== 'none') {
           goBtn = `<button type="button" class="kh-ribbon" data-kpath="next" data-id="${esc(L.id)}">${n.act === 'drill' ? '🧮' : (KNEXT[n.act] || '➡️')} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>`;
@@ -780,7 +785,7 @@
             <button type="button" class="kh-mline" id="k-ft-then">${premioText}</button>
             <p class="kh-sub">${premioNote}</p>
             <div class="kh-bar"><i style="width:${Math.min(100, Math.round(got / goal * 100))}%"></i></div>
-            <p class="kh-sub">Obiettivo di oggi: ⭐ ${got} di ${goal} stelle</p>
+            <p class="kh-sub">${got >= goal ? `Obiettivo di oggi raggiunto: ⭐ ${got} stelle` : `Obiettivo di oggi: ⭐ ${got} di ${goal} stelle`}</p>
           </section>
 
           <h3 class="kh-section">I tuoi strumenti e giochi</h3>

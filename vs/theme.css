@@ -2974,3 +2974,7 @@ html body.kids-on #kids-app .k-wrap {
 .ml-key{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:4px 0;border-radius:14px;border:1.5px solid var(--av-line);background:#fff;color:var(--av-text);font:inherit;cursor:pointer}
 .ml-key b{font-size:22px;line-height:1.2}.ml-key small{font-size:11px;line-height:1.2}.ml-key:active{background:var(--av-soft)}
 [data-theme="dark"] .ml-key,[data-theme="dark"] .ml-op,[data-theme="dark"] .ml-shot:not(.main){background:#0f172a;color:#e2e8f0;border-color:#334155}
+
+.k-home2 .kh-second{display:block;width:100%;min-height:44px;margin-top:8px;background:transparent;border:1.5px solid var(--kh-line);border-radius:12px;color:var(--kh-ink);font:700 .85rem Inter,sans-serif;cursor:pointer}
+body.kids-on .k-home2 .kh-moods{gap:4px}body.kids-on .k-home2 .kh-mood{min-width:0;padding-left:1px;padding-right:1px}
+body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spacing:-.01em;max-width:100%}

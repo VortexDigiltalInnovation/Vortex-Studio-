@@ -170,9 +170,10 @@
       { k: 'create', label: 'Creata', done: true },
       { k: 'study', label: 'Studia', done: studied(id) || engaged, act: 'tutor' },
       { k: 'fix', label: 'Fissa', done: hasHand, act: 'hand' },
-      { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
+      { k: 'check', label: 'Verifica', done: p.quizBest !== null && p.quizBest >= 70, act: p.hasQuiz ? 'quiz' : 'tutor' },
       { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }
     ];
+    if (!p.hasQuiz && !(L.keyTerms || []).length) st = st.filter(function (x) { return x.k !== 'check'; });   // niente domande possibili: niente tappa
     var X = window.VSExercises;
     if (X && X.kindOf(L)) st.splice(2, 0, { k: 'drill', label: 'Esercizi', done: X.done(id), act: 'drill' });
     var cur = -1; st.forEach(function (x, i) { if (cur < 0 && !x.done) cur = i; });

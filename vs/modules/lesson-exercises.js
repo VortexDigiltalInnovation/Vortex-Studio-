@@ -68,6 +68,87 @@
     try { window.VSApp.toast('Esercizi superati!'); } catch (e) { /* ok */ }
   }
 
+  /* ---------- Adattivo: livello in base alle risposte, con AI se disponibile ---------- */
+  var GOAL = 4;
+  function memo(id) { try { return JSON.parse(localStorage.getItem('vs_adapt_v1') || '{}')[id] || { level: 1, errors: [] }; } catch (e) { return { level: 1, errors: [] }; } }
+  function remember() {
+    try { var all = JSON.parse(localStorage.getItem('vs_adapt_v1') || '{}'); all[st.id] = { level: st.level, errors: st.errors.slice(-3) }; localStorage.setItem('vs_adapt_v1', JSON.stringify(all)); } catch (e) { /* ok */ }
+  }
+  function hasAI() { try { return !!(window.AlgorAI && window.AlgorAI.effectiveKey()); } catch (e) { return false; } }
+  function askAI(prompt) {
+    var timer;
+    var late = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, 9000); });
+    return Promise.race([window.AlgorAI.generate({ prompt: prompt, images: [], json: true, temperature: 0.7 }), late])
+      .then(function (t) { clearTimeout(timer); t = String(t); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); });
+  }
+  var RULES = { 1: 'senza parentesi', 2: 'con parentesi tonde', 3: 'con parentesi quadre o graffe' };
+  // L'AI propone solo il testo: il risultato lo calcola sempre l'app, e ciò che non torna si scarta
+  function accept(q, lv) {
+    q = String(q || '').trim();
+    if (q.length > 60 || !/^[\d\s+−×÷()\[\]{}²³√]+$/.test(q) || st.seen[q]) return null;
+    if ((lv === 1 && /[(\[{]/.test(q)) || (lv === 2 && (q.indexOf('(') < 0 || /[\[{]/.test(q))) || (lv === 3 && !/[\[{]/.test(q))) return null;
+    try { var v = solve(q); return v <= 500 ? { q: q, ans: v, ask: '=', lv: lv, ai: true } : null; } catch (e) { return null; }
+  }
+  function local(lv) {
+    for (var n = 0; n < 200; n++) {
+      try { var e = make(st.kind, lv); if (!st.seen[e.q]) { e.lv = lv; return e; } } catch (x) { /* numeri non adatti */ }
+    }
+    var f = build(st.kind)[(lv - 1) * 2]; return f;
+  }
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } }
+  // prende dalla riserva il primo esercizio ancora valido e non già visto
+  function fromStock(key, lv) {
+    var all = read('vs_stock_v1'), list = all[key] || [], e = null;
+    while (list.length && !e) e = accept(list.shift(), lv);
+    all[key] = list; write('vs_stock_v1', all);
+    return e;
+  }
+  function nextExercise() {
+    var lv = st.level, arith = st.kind === 'expr' || st.kind === 'pow' || st.kind === 'root';
+    if (!arith) return Promise.resolve(local(lv));
+    var key = st.id + ':' + lv, ready = fromStock(key, lv);
+    if (ready) return Promise.resolve(ready);
+    if (!hasAI()) return Promise.resolve(local(lv));
+    var what = st.kind === 'pow' ? 'con potenze ² o ³' : st.kind === 'root' ? 'con radici quadrate esatte' : RULES[lv];
+    return askAI('Crea 5 esercizi di aritmetica diversi per la scuola, argomento "' + st.topic + '", difficoltà ' + lv + ' su 3, ' + what + '. Solo numeri naturali, ogni passaggio deve dare un numero intero e non negativo.' +
+      (st.errors.length ? ' Lo studente ha sbagliato: ' + st.errors.join(' ; ') + '. Allena la stessa difficoltà con numeri diversi.' : '') +
+      ' Usa solo cifre e + − × ÷ ( ) [ ] { } ² ³ √. Rispondi solo in JSON: {"esercizi":["..."]}')
+      .then(function (j) {
+        var all = read('vs_stock_v1'); all[key] = (j.esercizi || []).slice(0, 5); write('vs_stock_v1', all);
+        return fromStock(key, lv) || local(lv);
+      }, function () { return local(lv); });
+  }
+
+  /* Suggerimenti senza AI: si rifà l'errore tipico e si controlla se dà la risposta dello studente */
+  function leftToRight(q) {
+    var t = window.AMEngine.tokenize(q, false), i = 0;
+    function atom() {
+      var k = t[i++], v;
+      if (k.k === 'n') v = k.v;
+      else if (k.k === '(') { v = run(); i++; }
+      else if (k.k === 'sqrt') v = Math.sqrt(atom());
+      else throw new Error('no');
+      while (t[i] && t[i].k === '^') { i++; v = Math.pow(v, atom()); }
+      return v;
+    }
+    function run() {
+      var v = atom();
+      while (t[i] && '+-*/'.indexOf(t[i].k) >= 0) { var op = t[i++].k, b = atom(); v = op === '+' ? v + b : op === '-' ? v - b : op === '*' ? v * b : v / b; }
+      return v;
+    }
+    return run();
+  }
+  function ruleHint(q, v) {
+    function same(f) { try { return Math.abs(f() - v) < 1e-9; } catch (e) { return false; } }
+    if (same(function () { return leftToRight(q); })) return 'Hai calcolato in ordine da sinistra a destra. Moltiplicazioni e divisioni si fanno prima di addizioni e sottrazioni.';
+    if (/[(\[{]/.test(q) && same(function () { return solve(q.replace(/[()\[\]{}]/g, '')); })) return 'Sembra che tu abbia saltato le parentesi. Prima le tonde, poi le quadre, poi le graffe.';
+    if (/[²³]/.test(q) && same(function () { return solve(q.replace(/(\d+)²/g, '($1×2)').replace(/(\d+)³/g, '($1×3)')); })) return 'Una potenza non è una moltiplicazione per l’esponente: 5² vuol dire 5 × 5.';
+    if (/√/.test(q) && same(function () { return solve(q.replace(/√(\d+)/g, function (_, n) { return n / 2; })); })) return 'La radice quadrata non è la metà: √36 fa 6, perché 6 × 6 = 36.';
+    return '';
+  }
+  function showHint(box, label, text) { box.innerHTML = '<div class="av-box warn"></div>'; box.firstChild.textContent = label + text; }
+
   function modal() {
     if (el) return el;
     el = document.createElement('div');
@@ -77,34 +158,70 @@
     el.addEventListener('click', function (ev) {
       if (ev.target === el || ev.target.closest('[data-x]')) return el.classList.remove('open');
       var b = ev.target.closest('button'); if (!b) return;
-      if (b.dataset.chk != null) check(+b.dataset.chk);
-      else if (b.dataset.lab != null) lab(+b.dataset.lab);
-      else if (b.dataset.more != null) { st.list = build(st.kind); paint(); $('lx-body').scrollTop = 0; }
+      if (b.dataset.chk != null) check();
+      else if (b.dataset.lab != null) lab();
+      else if (b.dataset.next != null) load();
     });
-    el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.dataset.in != null) check(+ev.target.dataset.in); });
+    el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.dataset.in != null) check(); });
     return el;
   }
+  function load() {
+    var s = st; s.cur = null; s.loading = true; paint();
+    nextExercise().then(function (e) { s.seen[e.q] = 1; s.cur = e; s.loading = false; if (s === st) paint(); });
+  }
   function paint() {
-    $('lx-sub').textContent = st.topic + ': dal più facile al più difficile.';
-    $('lx-body').innerHTML = st.list.map(function (e, i) {
-      return '<div class="av-box tint lx-ex"><div class="av-h">Esercizio ' + (i + 1) + ' · livello ' + e.lv + '</div><div class="lx-q">' + e.q + '</div>' +
-        '<label class="lx-ans"><span>' + e.ask + '</span><input class="av-input" data-in="' + i + '" inputmode="decimal" autocomplete="off" aria-label="Risultato esercizio ' + (i + 1) + '"></label>' +
-        '<div class="av-row"><button class="av-btn" data-chk="' + i + '">Controlla</button><button class="av-btn ghost" data-lab="' + i + '">🧮 Laboratorio</button></div><div class="ml-fb" data-fb="' + i + '" role="status"></div></div>';
-    }).join('') + '<button class="av-btn soft" data-more>Altri esercizi</button>';
+    $('lx-sub').textContent = st.topic;
+    var head = '<p class="av-note">Giuste: ' + st.right + (done(st.id) ? '' : ' di ' + GOAL) + '. Livello ' + st.level + ' di 3.</p>';
+    if (st.loading) { $('lx-body').innerHTML = head + '<p class="av-note" role="status">Preparo il prossimo esercizio…</p><div class="ml-skel"></div><div class="ml-skel"></div>'; return; }
+    var e = st.cur;
+    $('lx-body').innerHTML = head + '<div class="av-box tint lx-ex"><div class="av-h">' + (e.ai ? 'Esercizio creato dall’AI' : 'Esercizio') + '</div><div class="lx-q">' + e.q + '</div>' +
+      '<label class="lx-ans"><span>' + e.ask + '</span><input class="av-input" data-in inputmode="decimal" autocomplete="off" aria-label="Il tuo risultato"></label>' +
+      '<div class="av-row"><button class="av-btn" data-chk>Controlla</button><button class="av-btn ghost" data-lab>🧮 Laboratorio</button></div><div class="ml-fb" data-fb role="status"></div><div data-hint aria-live="polite"></div></div>' +
+      '<button class="av-btn soft" data-next>' + (e.solved ? 'Prossimo esercizio ▸' : 'Cambia esercizio') + '</button>';
   }
-  function check(i) {
-    var e = st.list[i], inp = el.querySelector('[data-in="' + i + '"]'), fb = el.querySelector('[data-fb="' + i + '"]');
-    var v = Number(inp.value.trim().replace(',', '.'));
-    if (!inp.value.trim()) { fb.className = 'ml-fb no'; fb.textContent = 'Scrivi il risultato.'; return; }
-    var ok = v === e.ans;
-    fb.className = 'ml-fb ' + (ok ? 'ok' : 'no');
-    fb.textContent = ok ? '✔ Giusto! Il risultato è ' + e.ans + '.' : 'Non ancora. Riprova, oppure fatti guidare nel Laboratorio.';
-    if (ok && !e.done) { e.done = true; try { window.AlgorHub.addXp(2, 'esercizi'); } catch (x) { /* ok */ } }
-    if (ok && !done(st.id) && st.list.filter(function (q) { return q.done; }).length >= 4) pass(st.id);
+  function check() {
+    var s = st, e = s.cur; if (!e || e.solved) return;
+    var inp = el.querySelector('[data-in]'), fb = el.querySelector('[data-fb]'), raw = inp.value.trim(), v = Number(raw.replace(',', '.'));
+    if (!raw) { fb.className = 'ml-fb no'; fb.textContent = 'Scrivi il risultato.'; return; }
+    if (v === e.ans) {
+      e.solved = true; s.right++; inp.disabled = true;
+      // due giuste di fila al primo colpo: si sale
+      if (!e.missed && ++s.streak >= 2 && s.level < 3) { s.level++; s.streak = 0; }
+      if (!e.missed) s.errors.shift();
+      fb.className = 'ml-fb ok'; fb.textContent = '✔ Giusto! Il risultato è ' + e.ans + '.';
+      el.querySelector('[data-hint]').innerHTML = '';
+      el.querySelector('[data-next]').textContent = 'Prossimo esercizio ▸';
+      try { window.AlgorHub.addXp(2, 'esercizi'); } catch (x) { /* ok */ }
+      remember();
+      if (!done(s.id) && s.right >= GOAL) pass(s.id);
+      return;
+    }
+    fb.className = 'ml-fb no'; fb.textContent = 'Non ancora. Riprova, oppure fatti guidare nel Laboratorio.';
+    s.streak = 0;
+    if (e.missed) return;
+    e.missed = true; s.errors.push(e.q + ' (risposta data: ' + raw.slice(0, 12) + ', corretta: ' + e.ans + ')');
+    // il secondo esercizio sbagliato di fila abbassa il livello
+    if (++s.wrong >= 2 && s.level > 1) { s.level--; s.wrong = 0; }
+    remember();
+    var hint = el.querySelector('[data-hint]');
+    var rule = e.ask === '=' && ruleHint(e.q, v);
+    if (rule) return showHint(hint, 'Suggerimento: ', rule);
+    var hk = e.q + '|' + raw.slice(0, 12), saved = read('vs_hint_v1')[hk];
+    if (saved) return showHint(hint, 'Suggerimento AI: ', saved);
+    if (!hasAI()) return;
+    hint.innerHTML = '<div class="ml-skel"></div>';
+    askAI('Uno studente ha svolto "' + e.q + '" e ha risposto ' + raw.slice(0, 12) + ' invece di ' + e.ans + '. In una frase semplice, in italiano, digli quale regola ricontrollare. NON scrivere il risultato. Rispondi solo in JSON: {"aiuto":"..."}')
+      .then(function (j) {
+        var t = String(j.aiuto || '');
+        if (s.cur !== e || e.solved || !t || new RegExp('(^|\\D)' + e.ans + '(\\D|$)').test(t)) { if (s.cur === e) hint.innerHTML = ''; return; }
+        var all = read('vs_hint_v1'), keys = Object.keys(all); if (keys.length >= 50) delete all[keys[0]];
+        all[hk] = t.slice(0, 240); write('vs_hint_v1', all);
+        showHint(hint, 'Suggerimento AI: ', all[hk]);
+      }, function () { hint.innerHTML = ''; });
   }
-  function lab(i) {
+  function lab() {
     el.classList.remove('open');
-    window.VSLabLoader.openMath(st.list[i].q).then(function () {
+    window.VSLabLoader.openMath(st.cur.q).then(function () {
       var body = document.querySelector('#modal-mathlab .av-body'); if (!body) return;
       var back = $('lx-back');
       if (!back) {
@@ -120,8 +237,10 @@
   function open(L) {
     var kind = kindOf(L); if (!kind) return;
     window.VSLabLoader.ensureMath().then(function () {
-      if (!st || st.id !== L.id) st = { id: L.id, kind: kind, topic: L.topic || 'Matematica', list: build(kind) };
-      var m = modal(); document.body.appendChild(m); paint(); m.classList.add('open');
+      var fresh = !st || st.id !== L.id;
+      if (fresh) { var mm = memo(L.id); st = { id: L.id, kind: kind, topic: L.topic || 'Matematica', level: mm.level, errors: mm.errors, right: 0, streak: 0, wrong: 0, seen: {} }; }
+      var m = modal(); document.body.appendChild(m); m.classList.add('open');
+      if (fresh) load(); else paint();
     }).catch(function () { try { window.VSApp.toast('Esercizi non disponibili: riprova.'); } catch (e) { /* ok */ } });
   }
 
