@@ -636,7 +636,7 @@
         }
 
         return `<section class="kh-card kh-route">
-          <p class="kh-kicker">Continua da dove eri</p>
+          <p class="kh-kicker">Ora tocca a te</p>
           <h2 class="kh-rtitle">${subjIco(L.subject)} ${escPlain(L.topic)}</h2>
           ${strip(states, L.id)}
           ${goBtn}
@@ -704,11 +704,6 @@
               </div>
             </section>` : '';
 
-        // Mission text like mockup
-        let study = null;
-        try { const C = window.VSCore, L = C.current() || (C.lessons() || [])[0], nx = L && C.next(L.id); study = nx && nx.act !== 'none' ? { id: L.id, text: `${nx.label}: ${L.topic}` } : null; } catch (e) { window.VSLog && VSLog.warn('kids', e); }
-        const missionText = first ? `${first.ico || '📒'} ${esc(first.text)}` : (study ? `📘 ${esc(study.text)}` : '📸 Fotografa la pagina da studiare');
-        const missionAttr = first ? 'data-act="missions"' : (study ? `data-kpath="next" data-id="${esc(study.id)}"` : 'data-kpath="scan"');
         const premioText = rew ? `🎮 Premio: ${esc(rew.text)}` : '🎮 Premio: 10 minuti di gioco';
         const premioNote = rew
           ? (miss ? (miss === 1 ? 'Ti manca 1 stella per il premio' : `Ti mancano ${miss} stelle per il premio`) : 'Hai le stelle per il premio! 🎉')
@@ -745,11 +740,12 @@
           </button>`;
         }).join('');
 
-        const moodHtml = !mood ? `<section class="kh-card kh-moods-card">
+        const moodHtml = !mood && K.settings._moodSkip !== dayKey() ? `<section class="kh-card kh-moods-card">
           <p class="kh-mood-title">Come ti senti adesso?</p>
           <div class="kh-moods">${MOODS.map(m =>
             `<button type="button" class="kh-mood" data-mood="${m.k}" aria-label="${esc(m.n)}"><span>${m.e}</span><b>${esc(m.n)}</b></button>`
           ).join('')}</div>
+          <button type="button" class="kh-second" data-mood-skip>Salta per oggi</button>
         </section>` : '';
 
         main.innerHTML = `<div class="k-wrap k-home2" data-read>
@@ -768,29 +764,22 @@
             </div>
           </header>
 
-          <button type="button" class="kh-scan" data-act="scan">
-            <span class="kh-scan-ico" aria-hidden="true">📸</span>
-            <span class="kh-scan-txt">
-              <b>Fotografa un nuovo compito</b>
-              <small>Aggiungi subito i compiti di oggi!</small>
-            </span>
-          </button>
-
-          ${moodHtml}
           ${pathCard()}
+          ${first ? `<button type="button" class="kh-second" data-act="missions">📒 Compito dal diario: ${esc(first.text)}</button>` : ''}
+          ${L.length ? '<button type="button" class="kh-second" data-act="scan">📸 Fotografa una nuova pagina</button>' : ''}
+          ${moodHtml}
           ${moodHelp}
 
-          <section class="kh-card kh-mission">
-            <p class="kh-kicker">Missione del giorno <span aria-hidden="true">🎯</span></p>
-            <button type="button" class="kh-mline" ${missionAttr}>${missionText}</button>
-            <button type="button" class="kh-mline" id="k-ft-then">${premioText}</button>
-            <p class="kh-sub">${premioNote}</p>
-            <div class="kh-bar"><i style="width:${Math.min(100, Math.round(got / goal * 100))}%"></i></div>
-            <p class="kh-sub">${got >= goal ? `Obiettivo di oggi raggiunto: ⭐ ${got} stelle` : `Obiettivo di oggi: ⭐ ${got} di ${goal} stelle`}</p>
-          </section>
-
-          <h3 class="kh-section">I tuoi strumenti e giochi</h3>
-          <div class="kh-grid" id="kh-tiles" class="show-all">${tileHtml}</div>
+          <details class="kh-more"${K._homeMore ? ' open' : ''}>
+            <summary>Altro: giochi, strumenti e premi</summary>
+            <section class="kh-card kh-mission">
+              <button type="button" class="kh-mline" id="k-ft-then">${premioText}</button>
+              <p class="kh-sub">${premioNote}</p>
+              <div class="kh-bar"><i style="width:${Math.min(100, Math.round(got / goal * 100))}%"></i></div>
+              <p class="kh-sub">${got >= goal ? `Obiettivo di oggi raggiunto: ⭐ ${got} stelle` : `Obiettivo di oggi: ⭐ ${got} di ${goal} stelle`}</p>
+            </section>
+            <div class="kh-grid show-all" id="kh-tiles">${tileHtml}</div>
+          </details>
         </div>`;
 
         document.body.classList.add('kh-home-mock', 'vs-kids-home');
@@ -798,6 +787,9 @@
         hideAppNavForKids();
 
         wire();
+        const more = main.querySelector('.kh-more');
+        if (more) more.ontoggle = () => { K._homeMore = more.open; };
+        main.querySelectorAll('[data-mood-skip]').forEach(b => b.onclick = () => { K.settings._moodSkip = dayKey(); save(); go('home'); });
         main.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
           const m = MOODS.find(x => x.k === b.dataset.mood);
           K.moods.push({ day: dayKey(), at: Date.now(), k: m.k });
