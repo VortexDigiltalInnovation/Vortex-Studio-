@@ -603,7 +603,7 @@
           else s.state = 'todo';
         });
 
-        const icons = { create: '📸', study: '🦉', fix: '✍️', check: '🎯', review: '🃏' };
+        const icons = { create: '📸', study: '🦉', drill: '🧮', fix: '✍️', check: '🎯', review: '🃏' };
         const strip = (stages, id) => `<div class="kh-path" role="list" aria-label="Percorso di studio">${stages.map(x => {
           const ico = x.state === 'done' ? '✓' : (x.state === 'todo' ? '🔒' : icons[x.k]);
           const body = `<span class="kh-dot ${x.state}" aria-hidden="true">${ico}</span><span class="kh-lab">${x.label}</span>${x.state === 'cur' ? '<span class="kh-tocca">Tocca a te</span>' : ''}`;
@@ -627,7 +627,7 @@
         if (nCarte > 0) {
           goBtn = `<button type="button" class="kh-ribbon" data-act="review"><span aria-hidden="true">🃏</span> Ripassa ${nCarte} carte di questa lezione</button>`;
         } else if (n && n.act !== 'none') {
-          goBtn = `<button type="button" class="kh-ribbon" data-kpath="next" data-id="${esc(L.id)}">${KNEXT[n.act] || '➡️'} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>`;
+          goBtn = `<button type="button" class="kh-ribbon" data-kpath="next" data-id="${esc(L.id)}">${n.act === 'drill' ? '🧮' : (KNEXT[n.act] || '➡️')} ${esc(n.label)}${n.act === 'cards' ? ' di questa lezione' : ''}</button>`;
         } else {
           goBtn = `<p class="kh-sub" style="text-align:center;margin:8px 0 0">🏆 ${esc(n ? n.label : 'Lezione ben studiata')}</p>`;
         }

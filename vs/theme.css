@@ -2261,7 +2261,7 @@ body.kids-on.kh-home-mock .k-home2 {
 
 /* PATH */
 .k-home2 .kh-path {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0;
   position: relative; margin: 2px 0 12px;
 }
 .k-home2 .kh-path::before {
@@ -2960,3 +2960,17 @@ html body.kids-on #kids-app .k-wrap {
 .vs-top-theme{min-width:44px}
 .vs-top-theme .vs-theme-label{font-size:11px;font-weight:700;max-width:4.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #kh-theme{font-size:1.15em}
+
+/* Laboratorio matematica: foto e tastiera con etichette */
+.ml-photo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ml-shot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:76px;border-radius:16px;border:1.5px solid var(--av-line);background:#fff;color:var(--av-text);font-weight:800;text-align:center;cursor:pointer}
+.ml-shot span{font-size:26px}.ml-shot.main{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.ml-shot input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.ml-shot:focus-within{outline:3px solid #38bdf8}
+.ml-op{display:block;width:100%;min-height:48px;margin-top:8px;padding:10px 14px;text-align:left;font:inherit;font-size:18px;font-weight:700;border-radius:12px;border:1.5px solid var(--av-line);background:#fff;color:var(--av-text)}
+.ml-skel{height:44px;margin-top:8px;border-radius:12px;background:rgba(125,135,170,.22);animation:mlskel 1.1s ease-in-out infinite alternate}
+@keyframes mlskel{to{opacity:.4}}@media (prefers-reduced-motion:reduce){.ml-skel{animation:none}}
+.ml-h{margin:12px 0 6px;font-size:14px}
+.ml-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ml-grid.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.ml-key{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:4px 0;border-radius:14px;border:1.5px solid var(--av-line);background:#fff;color:var(--av-text);font:inherit;cursor:pointer}
+.ml-key b{font-size:22px;line-height:1.2}.ml-key small{font-size:11px;line-height:1.2}.ml-key:active{background:var(--av-soft)}
+[data-theme="dark"] .ml-key,[data-theme="dark"] .ml-op,[data-theme="dark"] .ml-shot:not(.main){background:#0f172a;color:#e2e8f0;border-color:#334155}

@@ -313,23 +313,77 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     document.querySelector(`[data-sol="${i}"]`).textContent = '🙈 Nascondi la soluzione';
   }
 
-  const mlKeys = list => `<div class="av-chips">${list.map(k => `<button type="button" class="av-chip key" data-k="${k}" aria-label="Inserisci ${k}">${k}</button>`).join('')}</div>`;
+  const mlKeys = (list, cls) => `<div class="ml-grid ${cls || ''}">${list.map(([k, n]) => `<button type="button" class="ml-key" data-k="${k}" aria-label="${n}"><b>${k}</b><small>${n}</small></button>`).join('')}</div>`;
+  const mlPad = () => `<h3 class="ml-h">Operazioni</h3>${mlKeys([['+', 'più'], ['−', 'meno'], ['×', 'per'], ['÷', 'diviso'], ['=', 'uguale'], [',', 'virgola'], ['x', 'incognita']])}
+    <h3 class="ml-h">Parentesi</h3>${mlKeys([['(', 'tonda'], [')', 'chiudi'], ['[', 'quadra'], [']', 'chiudi'], ['{', 'graffa'], ['}', 'chiudi']], 'six')}
+    <h3 class="ml-h">Potenze e radici</h3>${mlKeys([['²', 'quadrato'], ['³', 'cubo'], ['^', 'potenza'], ['√', 'radice'], ['π', 'pi greco']])}
+    <details class="ml-sci"><summary>Simboli scientifici</summary>${mlKeys([['%', 'per cento'], ['!', 'fattoriale'], ['±', 'più o meno'], ['≠', 'diverso'], ['≈', 'circa'], ['<', 'minore'], ['>', 'maggiore'], ['≤', 'min. uguale'], ['≥', 'magg. uguale'], ['∞', 'infinito'], ['°', 'gradi'], ['α', 'alfa'], ['β', 'beta'], ['θ', 'theta'], ['Δ', 'delta'], ['Σ', 'somma'], ['∫', 'integrale'], ['sin(', 'seno'], ['cos(', 'coseno'], ['tan(', 'tangente'], ['log(', 'logaritmo'], ['ln(', 'log. naturale']])}</details>`;
+
+  /* ---------- Operazioni da foto: AI se c'è, altrimenti OCR sul telefono ---------- */
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const r = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+      img.src = url;
+    });
+  }
+  const opLines = list => list.map(t => String(t || '').trim().replace(/^(?:\d{1,2}[).]|[a-h]\))\s+/i, '').replace(/\s*=\s*[?_.…]*$/, ''))
+    .filter(t => t.length > 2 && t.length < 200 && /\d/.test(t) && /[+\-−×÷*:^=√²³]|area|perimetro|volume/i.test(t)).slice(0, 12);
+  async function readPhoto(file) {
+    const c = await shrink(file);
+    if (hasAI()) {
+      try {
+        const t = await aiText('Trascrivi le operazioni, espressioni, equazioni o problemi di geometria presenti nella foto, senza risolverli. Mantieni esattamente parentesi tonde, quadre e graffe. Usa × ÷ − ² ³ √. Rispondi solo in JSON: {"operazioni":["..."]}', { images: [c.toDataURL('image/jpeg', 0.85).split(',')[1]], json: true, temperature: 0 });
+        const found = opLines(parseJSON(t).operazioni || []);
+        if (found.length) return found;
+      } catch (e) { window.VSLog && VSLog.warn('math-lab', e); }
+    }
+    await window.VSScanLogic.loadTesseract();
+    const out = await window.Tesseract.recognize(c, 'ita');
+    return opLines(out.data.text.split('\n'));
+  }
+  async function mlPhoto(input) {
+    const file = input.files && input.files[0]; input.value = ''; if (!file) return;
+    const box = $('ml-found');
+    box.innerHTML = '<p class="av-note" role="status">Leggo la foto…</p><div class="ml-skel"></div><div class="ml-skel"></div>';
+    try {
+      const found = await readPhoto(file);
+      box.innerHTML = found.length
+        ? `<p class="av-note">Tocca l’operazione da svolgere, poi controlla che sia uguale alla foto.</p>${found.map(f => `<button type="button" class="ml-op" data-op="${esc(f)}">${esc(f)}</button>`).join('')}`
+        : '<div class="av-box warn">Non ho trovato operazioni. Inquadra da vicino, con buona luce, oppure scrivile con i tasti.</div>';
+    } catch (e) {
+      window.VSLog && VSLog.warn('math-lab', e);
+      box.innerHTML = '<div class="av-box warn">Non riesco a leggere la foto. Controlla la connessione e riprova.</div>';
+    }
+  }
 
   function mlEnsure() {
     if (ML.el) return ML.el;
     const m = makeModal('modal-mathlab', '', '🧮 Laboratorio Matematica e Geometria', 'Scrivi un’operazione, un’equazione o un problema di geometria. Ti guido un passo alla volta: la soluzione compare solo quando la chiedi.');
     const body = m.querySelector('.av-body');
-    body.innerHTML = `<label class="av-label" for="ml-in">Il tuo problema</label>
-      <textarea class="av-input" id="ml-in" rows="3" placeholder="Esempi: 125 + 38 × 4  ·  area di un rettangolo 8 cm per 5 cm  ·  2x + 5 = 17" autocomplete="off" spellcheck="false"></textarea>
-      <div id="ml-keys" aria-label="Tasti rapidi">${mlKeys(['(', ')', '[', ']', '{', '}', '+', '−', '×', '÷', '=', 'x', '²', '³', '^', '√', 'π', ','])}
-        <details class="ml-sci"><summary>Simboli scientifici</summary>${mlKeys(['%', '!', '±', '≠', '≈', '<', '>', '≤', '≥', '∞', '°', 'α', 'β', 'θ', 'Δ', 'Σ', '∫', 'sin(', 'cos(', 'tan(', 'log(', 'ln('])}</details></div>
+    body.innerHTML = `<div class="ml-photo">
+        <label class="ml-shot main"><span aria-hidden="true">📷</span>Fotografa<input type="file" accept="image/*" capture="environment" id="ml-cam"></label>
+        <label class="ml-shot"><span aria-hidden="true">🖼️</span>Scegli una foto<input type="file" accept="image/*" id="ml-file"></label></div>
+      <div id="ml-found" aria-live="polite"></div>
+      <label class="av-label" for="ml-in">Oppure scrivi il problema</label>
+      <textarea class="av-input" id="ml-in" rows="3" placeholder="Per esempio: 125 + 38 × 4" autocomplete="off" spellcheck="false"></textarea>
+      <div class="av-row"><button type="button" class="av-btn ghost" data-del>⌫ Cancella un carattere</button></div>
+      <div id="ml-keys">${mlPad()}</div>
       <div class="av-row"><button class="av-btn" id="ml-go">▶ Guidami</button><button class="av-btn ghost" id="ml-clear">Pulisci</button></div>
-      <div><div class="av-label" style="margin-bottom:6px">Prova con un esempio</div><div class="av-chips" id="ml-ex">${EXAMPLES.map(x => `<button type="button" class="av-chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
+      <details class="ml-sci"><summary>Prova con un esempio</summary><div class="av-chips" id="ml-ex">${EXAMPLES.map(x => `<button type="button" class="av-chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div></details>
       <div id="ml-out" aria-live="polite"></div>`;
     const ta = $('ml-in');
     body.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.k) { const s = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? s; ta.value = ta.value.slice(0, s) + t.dataset.k + ta.value.slice(en); ta.focus(); ta.selectionStart = ta.selectionEnd = s + t.dataset.k.length; }
+      if (t.dataset.k) { const s = ta.selectionStart ?? ta.value.length, en = ta.selectionEnd ?? s; ta.value = ta.value.slice(0, s) + t.dataset.k + ta.value.slice(en); ta.selectionStart = ta.selectionEnd = s + t.dataset.k.length; }
+      else if (t.dataset.del != null) { const en = ta.selectionEnd, s = ta.selectionStart === en ? Math.max(0, en - 1) : ta.selectionStart; ta.setRangeText('', s, en, 'end'); }
+      else if (t.dataset.op != null) { ta.value = t.dataset.op; $('ml-out').innerHTML = ''; ta.scrollIntoView({ block: 'center' }); }
       else if (t.dataset.ex) { ta.value = t.dataset.ex; mlRun(ta.value); }
       else if (t.id === 'ml-go') mlRun(ta.value);
       else if (t.id === 'ml-clear') { ta.value = ''; $('ml-out').innerHTML = ''; ta.focus(); }
@@ -345,6 +399,9 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
       else if (t.dataset.chk != null) mlCheck(+t.dataset.chk);
       else if (t.dataset.sol != null) mlSolution(+t.dataset.sol);
     });
+    // i tasti dell'app non aprono né chiudono la tastiera del telefono
+    body.addEventListener('pointerdown', e => { if (e.target.closest('[data-k],[data-del]')) e.preventDefault(); });
+    $('ml-cam').onchange = e => mlPhoto(e.target); $('ml-file').onchange = e => mlPhoto(e.target);
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !e.shiftKey)) { e.preventDefault(); mlRun(ta.value); } });
     body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.stpin != null) { e.preventDefault(); mlStepCheck(+e.target.dataset.stpin); return; } if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ans != null) { e.preventDefault(); mlCheck(+e.target.dataset.ans); } });
     ML.el = m; return m;
