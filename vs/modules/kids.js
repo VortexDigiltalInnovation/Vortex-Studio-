@@ -997,6 +997,30 @@
         teachRec = null;
         if (TE) TE.listening = false;
       }
+      function scoreTeachAnswer(answer, expected) {
+        const STOP = new Set('alla alle allo agli dalla dalle dallo dagli della delle dello degli nella nelle nello negli sulla sulle sullo sugli anche come cosa sono erano essere stato stata questo questa questi queste quello quella quelli quelle loro molto molti molte più pero perche perché quando dove mentre dopo prima ogni tutto tutti tutte infatti quindi inoltre poi cioè ancora sempre circa verso lungo intorno avere aveva avevano hanno viene vengono fatto fanno può possono che con per una uno dei delle degli'.split(' '));
+        const words = (t) => [...new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !STOP.has(w)))];
+        const stem = (w) => w.slice(0, Math.max(4, Math.min(6, w.length - 2)));
+        const ans = words(answer);
+        const exp = words(expected);
+        if (!ans.length) return { ok: false, ratio: 0, matched: 0, need: 0, note: 'Non ho trovato una risposta da confrontare.' };
+        if (!exp.length) return { ok: ans.length >= 2, ratio: ans.length >= 2 ? 1 : 0, matched: 0, need: 0, note: ans.length >= 2 ? 'Hai risposto: va bene così.' : 'Risposta troppo breve.' };
+        const aStem = new Set(ans.map(stem));
+        let matched = 0;
+        exp.forEach(w => { if (aStem.has(stem(w))) matched++; });
+        const need = Math.max(1, Math.min(3, Math.ceil(exp.length * 0.35)));
+        const ratio = matched / Math.max(1, exp.length);
+        const ok = matched >= need || ratio >= 0.35 || (ans.length >= 5 && matched >= 1);
+        return {
+          ok,
+          ratio,
+          matched,
+          need,
+          note: ok
+            ? (ratio >= 0.5 ? 'Ottimo: hai colto le idee importanti.' : 'Bene: hai detto cose giuste.')
+            : (matched ? 'C’è qualcosa di giusto, ma mancano pezzi importanti.' : 'Non ho trovato le parole chiave della traccia.')
+        };
+      }
       function startTeachMic(onText, onErr, seedText) {
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SR) {
@@ -1249,16 +1273,32 @@
               if (ta) ta.focus();
               return;
             }
-            sfx.good();
-            TE.stars += 2;
+            // Valutazione leggera della spiegazione vs intro/sezioni/termini
+            const expected = [
+              L.intro,
+              ...(L.sections || []).map(s => (s.title || '') + ' ' + (s.content || '')),
+              ...(L.keyTerms || []).map(k => (k.term || '') + ' ' + (k.definition || '')),
+              L.topic
+            ].filter(Boolean).join(' ');
+            const scored = scoreTeachAnswer(text, expected);
+            TE.explainOk = scored.ok;
+            TE.stars += scored.ok ? 3 : 1;
+            if (scored.ok) { TE.ok++; sfx.good(); toast(scored.note); }
+            else { sfx.tap(); toast(scored.note); }
             TE.phase = TE.checks.length ? 'check' : 'done';
             TE.ci = 0;
-            say(pick([
-              'Grazie! Ora ti faccio una domanda per vedere se ho capito.',
-              'Ok, sto imparando. Una domanda veloce.',
-              'Interessante! Dimmi ancora una cosa.'
-            ]));
-            setTimeout(renderTeach, 400);
+            say(pick(scored.ok
+              ? [
+                'Grazie! Ho capito parecchio. Ora una domanda veloce.',
+                'Ottima spiegazione. Ti chiedo una cosa per fissarla.',
+                'Bene, maestro! Una domanda per vedere se ricordo.'
+              ]
+              : [
+                'Grazie lo stesso. Ora ti faccio una domanda per chiarire.',
+                'Ok, sto imparando. Una domanda veloce.',
+                'Interessante! Dimmi ancora una cosa.'
+              ]));
+            setTimeout(renderTeach, 450);
           };
           return;
         }
@@ -1296,24 +1336,27 @@
         if (TE.checkDraft == null) TE.checkDraft = '';
         TE.listening = false;
         stopTeachMic();
-        main.innerHTML = `<div class="k-wrap" data-read>${back('teach')}
+        // Padding basso così la barra «Pausa / velocità / Ferma» non copre i tasti
+        main.innerHTML = `<div class="k-wrap k-teach-check" data-read>${back('teach')}
           <div class="k-card k-buddy-card">
             <div class="k-buddy has-card" style="width:72px;height:72px;">${buddyFace()}</div>
             <div class="k-bubble" style="flex:1;">${esc(ch.q)}</div>
           </div>
           <p class="k-sub" style="font-weight:700;">Controllo ${TE.ci + 1}/${TE.checks.length}</p>
-          <p class="k-sub">${canMic ? 'Rispondi a voce o per iscritto, poi confronta con la traccia.' : 'Scrivi la risposta, poi confronta con la traccia.'}</p>
+          <p class="k-sub">${canMic ? 'Rispondi a voce o per iscritto: valuto io il confronto con la traccia.' : 'Scrivi la risposta: valuto io il confronto con la traccia.'}</p>
           <textarea id="kte-check" class="k-teach-ta" rows="3" maxlength="1200" placeholder="${canMic ? 'Microfono o tastiera…' : 'Scrivi qui la risposta…'}">${esc(TE.checkDraft || '')}</textarea>
           <p class="k-sub" id="kte-mic-msg" role="status" style="min-height:1.2em;"></p>
           <div class="k-row" style="width:100%;gap:10px;">
             ${canMic ? '<button type="button" class="k-btn warm" id="kte-mic" style="flex:1;min-height:52px;" aria-pressed="false">🎤 A voce</button>' : ''}
-            <button type="button" class="k-btn good" id="kte-reveal" style="flex:1;min-height:52px;">Ho risposto — mostra traccia</button>
+            <button type="button" class="k-btn good" id="kte-reveal" style="flex:1;min-height:52px;">Valuta la risposta</button>
           </div>
+          <div id="kte-result" style="display:none;" class="k-card" role="status"></div>
           <div id="kte-okbox" style="display:none;" class="k-card"><b>Traccia</b><p class="k-sub" style="margin:6px 0 0;">${esc(ch.ok)}</p></div>
-          <div class="k-row" id="kte-grade" style="display:none;">
-            <button class="k-btn warm" data-tg="0" style="flex:1;min-height:52px;">Non ancora</button>
-            <button class="k-btn good" data-tg="1" style="flex:1;min-height:52px;">Giusto!</button>
+          <div class="k-row" id="kte-grade" style="display:none;width:100%;gap:10px;">
+            <button class="k-btn warm" data-tg="0" style="flex:1;min-height:52px;">Non d’accordo</button>
+            <button class="k-btn good" data-tg="1" style="flex:1;min-height:52px;">Va bene così</button>
           </div>
+          <button class="k-btn" id="kte-next" style="display:none;min-height:54px;">Continua</button>
           <button class="k-speak" id="kte-say">🔊 Rileggi la domanda</button>
         </div>`;
         wire();
@@ -1348,26 +1391,56 @@
             micBtn.classList.remove('on');
           }, TE.checkDraft || (ta && ta.value) || '');
         };
-        $('kte-reveal').onclick = () => {
-          if (ta) TE.checkDraft = ta.value;
-          stopTeachMic();
-          $('kte-okbox').style.display = '';
-          $('kte-reveal').style.display = 'none';
-          if (micBtn) micBtn.style.display = 'none';
-          $('kte-grade').style.display = '';
-          if (ch.ok) say('Traccia: ' + plain(ch.ok));
-          sfx.tap();
-        };
-        main.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
+        const finishCheck = (ok) => {
           stopTeachMic();
           TE.checkDraft = '';
-          const g = +b.dataset.tg;
-          if (g) { TE.ok++; TE.stars += 2; sfx.good(); }
+          if (ok) { TE.ok++; TE.stars += 2; sfx.good(); }
           else sfx.retry();
           TE.ci++;
           if (TE.ci >= TE.checks.length) TE.phase = 'done';
           renderTeach();
-        });
+        };
+        $('kte-reveal').onclick = () => {
+          if (ta) TE.checkDraft = ta.value;
+          stopTeachMic();
+          const ans = String(TE.checkDraft || '').trim();
+          if (ans.length < 4) {
+            setMicMsg('Scrivi o dettava almeno una risposta breve prima di valutare.');
+            toast('Rispondi prima');
+            sfx.retry();
+            if (ta) ta.focus();
+            return;
+          }
+          const scored = scoreTeachAnswer(ans, ch.ok);
+          const res = $('kte-result');
+          if (res) {
+            res.style.display = '';
+            res.innerHTML = scored.ok
+              ? `<b style="color:#0a7d59;">✓ ${esc(scored.note)}</b><p class="k-sub" style="margin:6px 0 0;">Stelle per questo controllo: +2</p>`
+              : `<b style="color:#c26a00;">✗ ${esc(scored.note)}</b><p class="k-sub" style="margin:6px 0 0;">Puoi riprovare mentalmente con la traccia qui sotto.</p>`;
+          }
+          $('kte-okbox').style.display = '';
+          $('kte-reveal').style.display = 'none';
+          if (micBtn) micBtn.style.display = 'none';
+          if (ta) ta.disabled = true;
+          // Se la valutazione automatica è chiara, un solo «Continua»; altrimenti si può correggere a mano
+          if (scored.ok || scored.matched === 0) {
+            const nx = $('kte-next');
+            if (nx) {
+              nx.style.display = '';
+              nx.textContent = scored.ok ? 'Continua ✓' : 'Continua';
+              nx.onclick = () => finishCheck(scored.ok);
+            }
+            $('kte-grade').style.display = 'none';
+          } else {
+            $('kte-grade').style.display = '';
+            const nx = $('kte-next');
+            if (nx) nx.style.display = 'none';
+          }
+          if (ch.ok) say((scored.ok ? 'Bene. ' : '') + 'Traccia: ' + plain(ch.ok));
+          else sfx.tap();
+        };
+        main.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => finishCheck(+b.dataset.tg === 1));
       }
 
       // ---------------------------------------------------------------

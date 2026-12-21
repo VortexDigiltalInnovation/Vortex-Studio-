@@ -2534,9 +2534,21 @@ html body.kids-on.vs-shell #kids-app {
       outline: 3px solid rgba(108, 92, 231, 0.35);
       border-color: var(--k-accent, #6c5ce7);
     }
+    .k-teach-check {
+      padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
     #kte-mic.on {
       filter: brightness(1.05);
       box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35), 0 6px 0 #c26a00;
+    }
+    /* In modalità bambini la barra voce non deve coprire i tasti di valutazione */
+    body.kids-on #vs-voice {
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      right: auto;
+      transform: translateX(-50%);
+      max-width: min(92vw, 360px);
+      z-index: 40;
     }
     .k-btn.warm {
       background: linear-gradient(180deg, #ffb366 0%, var(--k-warm) 48%, #e67700 100%);
