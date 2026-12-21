@@ -23,7 +23,7 @@
         if (/[.,]/.test(src[j] || '') && /\d/.test(src[j + 1] || '')) { j++; while (j < src.length && /\d/.test(src[j])) j++; }
         t.push({ k: 'n', v: parseFloat(src.slice(i, j).replace(',', '.')) }); i = j; continue;
       }
-      if (c === '[' || c === '{') { t.push({ k: '(' }); i++; continue; }
+      if (c === '[' || c === '{') { t.push({ k: '(', b: c }); i++; continue; }
       if (c === ']' || c === '}') { t.push({ k: ')' }); i++; continue; }
       if ('+-*/^()'.includes(c)) { t.push({ k: c }); i++; continue; }
       if ('×·✕∙'.includes(c)) { t.push({ k: '*' }); i++; continue; }
@@ -84,10 +84,10 @@
       if (k === 'v') return { t: 'var', n: tokens[p++].v };
       if (k === 'sqrt') { p++; const e = atom(); return { t: 'fn', name: '√', e: e.t === 'par' ? e : { t: 'par', e } }; }
       if (k === '(') {
-        p++; const e = expr();
+        const b = tokens[p++].b; const e = expr();
         if (peek() !== ')') throw new Error('paren');
         p++;
-        return e.t === 'num' ? e : { t: 'par', e };
+        return e.t === 'num' ? e : { t: 'par', e, b };
       }
       throw new Error('syntax');
     }
@@ -103,7 +103,7 @@
       case 'num': if (n.sym && !n.done) return n.sym; if (hide && n.from != null) return '[risultato del passo ' + (n.from + 1) + ']'; return fmt(n.v);
       case 'var': return n.n;
       case 'neg': return '−' + show(n.e, hide);
-      case 'par': return '(' + show(n.e, hide) + ')';
+      case 'par': return (n.b || '(') + show(n.e, hide) + (n.b === '[' ? ']' : n.b === '{' ? '}' : ')');
       case 'fn': return n.name + (n.e.t === 'par' && n.e.e.t === 'num' ? show(n.e.e, hide) : show(n.e, hide));
       case 'bin': if (n.op === '^' && n.r.t === 'num' && (n.r.v === 2 || n.r.v === 3) && n.r.from == null && n.l.t !== 'bin') return show(n.l, hide) + (n.r.v === 2 ? '²' : '³');
         return show(n.l, hide) + ' ' + SYM[n.op] + ' ' + show(n.r, hide) + '';
@@ -735,10 +735,10 @@ function makeDetail(kind, a, b) {
   function cleanText(raw) {
     return String(raw || '').replace(/ /g, ' ').trim();
   }
-  function looksLikeMath(s) { return /^[\d\s+\-*/().^,×÷:xX−–²³π√]+$/.test(s) && /\d/.test(s); }
+  function looksLikeMath(s) { return /^[\d\s+\-*/().^,×÷:xX−–²³π√\[\]{}]+$/.test(s) && /\d/.test(s); }
   function analyze(raw) {
     // 12.976 all'italiana = dodicimilanovecentosettantasei (punto delle migliaia); 0.125 resta un decimale
-    const text = cleanText(String(raw == null ? '' : raw).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')')).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])/g, m => m.replace(/\./g, ''));
+    const text = cleanText(raw).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])/g, m => m.replace(/\./g, ''));
     if (!text) return { error: 'empty' };
     try {
       // 1) equazione
@@ -753,7 +753,7 @@ function makeDetail(kind, a, b) {
       // 3) espressione
       let e = text.toLowerCase().replace(/(quanto\s+fa|calcola|risultato|risolvi|svolgi|espressione|operazione)[:\s]*/g, '').replace(/=\s*\??\s*$/, '').trim();
       e = e.replace(/\?/g, ' ').trim();
-      e = e.replace(/(?<=[\d)²³π])\s*[x×✕·∙*]\s*(?=[\d(π√])/g, ' * ').replace(/[×✕·∙]/g, '*').replace(/÷/g, '/').replace(/(?<=[\d)\s]):(?=[\s\d(])/g, '/').replace(/[−–]/g, '-');
+      e = e.replace(/(?<=[\d)\]}²³π])\s*[x×✕·∙*]\s*(?=[\d(\[{π√])/g, ' * ').replace(/[×✕·∙]/g, '*').replace(/÷/g, '/').replace(/(?<=[\d)\]}\s]):(?=[\s\d(\[{])/g, '/').replace(/[−–]/g, '-');
       if (looksLikeMath(e.replace(/[xX]/g, '*'))) {
         const sol = solveExpression(e.replace(/[xX]/g, '*'));
         return Object.assign({ type: 'expr', text }, sol);

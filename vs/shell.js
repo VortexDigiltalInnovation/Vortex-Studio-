@@ -209,6 +209,7 @@
         var nx = window.VSCore.next(cur.id);
         if (nx && nx.act === 'map') nextHint = 'Prossimo passo: mappa concettuale su «' + (cur.topic || 'la lezione') + '»';
         else if (nx && nx.act === 'cards') nextHint = nx.label;
+        else if (nx && nx.act === 'drill') nextHint = 'Prossimo passo: esercizi';
         else if (nx && nx.act === 'quiz') nextHint = 'Prossimo passo: verifica';
         else if (nx && nx.act === 'hand') nextHint = 'Prossimo passo: fissa a mano';
         else if (nx && nx.act === 'tutor') nextHint = 'Prossimo passo: studia col Tutor';
@@ -839,7 +840,8 @@
       ['aimap', 'Mappa dell\'app', 'map', 'Confrontala con la nostra'],
       ['cards', 'Flashcard', 'cards', p.cardCount ? (p.dueCount ? p.dueCount + ' da ripassare' : p.cardCount + ' carte') : 'Da creare'],
       p.hasMath ? ['math', 'Matematica', 'flask', 'Passo dopo passo'] : null,
-      ['tutor', 'Tutor', 'chat', 'Spiega e interroga']
+      ['tutor', 'Tutor', 'chat', 'Spiega e interroga'],
+      window.VSExercises && window.VSExercises.kindOf(L) ? ['drill', 'Esercizi', 'pen', window.VSExercises.done(L.id) ? 'Superati · rifai' : 'Metti in pratica'] : null
     ].filter(Boolean);
     // v41.90: verifica = quiz + lavoro a mano unificato (riassunto O mappa, senza distinzione)
     var bestHw = null;
@@ -922,6 +924,7 @@
     }
     if (!v) return;
     notice = null;
+    if (v === 'drill') { window.VSExercises.open(core.lesson(sel)); return; }
     if (v === 'aimap') { try { window.VSAIMap.openCompare({ lessonId: sel }); } catch (x) { window.VSLog && VSLog.warn('shell', x); } return; }   // 1.0.52
     if (v === 'cards' && !core.parts(sel).cardCount) { notice = 'cards'; renderLesson(); return; }
     if (v === 'quiz' && !core.parts(sel).hasQuiz) { notice = 'quiz'; renderLesson(); return; }

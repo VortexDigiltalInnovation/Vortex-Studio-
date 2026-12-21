@@ -137,6 +137,8 @@
     else if (p.hwSummary !== null) bestHand = p.hwSummary;
     else if (p.hwMap !== null) bestHand = p.hwMap;
     var hasMap = mapSeen(id);
+    var X = window.VSExercises;
+    if (X && X.kindOf(L) && studied(id) && !X.done(id)) return { act: 'drill', label: 'Fai gli esercizi', hint: 'Metti in pratica la lezione: ne bastano 4 giusti su 6.' };
     // 1) Capire  3) Ripasso scaduto  4) Verifica  5) Fissa  6) Flashcard
     if (!studied(id) && p.quizBest === null && !hasHand && !hasMap) {
       return { act: 'tutor', label: 'Studia col Tutor', hint: 'Prima capisci l\'argomento; poi fissi i concetti e verifichi.' };
@@ -171,6 +173,8 @@
       { k: 'check', label: 'Verifica', done: p.hasQuiz ? (p.quizBest !== null && p.quizBest >= 70) : (studied(id) || engaged), act: p.hasQuiz ? 'quiz' : 'tutor' },
       { k: 'review', label: 'Ripasso', done: p.cardCount > 0 && !p.dueCount, act: p.cardCount ? 'cards' : 'mkcards' }
     ];
+    var X = window.VSExercises;
+    if (X && X.kindOf(L)) st.splice(2, 0, { k: 'drill', label: 'Esercizi', done: X.done(id), act: 'drill' });
     var cur = -1; st.forEach(function (x, i) { if (cur < 0 && !x.done) cur = i; });
     st.forEach(function (x, i) { x.state = x.done ? 'done' : (i === cur ? 'cur' : 'todo'); });
     return { stages: st, current: cur < 0 ? null : st[cur].k, complete: cur < 0 };

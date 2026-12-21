@@ -295,7 +295,8 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     if (!m) { fb.className = 'ml-fb'; fb.textContent = 'Scrivi un numero.'; return; }
     p.tried = true; const v = parseFloat(m[0]), diff = Math.abs(v - p.value);
     if (diff <= p.tol) {
-      fb.className = 'ml-fb ok'; fb.textContent = '✔ Esatto! Bravo.' + (kids() ? ' ⭐' : '');
+      fb.className = 'ml-fb ok'; fb.textContent = '✔ Esatto! Il risultato è ' + fmt(p.value) + '.' + (kids() ? ' ⭐' : '');
+      fb.scrollIntoView({ block: 'nearest' });
       if (!p.rewarded) { p.rewarded = true; reward(1, 4, 'laboratorio matematica'); }
     } else if (diff <= Math.abs(p.value) * 0.12 + 0.2) {
       fb.className = 'ml-fb no'; fb.textContent = 'Ci sei quasi: controlla l’ultimo calcolo e riprova.';

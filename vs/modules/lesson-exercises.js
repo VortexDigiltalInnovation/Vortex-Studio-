@@ -59,6 +59,15 @@
     return out;
   }
 
+  function passed() { try { return JSON.parse(localStorage.getItem('vs_drill_v1') || '{}'); } catch (e) { return {}; } }
+  function done(id) { return !!passed()[id]; }
+  function pass(id) {
+    var m = passed(); m[id] = Date.now();
+    try { localStorage.setItem('vs_drill_v1', JSON.stringify(m)); } catch (e) { return; }
+    ['step-done', 'lesson-changed'].forEach(function (n) { window.dispatchEvent(new CustomEvent('vs:' + n, { detail: { id: id, kind: 'drill', reason: 'drill' } })); });
+    try { window.VSApp.toast('Esercizi superati!'); } catch (e) { /* ok */ }
+  }
+
   function modal() {
     if (el) return el;
     el = document.createElement('div');
@@ -89,8 +98,9 @@
     if (!inp.value.trim()) { fb.className = 'ml-fb no'; fb.textContent = 'Scrivi il risultato.'; return; }
     var ok = v === e.ans;
     fb.className = 'ml-fb ' + (ok ? 'ok' : 'no');
-    fb.textContent = ok ? '✔ Giusto!' : 'Non ancora. Riprova, oppure fatti guidare nel Laboratorio.';
+    fb.textContent = ok ? '✔ Giusto! Il risultato è ' + e.ans + '.' : 'Non ancora. Riprova, oppure fatti guidare nel Laboratorio.';
     if (ok && !e.done) { e.done = true; try { window.AlgorHub.addXp(2, 'esercizi'); } catch (x) { /* ok */ } }
+    if (ok && !done(st.id) && st.list.filter(function (q) { return q.done; }).length >= 4) pass(st.id);
   }
   function lab(i) {
     el.classList.remove('open');
@@ -135,5 +145,5 @@
   }
   window.addEventListener('am:quiz', function (ev) { var d = ev.detail || {}; if (d.done && d.lessonId) offer(d.lessonId); });
   window.addEventListener('vs:step-done', function (ev) { var d = ev.detail || {}; if (d.kind === 'study') offer(d.id); });
-  window.VSExercises = { open: open, kindOf: kindOf, build: build };
+  window.VSExercises = { open: open, kindOf: kindOf, done: done, build: build };
 })();

@@ -583,6 +583,7 @@
         const labels = { create: 'Crea', study: 'Studia', fix: 'Fissa', check: 'Verifica', review: 'Ripasso' };
         const stageMap = {};
         if (P && P.stages) P.stages.forEach(s => { stageMap[s.k] = s.state; });
+        if (stageMap.drill) { order.splice(2, 0, 'drill'); labels.drill = 'Esercizi'; }
         let curK = P && P.current ? P.current : (L ? null : 'create');
         if (curK === 'map') curK = 'study';
 
