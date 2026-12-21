@@ -557,10 +557,8 @@
         let diary = [];
         try { diary = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]'); } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}
         const list = [];
-        K.routines.forEach(r => list.push({ key: 'rt:' + r.id + ':' + dk, ico: r.ico || '⭐', text: r.text, kind: 'routine', done: !!(K.routineDone[dk] || {})[r.id], rid: r.id }));
         diary.filter(d => !d.done ? (!d.due || d.due <= tomorrow) : (d.doneDay === dk))
           .forEach(d => list.push({ key: 'd:' + d.id, ico: subjIco(d.subject), text: d.text, kind: 'diary', done: !!d.done, id: d.id, sub: d.due ? (d.due < dk ? 'In ritardo' : d.due === dk ? 'Per oggi' : 'Per domani') : '' }));
-        K.custom.filter(c => c.day === dk).forEach(c => list.push({ key: 'c:' + c.id, ico: '🌟', text: c.text, kind: 'custom', done: !!c.done, id: c.id }));
         return list;
       }
       function subjIco(s) { try { return (window.AlgorScanner.SUBJECTS[s] || {}).icon || '📘'; } catch { return '📘'; } }
@@ -707,7 +705,10 @@
             </section>` : '';
 
         // Mission text like mockup
-        const missionText = first ? `${first.ico || '🧹'} ${esc(first.text)}` : '🧹 Metti in ordine la scrivania';
+        let study = null;
+        try { const C = window.VSCore, L = C.current() || (C.lessons() || [])[0], nx = L && C.next(L.id); study = nx && nx.act !== 'none' ? { id: L.id, text: `${nx.label}: ${L.topic}` } : null; } catch (e) { window.VSLog && VSLog.warn('kids', e); }
+        const missionText = first ? `${first.ico || '📒'} ${esc(first.text)}` : (study ? `📘 ${esc(study.text)}` : '📸 Fotografa la pagina da studiare');
+        const missionAttr = first ? 'data-act="missions"' : (study ? `data-kpath="next" data-id="${esc(study.id)}"` : 'data-kpath="scan"');
         const premioText = rew ? `🎮 Premio: ${esc(rew.text)}` : '🎮 Premio: 10 minuti di gioco';
         const premioNote = rew
           ? (miss ? (miss === 1 ? 'Ti manca 1 stella per il premio' : `Ti mancano ${miss} stelle per il premio`) : 'Hai le stelle per il premio! 🎉')
@@ -781,7 +782,7 @@
 
           <section class="kh-card kh-mission">
             <p class="kh-kicker">Missione del giorno <span aria-hidden="true">🎯</span></p>
-            <button type="button" class="kh-mline" data-act="missions">${missionText}</button>
+            <button type="button" class="kh-mline" ${missionAttr}>${missionText}</button>
             <button type="button" class="kh-mline" id="k-ft-then">${premioText}</button>
             <p class="kh-sub">${premioNote}</p>
             <div class="kh-bar"><i style="width:${Math.min(100, Math.round(got / goal * 100))}%"></i></div>
@@ -2051,7 +2052,7 @@
               </div>
             </div>`;
           }
-          h += `<p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessuna missione per oggi. Puoi aggiungerne una tu.'}</p>`;
+          h += `<p class="k-sub">${ms.length ? (open ? `Ne mancano ${open}. Scegli tu da quale partire: una alla volta, a piccoli passi.${hidden ? ` Altre ${hidden} ti aspettano dopo.` : ''}` : 'Tutte completate. Sei una forza.') : 'Nessun compito dal diario per oggi. Continua con la tua lezione.'}</p>`;
           ms.forEach(m => {
             const steps = K.steps[m.key] || [];
             const nextI = STEPS.findIndex((_, i) => !steps[i]);
@@ -2063,8 +2064,6 @@
             }
             h += `</div>`;
           });
-          if (openAll.length < maxM) h += `<div class="k-card"><h3 style="margin:0 0 10px;font-size:1.05em;">Aggiungi una missione tua</h3>
-            <div style="display:flex;gap:8px;"><input class="k-input" id="km-new" placeholder="Es. Leggi una pagina" maxlength="80" style="font-size:1em;"/><button class="k-btn small" id="km-add">+</button></div></div>`;
         } else {
           /* tab Premi */
           h += `<div class="vs-prize vs-prize-hero" role="img" aria-label="Premi speciali" style="margin:4px auto 0;"></div>
@@ -2096,8 +2095,6 @@
           });
           main.querySelectorAll('[data-done]').forEach(b => b.onclick = () => completeMission(b.dataset.done, b));
           main.querySelectorAll('[data-timer]').forEach(b => b.onclick = () => { T.task = b.dataset.timer; go('timer'); });
-          const add = () => { if (!$('km-new')) return; const v = $('km-new').value.trim(); if (!v) return; K.custom.push({ id: uid(), text: v, day: dayKey(), done: false }); save(); sfx.tap(); go('missions'); };
-          if ($('km-add')) { $('km-add').onclick = add; $('km-new').addEventListener('keydown', e => { if (e.key === 'Enter') add(); }); }
           main.querySelectorAll('[data-qstart]').forEach(b => b.onclick = () => {
             startQuest(b.dataset.qstart);
             sfx.good();
@@ -2323,17 +2320,17 @@
           return;
         }
         const pend = K.requests.filter(r => r.status === 'pending').length;
-        const tabs = [['report', 'Diario progressi'], ['rewards', 'Premi' + (pend ? ` (${pend})` : '')], ['routine', 'Routine'], ['settings', 'Impostazioni'], ['tips', 'Consigli']];
+        const tabs = [['report', 'Diario progressi'], ['rewards', 'Premi' + (pend ? ` (${pend})` : '')], ['settings', 'Impostazioni'], ['tips', 'Consigli']];
         let h = `<div class="k-wrap k-parent"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">${back()}<button class="k-btn small ghost" id="pp-lock">🔒 Esci</button></div>
           <h2 class="k-title" style="font-size:22px;">Area genitori</h2>
           <div class="k-tabs">${tabs.map(([k, n]) => `<button class="k-tab ${ptab === k ? 'active' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
-        h += ({ report: parentReport, rewards: parentRewards, routine: parentRoutine, settings: parentSettings, tips: parentTips })[ptab]();
+        h += ({ report: parentReport, rewards: parentRewards, settings: parentSettings, tips: parentTips })[ptab]();
         h += `<p style="font-size:12px;color:var(--k-muted);line-height:1.5;">Vortex Study è uno strumento di studio, non un dispositivo medico: non fa diagnosi e non sostituisce il percorso con pediatra, neuropsichiatra infantile o psicologo.</p></div>`;
         main.innerHTML = h;
         wire();
         $('pp-lock').onclick = () => { parentOk = false; go('home'); };
         main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ptab = b.dataset.tab; SCREENS.parent(); });
-        ({ report: wireReport, rewards: wireRewards, routine: wireRoutine, settings: wireSettings, tips: () => { } })[ptab]();
+        ({ report: wireReport, rewards: wireRewards, settings: wireSettings, tips: () => { } })[ptab]();
       };
       function last7() { const a = []; for (let i = 6; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5); a.push({ k: dayKey(d), l: d.toLocaleDateString('it-IT', { weekday: 'short' }).slice(0, 3) }); } return a; }
       function stats7() {
@@ -2413,17 +2410,6 @@
         main.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { K.rewards = K.rewards.filter(x => x.id !== b.dataset.del); save(); SCREENS.parent(); });
         $('pp-addr').onclick = () => { K.rewards.push({ id: uid(), ico: '🎁', text: 'Nuovo premio', cost: 20 }); save(); SCREENS.parent(); };
         $('pp-gift').onclick = () => { addStars(5, $('pp-gift')); toast('5 stelle regalate per l\'impegno'); };
-      }
-      function parentRoutine() {
-        return `<div class="k-card"><h3>Routine di ogni giorno</h3><p style="margin:0 0 8px;color:var(--k-muted);line-height:1.5;">Compaiono ogni giorno tra le missioni. Le routine visive aiutano a sapere cosa viene dopo.</p>
-          ${K.routines.map(r => `<div class="k-list-row"><span style="font-size:22px;">${r.ico}</span><div class="lr-main">${esc(r.text)}</div><button class="k-icon-btn" data-rdel="${r.id}" style="width:36px;height:36px;font-size:15px;">🗑️</button></div>`).join('') || '<p style="color:var(--k-muted)">Nessuna routine.</p>'}
-          <div style="display:flex;gap:8px;margin-top:10px;"><input type="text" id="pp-rt" placeholder="Nuova routine" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-family:inherit;"/><button class="k-btn small" id="pp-rt-add">Aggiungi</button></div>
-          <p style="margin:12px 0 6px;font-weight:600;">Suggerimenti</p><div class="k-row" style="gap:6px;">${ROUTINE_SUG.map(([i, t]) => `<button class="k-tab" data-sug="${esc(i + '|' + t)}">${i} ${esc(t)}</button>`).join('')}</div></div>`;
-      }
-      function wireRoutine() {
-        main.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => { K.routines = K.routines.filter(x => x.id !== b.dataset.rdel); save(); SCREENS.parent(); });
-        $('pp-rt-add').onclick = () => { const v = $('pp-rt').value.trim(); if (!v) return; K.routines.push({ id: uid(), ico: '⭐', text: v }); save(); SCREENS.parent(); };
-        main.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const [i, t] = b.dataset.sug.split('|'); if (!K.routines.some(r => r.text === t)) { K.routines.push({ id: uid(), ico: i, text: t }); save(); } SCREENS.parent(); });
       }
       function parentSettings() {
         const S = K.settings;
