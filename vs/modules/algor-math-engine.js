@@ -23,6 +23,8 @@
         if (/[.,]/.test(src[j] || '') && /\d/.test(src[j + 1] || '')) { j++; while (j < src.length && /\d/.test(src[j])) j++; }
         t.push({ k: 'n', v: parseFloat(src.slice(i, j).replace(',', '.')) }); i = j; continue;
       }
+      if (c === '[' || c === '{') { t.push({ k: '(' }); i++; continue; }
+      if (c === ']' || c === '}') { t.push({ k: ')' }); i++; continue; }
       if ('+-*/^()'.includes(c)) { t.push({ k: c }); i++; continue; }
       if ('×·✕∙'.includes(c)) { t.push({ k: '*' }); i++; continue; }
       if (c === '÷') { t.push({ k: '/' }); i++; continue; }
@@ -736,7 +738,7 @@ function makeDetail(kind, a, b) {
   function looksLikeMath(s) { return /^[\d\s+\-*/().^,×÷:xX−–²³π√]+$/.test(s) && /\d/.test(s); }
   function analyze(raw) {
     // 12.976 all'italiana = dodicimilanovecentosettantasei (punto delle migliaia); 0.125 resta un decimale
-    const text = cleanText(raw).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])/g, m => m.replace(/\./g, ''));
+    const text = cleanText(String(raw == null ? '' : raw).replace(/[\[{]/g, '(').replace(/[\]}]/g, ')')).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])/g, m => m.replace(/\./g, ''));
     if (!text) return { error: 'empty' };
     try {
       // 1) equazione

@@ -312,13 +312,16 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     document.querySelector(`[data-sol="${i}"]`).textContent = '🙈 Nascondi la soluzione';
   }
 
+  const mlKeys = list => `<div class="av-chips">${list.map(k => `<button type="button" class="av-chip key" data-k="${k}" aria-label="Inserisci ${k}">${k}</button>`).join('')}</div>`;
+
   function mlEnsure() {
     if (ML.el) return ML.el;
     const m = makeModal('modal-mathlab', '', '🧮 Laboratorio Matematica e Geometria', 'Scrivi un’operazione, un’equazione o un problema di geometria. Ti guido un passo alla volta: la soluzione compare solo quando la chiedi.');
     const body = m.querySelector('.av-body');
     body.innerHTML = `<label class="av-label" for="ml-in">Il tuo problema</label>
       <textarea class="av-input" id="ml-in" rows="3" placeholder="Esempi: 125 + 38 × 4  ·  area di un rettangolo 8 cm per 5 cm  ·  2x + 5 = 17" autocomplete="off" spellcheck="false"></textarea>
-      <div class="av-chips" id="ml-keys" aria-label="Tasti rapidi">${['(', ')', '+', '−', '×', '÷', '^', '=', 'x', 'π', '√'].map(k => `<button type="button" class="av-chip key" data-k="${k}" aria-label="Inserisci ${k}">${k}</button>`).join('')}</div>
+      <div id="ml-keys" aria-label="Tasti rapidi">${mlKeys(['(', ')', '[', ']', '{', '}', '+', '−', '×', '÷', '=', 'x', '²', '³', '^', '√', 'π', ','])}
+        <details class="ml-sci"><summary>Simboli scientifici</summary>${mlKeys(['%', '!', '±', '≠', '≈', '<', '>', '≤', '≥', '∞', '°', 'α', 'β', 'θ', 'Δ', 'Σ', '∫', 'sin(', 'cos(', 'tan(', 'log(', 'ln('])}</details></div>
       <div class="av-row"><button class="av-btn" id="ml-go">▶ Guidami</button><button class="av-btn ghost" id="ml-clear">Pulisci</button></div>
       <div><div class="av-label" style="margin-bottom:6px">Prova con un esempio</div><div class="av-chips" id="ml-ex">${EXAMPLES.map(x => `<button type="button" class="av-chip" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
       <div id="ml-out" aria-live="polite"></div>`;
