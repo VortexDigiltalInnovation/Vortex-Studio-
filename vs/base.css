@@ -2518,6 +2518,26 @@ html body.kids-on.vs-shell #kids-app {
     .k-btn.good:active:not(:disabled) {
       box-shadow: 0 2px 0 #0a7d59, 0 3px 8px rgba(10,125,89,.2), inset 0 1px 0 rgba(255,255,255,.25);
     }
+    .k-teach-ta {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 96px;
+      padding: 14px 16px;
+      border: 2px solid var(--k-line, #e2e8f0);
+      border-radius: 18px;
+      font: 600 1.05em/1.45 system-ui, sans-serif;
+      color: var(--k-ink, #0f172a);
+      background: var(--k-card, #fff);
+      resize: vertical;
+    }
+    .k-teach-ta:focus {
+      outline: 3px solid rgba(108, 92, 231, 0.35);
+      border-color: var(--k-accent, #6c5ce7);
+    }
+    #kte-mic.on {
+      filter: brightness(1.05);
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35), 0 6px 0 #c26a00;
+    }
     .k-btn.warm {
       background: linear-gradient(180deg, #ffb366 0%, var(--k-warm) 48%, #e67700 100%);
       box-shadow: 0 6px 0 #c26a00, 0 8px 16px rgba(194,106,0,.28), inset 0 1px 0 rgba(255,255,255,.35);

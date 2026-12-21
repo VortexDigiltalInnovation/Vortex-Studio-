@@ -1256,6 +1256,45 @@ body.kids-on #vs-nav .vs-tab{border-radius:18px}
   margin:6px 0 0;min-height:20px;font-size:12.5px;color:rgba(255,255,255,.65);
   letter-spacing:.01em;
 }
+/* Primo avvio: Accedi / Crea profilo */
+.vsi-account{max-width:420px;width:100%;margin:0 auto;text-align:left}
+.vsi-account .vsi-title{font-size:1.55rem;margin:.2rem 0 .35rem;color:#fff}
+.vsi-account .vsi-sub{margin:0 0 14px;color:rgba(255,255,255,.78);font-size:14px;line-height:1.45}
+.vsi-account .vsi-kicker{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc;font-weight:700}
+.vsi-tabs{display:flex;gap:8px;margin:0 0 12px}
+.vsi-tab{
+  flex:1;min-height:44px;border:0;border-radius:12px;font:700 14px system-ui,sans-serif;cursor:pointer;
+  background:rgba(255,255,255,.12);color:#e2e8f0;
+}
+.vsi-tab.on{background:linear-gradient(90deg,#7c5cff,#22d3ee);color:#fff}
+.vsi-lab{display:block;margin:0 0 10px;font-size:12.5px;font-weight:700;color:rgba(255,255,255,.82)}
+.vsi-lab input{
+  display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:48px;padding:10px 12px;
+  border:1.5px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(15,23,42,.55);color:#fff;
+  font:500 15px system-ui,sans-serif;
+}
+.vsi-lab input::placeholder{color:rgba(255,255,255,.4)}
+.vsi-go{
+  width:100%;min-height:52px;margin-top:6px;border:0;border-radius:14px;cursor:pointer;
+  background:linear-gradient(90deg,#7c5cff,#22d3ee);color:#fff;font:800 15px system-ui,sans-serif;
+}
+.vsi-go:disabled{opacity:.65;cursor:wait}
+.vsi-skip{
+  width:100%;min-height:48px;margin-top:10px;border:0;border-radius:14px;cursor:pointer;
+  background:transparent;color:rgba(255,255,255,.85);font:600 14px system-ui,sans-serif;
+  text-decoration:underline;
+}
+.vsi-err{
+  margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fef3c7;color:#78350f;font:600 13px system-ui,sans-serif;
+}
+.vsi-account .vsi-hint{margin-top:12px;text-align:center}
+@media (min-width:768px){
+  .vsi-account{max-width:460px}
+  .vsi-account .vsi-title{font-size:1.7rem}
+  body[data-device="tablet"] .k-wrap{max-width:720px}
+  body[data-device="tablet"] .k-buddy-card{gap:18px;padding:18px}
+  body[data-device="tablet"] .k-btn{min-height:54px}
+}
 @keyframes vsi-spin{to{transform:rotate(360deg)}}
 @keyframes vsi-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 @keyframes vsi-fill{to{width:76%;left:12%}}

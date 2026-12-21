@@ -313,6 +313,7 @@
         try { const cf = $('k-confetti'); if (cf) cf.textContent = ''; } catch(_e){window.VSLog&&VSLog.warn('kids',_e)}   // 42.9p: niente coriandoli residui al cambio schermata
         if (cur === 'calm' && name !== 'calm') stopBreath();
         if (cur === 'move' && name !== 'move') clearInterval(moveInt);
+        if (cur === 'teach' && name !== 'teach') stopTeachMic();
         if (name !== 'player') verifyOnly = false;
         cur = name;
         document.body.classList.toggle('vs-reading', name === 'player');
@@ -717,7 +718,7 @@
           ['buddy', '🐲', (buddyArt() === 'la tua' ? 'La mia ' : 'Il mio ') + buddyName(), 'Sta crescendo!'],
           ['grammarlab', '📝', 'Laboratorio analisi', 'Grammatica e logica'],
           ['walk', '🚶', 'Studio in movimento', 'Ripasso a voce'],
-          ['teach', '🎓', 'Spiega al buddy', 'Insegnagli tu'],
+          ['teach', '🎓', 'Insegna al buddy', 'Diventa tu il maestro'],
           ['hand', '✋', 'Scrivo a mano', 'Riassunto o mappa'],
           ['timer', '⏳', 'Timer magico', 'Il tempo che si vede'],
           ['move', '🤸', 'Pausa movimento', 'Muoviti un minuto'],
@@ -984,9 +985,69 @@
       };
 
       // ---------------------------------------------------------------
-      // Spiega al buddy (tecnica di Feynman: insegna per imparare)
+      // Insegna al buddy (tecnica di Feynman: insegna per imparare)
       // ---------------------------------------------------------------
       let TE = null;
+      let teachRec = null;
+      function hasSpeechRec() {
+        return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+      }
+      function stopTeachMic() {
+        try { if (teachRec) teachRec.stop(); } catch (_e) {}
+        teachRec = null;
+        if (TE) TE.listening = false;
+      }
+      function startTeachMic(onText, onErr, seedText) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          if (onErr) onErr('Il microfono non è disponibile su questo browser: scrivi la spiegazione.');
+          return;
+        }
+        stopTeachMic();
+        try {
+          try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_e) {}
+          const rec = new SR();
+          teachRec = rec;
+          rec.lang = 'it-IT';
+          rec.interimResults = true;
+          rec.continuous = true;
+          let base = seedText != null
+            ? String(seedText).replace(/\s+$/, '') + (String(seedText).trim() ? ' ' : '')
+            : ((TE && TE.draft) ? String(TE.draft).replace(/\s+$/, '') + ' ' : '');
+          rec.onresult = (ev) => {
+            let t = '';
+            for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+            const full = (base + t).trim();
+            if (onText) onText(full, !!(ev.results[ev.results.length - 1] && ev.results[ev.results.length - 1].isFinal));
+          };
+          rec.onerror = (ev) => {
+            if (TE) TE.listening = false;
+            const msg = ev && ev.error === 'not-allowed'
+              ? 'Consenti l’uso del microfono (nelle impostazioni del browser) oppure scrivi la spiegazione.'
+              : (ev && ev.error === 'no-speech'
+                ? 'Non ho sentito nulla: avvicina il microfono o scrivi.'
+                : 'Microfono non disponibile: scrivi la spiegazione.');
+            if (onErr) onErr(msg);
+          };
+          rec.onend = () => {
+            if (TE && TE.listening) {
+              TE.listening = false;
+              const btn = document.getElementById('kte-mic');
+              if (btn) {
+                btn.textContent = '🎤 Spiega a voce';
+                btn.setAttribute('aria-pressed', 'false');
+                btn.classList.remove('on');
+              }
+            }
+            teachRec = null;
+          };
+          if (TE) TE.listening = true;
+          rec.start();
+        } catch (_e) {
+          if (TE) TE.listening = false;
+          if (onErr) onErr('Non riesco ad attivare il microfono: scrivi la spiegazione.');
+        }
+      }
       function teachTopics() {
         const L = lessons();
         if (!L.length) return [];
@@ -1001,6 +1062,7 @@
       }
       function buildTeachChecks(L) {
         const checks = [];
+        const topic = String((L && L.topic) || 'questa lezione').trim() || 'questa lezione';
         (L.keyTerms || []).filter(k => k && k.term && k.definition).slice(0, 3).forEach(k => {
           checks.push({
             t: 'open',
@@ -1008,36 +1070,58 @@
             ok: k.definition
           });
         });
-        (L.quiz || []).slice(0, 2).forEach(q => checks.push({ t: 'quiz', q }));
-        (L.sections || []).slice(0, 1).forEach(s => {
+        (L.quiz || []).filter(q => q && (q.q || q.question)).slice(0, 2).forEach(q => checks.push({ t: 'quiz', q }));
+        (L.sections || []).slice(0, 2).forEach(s => {
           if (s && s.title) {
             checks.push({
               t: 'open',
               q: 'E «' + s.title + '»: qual è la cosa più importante da ricordare?',
-              ok: String(s.content || '').slice(0, 180)
+              ok: String(s.content || s.title || '').slice(0, 180)
             });
           }
         });
+        // Fallback se la lezione è “magra” (solo titolo/intro): almeno 1–2 controlli aperti
+        if (!checks.length) {
+          const intro = String((L && L.intro) || '').trim();
+          checks.push({
+            t: 'open',
+            q: 'In una frase: di cosa parla «' + topic + '»?',
+            ok: intro || ('L’argomento principale è «' + topic + '».')
+          });
+          checks.push({
+            t: 'open',
+            q: 'Cosa diresti a un amico per fargli capire «' + topic + '»?',
+            ok: intro ? intro.slice(0, 180) : ('Ripeti le parole più importanti di «' + topic + '».')
+          });
+        } else if (checks.length === 1) {
+          checks.push({
+            t: 'open',
+            q: 'Se dovessi spiegare «' + topic + '» a un amico, da dove partiresti?',
+            ok: String((L && L.intro) || (L.sections && L.sections[0] && L.sections[0].content) || topic).slice(0, 180)
+          });
+        }
         return checks.sort(() => Math.random() - 0.5).slice(0, 2);
       }
       SCREENS.teach = (Larg) => {
         const list = teachTopics();
         if (Larg && Larg.id) {
-          TE = { L: Larg, phase: 'explain', checks: buildTeachChecks(Larg), ci: 0, stars: 0, ok: 0 };
+          stopTeachMic();
+          TE = { L: Larg, phase: 'explain', checks: buildTeachChecks(Larg), ci: 0, stars: 0, ok: 0, draft: '', checkDraft: '', listening: false };
           return renderTeach();
         }
         if (!list.length) {
           main.innerHTML = `<div class="k-wrap" data-read>${back()}
             <div style="font-size:64px;text-align:center;">🎓</div>
             <h2 class="k-title">Prima serve una lezione</h2>
-            <p class="k-sub">Fotografa un compito: poi potrai spiegarmelo tu, come un piccolo insegnante.</p>
-            <button class="k-btn" data-act="scan">📸 Fotografa il compito</button></div>`;
+            <p class="k-sub">Fotografa un compito o apri una lezione già salvata: poi potrai insegnarla al tuo buddy, come un piccolo maestro.</p>
+            <button class="k-btn" data-act="scan">📸 Fotografa il compito</button>
+            <button class="k-btn ghost" data-go="lessons">📚 Le mie lezioni</button></div>`;
           wire();
           const b = main.querySelector('[data-act]'); if (b) b.onclick = openScanner;
           return;
         }
         main.innerHTML = `<div class="k-wrap" data-read>${back()}
-          <h2 class="k-title">🎓 Spiega al ${esc(buddyName())}</h2>
+          <h2 class="k-title">🎓 Insegna a ${esc(buddyName())}</h2>
           <p class="k-sub">Scegli cosa vuoi insegnarmi. Se riesci a spiegarmelo in modo semplice, vuol dire che l’hai capito per davvero.</p>
           <div class="k-lessons">${list.slice(0, 12).map(x =>
             `<button class="k-lesson-item" data-teach="${x.id}"><span class="li-ico">${subjIco(x.subject)}</span><b>${esc(x.topic)}<small>${esc(subjName(x.subject))}</small></b><span style="font-size:22px;">🎓</span></button>`
@@ -1047,7 +1131,8 @@
           const x = list.find(y => y.id === b.dataset.teach);
           if (!x) return;
           sfx.tap();
-          TE = { L: x, phase: 'explain', checks: buildTeachChecks(x), ci: 0, stars: 0, ok: 0 };
+          stopTeachMic();
+          TE = { L: x, phase: 'explain', checks: buildTeachChecks(x), ci: 0, stars: 0, ok: 0, draft: '', checkDraft: '', listening: false };
           renderTeach();
         });
       };
@@ -1085,6 +1170,10 @@
             'Puoi fare un esempio della vita vera.',
             'Se ti blocchi, guarda solo il titolo e riparti.'
           ];
+          const canMic = hasSpeechRec();
+          if (TE.draft == null) TE.draft = '';
+          TE.listening = false;
+          stopTeachMic();
           main.innerHTML = `<div class="k-wrap" data-read>${back('teach', 'Cambia')}
             <div class="k-card k-buddy-card">
               <div class="k-buddy has-card" style="background:radial-gradient(circle at 50% 60%,#fff 0%,${K.color}33 70%)">${buddyFaceHtml()}</div>
@@ -1094,17 +1183,55 @@
             </div>
             <div class="k-card k-learn">
               <div class="l-tag">🎓 Sei l’insegnante</div>
-              <div class="k-q-text" style="font-size:1.35em;">Spiega a ${esc(bn)} di cosa parla questa lezione.</div>
+              <div class="k-q-text" style="font-size:1.25em;">Spiega a ${esc(bn)} di cosa parla questa lezione.</div>
               <p class="k-sub">${esc(pick(tips))}</p>
               ${(L.keyTerms || []).length ? `<p class="k-sub" style="margin-top:8px;"><b>Parole utili:</b> ${esc((L.keyTerms || []).slice(0, 4).map(k => k.term).filter(Boolean).join(' · '))}</p>` : ''}
             </div>
-            <button class="k-btn good" id="kte-done" style="min-height:56px;font-size:1.1em;">Ho spiegato ✓</button>
+            <label class="k-sub" for="kte-draft" style="font-weight:700;">La tua spiegazione</label>
+            <textarea id="kte-draft" class="k-teach-ta" rows="4" maxlength="2000" placeholder="${canMic ? 'Tocca il microfono e parla, oppure scrivi qui…' : 'Scrivi qui la spiegazione (il microfono non è disponibile su questo dispositivo)…'}">${esc(TE.draft || '')}</textarea>
+            <p class="k-sub" id="kte-mic-msg" role="status" style="min-height:1.2em;"></p>
+            <div class="k-row" style="width:100%;gap:10px;">
+              ${canMic ? '<button type="button" class="k-btn warm" id="kte-mic" style="flex:1;min-height:54px;" aria-pressed="false">🎤 Spiega a voce</button>' : ''}
+              <button type="button" class="k-btn good" id="kte-done" style="flex:1;min-height:54px;font-size:1.05em;">Ho spiegato ✓</button>
+            </div>
             <button class="k-speak" id="kte-prompt">🔊 Cosa devo fare?</button>
             <button class="k-btn ghost" id="kte-hint">💡 Dammi un indizio</button>
           </div>`;
           wire();
-          const intro = `${bn} non lo sa ancora. Spiegagli tu: ${L.topic}. Usa parole semplici.`;
+          const intro = canMic
+            ? `${bn} non lo sa ancora. Spiegagli tu a voce o per iscritto: ${L.topic}. Usa parole semplici.`
+            : `${bn} non lo sa ancora. Scrivi tu la spiegazione: ${L.topic}. Usa parole semplici.`;
           setTimeout(() => say(intro), 280);
+          const ta = $('kte-draft');
+          if (ta) ta.addEventListener('input', () => { TE.draft = ta.value; });
+          const micMsg = $('kte-mic-msg');
+          const setMicMsg = (m) => { if (micMsg) micMsg.textContent = m || ''; };
+          if (!canMic) setMicMsg('Su questo dispositivo non c’è il riconoscimento vocale: puoi spiegare scrivendo.');
+          const micBtn = $('kte-mic');
+          if (micBtn) micBtn.onclick = () => {
+            sfx.tap();
+            if (TE.listening) {
+              stopTeachMic();
+              micBtn.textContent = '🎤 Spiega a voce';
+              micBtn.setAttribute('aria-pressed', 'false');
+              micBtn.classList.remove('on');
+              setMicMsg('Ascolto fermato. Puoi correggere il testo e premere «Ho spiegato».');
+              return;
+            }
+            setMicMsg('Ti ascolto… parla pure, poi tocca di nuovo per fermare.');
+            micBtn.textContent = '⏹ Sto ascoltando…';
+            micBtn.setAttribute('aria-pressed', 'true');
+            micBtn.classList.add('on');
+            startTeachMic((text) => {
+              TE.draft = text;
+              if (ta) ta.value = text;
+            }, (err) => {
+              setMicMsg(err);
+              micBtn.textContent = '🎤 Spiega a voce';
+              micBtn.setAttribute('aria-pressed', 'false');
+              micBtn.classList.remove('on');
+            }, TE.draft || (ta && ta.value) || '');
+          };
           $('kte-prompt').onclick = () => say(intro);
           $('kte-hint').onclick = () => {
             const h = L.intro || ((L.sections || [])[0] && (L.sections[0].title + '. ' + String(L.sections[0].content || '').slice(0, 120))) || (L.keyTerms && L.keyTerms[0] && (L.keyTerms[0].term + ': ' + L.keyTerms[0].definition)) || 'Riparti dal titolo e di’ la cosa più importante.';
@@ -1112,11 +1239,20 @@
             say('Indizio: ' + plain(h));
           };
           $('kte-done').onclick = () => {
+            if (ta) TE.draft = ta.value;
+            stopTeachMic();
+            const text = String(TE.draft || '').trim();
+            if (text.length < 8) {
+              setMicMsg('Scrivi o dettava almeno una frase (pochi caratteri non bastano).');
+              toast('Spiega un po’ di più');
+              sfx.retry();
+              if (ta) ta.focus();
+              return;
+            }
             sfx.good();
             TE.stars += 2;
             TE.phase = TE.checks.length ? 'check' : 'done';
             TE.ci = 0;
-            // Piccolo feedback immediato del buddy
             say(pick([
               'Grazie! Ora ti faccio una domanda per vedere se ho capito.',
               'Ok, sto imparando. Una domanda veloce.',
@@ -1156,14 +1292,23 @@
           return;
         }
 
+        const canMic = hasSpeechRec();
+        if (TE.checkDraft == null) TE.checkDraft = '';
+        TE.listening = false;
+        stopTeachMic();
         main.innerHTML = `<div class="k-wrap" data-read>${back('teach')}
           <div class="k-card k-buddy-card">
             <div class="k-buddy has-card" style="width:72px;height:72px;">${buddyFace()}</div>
             <div class="k-bubble" style="flex:1;">${esc(ch.q)}</div>
           </div>
           <p class="k-sub" style="font-weight:700;">Controllo ${TE.ci + 1}/${TE.checks.length}</p>
-          <p class="k-sub">Rispondi a voce o nella mente, poi confronta con la traccia.</p>
-          <button class="k-btn good" id="kte-reveal" style="min-height:54px;">Ho risposto — mostra traccia</button>
+          <p class="k-sub">${canMic ? 'Rispondi a voce o per iscritto, poi confronta con la traccia.' : 'Scrivi la risposta, poi confronta con la traccia.'}</p>
+          <textarea id="kte-check" class="k-teach-ta" rows="3" maxlength="1200" placeholder="${canMic ? 'Microfono o tastiera…' : 'Scrivi qui la risposta…'}">${esc(TE.checkDraft || '')}</textarea>
+          <p class="k-sub" id="kte-mic-msg" role="status" style="min-height:1.2em;"></p>
+          <div class="k-row" style="width:100%;gap:10px;">
+            ${canMic ? '<button type="button" class="k-btn warm" id="kte-mic" style="flex:1;min-height:52px;" aria-pressed="false">🎤 A voce</button>' : ''}
+            <button type="button" class="k-btn good" id="kte-reveal" style="flex:1;min-height:52px;">Ho risposto — mostra traccia</button>
+          </div>
           <div id="kte-okbox" style="display:none;" class="k-card"><b>Traccia</b><p class="k-sub" style="margin:6px 0 0;">${esc(ch.ok)}</p></div>
           <div class="k-row" id="kte-grade" style="display:none;">
             <button class="k-btn warm" data-tg="0" style="flex:1;min-height:52px;">Non ancora</button>
@@ -1174,14 +1319,48 @@
         wire();
         setTimeout(() => say(ch.q), 250);
         $('kte-say').onclick = () => say(ch.q);
+        const ta = $('kte-check');
+        if (ta) ta.addEventListener('input', () => { TE.checkDraft = ta.value; });
+        const micMsg = $('kte-mic-msg');
+        const setMicMsg = (m) => { if (micMsg) micMsg.textContent = m || ''; };
+        const micBtn = $('kte-mic');
+        if (micBtn) micBtn.onclick = () => {
+          sfx.tap();
+          if (TE.listening) {
+            stopTeachMic();
+            micBtn.textContent = '🎤 A voce';
+            micBtn.setAttribute('aria-pressed', 'false');
+            micBtn.classList.remove('on');
+            setMicMsg('');
+            return;
+          }
+          setMicMsg('Ti ascolto…');
+          micBtn.textContent = '⏹ Sto ascoltando…';
+          micBtn.setAttribute('aria-pressed', 'true');
+          micBtn.classList.add('on');
+          startTeachMic((text) => {
+            TE.checkDraft = text;
+            if (ta) ta.value = text;
+          }, (err) => {
+            setMicMsg(err);
+            micBtn.textContent = '🎤 A voce';
+            micBtn.setAttribute('aria-pressed', 'false');
+            micBtn.classList.remove('on');
+          }, TE.checkDraft || (ta && ta.value) || '');
+        };
         $('kte-reveal').onclick = () => {
+          if (ta) TE.checkDraft = ta.value;
+          stopTeachMic();
           $('kte-okbox').style.display = '';
           $('kte-reveal').style.display = 'none';
+          if (micBtn) micBtn.style.display = 'none';
           $('kte-grade').style.display = '';
           if (ch.ok) say('Traccia: ' + plain(ch.ok));
           sfx.tap();
         };
         main.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => {
+          stopTeachMic();
+          TE.checkDraft = '';
           const g = +b.dataset.tg;
           if (g) { TE.ok++; TE.stars += 2; sfx.good(); }
           else sfx.retry();
@@ -1584,7 +1763,7 @@
               <div class="k-end-more-panel" id="kp-more-panel" hidden>
                 <button class="k-btn ghost" id="kp-again">${P.verify ? '↺ Rifai la verifica' : '↺ Rifai da capo'}</button>
                 <button class="k-btn ghost" id="kp-prova">📝 Prova autentica</button>
-                <button class="k-btn ghost" id="kp-teach">🎓 Spiega al buddy</button>
+                <button class="k-btn ghost" id="kp-teach">🎓 Insegna al buddy</button>
                 <button class="k-btn ghost" id="kp-ar">📷 Concetti sul libro (AR)</button>
                 <button class="k-btn ghost" id="kp-hand">✋ A mano</button>
                 <button class="k-btn ghost" id="kp-summary">✍️ Riassunto</button>

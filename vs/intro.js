@@ -91,7 +91,116 @@
       try { var r = window.VSLevel.set(level); if (r && r.reason === 'pin-required' && window.VSLevel.ask) window.VSLevel.ask(); } catch (e) { /* la modalità resta com'era */ }
     } else if ((n || 0) < 50) setTimeout(function () { apply(level, (n || 0) + 1); }, 100);
   }
-  function choose(level) { apply(level); done(); }
+
+  /* Primo avvio: dopo Bambino/Adulto, chiedi account (Accedi / Crea / Continua offline).
+     Se c’è già un profilo sincronizzato o non è la prima installazione, si salta. */
+  function hasSyncProfile() {
+    try {
+      if (window.VSSync && typeof window.VSSync.config === 'function') {
+        var c = window.VSSync.config();
+        if (c && (c.linked || c.name || c.code)) return true;
+      }
+    } catch (e) { /* ok */ }
+    try {
+      var raw = localStorage.getItem('vs_sync_v1');
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && (o.linked || o.name || o.code)) return true;
+      }
+    } catch (e2) { /* ok */ }
+    return false;
+  }
+
+  function showAccountStep(level) {
+    var df = window.VS_SYNC_DEFAULT || {};
+    var hasDef = !!(df.url && df.token);
+    var tab = 'login';
+    var busy = false;
+    var err = '';
+    function paint() {
+      var needsServer = !hasDef;
+      var html =
+        '<div class="vsi-bg" aria-hidden="true"></div><div class="vsi-in vsi-account">' +
+        '<p class="vsi-kicker">Account</p>' +
+        '<h1 class="vsi-title">Il tuo profilo</h1>' +
+        '<p class="vsi-sub">Accedi se ce l’hai già, oppure creane uno nuovo. I dati restano cifrati con la tua password.</p>' +
+        '<div class="vsi-tabs" role="tablist">' +
+          '<button type="button" class="vsi-tab' + (tab === 'login' ? ' on' : '') + '" data-tab="login">Accedi</button>' +
+          '<button type="button" class="vsi-tab' + (tab === 'create' ? ' on' : '') + '" data-tab="create">Crea profilo</button>' +
+        '</div>' +
+        (err ? '<p class="vsi-err" role="alert">' + err.replace(/[<>&]/g, function (c) { return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]; }) + '</p>' : '') +
+        '<label class="vsi-lab">Nome utente<input id="vsi-name" autocomplete="username" maxlength="40" placeholder="es. famiglia-rossi"></label>' +
+        '<label class="vsi-lab">Password<input id="vsi-pw" type="password" autocomplete="' + (tab === 'create' ? 'new-password' : 'current-password') + '" maxlength="80" placeholder="frase segreta"></label>' +
+        (tab === 'create' ? '<label class="vsi-lab">Ripeti password<input id="vsi-pw2" type="password" autocomplete="new-password" maxlength="80"></label>' : '') +
+        (needsServer
+          ? '<label class="vsi-lab">Indirizzo Worker<input id="vsi-url" type="url" placeholder="https://….workers.dev" value="' + (df.url || '') + '"></label>' +
+            '<label class="vsi-lab">Token di accesso<input id="vsi-tok" type="password" autocomplete="off" placeholder="VORTEX_ACCESS_TOKEN"></label>'
+          : '') +
+        '<button type="button" class="vsi-go" id="vsi-submit" ' + (busy ? 'disabled' : '') + '>' +
+          (busy ? 'Un attimo…' : (tab === 'create' ? 'Crea e continua' : 'Accedi e continua')) +
+        '</button>' +
+        '<button type="button" class="vsi-skip" id="vsi-skip">Continua senza account (solo su questo dispositivo)</button>' +
+        '<p class="vsi-hint">Potrai collegare o creare un profilo anche dopo, da Tutto → Sincronizza dispositivi.</p>' +
+        '</div>';
+      root.innerHTML = html;
+      root.querySelectorAll('[data-tab]').forEach(function (b) {
+        b.onclick = function () { tab = b.getAttribute('data-tab'); err = ''; paint(); };
+      });
+      var skip = root.querySelector('#vsi-skip');
+      if (skip) skip.onclick = function () { apply(level); done(); };
+      var sub = root.querySelector('#vsi-submit');
+      if (sub) sub.onclick = function () { doSign(level); };
+    }
+    function val(id) {
+      var el = root.querySelector(id);
+      return el ? String(el.value || '').trim() : '';
+    }
+    function doSign(level) {
+      if (busy) return;
+      var name = val('#vsi-name');
+      var pw = val('#vsi-pw');
+      var pw2 = val('#vsi-pw2');
+      var url = val('#vsi-url') || (df.url || '');
+      var tok = val('#vsi-tok') || (df.token || '');
+      if (!name || name.length < 2) { err = 'Scrivi un nome utente (almeno 2 caratteri).'; paint(); return; }
+      if (!pw || pw.length < 4) { err = 'La password deve avere almeno 4 caratteri.'; paint(); return; }
+      if (tab === 'create' && pw !== pw2) { err = 'Le due password non coincidono.'; paint(); return; }
+      if (!url) { err = 'Serve l’indirizzo del Worker di sincronizzazione.'; paint(); return; }
+      if (!tok) { err = 'Serve il token di accesso (VORTEX_ACCESS_TOKEN).'; paint(); return; }
+      if (!window.VSSync || typeof window.VSSync.signIn !== 'function') {
+        err = 'Sincronizzazione non pronta. Continua senza account e riprova da Tutto → Sincronizza.';
+        paint();
+        return;
+      }
+      busy = true; err = ''; paint();
+      window.VSSync.signIn(tab === 'create' ? 'create' : 'login', name, pw, url, tok, pw2)
+        .then(function () {
+          busy = false;
+          apply(level);
+          done();
+          try {
+            if (window.VSSync.hasPending && window.VSSync.hasPending() && window.VSSync.reload) {
+              setTimeout(function () { try { window.VSSync.reload(); } catch (e) { /* ok */ } }, 800);
+            }
+          } catch (e2) { /* ok */ }
+        })
+        .catch(function (e) {
+          busy = false;
+          err = (e && e.message) ? e.message : 'Non sono riuscito a collegare il profilo.';
+          paint();
+        });
+    }
+    paint();
+  }
+
+  function choose(level) {
+    apply(level);
+    if (first && !hasSyncProfile()) {
+      showAccountStep(level);
+      return;
+    }
+    done();
+  }
 
   if (mode === 'splash') { later(done, 1500); root.addEventListener('click', done); return; }
   root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.vsi-tile'); if (b) choose(b.getAttribute('data-lv')); });

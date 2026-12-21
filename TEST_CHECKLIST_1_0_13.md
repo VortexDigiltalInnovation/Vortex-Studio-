@@ -45,8 +45,8 @@ Target: **Android, PWA installata (standalone)**. Ripeti i punti critici anche i
 - [ ] Lista lezioni → **📝** oppure fine lezione → Prova
 - [ ] Domande aperte + eventuale quiz; punteggio finale
 
-## 8. Spiega al buddy
-- [ ] Tile **Spiega al buddy** o fine lezione
+## 8. Insegna al buddy
+- [ ] Tile **Insegna al buddy** o fine lezione
 - [ ] Spiega → controlli → chiusura con stelle
 
 ## 9. Fine lezione (pulizia UI)

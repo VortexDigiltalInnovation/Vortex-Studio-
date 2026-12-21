@@ -158,7 +158,8 @@ Target principale: **telefono Android in modalità installata (standalone)**.
   - card in Home con progresso capitolo.
 - **Studio in movimento**: rileva la camminata (accelerometro); in Home può proporre un ripasso solo-voce; tile dedicata con carte, parole chiave e quiz a tasti grandi, lettura automatica delle domande.
 - **Prove autentiche**: mini-verifica “da scuola” generata dalla lezione (domande aperte + quiz); una domanda alla volta, traccia dopo la risposta, autovalutazione onesta, punteggio finale; accesso da fine lezione e dalla lista lezioni (📝).
-- **Spiega al buddy** (Feynman): il bambino insegna l’argomento al compagno; poi 1–2 domande di controllo (aperte o quiz), stelle e ricordo in memoria; tile in Home e da fine lezione.
+- **Insegna al buddy** (Feynman): il bambino insegna l’argomento al compagno; poi 1–2 domande di controllo (aperte o quiz), stelle e ricordo in memoria; tile in Home e da fine lezione.
+- **Account al primo avvio**: dopo la scelta Bambino/Adulto, se non c’è già un profilo sincronizzato, si può Accedere, Creare un profilo o continuare solo su questo dispositivo.
 - In modalità Bambini, quando la barra inferiore si abbassa (scroll), `#kids-app` arriva fino al bordo dello schermo: non resta più una striscia in cui potevano trasparire altri comandi o layer della versione adulti. La linguetta per rimostrare la barra resta sopra.
 
 ## Novità 1.0.12 (pieghevoli e tablet)
