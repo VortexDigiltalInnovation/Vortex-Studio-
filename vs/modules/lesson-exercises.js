@@ -255,27 +255,13 @@
     var L = ev.detail, pane = $('pane-lesson');
     if (pane && kindOf(L) && !$('lx-inline')) pane.appendChild(button(L, 'lx-inline'));
   });
-  // A fine tappa (studio, esercizi, lavoro a mano, verifica): un solo pulsante porta alla successiva
-  var STEP = { tutor: 'study', cards: 'review', mkcards: 'review', drill: 'drill', hand: 'fix', quiz: 'check', map: 'map' };
   function offer(id) {
-    setTimeout(function () {
-      var old = $('lx-float'); if (old) old.remove();
-      var L = lessonOf(id), n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
-      if (!L || !n || !STEP[n.act]) return;
-      var b = document.createElement('button');
-      b.type = 'button'; b.id = 'lx-float'; b.className = 'av-btn'; b.textContent = 'Continua: ' + n.label + ' ▸';
-      b.onclick = function () {
-        b.remove();
-        document.querySelectorAll('.modal-backdrop.open').forEach(function (m) { m.classList.remove('open'); });
-        if (n.act === 'drill') return open(L);
-        if (n.act === 'mkcards') { try { window.AlgorHub.cardsFromLesson(L); } catch (e) { /* nessuna carta */ } }
-        window.VSShell.runStep(id, STEP[n.act]);
-      };
-      document.body.appendChild(b);
-      setTimeout(function () { b.remove(); }, 30000);
-    }, 400);
+    var L = lessonOf(id);
+    if (document.body.classList.contains('kids-on') || !kindOf(L) || done(id) || $('lx-float')) return;
+    var b = button(L, 'lx-float'); document.body.appendChild(b);
+    setTimeout(function () { b.remove(); }, 20000);
   }
   window.addEventListener('am:quiz', function (ev) { var d = ev.detail || {}; if (d.done && d.lessonId) offer(d.lessonId); });
-  window.addEventListener('vs:step-done', function (ev) { var d = ev.detail || {}; if (d.id) offer(d.id); });
+  window.addEventListener('vs:step-done', function (ev) { var d = ev.detail || {}; if (d.kind === 'study') offer(d.id); });
   window.VSExercises = { open: open, kindOf: kindOf, done: done, build: build };
 })();

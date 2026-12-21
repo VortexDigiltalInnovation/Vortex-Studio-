@@ -765,6 +765,7 @@
           </header>
 
           ${pathCard()}
+          <button type="button" class="kh-second" data-guide>🧭 Guidami</button>
           ${first ? `<button type="button" class="kh-second" data-act="missions">📒 Compito dal diario: ${esc(first.text)}</button>` : ''}
           ${L.length ? '<button type="button" class="kh-second" data-act="scan">📸 Fotografa una nuova pagina</button>' : ''}
           ${moodHtml}

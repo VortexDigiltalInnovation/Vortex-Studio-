@@ -25,7 +25,7 @@ function serve() {
 async function run(browser, port, mode) {
   console.log('\n══ Modalità ' + (mode === 'kid' ? 'BAMBINI' : 'ADULTI') + ' ══');
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, serviceWorkers: 'block' });
-  await ctx.addInitScript(m => { try { localStorage.setItem('vs_onboard_v1', '1'); if (m === 'adult') localStorage.setItem('vs_level_v1', JSON.stringify({ level: 'adult', at: new Date().toISOString() })); } catch (e) { } }, mode);
+  await ctx.addInitScript(m => { try { localStorage.setItem('vs_onboard_v1', '1'); sessionStorage.setItem('vs_guide_seen', '1'); if (m === 'adult') localStorage.setItem('vs_level_v1', JSON.stringify({ level: 'adult', at: new Date().toISOString() })); } catch (e) { } }, mode);
   const wikiTitles = [], wikiUrls = [], external = [];
   await ctx.route(u => !/^http:\/\/localhost/.test(u.href), r => {
     const u = r.request().url(); external.push(u);

@@ -2985,3 +2985,14 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 .kh-more summary{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;cursor:pointer;list-style:none}
 .kh-more summary::after{content:"▾"}.kh-more[open] summary::after{content:"▴"}.kh-more>*+*{margin-top:10px}
 #lx-float{left:16px}
+
+/* Guida che accompagna */
+#vs-guide{position:fixed;inset:0;z-index:10050;display:none;overflow-y:auto;background:#eef0ff;color:#1e1b4b;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+#vs-guide.open{display:flex}.vg-in{margin:auto;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.vg-av{width:128px;height:128px;border-radius:50%;object-fit:cover;font-size:80px;display:grid;place-items:center}
+.vg-bubble{background:#fff;border-radius:24px;padding:20px;width:100%}.vg-bubble h2{margin:6px 0;font-size:1.6rem}.vg-bubble p{margin:0;line-height:1.5}.vg-hi{font-weight:700;opacity:.75}
+.vg-say{margin-top:10px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #c7c9f5;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.vg-go{width:100%;min-height:64px;border:0;border-radius:18px;background:#4f46e5;color:#fff;font-family:inherit;font-size:1.25rem;font-weight:800;cursor:pointer}
+.vg-stop{min-height:44px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.vg-dots{display:flex;gap:8px}.vg-dots i{width:26px;height:8px;border-radius:4px;background:#c7c9f5}.vg-dots i.on{background:#16a34a}
+[data-theme="dark"] #vs-guide{background:#0b1020;color:#e2e8f0}[data-theme="dark"] .vg-bubble{background:#171f36}

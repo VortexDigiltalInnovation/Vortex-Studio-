@@ -1,2 +1,2 @@
 /* Vortex Study — UNICA fonte della versione. */
-(function (g) { g.VS_VERSION = '1.0.64-hub'; })(typeof self !== 'undefined' ? self : this);
+(function (g) { g.VS_VERSION = '1.0.65-hub'; })(typeof self !== 'undefined' ? self : this);
