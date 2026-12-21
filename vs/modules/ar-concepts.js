@@ -577,6 +577,9 @@ function supportsWebXrAr() {
       }
       cctx.putImageData(id2, 0, 0);
     } catch (e) {}
+    // 1.0.53: dove sta il bersaglio dentro la pagina salvata (serve a far uscire le figure dal punto giusto)
+    var bx = minX / sw, by = minY / sh;
+    crop._box = { x: bx, y: by, w: Math.min(1 - bx, cw / sw), h: Math.min(1 - by, ch / sh) };
     return crop;
   }
 
@@ -681,6 +684,7 @@ function supportsWebXrAr() {
         inputH = Math.round(640 / aspect);
       }
       var quads = [null, null];
+      var poses = [null, null];   // 1.0.53: posa 3D di ogni pagina (serve a sollevare le figure davvero)
       var lockedFlags = [false, false];
       var controller = new Controller({
         inputWidth: inputW,
@@ -692,6 +696,7 @@ function supportsWebXrAr() {
           if (!data.worldMatrix) {
             lockedFlags[ti] = false;
             quads[ti] = null;
+            poses[ti] = null;
           } else {
             var md = controller.markerDimensions && controller.markerDimensions[ti];
             var tw = md ? md[0] : 1, th = md ? md[1] : 1;
@@ -707,8 +712,10 @@ function supportsWebXrAr() {
             if (corners.some(function (c) { return !c; })) {
               lockedFlags[ti] = false;
               quads[ti] = null;
+              poses[ti] = null;
             } else {
               lockedFlags[ti] = true;
+              poses[ti] = { wm: Array.prototype.slice.call(data.worldMatrix), pm: controller.projectionMatrix, asp: asp };
               quads[ti] = {
                 tl: { x: corners[0].x / 100, y: corners[0].y / 100 },
                 tr: { x: corners[1].x / 100, y: corners[1].y / 100 },
@@ -719,7 +726,7 @@ function supportsWebXrAr() {
           }
           var any = lockedFlags[0] || lockedFlags[1];
           if (!any) {
-            if (onTrack) onTrack(null, false, quads);
+            if (onTrack) onTrack(null, false, quads, poses);
             return;
           }
           // quad combinato: se due pagine, unione; altrimenti la singola
@@ -737,7 +744,7 @@ function supportsWebXrAr() {
               combined.right = q1 || combined;
             }
           }
-          if (onTrack) onTrack(combined, true, quads);
+          if (onTrack) onTrack(combined, true, quads, poses);
         }
       });
       var blob = new Blob([mindBuffer], { type: 'application/octet-stream' });
@@ -822,6 +829,7 @@ function supportsWebXrAr() {
         '<div class="vs-ar-bar">' +
           '<button type="button" class="x" data-ar="close" aria-label="Chiudi">✕</button>' +
           '<button type="button" class="sec" data-ar="quiz">Quiz</button>' +
+          '<button type="button" class="sec" data-ar="pop" id="vs-ar-pop" style="display:none">Estrai</button>' +
           '<button type="button" class="sec" data-ar="snap">Foto</button>' +
           '<button type="button" class="sec" data-ar="recalc" title="Ricalcola tracking">↺</button>' +
           '<button type="button" class="go" data-ar="shuffle">Rimescola</button>' +
@@ -858,6 +866,44 @@ function supportsWebXrAr() {
     var mindSession = null; // { stop, isLocked }
     var mindMode = false;   // true se image tracking MindAR attivo
     var useCvFallback = true;
+
+    /* 1.0.53 — le figure escono dalla pagina (vedi ar-pop.js) */
+    var popBtn = root.querySelector('#vs-ar-pop'), popLayer = null;
+    try {
+      if (window.VSARPop) popLayer = window.VSARPop.createLayer(root, {
+        reduced: reduced, haptic: haptic,
+        onToast: function (m) { showToast(m); },
+        onChange: function (s) { if (popBtn) popBtn.textContent = s.up ? 'Rimetti' : 'Estrai'; }
+      });
+    } catch (e) { window.VSLog && VSLog.warn('ar-pop', e); }
+    // Il video riempie lo schermo con object-fit:cover (i lati in eccesso sono tagliati): da coordinate del fotogramma a coordinate dello schermo.
+    function scrQ(q) {
+      var vw = video.videoWidth, vh = video.videoHeight, W = root.clientWidth, H = root.clientHeight;
+      if (!q || !vw || !vh || !W || !H || !window.VSARPop) return q;
+      function f(p) { var a = window.VSARPop.cover(p.x, p.y, vw, vh, W, H); return { x: a[0] / W, y: a[1] / H }; }
+      function conv(z) { return { tl: f(z.tl), tr: f(z.tr), br: f(z.br), bl: f(z.bl) }; }
+      var out = conv(q);
+      out.left = q.left && q.left !== q ? conv(q.left) : out;
+      out.right = q.right && q.right !== q ? conv(q.right) : out;
+      return out;
+    }
+    function loadPopFigures() {
+      if (!popLayer || !lesson || !lesson.id) return;
+      window.VSARPop.ensureGeo(lesson.id).then(function (G) {
+        if (!root.isConnected || !G.figs.length || !G.pages.length) return;
+        return Promise.all(G.pages.slice(0, 2).map(function (src) {
+          return loadHtmlImage(src).then(function (img) { var c = preparePageForTracking(img, 720); return { ratio: c.width / c.height, box: c._box }; })
+            .catch(function () { return { ratio: 0.7, box: { x: 0, y: 0, w: 1, h: 1 } }; });
+        })).then(function (infos) {
+          if (!root.isConnected) return;
+          var targets = window.VSARPop.targetsFromInfos(infos), items = window.VSARPop.buildItems(G.figs, G.geo, targets, 6);
+          if (!items.length) return;
+          popLayer.setItems(items);
+          if (popBtn) popBtn.style.display = '';
+          showToast(items.length + (items.length === 1 ? ' figura pronta' : ' figure pronte') + ' a uscire dalla pagina');
+        });
+      }).catch(function (e) { window.VSLog && VSLog.warn('ar-pop', e); });
+    }
 
 
     function setArStatus(kind, title, sub) {
@@ -1114,8 +1160,9 @@ function supportsWebXrAr() {
       if (e.gamma != null) orient.gamma = e.gamma;
     }
 
-    function tick() {
+    function tick(now) {
       frameSkip++;
+      if (popLayer && !root.classList.contains('xr')) { popLayer.setVideo(video.videoWidth, video.videoHeight); popLayer.setOrient(orient.beta, orient.gamma); popLayer.frame(now || (window.performance ? performance.now() : 0)); }
       if (root.classList.contains('xr')) {
         raf = requestAnimationFrame(tick);
         return;
@@ -1129,6 +1176,7 @@ function supportsWebXrAr() {
         }
       } else if (useCvFallback && frameSkip % 2 === 0 && video && video.readyState >= 2) {
         var quad = pageTracker.update(video);
+        if (popLayer) popLayer.setCv(pageTracker.isLocked() ? pageTracker.getQuad() : null);
         updatePageOutline(quad, pageTracker.isLocked());
         applyTracking();
         if (pageTracker.isLocked() && hintLine || root.querySelector('#vs-ar-hint')) {
@@ -1144,7 +1192,9 @@ function supportsWebXrAr() {
       raf = requestAnimationFrame(tick);
     }
 
-    function onMindTrack(quad, isLocked, quads) {
+    function onMindTrack(quad, isLocked, quads, posesIn) {
+      if (popLayer) { try { popLayer.setPose(0, posesIn && posesIn[0]); popLayer.setPose(1, posesIn && posesIn[1]); } catch (e) { window.VSLog && VSLog.warn('ar-pop', e); } }
+      quad = scrQ(quad);   // 1.0.53: tiene conto del ritaglio di object-fit:cover
       updatePageOutline(quad, isLocked);
       tracking = !!isLocked;
       setArStatus(isLocked ? 'locked' : 'searching',
@@ -1324,6 +1374,7 @@ function supportsWebXrAr() {
       if (a === 'close') close();
       if (a === 'xr') startXR();
       if (a === 'snap') takeSnapshot();
+      if (a === 'pop' && popLayer) { var upNow = popLayer.toggleAll(); showToast(upNow ? 'Le figure escono dalla pagina' : 'Figure rimesse nella pagina'); }
       if (a === 'recalc') recalculateTracking();
       if (a === 'quiz') {
         if (mode === 'quiz') {
@@ -1482,6 +1533,7 @@ function supportsWebXrAr() {
       stop: function () {
         try { cancelAnimationFrame(raf); } catch (e) {}
         try { pageTracker.reset(); } catch (e) {}
+        try { if (popLayer) popLayer.destroy(); } catch (e) {}
         try { if (mindSession) mindSession.stop(); } catch (e) {}
         mindSession = null; mindMode = false;
         try { if (xr && xr.session) xr.session.end().catch(function () {}); } catch (e) {}
@@ -1497,6 +1549,7 @@ function supportsWebXrAr() {
     };
 
     placeChips(false);
+    setTimeout(loadPopFigures, 500);   // 1.0.53
 
     // foto pop-up (WebXR)
     var pics = [];

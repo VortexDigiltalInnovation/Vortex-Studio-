@@ -160,25 +160,26 @@
   function rectsFor(url, im) { var r = found[sig(url)]; return r && r.length ? r : detectFigures(im); }
 
   // pagine (data URL) -> figure ritagliate (data URL); le già presenti non si ripetono
-  function autoFigs(pages, have) {
+  function autoFigs(pages, have, geo, base) {   // 1.0.53: geo (facoltativo) raccoglie dove stava ogni figura sulla pagina
     have = have || []; var out = [];
-    return pages.reduce(function (p, u) { return p.then(function () { return load(u).then(function (im) { rectsFor(u, im).forEach(function (r) { var dd = cropData(im, r); if (have.indexOf(dd) < 0 && out.indexOf(dd) < 0) out.push(dd); }); }).catch(function () { }); }); }, Promise.resolve()).then(function () { return out.slice(0, 8); });
+    return pages.reduce(function (p, u, pi) { return p.then(function () { return load(u).then(function (im) { rectsFor(u, im).forEach(function (r) { var dd = cropData(im, r); if (have.indexOf(dd) < 0 && out.indexOf(dd) < 0) { out.push(dd); if (geo) geo[sig(dd)] = { p: (base || 0) + pi, r: { x: r.x, y: r.y, w: r.w, h: r.h } }; } }); }).catch(function () { }); }); }, Promise.resolve()).then(function () { return out.slice(0, 8); });
   }
 
   // 1) le pagine fotografate -> IndexedDB (evento mandato da scanner.makeLesson)
   //    41.58: salva anche una COPERTINA (prima figura auto o prima pagina) per le schede
   window.addEventListener('am:pages', function (e) {
     var d = e.detail || {}; if (!d.lessonId || !d.images || !d.images.length) return;
+    var geo = {}, geoBase = 0;   // 1.0.53
     Promise.all(d.images.map(function (im) { return load(im.url).then(function (i) { return shrink(i, im.rot || 0, MAXW, .82); }).catch(function () { return null; }); }))
       .then(function (list) {
         list = list.filter(Boolean); if (!list.length) return;
         return Promise.all(list.map(tidy)).then(function (list) {
-        return get('pages', d.lessonId).then(function (old) { return put('pages', d.lessonId, (d.append && old ? old : []).concat(list)); })
-          .then(function () { return Promise.all([get('figs', d.lessonId), autoFigs(list)]); })
+        return get('pages', d.lessonId).then(function (old) { geoBase = d.append && old ? old.length : 0; return put('pages', d.lessonId, (d.append && old ? old : []).concat(list)); })
+          .then(function () { return Promise.all([get('figs', d.lessonId), autoFigs(list, undefined, geo, geoBase)]); })
           .then(function (r) {
             var have = r[0] || [], add = r[1].filter(function (f) { return have.indexOf(f) < 0; });
             var allFigs = have.concat(add);
-            var chain = add.length ? put('figs', d.lessonId, allFigs) : Promise.resolve();
+            var chain = (add.length ? put('figs', d.lessonId, allFigs) : Promise.resolve()).then(function () { return saveGeo(d.lessonId, geo); });
             return chain.then(function () {
               // copertina: preferisci la prima figura rilevata, altrimenti la prima pagina
               var src = (allFigs[0] || list[0]);
@@ -219,7 +220,7 @@
       var intro = pane.querySelector('.lesson-intro'); if (intro && intro.nextSibling) pane.insertBefore(box, intro.nextSibling); else pane.appendChild(box);
       box.addEventListener('click', function (ev) {
         var del = ev.target.closest('[data-del]'), op = ev.target.closest('[data-pf="open"]'), au = ev.target.closest('[data-pf="auto"]');
-        if (au) { au.disabled = true; au.textContent = 'Cerco…'; autoFigs(pages, figs).then(function (add) { if (!add.length) { au.textContent = 'Nessuna figura trovata: ritaglia a mano'; return; } return put('figs', L.id, figs.concat(add)).then(function () { render(L); }); }); return; }
+        if (au) { au.disabled = true; au.textContent = 'Cerco…'; var geoA = {}; autoFigs(pages, figs, geoA, 0).then(function (add) { if (!add.length) { au.textContent = 'Nessuna figura trovata: ritaglia a mano'; return; } return put('figs', L.id, figs.concat(add)).then(function () { return saveGeo(L.id, geoA); }).then(function () { render(L); }); }); return; }
         if (del) { var i = +del.getAttribute('data-del'); get('figs', L.id).then(function (fs) { fs = fs || []; fs.splice(i, 1); return put('figs', L.id, fs); }).then(function () { render(L); }); }
         if (op) openCropper(L, pages);
       });
@@ -268,6 +269,11 @@
   }
   // 42.9ap: ogni figura accanto al paragrafo che la spiega (la sceglie l'AI guardando figura e testo)
   function sig(f) { return f.length + ':' + f.slice(-48); }
+  // 1.0.53: dove stava la figura sulla pagina salvata (pagina + rettangolo 0..1): serve alla AR per farla uscire dal punto giusto
+  function saveGeo(id, add) {
+    var ks = Object.keys(add || {}); if (!ks.length) return Promise.resolve();
+    return get('figs', 'geo:' + id).then(function (m) { m = m || {}; ks.forEach(function (k) { m[k] = add[k]; }); return put('figs', 'geo:' + id, m); });
+  }
   function sections(pane) {
     return Array.prototype.slice.call(pane.querySelectorAll('.lesson-section')).filter(function (s) { return s.querySelector('h3 .num'); }).map(function (el) {
       var h = el.querySelector('h3').cloneNode(true); h.querySelector('.num').remove();
@@ -357,8 +363,9 @@
         var nw = img.naturalWidth, nh = img.naturalHeight, c = document.createElement('canvas'), k = Math.min(1, FIGW / (sel.w * nw));
         c.width = Math.max(1, Math.round(sel.w * nw * k)); c.height = Math.max(1, Math.round(sel.h * nh * k));
         c.getContext('2d').drawImage(img, sel.x * nw, sel.y * nh, sel.w * nw, sel.h * nh, 0, 0, c.width, c.height);
-        var data = c.toDataURL('image/jpeg', .85);
+        var data = c.toDataURL('image/jpeg', .85), gp = idx, gr = { x: sel.x, y: sel.y, w: sel.w, h: sel.h };
         get('figs', L.id).then(function (fs) { fs = fs || []; fs.push(data); return put('figs', L.id, fs); })
+          .then(function () { var g = {}; g[sig(data)] = { p: gp, r: gr }; return saveGeo(L.id, g); })
           .then(function () {
             // 41.58: se non c'è ancora una copertina, usa questa figura
             return get('covers', L.id).then(function (ex) {
@@ -482,6 +489,6 @@
   // quando si aprono Home o Archivio, ridipinge
   window.addEventListener('am:lessons-changed', function () { setTimeout(function () { paintAll(); }, 50); });
 
-  window.VSPageFigs = { _get: get, _put: put, detect: detectFigures, rects: rectsFor, auto: autoFigs };
+  window.VSPageFigs = { _get: get, _put: put, detect: detectFigures, rects: rectsFor, auto: autoFigs, sig: sig, saveGeo: saveGeo };
   window.AlgorCover = { get: getCover, set: setCover, paint: paint, paintAll: paintAll, fallback: fallbackMeta };
 })();

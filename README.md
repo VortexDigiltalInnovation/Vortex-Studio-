@@ -1,3 +1,11 @@
+# Vortex Study PWA — v1.0.56-hub
+
+## Novità 1.0.56-hub
+- **AR: le figure escono davvero dalla pagina.** Le foto e i disegni ritagliati dalla pagina si staccano dalla carta nel punto esatto in cui stavano, si alzano con prospettiva e altezza vere (usano la posa 3D che MindAR calcola per la pagina), proiettano l'ombra sulla carta, lasciano un vuoto dove erano, si inclinano con il telefono e hanno un riflesso che si muove. Dopo l'aggancio escono da sole una dopo l'altra; un tocco su una figura la porta in grande, un altro la rimette su; il pulsante «Estrai / Rimetti» le muove tutte. Se la pagina si perde restano a mezz'aria. Con «movimento ridotto» si alzano senza rimbalzi.
+- Ogni figura ora ricorda **dove stava sulla pagina** (pagina + rettangolo, salvato nel database delle figure con la chiave `geo:<id lezione>`). Le figure ritagliate prima di questa versione vengono ritrovate cercando il ritaglio dentro le pagine salvate (una volta sola, sul dispositivo); quelle che non si trovano escono comunque, dal centro della pagina.
+- **Registrazione corretta**: il video riempie lo schermo con `object-fit: cover` e i lati in eccesso sono tagliati; contorno della pagina e concetti ora tengono conto del ritaglio, quindi sono allineati anche su schermi molto stretti.
+- Nuovo `vs/modules/ar-pop.js`; test: `node tests/unit-ar-pop.js .` (serve `jsdom`).
+
 # Vortex Study PWA — v1.0.55-hub
 
 ## Novità 1.0.55-hub
