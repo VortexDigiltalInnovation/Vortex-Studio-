@@ -680,6 +680,8 @@
     markNav();
   }
   function markNav() {
+    if (!document.body.classList.contains('kids-on')) document.body.classList.remove('vs-kids-home', 'kh-home-mock');   // resti della Home Bambini negli adulti
+    document.body.classList.toggle('vs-on-map', current === 'map' || current === 'studio');   // la mappa è la schermata attiva
     var nav = $('#vs-nav'); if (!nav) return;
     try {   // 41.10: numero delle carte da ripassare sulla voce Ripasso (al posto della scheda doppia in Home)
       var st = nav.querySelector('[data-dest="study"]'), n = dueCount();

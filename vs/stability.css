@@ -1,0 +1,29 @@
+/* Vortex Study — stabilità grafica (caricato per ultimo).
+   Regole uniche per i livelli a tutto schermo: niente trasparenze che lasciano vedere la mappa,
+   niente sfocature né animazioni di sfondo su tablet e desktop, niente dissolvenze nei cambi sezione. */
+
+/* 1. Quando una sezione a tutto schermo è aperta, la mappa sotto non si vede e non si ridisegna */
+body.vs-home-on #app, body.vs-all-on #app, body.vs-lesson-on #app, body.vs-tutor-on #app { visibility: hidden; }
+
+/* 1b. Una finestra aperta da Ripasso, Scanner o Laboratori non mostra la mappa dietro (si rivede alla chiusura, come prima) */
+body.vs-modal-open:not(.vs-on-map):not(.kids-on) #app { visibility: hidden; }
+
+/* 2. Finestre e fogli quasi opachi, senza sfocatura dello sfondo: la mappa sotto non si intravede.
+      (prima, aprendo Ripasso o Scanner dalla Home, il fondo diventava la mappa dietro un velo scuro) */
+body :is(.modal-backdrop, .sh-ov, #vs-update-panel .vs-upd-backdrop) {
+  background: rgba(6, 10, 32, .9);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+body :is(#vs-nav, header.topbar, #kids-app .k-top, .vs-card, #vs-mapbar .mb-lib) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+body :is(#vs-nav, header.topbar) { background: var(--vs-surface, #fff) !important; }
+body:not([data-device="desktop"]) #kids-app .k-top { background: var(--k-card, #fff) !important; }
+
+/* 3. Sfondi animati fermi su telefono e tablet: ridisegnano un livello enorme a ogni cambio di sezione
+      (il desktop li mantiene) */
+body:not([data-device="desktop"]) :is(#kids-app, #vs-home, #vs-all, #vs-lesson, #vs-tutor)::before,
+body:not([data-device="desktop"]) :is(#kids-app, #vs-home, #vs-all, #vs-lesson, #vs-tutor)::after { animation: none !important; }
+
+/* 4. Cambio schermata senza dissolvenza che scopre ciò che sta sotto */
+.k-screen.active { animation: none; }
