@@ -25,10 +25,9 @@ body.vs-kid .vs-tab{font-size:14px;min-height:68px}
 }
 :root{--vs-navbox:calc(var(--vs-nav-h) + env(safe-area-inset-bottom,0px));--vs-rail:200px}
 .vs-ic{width:24px;height:24px;fill:none;stroke:currentColor;flex:none}
-body.vs-shell #sh-dock,body.vs-shell #sh-actions,body.vs-shell .header-actions{display:none !important}
+body.vs-shell .header-actions{display:none !important}
 #vs-nav{position:fixed;z-index:60;left:0;right:0;bottom:0;height:var(--vs-navbox);display:flex;align-items:stretch;color:var(--vs-text);font-family:var(--vs-font)}
 #vs-nav .vs-tab{flex:1;min-width:0}
-.vs-lock{flex:none;align-self:center;width:var(--vs-tap);height:var(--vs-tap);min-width:48px;min-height:48px;display:grid;place-items:center;border:0;border-radius:18px;background:var(--vs-surface-2);color:var(--vs-text);cursor:pointer}
 #vs-home,#vs-all,#vs-lesson,#vs-tutor{position:fixed;display:none;overflow-y:auto;overflow-x:hidden;color:var(--vs-text);font:var(--vs-fs)/1.45 var(--vs-font);-webkit-overflow-scrolling:touch}
 body.vs-home-on #vs-home,body.vs-all-on #vs-all,body.vs-lesson-on #vs-lesson,body.vs-tutor-on #vs-tutor{display:block}
 .vs-wrap{max-width:760px;margin:0 auto;padding:20px 18px 28px;display:flex;flex-direction:column;gap:var(--vs-gap);min-width:0}
@@ -41,12 +40,7 @@ body.vs-home-on #vs-home,body.vs-all-on #vs-all,body.vs-lesson-on #vs-lesson,bod
 .vs-mu{color:var(--vs-muted);font-size:14px;margin:0}
 .vs-row{display:flex;align-items:center;gap:12px;min-width:0}
 .vs-grow{flex:1;min-width:0}
-.vs-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.vs-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-height:104px;text-align:left;border:0;cursor:pointer;font:inherit}
-.vs-wide{min-height:0}
 .vs-n{font:800 34px/1 var(--vs-font-display)}
-.vs-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;border:0;border-top:1px solid var(--vs-line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:var(--vs-tap)}
-.vs-ell{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vs-link{border:0;background:none;color:var(--vs-accent-ink);font:700 14px var(--vs-font);cursor:pointer;min-height:var(--vs-tap)}
 .vs-badge{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--vs-surface-2);flex:none}
 .vs-caps{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -55,22 +49,16 @@ body.vs-home-on #vs-home,body.vs-all-on #vs-all,body.vs-lesson-on #vs-lesson,bod
 #vs-home button:focus-visible,#vs-all button:focus-visible,#vs-nav button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
 body[data-device="desktop"] #vs-nav{top:0;right:auto;width:var(--vs-rail);height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:18px 12px;box-shadow:1px 0 0 var(--vs-line)}
 body[data-device="desktop"] #vs-nav .vs-tab{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:15px}
-body[data-device="desktop"] #vs-nav .vs-lock{margin-top:auto;align-self:flex-start}
 body[data-device="desktop"].vs-shell #app{height:100%;margin-left:var(--vs-rail);width:calc(100% - var(--vs-rail))}
 body[data-device="desktop"].vs-shell #kids-app{inset:0 0 0 var(--vs-rail);width:auto;max-width:none}   /* 1.0.5: senza width:auto la Home Bambini su desktop era larga 1280px a partire da 200px → 200px fuori schermo (tasti in alto a destra irraggiungibili) */
 body[data-device="desktop"] #vs-home,body[data-device="desktop"] #vs-all,body[data-device="desktop"] #vs-lesson,body[data-device="desktop"] #vs-tutor{inset:0 0 0 var(--vs-rail)}
-.vs-orbit{position:relative;width:min(100%,360px);aspect-ratio:1;margin:12px auto 4px}
-.vs-orbit--7{aspect-ratio:1/1.3}
-.vs-orbit-bg{position:absolute;inset:0;width:100%;height:100%}
-.vs-core{position:absolute;left:50%;top:50%;width:33%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;padding:8px;text-align:center;background:var(--vs-surface-2);box-shadow:0 0 0 2px var(--vs-gold);overflow:hidden}
-.vs-core span{font:700 12px/1.2 var(--vs-font-display);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .vs-node{position:absolute;transform:translate(-50%,-50%);width:84px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;color:var(--vs-text);font:700 13px var(--vs-font);text-align:center;cursor:pointer}
 .vs-node i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--vs-surface);box-shadow:inset 0 0 0 2.5px var(--c),0 0 14px -4px var(--c)}
 .vs-node small{font:400 11px/1.2 var(--vs-font);color:var(--vs-muted);max-width:84px}
 body.vs-kid .vs-node i{width:62px;height:62px}
 body.vs-kid .vs-node{font-size:15px}
 .vs-node:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:3px;border-radius:14px}
-.vs-notice,[data-notice]{margin-top:6px}
+[data-notice]{margin-top:6px}
 #vs-lesson button:focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
 body.vs-kid #lesson-delete,
 body.vs-kid #modal-lib .lib-ico-btn.danger,
@@ -118,9 +106,6 @@ body.vs-kid .vs-tt-opt{min-height:60px;font-size:18px}
 .vs-actions .vs-node--main small{color:var(--vs-on-accent);opacity:.85}
 .vs-actions .vs-node--main i{background:#ffffff40;box-shadow:none}
 .vs-h3{margin:18px 0 8px;font:700 13px var(--vs-font);letter-spacing:.06em;text-transform:uppercase;color:var(--vs-muted)}
-.vs-more{margin-top:18px}
-.vs-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--vs-muted);font:600 14px var(--vs-font)}
-.vs-more .vs-caps{margin-top:8px}
 .vs-cap{min-height:60px}
 .vs-ic .fl{fill:currentColor;fill-opacity:.15;stroke:none}
 .vs-node i .vs-ic{width:24px;height:24px}
@@ -133,7 +118,7 @@ body[data-device="phone"] #vs-nav .vs-tab{font-size:11.5px}
 body[data-device="tablet"] .vs-wrap{padding:22px 20px 30px;max-width:860px;margin:0 auto}
 body[data-device="desktop"] .vs-wrap{padding:28px 32px 36px;max-width:1100px;margin:0 auto}
 body[data-device="desktop"] .vs-panel{padding:20px}
-body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48px}
+body.vs-touch .vs-btn, body.vs-touch .vs-tab{min-height:48px}
 #vs-nav .vs-tab[data-tone="scan"]{color:#0284c7 !important}
 #vs-nav .vs-tab[data-tone="lessons"]{color:#7c3aed !important}
 #vs-nav .vs-tab[data-tone="home"]{color:#ea580c !important}
@@ -147,9 +132,6 @@ body.vs-touch .vs-btn,body.vs-touch .vs-tab,body.vs-touch .vs-item{min-height:48
 #vs-nav .vs-home-btn{position:relative;z-index:2}
 body:not([data-device="desktop"]) #vs-nav{display:grid !important;grid-auto-flow:column;grid-auto-columns:1fr}
 body:not([data-device="desktop"]) #vs-nav .vs-home-btn span{font-weight:800}
-.vs-item--row{display:flex;align-items:stretch;gap:8px;padding:0 !important}
-.vs-item--row .vs-item--open{flex:1;min-width:0;text-align:left}
-.vs-del{flex:none;width:44px;min-width:44px;border:0;border-radius:14px;background:#fee2e2;color:#b91c1c;font-size:18px;cursor:pointer;display:grid;place-items:center}
 .vs-char-hello{display:flex;align-items:center;gap:12px;background:var(--vs-surface-2);border:1px solid var(--vs-line);border-radius:18px;padding:12px;margin:12px 0}
 .vs-char-hello .vs-char-avatar{width:48px;height:48px;flex:none;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;font-size:26px}
 .vs-char-hello p{margin:2px 0 0;color:var(--vs-muted);font-size:13.5px;line-height:1.35}
@@ -162,7 +144,7 @@ body:not([data-device="desktop"]) #vs-nav .vs-home-btn span{font-weight:800}
 .vs-card-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.22) 0%,transparent 42%,transparent 58%,rgba(255,255,255,.08) 100%)}
 .vs-ob-chars button .vs-card-frame{width:64px;height:64px;margin:0 auto 4px;border-radius:14px}
 #vs-fab.vs-card-fab{overflow:hidden;padding:0;font-size:0;box-shadow:0 8px 28px rgba(99,102,241,.45),inset 0 1px 0 rgba(255,255,255,.3)}
-.tutor-avatar-stage{overflow:hidden;border-radius:20px !important;box-shadow:0 8px 24px rgba(79,70,229,.35),inset 0 1px 0 rgba(255,255,255,.25) !important;border:2px solid rgba(255,255,255,.3) !important}
+.tutor-avatar-stage{border-radius:20px !important;box-shadow:0 8px 24px rgba(79,70,229,.35),inset 0 1px 0 rgba(255,255,255,.25) !important;border:2px solid rgba(255,255,255,.3) !important}
 .hw-tutor .am-buddy{width:72px !important;height:72px !important;border-radius:18px;overflow:hidden;box-shadow:0 6px 18px rgba(124,92,255,.3);border:2px solid rgba(255,255,255,.35);flex:none;background:linear-gradient(145deg,#312e81,#6366f1)}
 .am-buddy.has-card,.k-buddy.has-card,#k-top-buddy.has-card{font-size:0 !important;overflow:hidden;border-radius:16px}
 .vs-buddy-card p{margin:2px 0 0;color:var(--vs-muted);font-size:13.5px;line-height:1.35}
@@ -226,7 +208,6 @@ body:not([data-device="desktop"]) #vs-nav .vs-home-btn span{font-weight:800}
 .vs-btn--primary:active{box-shadow:0 2px 8px rgba(61,214,245,.22)}
 .vs-kidbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:0;border-radius:14px;background:var(--vs-surface-2);color:var(--vs-text);font:700 13px var(--vs-font);cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 2px 6px rgba(15,23,42,.06)}
 .vs-kidbtn .vs-ic{width:18px;height:18px}
-.vs-hero-scan{margin:0}
 .vs-scan-cta{width:100%;display:flex;align-items:center;gap:14px;text-align:left;min-height:76px;padding:14px 16px;border:0;border-radius:22px;cursor:pointer;background:linear-gradient(135deg,#4f46e5 0%,#7c5cff 55%,#3dd6f5 130%);color:#fff;box-shadow:0 12px 28px rgba(79,70,229,.35), inset 0 1px 0 rgba(255,255,255,.28);transition:transform .12s ease, box-shadow .12s ease}
 .vs-scan-cta:active{transform:scale(.985);box-shadow:0 6px 16px rgba(79,70,229,.28)}
 .vs-scan-ico{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
@@ -257,11 +238,7 @@ body:not([data-device="desktop"]) #vs-nav .vs-home-btn span{font-weight:800}
 .vs-upd-actions{display:flex;flex-direction:column;gap:10px}
 .vs-upd-actions .vs-btn{width:100%;justify-content:center}
 .vs-upd-hint{margin:14px 0 0;font-size:13px;line-height:1.45;color:var(--vs-muted)}
-body.vs-shell header.topbar .header-actions,
-body.vs-shell header.topbar .macro-nav,
-body.vs-shell header.topbar .quick-actions,
-body.vs-shell #sh-dock,
-body.vs-shell #sh-actions{display:none !important}
+body.vs-shell header.topbar .header-actions, body.vs-shell header.topbar .macro-nav, body.vs-shell header.topbar .quick-actions{display:none !important}
 body.vs-shell header.topbar{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px}
 body.vs-shell header.topbar .brand{display:flex;align-items:center;gap:8px;min-width:0}
 body.vs-shell header.topbar .map-title-input{flex:1;min-width:0;max-width:none;border:0;background:rgba(99,102,241,.08);border-radius:12px;padding:8px 12px;font:700 14px var(--vs-font);color:inherit}
@@ -283,8 +260,6 @@ body.vs-tutor-on::before,
 body.vs-modal-open::before{animation:none !important;opacity:.55}
 .vs-top-kids{background:linear-gradient(135deg,#4f46e5,#7c5cff) !important;color:#fff !important;border:0 !important;box-shadow:0 4px 14px rgba(79,70,229,.35)}
 .vs-top-kids .vs-ic{color:#fff !important;stroke:#fff}
-.vs-kidbtn--primary{background:linear-gradient(135deg,#4f46e5,#7c5cff) !important;color:#fff !important;box-shadow:0 4px 14px rgba(79,70,229,.3)}
-.vs-kidbtn--primary .vs-ic{color:#fff !important;stroke:#fff}
 body.kids-on #vs-top-right{display:none !important}
 body.vs-shell #quick-kids{display:none !important}
 
@@ -1201,12 +1176,10 @@ html body.kids-on.vs-shell #kids-app {
     }
 
     .mind-node.level-1 {
-      font-size: 14px;
       font-weight: 600;
     }
 
     .mind-node.level-2 {
-      font-size: 13px;
       font-weight: 500;
       padding: 10px 14px;
     }
@@ -2213,7 +2186,6 @@ html body.kids-on.vs-shell #kids-app {
       .header-actions .btn > span { display: none; }
       .header-actions .btn { padding: 8px 9px; }
       .view-btn span { display: none; }
-      .map-title-input { width: 90px; }
     }
     @media (max-width: 380px) {
       .brand-logo { display: none; }
@@ -2460,7 +2432,6 @@ html body.kids-on.vs-shell #kids-app {
     @keyframes kBump { 30% { transform: scale(1.25); } 100% { transform: scale(1); } }
     .k-icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--k-line); background: var(--k-card); font-size: 20px; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; color: var(--k-ink); }
     .k-icon-btn:active { transform: scale(.95); }
-    .k-calm-btn { background: var(--k-calm-soft); border-color: #a5d8ff; color: #1864ab; font-weight: 700; font-size: .85em; padding: 0 12px; width: auto; display: flex; gap: 6px; }
 
     .k-screen { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: clamp(10px, 2.5vw, 14px) var(--k-pad-x, 10px) clamp(16px, 3vw, 22px); display: none; }
     .k-screen.active { display: block; animation: kFade .25s ease-out; }
@@ -2590,15 +2561,6 @@ html body.kids-on.vs-shell #kids-app {
     .k-btn:disabled { opacity: .45; cursor: default; filter: grayscale(.25); }
 
     /* Divisore sezione Missioni / Premi */
-    .k-section-divider {
-      display: flex; align-items: center; gap: 12px; margin: 8px 0 4px;
-      font-weight: 800; font-size: 1.15em; color: var(--k-ink);
-    }
-    .k-section-divider::before, .k-section-divider::after {
-      content: ''; flex: 1; height: 3px; border-radius: 2px;
-      background: linear-gradient(90deg, transparent, var(--k-line) 20%, var(--k-line) 80%, transparent);
-    }
-    .k-section-divider span { white-space: nowrap; }
     .k-row { display: flex; gap: 10px; flex-wrap: wrap; }
     .k-row > .k-btn { flex: 1; min-width: 140px; }
 
@@ -2614,27 +2576,10 @@ html body.kids-on.vs-shell #kids-app {
     @keyframes kJump { 40% { transform: translateY(-18px) scale(1.06); } }
     .k-bubble { position: relative; background: var(--k-accent-soft); border-radius: 20px; padding: 14px 16px; font-size: 1.08em; line-height: 1.5; font-weight: 500; flex: 1; }
     .k-bubble::before { content: ''; position: absolute; left: -10px; top: 24px; border: 10px solid transparent; border-right-color: var(--k-accent-soft); border-left: 0; }
-    .k-stage { font-size: .8em; font-weight: 700; color: var(--k-accent); text-transform: uppercase; letter-spacing: .06em; }
     .k-progress { height: 14px; background: #f1ece2; border-radius: 999px; overflow: hidden; }
     .k-progress > div { height: 100%; background: linear-gradient(90deg, #ffd43b, #ff922b); border-radius: 999px; transition: width .5s; }
 
     /* CTA scansione in Home Bambini (41.74) */
-    .k-scan-cta {
-      width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
-      border: 0; border-radius: 22px; padding: 16px 16px; cursor: pointer;
-      background: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 55%, #74b9ff 130%);
-      color: #fff; box-shadow: 0 12px 28px rgba(108,92,231,.32), inset 0 1px 0 rgba(255,255,255,.3);
-      transition: transform .12s ease, box-shadow .12s ease; margin-bottom: 4px;
-    }
-    .k-scan-cta:active { transform: scale(.985); }
-    .k-scan-ico {
-      flex: none; width: 52px; height: 52px; border-radius: 16px;
-      display: grid; place-items: center; font-size: 28px;
-      background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
-    }
-    .k-scan-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .k-scan-txt b { font-size: 1.05em; font-weight: 800; letter-spacing: -.01em; }
-    .k-scan-txt small { font-size: .82em; opacity: .92; line-height: 1.3; }
 
     /* Tiles — 2 colonne, testo sempre scuro (niente bianco-su-bianco) */
     .k-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
@@ -2652,25 +2597,16 @@ html body.kids-on.vs-shell #kids-app {
     .k-tile small { font-size: .78em; color: #64748b !important; line-height: 1.3; }
     .k-tile .t-badge { position: absolute; top: 8px; right: 10px; background: linear-gradient(135deg,#ef4444,#f97316); color: #fff !important; font-size: .75em; font-weight: 800; border-radius: 999px; padding: 2px 8px; box-shadow: 0 2px 6px rgba(239,68,68,.35); }
     .k-tile.suggest { border-color: rgba(108,92,231,.4); box-shadow: 0 6px 18px rgba(108,92,231,.16); background: #f8f5ff; }
-    .k-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .k-choice .k-tile { padding: 20px 12px; }
 
     /* Prima / Poi */
-    .k-firstthen { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: stretch; }
     .k-ft-box { border-radius: 20px; padding: 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; justify-content: center; cursor: pointer; border: 2px dashed transparent; }
     .k-ft-box.first { background: var(--k-accent-soft); border-color: #b197fc; }
     .k-ft-box.then { background: var(--k-warm-soft); border-color: #ffc078; }
     .k-ft-box small { font-size: .75em; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--k-muted); }
     .k-ft-box b { font-size: 1.05em; line-height: 1.3; }
-    .k-ft-box .ft-ico { font-size: 30px; }
     .k-ft-arrow { display: grid; place-items: center; font-size: 28px; color: var(--k-muted); }
 
     /* Mood */
-    .k-moods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-    .k-mood { border: 2px solid var(--k-line); background: var(--k-card); border-radius: 22px; padding: 14px 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .k-mood span { font-size: 46px; line-height: 1; }
-    .k-mood b { font-size: .85em; }
-    .k-mood:active { transform: scale(.96); }
 
     /* Lesson player */
     .k-path { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -2878,18 +2814,12 @@ html body.kids-on.vs-shell #kids-app {
       .k-buddy { width: 104px; height: 124px; font-size: 50px; border-radius: 26px; }
       .k-title { font-size: 1.35em; }
       .k-learn .l-text { font-size: 1.25em; }
-      .k-moods { gap: 6px; }
-      .k-mood span { font-size: 36px; }
-      .k-mood b { font-size: .72em; }
       .k-report-grid { grid-template-columns: repeat(2, 1fr); }
-      .k-calm-btn span { display: none; }
-      .k-firstthen { grid-template-columns: 1fr; }
       .k-ft-arrow { transform: rotate(90deg); }
       .k-top { padding: 8px 10px; gap: 8px; }
       .k-top-hello small { display: none; }
       .k-top-buddy { width: 60px; height: 60px; font-size: 24px; border-radius: 16px; }
       .k-top .k-icon-btn { width: 38px; height: 38px; font-size: 17px; border-radius: 12px; }
-      .k-top .k-calm-btn { padding: 0; width: 38px; }
       .k-stars { padding: 5px 9px; font-size: .95em; }
       .k-top-hello { font-size: .95em; }
     }
@@ -3067,7 +2997,6 @@ html body.kids-on.vs-shell #kids-app {
       background: linear-gradient(90deg, #8b7cf7, #2dd4bf);
       transition: width .35s cubic-bezier(.2,.8,.2,1);
     }
-    body.kids-on #kids-app .k-progress--thin { height: 7px; }
     body.kids-on #kids-app .k-dot {
       width: 9px; height: 9px;
       border-radius: 50%;
@@ -3110,32 +3039,6 @@ html body.kids-on.vs-shell #kids-app {
     body.kids-on #kids-app .k-opt:hover:not(:disabled) {
       border-color: rgba(108,92,231,.3);
       transform: translateY(-1px);
-    }
-    body.kids-on #kids-app .k-mood-strip {
-      border-radius: 20px;
-      padding: 14px 16px;
-    }
-    body.kids-on #kids-app .k-moods {
-      gap: 8px;
-    }
-    body.kids-on #kids-app .k-mood {
-      border-radius: 16px;
-      border: 1px solid rgba(15,23,42,.07);
-      background: #fff;
-      box-shadow: var(--k-shadow-sm);
-      transition: transform .12s ease, box-shadow .12s;
-    }
-    body.kids-on #kids-app .k-mood:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(15,23,42,.1);
-    }
-    body.kids-on #kids-app .k-scan-cta {
-      border-radius: 20px;
-      box-shadow: 0 8px 22px rgba(108,92,231,.28);
-    }
-    body.kids-on #kids-app .k-scan-cta--secondary {
-      box-shadow: 0 4px 14px rgba(15,23,42,.08);
-      opacity: .98;
     }
     body.kids-on #kids-app .k-tabs-pill {
       background: rgba(15,23,42,.06);
@@ -3183,10 +3086,7 @@ html body.kids-on.vs-shell #kids-app {
       color: #f1f5f9;
     }
     @media (prefers-reduced-motion: reduce) {
-      body.kids-on #kids-app .k-tile,
-      body.kids-on #kids-app .k-mood,
-      body.kids-on #kids-app .k-opt,
-      body.kids-on #kids-app .k-icon-btn { transition: none; }
+      body.kids-on #kids-app .k-tile, body.kids-on #kids-app .k-opt, body.kids-on #kids-app .k-icon-btn { transition: none; }
     }
 
     /* ===================== MOTORE AI LIBERO ===================== */

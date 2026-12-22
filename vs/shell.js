@@ -89,10 +89,6 @@
     return out.join(' · ') || 'Aprila per iniziare';
   }
   function appVersion() { try { return (window.AlgorShell && window.AlgorShell.version) || window.VSCore.version || ''; } catch (e) { return ''; } }
-  function homeNext(id) {
-    var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }
-    return n && n.act !== 'none' ? '<p data-home-next style="margin:0 0 12px"><b>Prossimo passo:</b> ' + esc(n.label) + '</p>' : '';
-  }
   // 41.38: invito (NON un blocco) a collegare un profilo. Solo per gli adulti, solo se non sei già collegato, e si può chiudere per 7 giorni.
   var NUDGE_KEY = 'vs_sync_nudge_v1';
   function syncConnected() { try { return !!(window.VSSync && window.VSSync.config()); } catch (e) { return true; } }
@@ -807,11 +803,6 @@
     return '<button type="button" class="vs-btn vs-btn--primary" data-act="continue" data-id="' + esc(id) + '">Apri la lezione</button>';
   }
   var notice = null;    // 'cards' | 'quiz' quando manca il contenuto
-  function spiralPath() {
-    var d = '', n = 120, i, t, a, r;
-    for (i = 0; i <= n; i++) { t = i / n; a = t * 3.2 * Math.PI * 2; r = 4 + t * 44; d += (i ? 'L' : 'M') + (50 + Math.cos(a) * r).toFixed(1) + ' ' + (50 + Math.sin(a) * r).toFixed(1); }
-    return d;
-  }
   // v18.8 / 1.0.13: passo successivo + percorso HUD
   function nextPanel(id) {
     var n = null; try { n = window.VSCore.next(id); } catch (e) { /* ok */ }

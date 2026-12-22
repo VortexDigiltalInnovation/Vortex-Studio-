@@ -103,19 +103,12 @@ textarea.av-input{resize:vertical;min-height:84px;line-height:1.5}
 .hw-chip{padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700}
 .hw-chip.ok{background:#d1fae5;color:#065f46}.hw-chip.miss{background:#fef3c7;color:#92400e}
 /* 41.49 — mappa concettuale a mano: gerarchia primari/secondari + cartina di riferimento */
-.hw-map-hint{margin:10px 0 6px}
-.hw-map-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--av-mute);margin-bottom:6px}
-.hw-map-chips{display:flex;flex-wrap:wrap;gap:6px}
-.hw-map-chips .hw-chip{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;font-weight:650}
-.hw-map-chips .hw-chip.primary{background:linear-gradient(135deg,#7c5cff,#6366f1);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(124,92,255,.25)}
 .hw-geo-tip{margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#ecfeff,#f0f9ff);border:1.5px solid #a5f3fc;font-size:13.5px;line-height:1.45;color:#0e7490}
 .hw-geo-tip b{color:#155e75}
 .hw-ref-img{margin:12px 0 4px}
 .hw-ref-card{border-radius:18px;overflow:hidden;border:2px solid var(--av-line);background:#f8fafc;box-shadow:0 4px 14px rgba(15,23,42,.06)}
 .hw-ref-card img{display:block;width:100%;max-height:200px;object-fit:cover;background:#e2e8f0}
 .hw-ref-cap{padding:8px 12px;font-size:12.5px;color:var(--av-mute);line-height:1.35}
-[data-theme="dark"] .hw-map-chips .hw-chip{background:#312e81;color:#e0e7ff;border-color:#4c1d95}
-[data-theme="dark"] .hw-map-chips .hw-chip.primary{background:linear-gradient(135deg,#7c5cff,#4f46e5);color:#fff}
 [data-theme="dark"] .hw-geo-tip{background:#0c4a6e;border-color:#0369a1;color:#bae6fd}
 [data-theme="dark"] .hw-geo-tip b{color:#e0f2fe}
 [data-theme="dark"] .hw-ref-card{background:#0f172a;border-color:#334155}
@@ -239,15 +232,14 @@ body.sh-lock{overflow:hidden}
  .lesson-tabs,.hub-tabs{overflow-x:auto;flex-wrap:nowrap!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}
  .lesson-tabs::-webkit-scrollbar,.hub-tabs::-webkit-scrollbar{display:none}
  .lesson-tab,.hub-tab{flex:none;padding:0 14px}
- .lesson-footer{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom))!important}
+ .lesson-footer{grid-template-columns:repeat(3,1fr);padding:10px 12px calc(12px + env(safe-area-inset-bottom))!important}
  .lesson-footer .btn{flex-direction:column;gap:4px;font-size:11.5px;padding:8px 4px;height:auto;min-height:56px;line-height:1.1}
  .lesson-footer .btn.btn-primary{grid-column:1/-1;flex-direction:row;font-size:14px;min-height:48px}
  .sh-ov{padding:0;align-items:flex-end}
  .sh-sheet{max-width:100%;border-radius:26px 26px 0 0;max-height:90dvh;padding:8px 14px calc(20px + env(safe-area-inset-bottom))}
  .sh-grab{display:block}
 }
-@media (max-width:380px){.sh-grid{grid-template-columns:1fr 1fr}.sh-tile small{font-size:11.5px}}
-@media (min-width:761px){.sh-ov{align-items:flex-start;padding-top:72px;justify-content:flex-end}.sh-sheet{max-width:560px}.sh-grid{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:761px){.sh-ov{align-items:flex-start;padding-top:72px;justify-content:flex-end}.sh-sheet{max-width:560px}}
 @media (prefers-reduced-motion:reduce){.sh-sheet{animation:none}}
 body.sh .map-title-input,body.sh #map-title{color:var(--sh-ink)!important;-webkit-text-fill-color:var(--sh-ink)}
 @media (max-width:760px){
@@ -342,7 +334,7 @@ img.vs-logo{width:40px;height:40px;border-radius:11px}
 #lesson-speak{display:none !important}
 #tutor-speed-btn{display:none !important}
 #vs-stopvoice{display:none !important}
-#vs-voice{position:fixed;z-index:100000;right:12px;bottom:calc(var(--dock-h,76px) + 84px);display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:#1f2a6e;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif}
+#vs-voice{position:fixed;z-index:100000;bottom:calc(var(--dock-h,76px) + 84px);display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:#1f2a6e;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif}
 #vs-voice[hidden]{display:none}
 #vs-voice button{min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:999px;cursor:pointer;font:inherit;color:#fff;background:rgba(255,255,255,.14);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 #vs-voice button:focus-visible{outline:3px solid #3dd6f5;outline-offset:2px}
@@ -378,58 +370,7 @@ body .modal-backdrop :is(.btn,button).btn-primary,
 body .modal-backdrop .btn.primary{background:var(--vs-accent);color:var(--vs-on-accent);border-color:transparent}
 body .modal-backdrop :is(.btn,button):focus-visible{outline:3px solid var(--vs-accent-2);outline-offset:2px}
 body .modal-backdrop .modal-header button[class*=close],body .modal-backdrop .modal-header .btn-icon{background:var(--vs-surface-2);color:var(--vs-text);border-color:transparent}
-body .modal-backdrop [style*="background:#fff"],
-body .modal-backdrop [style*="background: #fff"],
-body .modal-backdrop [style*="background:#f8fafc"],
-body .modal-backdrop [style*="background: #f8fafc"],
-body .modal-backdrop [style*="background:#f1f5f9"],
-body .modal-backdrop [style*="background: #f1f5f9"],
-body .modal-backdrop [style*="background:#e2e8f0"],
-body .modal-backdrop [style*="background: #e2e8f0"],
-body .modal-backdrop [style*="background:#ecfdf5"],
-body .modal-backdrop [style*="background: #ecfdf5"],
-body .modal-backdrop [style*="background:#fef2f2"],
-body .modal-backdrop [style*="background: #fef2f2"],
-body .modal-backdrop [style*="background:#fffbeb"],
-body .modal-backdrop [style*="background: #fffbeb"],
-body .modal-backdrop [style*="background:#f5f3ff"],
-body .modal-backdrop [style*="background: #f5f3ff"],
-body .modal-backdrop [style*="background:#f0fdfa"],
-body .modal-backdrop [style*="background: #f0fdfa"],
-body .modal-backdrop [style*="background:#fff7ed"],
-body .modal-backdrop [style*="background: #fff7ed"],
-body .modal-backdrop [style*="background:#ecfeff"],
-body .modal-backdrop [style*="background: #ecfeff"],
-body .modal-backdrop [style*="background:#fff9db"],
-body .modal-backdrop [style*="background: #fff9db"],
-body .modal-backdrop [style*="background:#fef3c7"],
-body .modal-backdrop [style*="background: #fef3c7"],
-body .modal-backdrop [style*="background:#faf8ff"],
-body .modal-backdrop [style*="background: #faf8ff"],
-body .modal-backdrop [style*="background:#faf6ef"],
-body .modal-backdrop [style*="background: #faf6ef"],
-body .modal-backdrop [style*="background:#f8f5ff"],
-body .modal-backdrop [style*="background: #f8f5ff"],
-body .modal-backdrop [style*="background:#eef2ff"],
-body .modal-backdrop [style*="background: #eef2ff"],
-body .modal-backdrop [style*="background:#ccfbf1"],
-body .modal-backdrop [style*="background: #ccfbf1"],
-body .modal-backdrop [style*="background:#fffdf8"],
-body .modal-backdrop [style*="background: #fffdf8"],
-body .modal-backdrop [style*="background:#fff4e6"],
-body .modal-backdrop [style*="background: #fff4e6"],
-body .modal-backdrop [style*="background:#ffedd5"],
-body .modal-backdrop [style*="background: #ffedd5"],
-body .modal-backdrop [style*="background:#fafaff"],
-body .modal-backdrop [style*="background: #fafaff"],
-body .modal-backdrop [style*="background:#f8faff"],
-body .modal-backdrop [style*="background: #f8faff"],
-body .modal-backdrop [style*="background:#f1edff"],
-body .modal-backdrop [style*="background: #f1edff"],
-body .modal-backdrop [style*="background:#ede9fe"],
-body .modal-backdrop [style*="background: #ede9fe"],
-body .modal-backdrop [style*="background:#e0e7ff"],
-body .modal-backdrop [style*="background: #e0e7ff"]{background:var(--vs-surface-2) !important;border-color:var(--vs-line) !important;color:var(--vs-text) !important}
+body .modal-backdrop [style*="background:#fff"], body .modal-backdrop [style*="background: #fff"], body .modal-backdrop [style*="background:#f8fafc"], body .modal-backdrop [style*="background: #f8fafc"], body .modal-backdrop [style*="background:#f1f5f9"], body .modal-backdrop [style*="background: #f1f5f9"], body .modal-backdrop [style*="background:#e2e8f0"], body .modal-backdrop [style*="background: #e2e8f0"], body .modal-backdrop [style*="background:#ecfdf5"], body .modal-backdrop [style*="background: #ecfdf5"], body .modal-backdrop [style*="background:#fef2f2"], body .modal-backdrop [style*="background: #fef2f2"], body .modal-backdrop [style*="background:#fffbeb"], body .modal-backdrop [style*="background: #fffbeb"], body .modal-backdrop [style*="background:#f5f3ff"], body .modal-backdrop [style*="background: #f5f3ff"], body .modal-backdrop [style*="background:#fff7ed"], body .modal-backdrop [style*="background: #fff7ed"], body .modal-backdrop [style*="background:#ecfeff"], body .modal-backdrop [style*="background: #ecfeff"], body .modal-backdrop [style*="background:#fff9db"], body .modal-backdrop [style*="background: #fff9db"], body .modal-backdrop [style*="background:#fef3c7"], body .modal-backdrop [style*="background: #fef3c7"], body .modal-backdrop [style*="background:#faf8ff"], body .modal-backdrop [style*="background: #faf8ff"], body .modal-backdrop [style*="background:#eef2ff"], body .modal-backdrop [style*="background: #eef2ff"], body .modal-backdrop [style*="background:#ccfbf1"], body .modal-backdrop [style*="background: #ccfbf1"], body .modal-backdrop [style*="background:#ffedd5"], body .modal-backdrop [style*="background: #ffedd5"], body .modal-backdrop [style*="background:#ede9fe"], body .modal-backdrop [style*="background: #ede9fe"], body .modal-backdrop [style*="background:#e0e7ff"], body .modal-backdrop [style*="background: #e0e7ff"]{background:var(--vs-surface-2) !important;border-color:var(--vs-line) !important;color:var(--vs-text) !important}
 body .modal-backdrop :is(label,h3,h4,b,strong)[style*="color:#"]{color:var(--vs-accent-ink) !important}
 body .modal-backdrop .hint-text,body .modal-backdrop small{color:var(--vs-muted)}
 body .modal-backdrop [style*="background: rgb(255, 255, 255)"],
@@ -530,7 +471,6 @@ body #kids-app .k-top{background:var(--vs-surface);border-bottom:1px solid var(-
 body #kids-app .k-top-buddy{background:var(--k-accent-soft)}
 body #kids-app .k-stars{background:var(--k-warm-soft);border:1px solid var(--vs-gold);color:var(--vs-gold)}
 body #kids-app .k-icon-btn{background:var(--vs-surface-2);border:0;color:var(--vs-text)}
-body #kids-app .k-calm-btn{background:var(--k-calm-soft);color:var(--vs-accent-ink);border:1px solid var(--vs-accent-ink)}
 body #kids-app .k-card{background:var(--vs-surface);border:0;box-shadow:inset 0 0 0 1px var(--vs-line)}
 body #kids-app .k-back{color:var(--vs-accent-ink)}
 body #kids-app .k-btn{background:var(--vs-accent);color:var(--vs-on-accent);box-shadow:0 4px 0 rgba(0,0,0,.28)}
@@ -546,8 +486,6 @@ body #kids-app .k-tile{background:#fff;border-color:rgba(15,23,42,.1);color:#0f1
 body #kids-app .k-tile b{color:#0f172a !important}
 body #kids-app .k-tile small{color:#64748b !important}
 body #kids-app .k-title{color:var(--k-ink,#0f172a)}
-body #kids-app .k-scan-cta{color:#fff !important}
-body #kids-app .k-scan-cta b,body #kids-app .k-scan-cta small{color:#fff !important}
 body #kids-app .k-tile.suggest{border-color:var(--vs-accent-2);box-shadow:0 5px 0 var(--k-accent-soft);background:var(--k-accent-soft)}
 body #kids-app .k-ft-box.first{border-color:var(--vs-accent-2)}
 body #kids-app .k-ft-box.then{border-color:var(--vs-gold)}
@@ -603,7 +541,6 @@ body .modal-backdrop .hub-tabs{gap:2px;padding-left:8px;padding-right:8px}
 body .modal-backdrop .hub-tabs .hub-tab{flex:1 1 auto !important;padding:0 6px !important;gap:0;justify-content:center;font-size:12.5px}
 body .modal-backdrop .hub-tabs .hub-tab .sh-ic{display:none}
 body.vs-kid #vs-nav .vs-tab{font-size:12.5px;padding:4px 1px;letter-spacing:-.1px}
-body.vs-kid #vs-nav .vs-lock{width:44px;min-width:44px}
 }
 body.vs-shell .modal-backdrop{inset:0 0 var(--vs-navbox) 0}
 body.vs-shell .modal-backdrop .modal-card{max-height:100%}
@@ -624,7 +561,6 @@ body.vs-kid .vs-vtag{display:none}
 .vs-cover--sm .vs-cover-fb{font-size:20px}
 .vs-row--cover{align-items:center;gap:14px;margin-bottom:4px}
 .vs-panel--cover .vs-chip{margin-top:6px;display:inline-flex}
-.vs-item--cover{gap:12px}
 .lib-row .vs-cover{margin-right:2px}
 .lib-row{display:flex;align-items:center;gap:10px}
 #pane-lesson .fact-card{margin:12px 0;border-radius:14px}
@@ -650,7 +586,7 @@ body:has(#tutor-widget.open) #vs-fab,
 body:has(.tutor-widget.open) #vs-fab,
 body:has(#vs-ai.open) #vs-fab,
 body.vs-tutor-widget-open #vs-fab{display:none !important}
-#vs-fab .vs-fab-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(239,68,68,.45);pointer-events:none}
+#vs-fab .vs-fab-badge{position:absolute;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;pointer-events:none}
 #vs-home,#vs-all,#vs-lesson,#vs-tutor{inset:0 0 var(--vs-navbox) 0}
 body.vs-shell #kids-app{top:0;right:0;bottom:var(--vs-navbox);left:0;height:auto;max-height:none}
 /* Quando la barra è nascosta, in modalità Bambini copri fino in fondo (niente striscia
@@ -671,7 +607,7 @@ body.vs-shell #app{height:calc(100% - var(--vs-navbox))}
 #vs-nav .vs-tab[data-dest="home"][aria-current="page"],
 #vs-nav .vs-home-btn[aria-current="page"]{background:linear-gradient(145deg,#4338ca,#6d28d9);box-shadow:0 10px 24px rgba(79,70,229,.5),inset 0 1px 0 rgba(255,255,255,.35)}
 #vs-nav .vs-badge{right:calc(50% - 22px)}
-body.vs-kid #vs-nav{background:rgba(255,255,255,.92);padding:8px 10px env(safe-area-inset-bottom,0px)}
+body.vs-kid #vs-nav{padding:8px 10px env(safe-area-inset-bottom,0px)}
 body.vs-kid #vs-nav .vs-tab{border-radius:20px;font-size:13px;min-height:70px}
 body.vs-kid #vs-nav .vs-tab[data-dest="home"]{min-width:72px;transform:translateY(-8px)}
 body[data-device="desktop"] #vs-fab{right:calc(var(--vs-rail) + 18px);bottom:24px}
@@ -704,7 +640,7 @@ body.vs-shell::before,body.kids-on #kids-app::before{animation:none}
 body.vs-shell header.topbar{background:rgba(255,255,255,.82) !important;backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-bottom:1px solid rgba(15,23,42,.06) !important;box-shadow:0 4px 16px rgba(15,23,42,.04)}
 body.vs-shell[data-vs-theme="dark"] header.topbar,
 body.vs-shell:not([data-vs-theme="light"]) header.topbar{background:rgba(20,27,77,.88) !important;border-bottom-color:rgba(255,255,255,.08) !important}
-body.kids-on #kids-app .k-top{background:rgba(255,255,255,.9) !important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(15,23,42,.06) !important;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+body.kids-on #kids-app .k-top{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(15,23,42,.06) !important;box-shadow:0 4px 14px rgba(15,23,42,.04)}
 #vs-home{z-index:50 !important}
 #vs-lesson{z-index:52 !important}
 #vs-tutor{z-index:53 !important}
@@ -843,8 +779,6 @@ body:not([data-device="desktop"]) #vs-nav .vs-tab[data-tone="home"] .vs-ic{filte
 #vs-nav .vs-badge{position:absolute;top:2px;left:calc(50% + 2px);min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:#ef4444;color:#fff;font:800 10px/18px system-ui,sans-serif;letter-spacing:-.2px;text-align:center;box-shadow:0 0 0 2px var(--vs-surface,#fff)}
 .vs-tb-tx b{white-space:nowrap}
 .vs-tb-go{max-width:52%;font-size:14px}
-#vs-home .vs-item--open{display:flex;align-items:center;width:100%;border:0;border-radius:12px;background:none;box-shadow:none;padding:12px 6px;min-height:56px}
-#vs-home .vs-item--open + .vs-item--open{border-top:1px solid var(--vs-line,#e4e7f5);border-radius:0 0 12px 12px}
 body.vs-nox [data-close],body.vs-nox .tutor-close-btn,body.vs-nox .vs-ai-close,body.vs-nox .lh-close,body.vs-nox .hub-close{display:none !important}
 body.vs-outline-on #canvas-container{display:none !important}
 body.vs-outline-on #outline-view.active{z-index:3}
@@ -899,27 +833,11 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 .vs-go{display:flex;flex-direction:column;gap:8px}
 .vs-go .vs-btn{width:100%;justify-content:center;min-height:48px}
 #vs-tutor .am-fig{margin:10px 0 14px}
-#kids-app .k-route{display:flex;flex-direction:column;gap:0}
-#kids-app .k-route-steps{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-#kids-app .k-route-steps li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;opacity:.55}
-#kids-app .k-route-steps li i{font-style:normal;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:var(--k-accent-soft);border:3px solid transparent}
-#kids-app .k-route-steps li span{font-size:.72em;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#kids-app .k-route-steps li.done{opacity:1}
-#kids-app .k-route-steps li.done i{background:var(--k-good-soft)}
-#kids-app .k-route-steps li.cur{opacity:1}
-#kids-app .k-route-steps li.cur i{border-color:var(--k-accent);background:#fff;box-shadow:0 0 0 4px var(--k-accent-soft)}
-#kids-app .k-route-go{width:100%;min-height:60px;font-size:1.1em}
-#kids-app .k-route-new{width:100%;margin-top:10px;min-height:52px}
 #kids-app .k-path{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:center}
 #kids-app .k-learn .am-fig img{width:100%;max-height:190px;object-fit:contain;background:#fff;border-radius:14px}
-#kids-app .am-none{margin:8px 0;font-size:.78em;color:var(--k-muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#kids-app .am-none button{font:inherit;font-weight:700;border:2px solid var(--k-line);background:#fff;border-radius:999px;padding:4px 12px;color:var(--k-accent)}
 .vs-path li>button.vs-step{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-height:44px;cursor:pointer;font:inherit;color:inherit;text-align:center;position:relative;z-index:1;-webkit-tap-highlight-color:transparent}
 .vs-path li>button.vs-step:active i{transform:scale(.92)}
 .vs-path li>button.vs-step:focus-visible{outline:3px solid var(--vs-accent-2,#6d5cff);outline-offset:2px;border-radius:10px}
-#kids-app .k-route-step{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
-#kids-app .k-route-step:active i{transform:scale(.92)}
-#kids-app .k-route-step:focus-visible{outline:3px solid var(--k-accent);outline-offset:2px;border-radius:12px}
 #kids-app .k-gal{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-8px -18px -6px;scroll-padding:0 18px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #kids-app .k-gal::-webkit-scrollbar{display:none}
 #kids-app .k-gcard{all:unset;box-sizing:border-box;position:relative;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:26px;cursor:pointer;overflow:hidden;background:linear-gradient(160deg,hsl(var(--h) 90% 96%),hsl(var(--h) 80% 88%));border:2px solid hsl(var(--h) 60% 80%);color:#222;text-align:center;transition:transform .25s,box-shadow .25s;-webkit-tap-highlight-color:transparent}
@@ -950,11 +868,9 @@ body.vs-mapbar-on #outline-view{padding-top:62px}
 #kids-app .k-gaura,#kids-app .k-gface,#kids-app .k-gspark{animation:none}
 }
 #kids-app.no-motion .k-gaura,#kids-app.no-motion .k-gface,#kids-app.no-motion .k-gspark{animation:none}
-#kids-app .k-buddy-pick .k-pick-card{display:block;width:56px;height:56px;margin:0 auto 4px;border-radius:14px;overflow:hidden;box-shadow:0 4px 12px rgba(15,23,42,.18);border:2px solid rgba(255,255,255,.4)}
-#kids-app .k-buddy-pick .k-pick-card img{width:100%;height:100%;object-fit:cover}
-#kids-app .k-wrap{max-width:100%;overflow-x:hidden;box-sizing:border-box}
+#kids-app .k-buddy-pick .k-pick-card{display:block;border:2px solid rgba(255,255,255,.4)}
 #kids-app .k-wrap img{max-width:100%;height:auto}
-#kids-app .k-buddy--hero{width:min(120px,32vw) !important;height:min(120px,32vw) !important;font-size:0 !important;border-radius:24px !important;overflow:hidden !important;margin:0 auto;background:radial-gradient(circle at 50% 60%,#fff 0%,var(--k-accent-soft) 70%);box-shadow:0 8px 22px rgba(15,23,42,.18);position:relative}
+#kids-app .k-buddy--hero{width:min(120px,32vw) !important;height:min(120px,32vw) !important;font-size:0 !important;border-radius:24px !important;overflow:hidden !important;margin:0 auto;background:radial-gradient(circle at 50% 60%,#fff 0%,var(--k-accent-soft) 70%);position:relative}
 #kids-app .k-buddy--hero img{width:100% !important;height:100% !important;object-fit:cover !important;display:block}
 #kids-app .k-buddy--hero .acc{position:absolute;top:-6px;right:-6px;font-size:28px !important}
 #kids-app .k-buddy.has-card{max-width:min(120px,34vw);max-height:min(120px,34vw);overflow:hidden}
@@ -1338,8 +1254,7 @@ body.vs-lesson-on #modal-lesson.open .modal-card{padding-bottom:calc(var(--vs-na
 :root{--u-r:14px;--u-h:44px;--u-grad:linear-gradient(145deg,#4f46e5,#7c5cff)}
 body,body button,body input,body select,body textarea{font-family:var(--vs-font)}
 body h1,body h2,body h3,body h4,body .lh-sub+h2,body .sum-head h3,body .sum-ta,body .sum-ta.big,body .sg-score,body .sum-final-text,body .k-parent,body #print-area{font-family:var(--vs-font) !important}
-body code,body pre,body .mono,body .katex,body .katex *{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
-body .katex,body .katex *{font-family:KaTeX_Main,'Times New Roman',serif !important}
+body code, body pre, body .mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
 body #kids-app{--k-font:var(--vs-font)}   /* le scelte «Atkinson» e «Di sistema» nelle opzioni restano più specifiche e vincono */
 
 /* Pulsanti: stessa altezza minima, stessi angoli, stesso peso del testo; il primario ha sempre lo stesso viola */
@@ -1347,7 +1262,7 @@ body .btn,body .vs-btn,body .tool-btn,body .k-btn,body .vs-kidbtn,body .am-btn{m
 body .btn,body .vs-btn,body .tool-btn,body .am-btn{font-size:15px;padding-inline:16px}
 body .btn.btn-icon,body .btn-icon{padding-inline:0;min-width:var(--u-h);width:auto}
 body .btn:active,body .vs-btn:active,body .k-btn:active,body .tool-btn:active{transform:scale(.97)}
-body .btn-primary,body .btn-scan,body .vs-btn--primary,body .vs-kidbtn--primary{background:var(--u-grad);color:#fff;border:0;box-shadow:0 6px 16px rgba(79,70,229,.28)}
+body .btn-primary, body .btn-scan, body .vs-btn--primary{background:var(--u-grad);color:#fff;border:0;box-shadow:0 6px 16px rgba(79,70,229,.28)}
 body .btn-primary:hover,body .btn-scan:hover{filter:brightness(1.06);background:var(--u-grad)}
 body :is(button,a,input,select,textarea,[role="button"]):focus-visible{outline:3px solid #8b7cff;outline-offset:2px}
 
@@ -1434,13 +1349,7 @@ body.vs-adult .macro-item.open .macro-btn{
   display:block;
   object-fit:cover;
 }
-#kids-app .k-buddy img,
-#kids-app #k-top-buddy img,
-#kids-app .k-pick-card img,
-#kids-app .li-ico.li-img img,
-#kids-app .t-ico img,
-#kids-app .k-scan-cta img,
-#kids-app .vs-card-frame img{
+#kids-app .k-buddy img, #kids-app #k-top-buddy img, #kids-app .k-pick-card img, #kids-app .li-ico.li-img img, #kids-app .t-ico img, #kids-app .vs-card-frame img{
   width:100% !important;
   height:100% !important;
   object-fit:cover !important;
@@ -1481,16 +1390,13 @@ body.vs-adult .macro-item.open .macro-btn{
 
 /* Tile home: icona in area fissa, testo che non esce */
 #kids-app .k-tiles{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
 }
 #kids-app .k-tile{
   position:relative;
   min-width:0;
-  min-height:118px;
-  padding:16px 12px 14px;
   overflow:hidden;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
-  border-radius:22px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
   background:linear-gradient(180deg,#ffffff 0%,#faf8ff 100%);
   border:2px solid rgba(15,23,42,.08);
   box-shadow:0 6px 16px rgba(15,23,42,.06);
@@ -1499,16 +1405,14 @@ body.vs-adult .macro-item.open .macro-btn{
 #kids-app .k-tile:active{transform:scale(.97)}
 #kids-app .k-tile .t-ico{
   width:52px;height:52px;
-  display:grid;place-items:center;
-  font-size:32px;line-height:1;
+  display:grid;place-items:center;line-height:1;
   flex:none;
   overflow:hidden;
   border-radius:16px;
   background:linear-gradient(145deg,rgba(108,92,231,.12),rgba(77,171,247,.10));
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.5);
 }
-#kids-app .k-tile .t-ico img{
-  width:100%;height:100%;border-radius:14px;object-fit:cover;
+#kids-app .k-tile .t-ico img{object-fit:cover;
 }
 #kids-app .k-tile:not(.kh-tile) b,
 #kids-app .k-tile:not(.kh-tile) small{
@@ -1551,8 +1455,6 @@ body.vs-adult .macro-item.open .macro-btn{
 /* Pulsanti: non escono, testo a capo controllato */
 #kids-app .k-btn{
   max-width:100%;
-  min-height:54px;
-  padding:14px 18px;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
@@ -1611,15 +1513,12 @@ body.vs-adult .macro-item.open .macro-btn{
 
 /* Card e wrap: niente overflow orizzontale */
 #kids-app .k-wrap{
-  width:100%;max-width:760px;
-  padding-left:16px;padding-right:16px;
+  width:100%;
   box-sizing:border-box;
   overflow-x:hidden;
 }
 #kids-app .k-card{
   overflow:hidden;
-  max-width:100%;
-  box-sizing:border-box;
 }
 #kids-app .k-title,#kids-app .k-sub{
   overflow-wrap:anywhere;
@@ -1627,21 +1526,6 @@ body.vs-adult .macro-item.open .macro-btn{
 }
 
 /* CTA scansione: testo contenuto */
-#kids-app .k-scan-cta{
-  width:100%;max-width:100%;
-  box-sizing:border-box;
-  overflow:hidden;
-}
-#kids-app .k-scan-txt{
-  min-width:0;flex:1;
-}
-#kids-app .k-scan-txt b,
-#kids-app .k-scan-txt small{
-  display:block;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
 
 /* Prima/Poi boxes */
 #kids-app .k-ft-box{
@@ -1712,9 +1596,8 @@ body.vs-adult .macro-item.open .macro-btn{
   padding: 14px 18px;
   border-radius: 18px;
 }
-#kids-app .k-route-go { min-height: 60px; font-size: 1.12em; }
 @media (max-width: 360px) {
-  #kids-app .k-tile { min-height: 120px; padding: 14px 8px; }
+  #kids-app .k-tile { min-height: 120px; }
   #kids-app .k-tile .t-ico { font-size: 42px; }
 }
 
@@ -1748,25 +1631,16 @@ body.vs-shell, body.kids-on {
   max-width: 100%;
   box-sizing: border-box;
 }
-#kids-app .k-btn,
-#kids-app .k-route-go,
-#kids-app .k-scan-cta {
+#kids-app .k-btn {
   max-width: 100%;
   box-sizing: border-box;
-}
-#kids-app .k-firstthen {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(8px, 2vw, 14px);
-  min-width: 0;
 }
 #kids-app .k-ft-box {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 }
-#kids-app .k-path,
-#kids-app .k-route-steps {
+#kids-app .k-path {
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -1821,14 +1695,9 @@ body.vs-shell, body.kids-on {
 :root{--sk-a:#eef2f7;--sk-b:#dde4ee}
 @media (prefers-color-scheme:dark){:root{--sk-a:#1b2338;--sk-b:#2a3550}}
 body.vs-dark,[data-theme="dark"]{--sk-a:#1b2338;--sk-b:#2a3550}
-.vs-skel{display:block;border-radius:12px;min-height:14px;
-  background:linear-gradient(90deg,var(--sk-a),var(--sk-b),var(--sk-a));background-size:200% 100%;
-  animation:vs-skel 1.2s linear infinite}
-.vs-skel--line{height:14px;margin:8px 0}.vs-skel--title{height:22px;width:60%;margin:10px 0}
-.vs-skel--card{height:96px;border-radius:18px}.vs-skel--avatar{width:48px;height:48px;border-radius:50%}
 @keyframes vs-skel{from{background-position:200% 0}to{background-position:-200% 0}}
 .am-fig.am-sk{background:linear-gradient(90deg,var(--sk-a),var(--sk-b),var(--sk-a));background-size:200% 100%}
-@media (prefers-reduced-motion:reduce){.vs-skel,.am-fig.am-sk{animation:none}}
+@media (prefers-reduced-motion:reduce){.am-fig.am-sk{animation:none}}
 
 /* 42.9f — Modalità Bambini in tema scuro + dettagli visti sul telefono */
 /* Barra in basso e testata Bambini seguono il tema (prima restavano bianche: «Ciao» e le etichette quasi illeggibili al buio) */
@@ -1909,8 +1778,7 @@ html body .vs-vtag{color:#2a2090}                                               
 html body .vs-scan-cta{background:linear-gradient(135deg,#4338ca 0%,#5b47e6 55%,#2563eb 130%)}   /* «Crea la lezione»: la coda chiara dava 2.8:1 */
 html body .vs-scan-cta .vs-scan-txt small{opacity:1}
 html body.vs-adult .vs-btn--primary,html body.vs-adult .btn.primary,html body.vs-adult .vs-tb-go{background:linear-gradient(135deg,#3dd6f5 0%,#7aa8ff 55%,#9b8dff 100%) !important}   /* testo scuro sul viola medio: 4.2:1 */
-html body .vs-top .vs-top-guide{background:linear-gradient(135deg,#0369a1,#0277bd) !important;color:#fff !important}   /* «?» bianco su azzurro chiaro = 2.4:1 */
-#kids-app .k-route-steps li.todo{opacity:.7}                                         /* passi «da fare» a 12 px erano a 4.15:1 */
+html body .vs-top .vs-top-guide{background:linear-gradient(135deg,#0369a1,#0277bd) !important;color:#fff !important}   /* «?» bianco su azzurro chiaro = 2.4:1 */                                         /* passi «da fare» a 12 px erano a 4.15:1 */
 @media (prefers-color-scheme: light){:root:not([data-vs-theme="dark"]) #kids-app .k-stars,:root:not([data-vs-theme="dark"]) #kids-app .k-stars *{color:#7a5200}}
 :root[data-vs-theme="light"] #kids-app .k-stars,:root[data-vs-theme="light"] #kids-app .k-stars *{color:#7a5200}   /* contatore stelle: oro su oro chiaro = 3:1 */
 
@@ -1931,28 +1799,12 @@ html body #kids-app .k-top{gap:8px}
 
 /* 42.9p — Piano UX Bambini */
 html body .k-confetti{z-index:55}   /* sotto la barra in basso (z 60): i coriandoli non coprono più Missioni, Home, Altro */
-html body #kids-app .k-wrap{padding-bottom:12px}
-html body.kids-on #kids-app .k-wrap{padding-bottom:12px!important}   /* l'ultima card non resta tagliata dalla barra */
+html body #kids-app .k-wrap{padding-bottom:12px}   /* l'ultima card non resta tagliata dalla barra */
 /* Home: Prima / Poi come barra compatta */
 #kids-app .k-ft-bar{padding:10px 12px}
-#kids-app .k-firstthen--bar{gap:6px}
-#kids-app .k-firstthen--bar .k-ft-box{flex-direction:row;gap:8px;padding:8px 10px;border-radius:14px;justify-content:flex-start;text-align:left;align-items:center;flex-wrap:nowrap}
-#kids-app .k-firstthen--bar .k-ft-box small{display:none}
-#kids-app .k-firstthen--bar .k-ft-box .ft-ico{font-size:22px;flex:none}
-#kids-app .k-firstthen--bar .k-ft-box b{font-size:.9em;line-height:1.2;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-#kids-app .k-progress--thin{height:6px;margin-top:8px}
 #kids-app .k-ft-note{margin:4px 0 0;font-size:.8em}
 /* azione secondaria: fotografa */
-#kids-app .k-scan-cta--secondary{padding:10px 14px;min-height:56px}
-#kids-app .k-scan-cta--secondary .k-scan-ico{font-size:24px}
 /* check-in emotivo: striscia compatta */
-#kids-app .k-mood-strip{padding:10px 12px}
-#kids-app .k-mood-strip .k-moods{gap:4px}
-#kids-app .k-mood-strip .k-mood{padding:6px 2px;border-radius:16px;gap:2px}
-#kids-app .k-mood-strip .k-mood span{font-size:28px}
-#kids-app .k-mood-strip .k-mood b{font-size:.7em}
-#kids-app .k-mood-help .k-row{flex-wrap:wrap;gap:8px}
-#kids-app .k-mood-help .k-btn{min-height:48px;padding:8px 14px;flex:1 1 40%;font-size:.95em}
 
 /* 42.9u — barra inferiore a scomparsa */
 #vs-navgrip{display:none}
@@ -2065,15 +1917,12 @@ body.vs-home-on:not(.kids-on) #vs-buddy{display:none!important}
 .va-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .va .va-scan{grid-column:span 4;text-align:center;border-color:var(--va-cy)}.va .va-tutor{grid-column:span 2;text-align:center;padding:8px}.va .va-half{grid-column:span 3}
 .va-grid h2{font-size:15px;color:var(--va-cy);margin:6px 0 4px}.va-grid h3{font-size:13px}
-.va-frame .vs-ic{width:66px;height:66px;color:var(--va-cy);filter:drop-shadow(0 0 8px var(--va-cy))}
 .va-cta{display:block;margin-top:10px;padding:12px 4px;border-radius:10px;background:var(--va-cy);color:var(--va-on);font-weight:800;font-size:14px}
 .va-img{display:block;aspect-ratio:1;border-radius:14px;overflow:hidden}.va-img img{width:100%;height:100%;object-fit:contain}
 .va-sk{background:linear-gradient(90deg,var(--va-card),var(--va-line),var(--va-card)) 0 0/200% 100%;animation:va-sk 1.2s linear infinite}@keyframes va-sk{to{background-position:-200% 0}}
 .va-wave{display:block;height:20px;margin-top:8px;background:repeating-linear-gradient(90deg,var(--va-vi) 0 2px,transparent 2px 5px);clip-path:polygon(0 45%,15% 20%,30% 40%,50% 0,70% 35%,85% 15%,100% 45%,100% 55%,85% 85%,70% 65%,50% 100%,30% 60%,15% 80%,0 55%)}
-.va-art,.va-net{display:block;height:56px;width:100%;margin-bottom:6px;font:italic 15px/1.6 serif;color:var(--va-cy)}
-.va-net{fill:var(--va-card);stroke:var(--va-cy);stroke-width:2}
 .va-mission em{font-style:normal;font-weight:800;font-size:13px;color:var(--va-mu)}.va-mission h3{font-size:15px;margin:2px 0}
-.va-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.va-steps{font-size:12px;color:var(--va-mu)}
+.va-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 .va .va-go{border:1px solid var(--va-line);border-radius:10px;background:transparent;font-weight:700;padding:0 14px}
 .va .va-evo{display:flex;gap:10px;align-items:center}.va-evo .va-img{width:46px;flex:none}.va-evo>span:last-child{flex:1}.va-evo small{display:block}
 .va-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.va .va-three .va-card{display:flex;align-items:center;gap:6px;padding:8px;font-size:12px;font-weight:600}.va-three .vs-ic{width:24px;height:24px;flex:none;color:var(--va-vi)}
@@ -2102,15 +1951,9 @@ body.kids-on:has(.k-home2){--kh-bg:linear-gradient(160deg,#e9e4ff,#fff6e8 55%,#d
 @media (prefers-color-scheme:dark){body.kids-on:has(.k-home2){--kh-bg:linear-gradient(160deg,#241f4a,#1b2244 55%,#14304a);--kh-card:#2b2f5c;--kh-ink:#fff;--kh-mu:#d3d6f5;--kh-line:#4a4f86}}
 body.kids-on:has(.k-home2),body.kids-on:has(.k-home2) :is(#kids-app,main){background:var(--kh-bg)!important}
 body.kids-on:has(.k-home2) header,body.kids-on:has(.k-home2) header :is(#k-top-hello,h1,h2){background:transparent!important;color:var(--kh-ink)!important}
-body.kids-on .k-home2 :is(.k-card,.k-tile,.k-more summary){background:var(--kh-card)!important;color:var(--kh-ink)!important;border:1px solid var(--kh-line)!important;box-shadow:0 4px 14px #40388022!important}
 /* neutralized blanket color — mockup uses kh-* classes */
-body.kids-on .k-home2 .k-scan-cta{background:linear-gradient(90deg,#6d4fe0,#3f7fe8)!important;min-height:56px}
-body.kids-on .k-home2 :is(.k-scan-cta,.k-route-go) :is(b,span),body.kids-on .k-home2 .k-route-go{color:#fff!important}
-body.kids-on .k-home2 .k-route-go{background:linear-gradient(90deg,#6548dc,#1479b8)!important;min-height:56px}
 body.kids-on .k-home2 .k-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 body.kids-on .k-home2 .k-tiles>:only-child{grid-column:1/-1}
-body.kids-on .k-home2 .k-route-steps li.cur span::after{content:"Tocca a te";display:block;font-size:.75em;font-weight:800}
-.k-more summary{display:block;min-height:48px;padding:14px;border-radius:16px;font-weight:800;text-align:center;cursor:pointer}.k-more .k-tiles{margin-top:10px}
 body.kids-on:not(.vs-all-on):not(.vs-lesson-on):not(.vs-tutor-on):has(.k-home2) #vs-nav#vs-nav{display:none!important}
 body.kids-on:has(.k-home2) #canvas-controls{display:none!important}
 body.kids-on:not(.vs-all-on):has(.k-home2) #kids-app#kids-app{bottom:0!important;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))!important}
@@ -2124,10 +1967,7 @@ body.vs-home-on:not(.kids-on) #vs-home#vs-home{bottom:0!important}
 body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three){background:var(--va-card)!important;border:1px solid var(--va-line)!important;color:var(--va-ink)!important}
 body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three) :is(b,p,span){color:var(--va-ink)!important}
 body:not(.kids-on) .va>:not(header):not(.va-grid):not(.va-card):not(.va-three) button[data-act="sync-open"]{color:#06222a!important}
-body.kids-on .k-home2 .k-route-steps li.done i{background:#1f9d55!important;color:#fff!important;font-style:normal;font-weight:900}
 body.kids-on .k-home2 h3{text-transform:none!important}body.kids-on .k-home2 .k-sub{font-size:.95rem;margin:4px 0}
-body.kids-on .k-home2 .k-mline{display:block;width:100%;min-height:44px;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-weight:800;color:var(--kh-ink)}
-.k-home2 .k-streak{align-self:flex-end;margin:0;padding:6px 14px;border-radius:20px;background:var(--kh-card);font-weight:800}
 body.kids-on .k-home2 .k-tiles .k-tile{display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center;text-align:left;padding:10px!important;min-height:64px!important}
 body.kids-on .k-home2 .k-tile .t-ico{grid-row:span 2;width:38px;height:38px;font-size:26px;margin:0;display:grid;place-items:center}
 body.kids-on .k-home2 .k-tile .t-ico img{max-width:100%;max-height:100%}
@@ -2153,17 +1993,13 @@ body.va-poster:not(.kids-on) .va .va-go{background:#0b0b0b;color:#fff}
 body.va-poster:not(.kids-on) .va-pic{filter:grayscale(1) contrast(1.15);mix-blend-mode:multiply;-webkit-mask-image:none;mask-image:none}
 /* ===== Bambini: Carta ===== */
 body.kids-on.ks-paper:has(.k-home2){--kh-bg:#e6d6c3;--kh-card:#f6efe2;--kh-ink:#2e2218;--kh-mu:#5c4733;--kh-line:#cdb596}
-body.kids-on.ks-paper .k-home2 :is(.k-scan-cta,.k-route-go){background:#865a3b!important}
-body.kids-on.ks-paper .k-home2 :is(.t-ico,.k-scan-ico){filter:sepia(.75)}
 /* ===== Bambini: Reale ===== */
 body.kids-on.ks-royal:has(.k-home2){--kh-bg:url(ui/k-damask.webp) #123847;--kh-card:#123e50;--kh-ink:#fbedc9;--kh-mu:#ecd9a8;--kh-line:#c39a4a}
 body.kids-on.ks-royal .k-home2 :is(.k-card,.k-tile){border:2px solid #c39a4a!important;border-radius:10px!important;box-shadow:inset 0 0 0 2px #0006,inset 0 0 0 3px #c39a4a66!important}
-body.kids-on.ks-royal .k-home2 :is(.k-scan-cta,.k-mood-strip,.k-mood,.k-route-go){background:#6e1a34!important;border:2px solid #c39a4a!important;color:#fbedc9!important}
 body.kids-on.ks-royal .k-home2 .k-mission{background:#f3e5c4!important;--kh-ink:#3a2412;--kh-mu:#5a4024}
 body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(4n+2),body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(4n+3){background:#62182f!important}
 body.kids-on.ks-royal .k-home2 .k-tiles .k-tile:nth-child(5n+4){background:#1d5a3a!important}
 body.kids-on.ks-royal:has(.k-home2) :is(h1,h2,h3),body.kids-on.ks-royal #k-top-hello{font-family:Georgia,"Times New Roman",serif}
-body.kids-on .k-home2 .k-scan-cta small{display:block;color:#fff!important;font-size:.82rem}
 
 /* ===== Home Bambini MOCKUP v2 — identico ai concept Gemini ===== */
 
@@ -2249,17 +2085,6 @@ body.kids-on.kh-home-mock .k-home2 {
 }
 
 /* SCAN CTA */
-.k-home2 .kh-scan {
-  display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 14px 16px; min-height: 64px; border: 0; border-radius: 16px;
-  background: var(--kh-cta) !important; color: #fff !important;
-  text-align: left; cursor: pointer;
-  box-shadow: 0 6px 20px rgba(109,79,224,.25);
-}
-.k-home2 .kh-scan-ico { font-size: 26px; flex: none; }
-.k-home2 .kh-scan-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.k-home2 .kh-scan-txt b { font: 800 1.02rem/1.2 Inter, sans-serif; color: #fff !important; }
-.k-home2 .kh-scan-txt small { font: 600 .8rem/1.25 Inter, sans-serif; color: rgba(255,255,255,.9) !important; }
 
 /* CARDS */
 .k-home2 .kh-card {
@@ -2355,12 +2180,6 @@ body.kids-on.kh-home-mock .k-home2 {
 }
 
 /* Tools grid — 2 colonne uguali come mockup (minmax evita overflow) */
-.k-home2 .kh-section {
-  margin: 8px 2px 6px !important;
-  font: 800 1.05rem/1.2 Inter, sans-serif !important;
-  color: var(--kh-ink) !important;
-  text-transform: none !important;
-}
 .k-home2 .kh-grid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -2391,7 +2210,6 @@ body.kids-on.kh-home-mock .k-home2 {
 .k-home2 .kh-tico {
   width: 36px; height: 36px; border-radius: 10px; flex: none;
   display: grid; place-items: center; font-size: 22px;
-  background: transparent;
 }
 .k-home2 .kh-ttext {
   display: flex; flex-direction: column; gap: 1px;
@@ -2421,7 +2239,6 @@ body.kids-on.kh-home-mock .k-home2 {
 }
 body.kids-on.ks-royal .k-home2 .kh-chev {
   display: block;
-  color: #e8c878; opacity: .9;
 }
 .k-home2 .kh-tile-full {
   grid-column: 1 / -1 !important;
@@ -2465,8 +2282,6 @@ body.kids-on.ks-royal .k-home2 .kh-chev {
   padding: 2px; min-width: 0;
 }
 #kh-dock button.on { color: var(--kh-accent, #7c6cf0); }
-#kh-dock .kd-ico { font-size: 22px; line-height: 1; }
-#kh-dock .kd-center .kd-ico { font-size: 26px; }
 
 /* ========== CARTA ========== */
 body.kids-on.ks-paper.kh-home-mock {
@@ -2551,20 +2366,6 @@ body.kids-on.ks-royal .k-home2 .kh-icon {
 }
 
 /* Scan — tufted leather look */
-body.kids-on.ks-royal .k-home2 .kh-scan {
-  background:
-    radial-gradient(circle at 20% 30%, rgba(255,255,255,.06) 0 2px, transparent 3px),
-    radial-gradient(circle at 50% 60%, rgba(255,255,255,.05) 0 2px, transparent 3px),
-    radial-gradient(circle at 80% 40%, rgba(255,255,255,.05) 0 2px, transparent 3px),
-    linear-gradient(180deg, #7e2240, #5c152c) !important;
-  background-size: 18px 18px, 22px 22px, 16px 16px, 100% 100% !important;
-  border: 2px solid #c39a4a !important;
-  border-radius: 12px !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,.12),
-    inset 0 -2px 6px rgba(0,0,0,.35),
-    0 4px 16px rgba(0,0,0,.4) !important;
-}
 
 /* Cards with double gold frame */
 body.kids-on.ks-royal .k-home2 .kh-card {
@@ -2659,11 +2460,6 @@ body.kids-on.ks-royal .k-home2 .kh-mission .kh-bar > i {
 }
 
 /* Section title */
-body.kids-on.ks-royal .k-home2 .kh-section {
-  font-family: Georgia, "Times New Roman", serif !important;
-  color: #f7e7c4 !important;
-  text-shadow: 0 1px 2px rgba(0,0,0,.3);
-}
 
 /* Tiles — alternating rich colors + gold border + chevron */
 body.kids-on.ks-royal .k-home2 .kh-tile {
@@ -2716,14 +2512,10 @@ body.kids-on.ks-pastel.kh-home-mock {
 /* ===== FIX griglia + testo intero + spazi compatti ===== */
 body.kids-on.kh-home-mock .k-home2 {
   gap: 8px !important;
-  padding: 10px 12px 14px !important;
 }
 body.kids-on.kh-home-mock .k-home2 .kh-grid {
-  display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   grid-auto-rows: auto !important;
-  gap: 8px !important;
-  width: 100% !important;
   max-width: 100% !important;
 }
 body.kids-on.kh-home-mock .k-home2 .kh-tile {
@@ -2773,28 +2565,18 @@ body.kids-on.kh-home-mock .k-home2 .kh-head {
 body.kids-on.kh-home-mock .k-home2 .kh-hello {
   font-size: 1.35rem !important;
 }
-body.kids-on.kh-home-mock .k-home2 .kh-scan {
-  min-height: 56px !important;
-  padding: 12px 14px !important;
-}
-body.kids-on.kh-home-mock .k-home2 .kh-section {
-  margin: 4px 2px 2px !important;
-  font-size: .98rem !important;
-}
 body.kids-on.kh-home-mock .k-home2 .kh-more {
   margin: 0 !important;
   padding: 8px !important;
 }
 /* Pastello */
-body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-tile,
-body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-tile {
+body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-tile {
   background: #ffffff !important;
   border: 1px solid #e8ecf4 !important;
   border-radius: 14px !important;
   box-shadow: 0 2px 10px rgba(30, 27, 75, 0.05) !important;
 }
-body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-chev,
-body.kids-on:not(.ks-paper):not(.ks-royal).kh-home-mock .k-home2 .kh-chev {
+body.kids-on.ks-pastel.kh-home-mock .k-home2 .kh-chev {
   display: none !important;
 }
 /* Carta */
@@ -2882,11 +2664,7 @@ body.kids-on.kh-home-mock .k-home2 .kh-more[hidden] {
 
 
 /* ===== Asset grafici home bambini (3 temi) ===== */
-.k-home2 .kh-tool-img,
-.k-home2 .kh-mood-img,
-.k-home2 .kh-step-img,
-.k-home2 .kh-scan-img,
-#kh-dock .kd-img {
+.k-home2 .kh-mood-img, .k-home2 .kh-step-img {
   display: block;
   object-fit: contain;
   pointer-events: none;
@@ -2896,10 +2674,6 @@ body.kids-on.kh-home-mock .k-home2 .kh-more[hidden] {
 .k-home2 .kh-tico {
   background: transparent !important;
   overflow: visible;
-}
-.k-home2 .kh-tool-img {
-  width: 32px;
-  height: 32px;
 }
 .k-home2 .kh-mood-face {
   display: grid;
@@ -2911,10 +2685,6 @@ body.kids-on.kh-home-mock .k-home2 .kh-more[hidden] {
   width: 36px;
   height: 28px;
 }
-.k-home2 .kh-scan-img {
-  width: 36px;
-  height: 40px;
-}
 .k-home2 .kh-dot.kh-dot-img {
   background: #fff !important;
   border: 2.5px solid var(--kh-accent) !important;
@@ -2923,15 +2693,6 @@ body.kids-on.kh-home-mock .k-home2 .kh-more[hidden] {
 }
 .k-home2 .kh-step-img {
   width: 28px;
-  height: 28px;
-}
-#kh-dock .kd-img {
-  width: 28px;
-  height: 24px;
-  margin: 0 auto;
-}
-#kh-dock .kd-center .kd-img {
-  width: 32px;
   height: 28px;
 }
 body.kids-on.ks-royal .k-home2 .kh-dot.kh-dot-img {

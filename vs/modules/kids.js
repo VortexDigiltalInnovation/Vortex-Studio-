@@ -137,46 +137,12 @@
           }
         } catch (_) {}
       }
-      function showAppNavAfterKids() {
-        try {
-          document.documentElement.style.removeProperty('--vs-navbox');
-          document.documentElement.style.removeProperty('--vs-nav-h');
-          const nav = document.getElementById('vs-nav');
-          if (nav) {
-            nav.style.removeProperty('display');
-            nav.style.removeProperty('height');
-            nav.removeAttribute('hidden');
-            nav.removeAttribute('aria-hidden');
-          }
-          const grip = document.getElementById('vs-navgrip');
-          if (grip) {
-            grip.style.removeProperty('display');
-            grip.removeAttribute('hidden');
-          }
-        } catch (_) {}
-      }
 
       function removeKidsDock() {
         const d = document.getElementById('kh-dock');
         if (d) d.remove();
       }
 
-      function kidThemeKey() {
-        try {
-          if (document.body.classList.contains('ks-paper')) return 'paper';
-          if (document.body.classList.contains('ks-royal')) return 'royal';
-          if (document.body.classList.contains('ks-pastel')) return 'pastel';
-          const k = localStorage.getItem('vs_kids_skin') || 'pastel';
-          return (k === 'paper' || k === 'royal') ? k : 'pastel';
-        } catch (_) { return 'pastel'; }
-      }
-      function kidAsset(rel) {
-        return 'vs/ui/kids/' + kidThemeKey() + '/' + rel;
-      }
-      function kidImg(rel, cls, alt) {
-        if (!rel) return '';
-        return `<img class="${cls || ''}" src="${kidAsset(rel)}" alt="${alt || ''}" draggable="false">`;
-      }
 
 
       /* 42.9b — immagini HD locali (sempre, anche se VSCharArt non è ancora pronto) */
@@ -439,28 +405,6 @@
           if (mem.subjects[k] > n) { n = mem.subjects[k]; best = k; }
         });
         return best ? { key: best, name: subjName(best), n: n } : null;
-      }
-      function buddyHomeLine(mood) {
-        const mem = ensureMemory();
-        const name = K.name ? (' ' + K.name) : '';
-        const last = mem.topics[0];
-        const top = topSubject();
-        const hours = mem.lastStudyAt ? (Date.now() - mem.lastStudyAt) / 36e5 : 99;
-        // Priorità: umore forte → memoria recente → serie → generico
-        if (mood && (mood.k === 'stanco' || mood.k === 'arrabbiato' || mood.k === 'carico')) {
-          return MOOD_TIP[mood.k].t;
-        }
-        if (last && hours < 8) {
-          return `Ciao${name}. L’ultima volta abbiamo fatto «${last.topic}». Vuoi continuare o provarne una nuova?`;
-        }
-        if (mem.streak >= 3) {
-          return `Ciao${name}. Sei a ${mem.streak} giorni di fila: che campione. Oggi cosa studiamo?`;
-        }
-        if (top && top.n >= 2) {
-          return `Ciao${name}. Ti vedo spesso su ${top.name}. Vuoi ripassare o cambiare materia?`;
-        }
-        if (mood && MOOD_TIP[mood.k]) return MOOD_TIP[mood.k].t;
-        return `Ciao${name}. Come ti senti oggi? Io sono pronto quando vuoi.`;
       }
       function buddyPraise(L, stats) {
         const mem = ensureMemory();

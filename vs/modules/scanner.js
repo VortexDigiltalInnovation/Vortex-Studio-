@@ -213,14 +213,6 @@
           }
           return out;
         }
-        function otsu(g) {
-          const hist = new Float64Array(256); for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
-          let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
-          let sB = 0, wB = 0, best = 0, th = 128;
-          for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = g.length - wB; if (!wF) break; sB += t * hist[t];
-            const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; th = t; } }
-          return th;
-        }
         // Angolo delle righe di testo: massimizza la "nitidezza" del profilo orizzontale
         function findSkew(g, w, h) {
           const th = 128, pts = [];
@@ -240,15 +232,6 @@
           return { angle: fine };
         }
         // Altezza tipica delle righe (per scegliere lo zoom giusto)
-        function lineHeight(g, w, h, th = 160) {
-          const rows = new Float32Array(h);
-          for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x += 2) if (g[y * w + x] < th) c++; rows[y] = c; }
-          const mx = Math.max(...rows); if (!mx) return 0;
-          const runs = []; let start = -1;
-          for (let y = 0; y < h; y++) { const on = rows[y] > mx * 0.08; if (on && start < 0) start = y; if (!on && start >= 0) { if (y - start > 3) runs.push(y - start); start = -1; } }
-          if (runs.length < 2) return 0;
-          runs.sort((a, b) => a - b); return runs[runs.length >> 1];
-        }
         function sauvola(g, w, h, r, k = 0.25) {
           const W = w + 1, S = new Float64Array(W * (h + 1)), S2 = new Float64Array(W * (h + 1)), out = new Uint8ClampedArray(w * h);
           for (let y = 0; y < h; y++) { let a = 0, b = 0; for (let x = 0; x < w; x++) { const v = g[y * w + x]; a += v; b += v * v; S[(y + 1) * W + x + 1] = S[y * W + x + 1] + a; S2[(y + 1) * W + x + 1] = S2[y * W + x + 1] + b; } }
