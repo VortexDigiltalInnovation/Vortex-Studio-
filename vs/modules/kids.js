@@ -2659,7 +2659,7 @@
       function parentSettings() {
         const S = K.settings;
         const sw = (k, label, sub) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><button class="k-switch ${S[k] ? 'on' : ''}" data-sw="${k}" aria-label="${label}"></button></div>`;
-        const sel = (k, label, sub, opts) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><select data-sel="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+        const sel = (k, label, sub, opts) => `<div class="k-set-row"><label>${label}<small>${sub}</small></label><select data-sel="${k}">${opts.map(([v, n]) => `<option value="${v}" ${String(S[k] == null && k === 'guide' ? 'light' : S[k]) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
         return `<div class="k-card"><h3>Profilo</h3>
             <div class="k-set-row"><label>Nome del bambino</label><input type="text" id="pp-name" value="${esc(K.name)}" maxlength="20"/></div>
             <div class="k-set-row"><label>Compagno</label><select id="pp-buddy">${Object.entries(BUDDIES).map(([k, b]) => `<option value="${k}" ${K.buddy === k ? 'selected' : ''}>${b.n}</option>`).join('')}</select></div>
@@ -2677,6 +2677,8 @@
             ${sel('dailyGoal', 'Obiettivo stelle al giorno', '', [[10, '10'], [15, '15'], [20, '20'], [30, '30']])}
             ${sel('starCap', 'Massimo stelle al giorno', 'Oltre il limite non se ne guadagnano altre', [[20, '20'], [40, '40'], [60, '60'], [0, 'Nessun limite']])}
             ${sel('maxMissions', 'Missioni aperte per volta', 'Le altre aspettano il loro turno', [[2, '2'], [3, '3'], [5, '5']])}</div>
+          <div class="k-card"><h3>Guida</h3>
+            ${sel('guide', 'Quanto guida l\'app', 'Completa: schermata a ogni apertura. Leggera: schermata solo la prima volta del giorno, poi piccoli suggerimenti. Spenta: solo il pulsante Guidami', [['light', 'Leggera'], ['full', 'Completa'], ['off', 'Spenta']])}</div>
           <div class="k-card"><h3>Sensi</h3>
             ${sw('sounds', 'Suoni', 'Suoni brevi di conferma')}
             ${sw('reduceMotion', 'Meno animazioni', 'Niente coriandoli e movimenti')}</div>
@@ -2688,7 +2690,7 @@
       }
       function wireSettings() {
         main.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; K.settings[k] = !K.settings[k]; save(); applySettings(); SCREENS.parent(); });
-        main.querySelectorAll('[data-sel]').forEach(s => s.onchange = () => { const k = s.dataset.sel; K.settings[k] = k === 'font' ? s.value : +s.value; save(); applySettings(); P = null; });
+        main.querySelectorAll('[data-sel]').forEach(s => s.onchange = () => { const k = s.dataset.sel; K.settings[k] = (k === 'font' || k === 'guide') ? s.value : +s.value; save(); applySettings(); P = null; });
         $('pp-name').onchange = e => { K.name = e.target.value.trim(); save(); renderTop(); };
         $('pp-buddy').onchange = e => { K.buddy = e.target.value; save(); renderTop(); };
         $('pp-newpin').onchange = e => { const v = e.target.value.replace(/\D/g, ''); if (v.length === 4) { K.pin = v; save(); toast('Codice aggiornato'); e.target.value = ''; } else toast('Il codice deve avere 4 cifre'); };

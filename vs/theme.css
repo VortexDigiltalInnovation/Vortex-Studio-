@@ -3035,3 +3035,7 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 .vg-stop{min-height:44px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .vg-dots{display:flex;gap:8px}.vg-dots i{width:26px;height:8px;border-radius:4px;background:#c7c9f5}.vg-dots i.on{background:#16a34a}
 [data-theme="dark"] #vs-guide{background:#0b1020;color:#e2e8f0}[data-theme="dark"] .vg-bubble{background:#171f36}
+#vs-guide-dock{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:10040;display:none;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:18px;background:#1e1b4b;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:520px;margin:0 auto}
+#vs-guide-dock.open{display:flex}#vs-guide-dock span{flex:1;font-weight:700}
+.vg-d-go{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#a5b4fc;color:#1e1b4b;font:inherit;font-weight:800;cursor:pointer}
+.vg-d-x{min-width:44px;min-height:44px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer}
