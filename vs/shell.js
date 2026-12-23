@@ -601,8 +601,8 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
-      { icon: 'spark', label: '☀️ Modalità: ' + KID_MODES[kidMode()], run: function () { nextKidMode(); openSettingsSheet(); } },
-      { icon: 'spark', label: '🎨 Cambia tema → ' + KID_SKINS[kidSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
+      { label: ({ auto: '🌓', light: '☀️', dark: '🌙' })[kidMode()] + ' Modalità: ' + KID_MODES[kidMode()], run: function () { nextKidMode(); openSettingsSheet(); } },
+      { label: '🎨 Cambia tema → ' + KID_SKINS[kidSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + KID_SKINS[kidSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(KID_SKINS).map(function (k) { return { icon: 'spark', label: (k === kidSkin() ? '✓ ' : '') + KID_SKINS[k], run: function () { setKidSkin(k); openSettingsSheet(); } }; }), ''); } },
       { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch(x){window.VSLog&&VSLog.warn('shell',x)} } },
       { icon: 'user', label: 'Cambia compagno e Tutor', run: function () { openCharPicker(); } },
@@ -614,7 +614,7 @@
       { icon: 'user', label: 'Versione completa (adulti)', run: function () { openCapability('vs-adult'); } }
     ], 'Versione ' + (appVersion() || '?') + '.');
     return openChoiceSheet('Impostazioni', [
-      { icon: 'spark', label: '🎨 Cambia tema → ' + HOME_SKINS[homeSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
+      { label: '🎨 Cambia tema → ' + HOME_SKINS[homeSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + HOME_SKINS[homeSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(HOME_SKINS).map(function (k) { return { icon: 'spark', label: (k === homeSkin() ? '✓ ' : '') + HOME_SKINS[k], run: function () { setHomeSkin(k); renderHome(); openSettingsSheet(); } }; }), ''); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },

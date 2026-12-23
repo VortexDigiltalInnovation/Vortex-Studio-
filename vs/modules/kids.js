@@ -1117,7 +1117,7 @@
             <div class="k-buddy happy has-card" style="width:130px;height:130px;">${buddyFaceHtml()}</div>
             <h2 class="k-title">Grazie, maestro!</h2>
             <p class="k-sub" style="font-size:1.12em;">${esc(line)}</p>
-            <p class="k-sub">Stelle guadagnate: <b>${TE.stars}</b></p>
+            <p class="k-sub">Stelle guadagnate: <b>${(TE.stars || 0) + (TE.bonus || 0)}</b></p>
             <div class="k-row" style="width:100%;">
               <button class="k-btn ghost" data-go="home">🏠 Casa</button>
               <button class="k-btn" id="kte-again">Un altro argomento</button>
@@ -1125,7 +1125,7 @@
           </div>`;
           wire();
           sfx.done(); confetti(90);
-          if (TE.stars) addStars(Math.min(5, TE.stars), $('k-stars'));
+          if (TE.bonus && !TE.paid) { TE.paid = true; addStars(TE.bonus, $('k-stars')); }
           try { rememberStudy(L, { done: true }); } catch (_e) {}
           say(line);
           $('kte-again').onclick = () => { sfx.tap(); TE = null; go('teach'); };
@@ -1226,7 +1226,7 @@
             ].filter(Boolean).join(' ');
             const scored = scoreTeachAnswer(text, expected);
             TE.explainOk = scored.ok;
-            TE.stars += scored.ok ? 3 : 1;
+            TE.bonus = (TE.bonus || 0) + (scored.ok ? 3 : 1);
             if (scored.ok) { TE.ok++; sfx.good(); toast(scored.note); }
             else { sfx.tap(); toast(scored.note); }
             TE.phase = TE.checks.length ? 'check' : 'done';
@@ -1266,7 +1266,7 @@
           setTimeout(() => say(q.question), 250);
           if ($('kte-say')) $('kte-say').onclick = () => say(q.question);
           wireQuiz(q, first => {
-            if (first) { TE.ok++; TE.stars += 2; }
+            if (first) TE.ok++;
             window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: L.subject, done: false, score: 0, total: 0, lessonId: L.id, question: q, kids: true } }));
           }, () => {
             TE.ci++;
@@ -1338,7 +1338,7 @@
         const finishCheck = (ok) => {
           stopTeachMic();
           TE.checkDraft = '';
-          if (ok) { TE.ok++; TE.stars += 2; sfx.good(); }
+          if (ok) { TE.ok++; TE.bonus = (TE.bonus || 0) + 2; sfx.good(); }
           else sfx.retry();
           TE.ci++;
           if (TE.ci >= TE.checks.length) TE.phase = 'done';
@@ -1488,7 +1488,7 @@
           if ($('kpv-say')) $('kpv-say').onclick = readQ;
           wireQuiz(q, first => {
             PR.answers.push({ ok: first, type: 'quiz' });
-            if (first) { PR.ok++; PR.stars += 2; }
+            if (first) PR.ok++;
             window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: L.subject, done: false, score: 0, total: 0, lessonId: L.id, question: q, kids: true } }));
           }, () => { PR.i++; renderProva(); }, PR);
           return;
@@ -2130,7 +2130,7 @@
           setTimeout(readQ, 300);
           if ($('kw-say')) $('kw-say').onclick = readQ;
           wireQuiz(q, first => {
-            if (first) { W.ok++; W.stars += 2; }
+            if (first) W.ok++;
             window.dispatchEvent(new CustomEvent('am:quiz', { detail: { correct: first, subject: it.L.subject, done: false, score: 0, total: 0, lessonId: it.L.id, question: q, kids: true } }));
           }, () => { W.i++; renderWalk(); }, W);
         }

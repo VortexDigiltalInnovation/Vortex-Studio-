@@ -2831,3 +2831,6 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 .k-road li.now{flex-basis:36px;font-size:18px;box-shadow:0 0 0 3px #5b47e6}
 .k-road .r-bar{height:5px;border-radius:5px;background:rgba(148,163,184,.35);overflow:hidden;margin:4px 0 8px}
 .k-road .r-bar i{display:block;height:100%;background:#5b47e6}
+
+/* 1.0.78 — titolo dei pannelli sempre leggibile, anche col tema Carta */
+html body #vs-update-panel .vs-upd-sheet header b{color:var(--vs-text)!important;-webkit-text-fill-color:var(--vs-text)!important;background:none!important;text-shadow:none!important}
