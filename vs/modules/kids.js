@@ -2402,18 +2402,18 @@
       let moveInt = null;
       function moveHtml(m, sec) {
         return `<div class="k-card k-move" data-read><div class="l-tag" style="font-weight:800;color:#e8590c;text-transform:uppercase;letter-spacing:.08em;font-size:.8em;">🤸 Pausa movimento</div>
-          <p id="kmv-step" style="font-weight:800;font-size:18px;margin:4px 0;text-align:center">Esercizio 1 di 4 · ⭐ 0</p><div class="m-ico">${m.e}</div><div class="m-text">${esc(m.t)}</div><div class="k-count" id="kmv-count">${sec}</div>
+          <div class="m-ico">${m.e}</div><div class="m-text">${esc(m.t)}</div><div class="k-count" id="kmv-count">${sec}</div>
           <div class="k-row" style="width:100%;"><button class="k-btn ghost" id="kmv-other">🔀 Un'altra</button><button class="k-btn good" id="kmv-done">Fatto ⭐</button></div></div>`;
       }
       function wireMove(onDone) {
         clearInterval(moveInt);
-        const TOT = 4; let s = 30, fatti = 0;
+        const TOT = 1; let s = 45, fatti = 0;
         const usati = [main.querySelector('.m-text').textContent];
         const tick = () => { s--; const c = $('kmv-count'); if (!c) { clearInterval(moveInt); return; } c.textContent = Math.max(0, s); if (s === 0) { clearInterval(moveInt); sfx.chime(); } };
         const nuovo = () => {
           const liberi = MOVES.filter(x => !usati.includes(x.t)), m = pick(liberi.length ? liberi : MOVES);
           usati.push(m.t); main.querySelector('.m-ico').textContent = m.e; main.querySelector('.m-text').textContent = m.t;
-          clearInterval(moveInt); s = 31; tick(); moveInt = setInterval(tick, 1000); say(m.t);
+          clearInterval(moveInt); s = 46; tick(); moveInt = setInterval(tick, 1000); say(m.t);
         };
         $('kmv-count').textContent = s;
         moveInt = setInterval(tick, 1000);
@@ -2421,14 +2421,12 @@
         $('kmv-done').onclick = () => {
           fatti++; sfx.good(); addStars(1, $('kmv-done'));
           if (fatti >= TOT) { clearInterval(moveInt); day().moves++; save(); onDone(fatti); return; }
-          $('kmv-step').textContent = `Esercizio ${fatti + 1} di ${TOT} · ⭐ ${fatti}`;
-          nuovo();
         };
         $('kmv-other').onclick = nuovo;
       }
       SCREENS.move = () => {
         main.innerHTML = `<div class="k-wrap">${back()}${moveHtml(pick(MOVES), 45)}</div>`;
-        wire(); wireMove(() => overlayMsg('🤸', 'Pausa fatta: 4 stelle ⭐', 'Il corpo si è mosso, ora il cervello è più pronto. Torniamo al lavoro quando vuoi.', 'Torna alla casa'));
+        wire(); wireMove(() => overlayMsg('🤸', 'Pausa fatta', 'Il corpo si è mosso, ora il cervello è più pronto. Torniamo al lavoro quando vuoi.', 'Torna alla casa'));
         rebind = () => go('home');
       };
 
