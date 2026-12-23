@@ -502,12 +502,12 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     let v = sum * (0.25 + 0.75 * Math.min(1, cov * 2));
     if (nodes.length < 3) v = Math.min(v, 4);
     const miss = missing.map(r => r.t).slice(0, 6);
-    return finalize({
+    return finalize(generous({
       voto: Math.max(1, Math.min(10, Math.round(v * 2) / 2)), criteri: crit.map(c => ({ ...c, punti: c.punti == null ? null : Math.round(c.punti * 10) / 10 })),
       presi: found.map(r => r.t).slice(0, 8), mancanti: miss, errori: [], dadubitare: [],
       consiglio: miss.length ? 'Aggiungi un riquadro o un ramo per: ' + miss.slice(0, 3).join(', ') + '. Collegali con frecce e scrivi sopra il legame.' : (st && linkRatio < 0.5 ? 'Scrivi su ogni freccia il legame tra le idee (per esempio «serve a», «causa»).' : 'Prova a ridisegnarla a memoria, senza guardare la lezione.'),
       engine: 'Valutazione sul dispositivo', approx: true
-    });
+    }));
   }
 
   function localEval(L, kind, text, structure) {
@@ -576,6 +576,35 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     if (v >= 5) return k ? 'Buon inizio! Hai scritto qualcosa di giusto. Rileggi la lezione e aggiungi le parole gialle.' : 'Sufficiente: la base c’è, ma vanno recuperati alcuni concetti importanti.';
     return k ? 'Grazie per averci provato! Rileggi la lezione con calma e riprova: ce la fai.' : 'Per ora è incompleto: rileggi la lezione e riprova concentrandoti sulle idee principali.';
   }
+  // 1.0.75: voti più generosi per le mappe (6 → 7,5 · 8 → 8,5)
+  function generous(r) {
+    const up = v => v >= 3 ? Math.min(10, Math.round((v + (10 - v) * 0.35) * 2) / 2) : v;
+    r.voto = up(Number(r.voto));
+    r.criteri = (r.criteri || []).map(c => c.punti == null ? c : { ...c, punti: up(c.punti) });
+    return r;
+  }
+  // 1.0.75: albero fedele al disegno (tutte le frecce, a qualsiasi profondità)
+  function handTree(st, text, topic) {
+    st = st || {};
+    const key = s => String(s || '').trim().toLowerCase();
+    const root = { t: String(st.centro || topic || 'Mappa'), rel: '', kids: [] };
+    const seen = { [key(root.t)]: root };
+    const add = (p, t, rel) => { const k = key(t); if (!k) return null; if (seen[k]) return seen[k]; const n = { t: String(t).slice(0, 90), rel: String(rel || ''), kids: [] }; seen[k] = n; p.kids.push(n); return n; };
+    let left = (st.archi || []).filter(a => Array.isArray(a) && a[0] && a[1]);
+    for (let moved = true; moved && left.length;) { moved = false; left = left.filter(a => { const p = seen[key(a[0])]; if (!p) return true; add(p, a[1], a[2]); moved = true; return false; }); }
+    (st.rami || []).forEach(r => { const b = add(root, r.titolo || 'Idea', r.collegamento); if (b) (r.figli || []).forEach(f => add(b, f)); });
+    left.forEach(a => { const p = add(root, a[0]); if (p) add(p, a[1], a[2]); });
+    (st.altri || []).forEach(f => add(root, f));
+    if (!root.kids.length) String(text || '').split(/\n/).filter(x => x.trim().length > 1).slice(0, 40).forEach(l => add(root, l.trim()));
+    return root;
+  }
+  window.VSHandTree = handTree;
+  function handMapHtml(rec) {
+    const root = handTree(rec.structure, rec.text, rec.topic);
+    if (!root.kids.length) return '';
+    const li = n => `<li>${n.rel ? `<em>${esc(n.rel)}</em>` : ''}<span>${esc(n.t)}</span>${n.kids.length ? `<ul>${n.kids.map(li).join('')}</ul>` : ''}</li>`;
+    return `<figure class="hw-map"><figcaption>La tua mappa</figcaption><div class="hw-map-root">${esc(root.t)}</div><ul class="hw-map-branches">${root.kids.map(li).join('')}</ul></figure>`;
+  }
   function finalize(r) {
     r.voto = Math.max(1, Math.min(10, Math.round(Number(r.voto) * 2) / 2 || 1));
     r.stelle = stelleOf(r.voto);
@@ -617,7 +646,7 @@ Criteri (dai un punteggio da 0 a 10 a ciascuno, nell'ordine dato):
 3) ${names[2]}: argomento al centro, dalle idee generali ai dettagli, rami distinti, nessun riquadro isolato o ripetuto.
 4) ${names[3]}: dentro i riquadri parole chiave brevi (1-4 parole); sulle frecce un verbo o un legame. Frasi lunghe = difetto.
 Come riferimento di ciò che è corretto usa SOLO la lezione qui sotto. Il testo viene da una foto e può contenere errori di lettura: le parole storpiate mettile in "dadubitare", non tra gli errori. Se la struttura (chi è collegato a chi) non è nota, NON inventare collegamenti e NON penalizzarla: dillo nel commento.
-Sii gentile ma onesto: voti alti solo se le idee importanti ci sono e i collegamenti sono giusti. ${k ? 'Parla direttamente al bambino con "tu", frasi brevi e incoraggianti.' : 'Tono rispettoso e chiaro.'}
+Sii generoso e incoraggiante: premia l\'impegno e tutto ciò che è presente, anche se detto con parole diverse o messo in un altro ramo; piccole mancanze tolgono poco. ${k ? 'Parla direttamente al bambino con "tu", frasi brevi e incoraggianti.' : 'Tono rispettoso e chiaro.'}
 LEZIONE
 Argomento: ${L.topic}
 ${L.intro || ''}
@@ -643,7 +672,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
       engine: (window.AlgorAI && window.AlgorAI.label && window.AlgorAI.label()) || 'Tutor AI', approx: false
     };
     if (!Number.isFinite(r.voto)) throw new Error('json');
-    return finalize(r);
+    return finalize(kind === 'map' ? generous(r) : r);
   }
 
   /* ---- Foto ---- */
@@ -702,11 +731,11 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
           const img = H.pages[i].data.split(',')[1];
           const prompt = kind === 'summary'
             ? `Trascrivi fedelmente il testo scritto a mano in questa immagine (italiano). NON correggere errori di ortografia o grammatica, NON aggiungere nulla. Mantieni gli a capo. Se una parola è illeggibile scrivi [?]. Rispondi SOLO con JSON: {"testo":"...","incerte":["parole di cui non sei sicuro"]}`
-            : `Questa immagine è una MAPPA CONCETTUALE scritta/disegnata a mano su argomento "${L ? L.topic : ''}". Leggi tutte le parole e descrivi la struttura così come è disegnata, senza inventare collegamenti che non vedi e senza correggere gli errori. Rispondi SOLO con JSON: {"testo":"tutte le parole e frasi dei riquadri, una per riga","struttura":{"centro":"...","rami":[{"titolo":"...","figli":["..."],"collegamento":"scritta sulla freccia oppure vuoto"}]},"altri":["riquadri non collegati"],"incerte":["parole dubbie"]}`;
+            : `Questa immagine è una MAPPA CONCETTUALE scritta/disegnata a mano su argomento "${L ? L.topic : ''}". Leggi tutte le parole e descrivi la struttura così come è disegnata, senza inventare collegamenti che non vedi e senza correggere gli errori. Rispondi SOLO con JSON: {"testo":"tutte le parole e frasi dei riquadri, una per riga","struttura":{"centro":"...","rami":[{"titolo":"...","figli":["..."],"collegamento":"scritta sulla freccia oppure vuoto"}],"archi":[["riquadro di partenza","riquadro di arrivo","scritta sulla freccia oppure vuoto"]]},"altri":["riquadri non collegati"],"incerte":["parole dubbie"]}`;
           const j = parseJSON(await aiText(prompt, { json: true, images: [img], temperature: 0.1 }));
           texts.push(String(j.testo || '').trim());
           if (j.struttura && (!structure || !structure.rami || !structure.rami.length)) structure = j.struttura;
-          else if (j.struttura && structure) structure.rami = (structure.rami || []).concat(j.struttura.rami || []);
+          else if (j.struttura && structure) { structure.rami = (structure.rami || []).concat(j.struttura.rami || []); structure.archi = (structure.archi || []).concat(j.struttura.archi || []); }
           unc = unc.concat(j.incerte || []);
         }
         info = 'Letto con ' + ((window.AlgorAI.label && window.AlgorAI.label(true)) || 'AI') + '.';
@@ -853,6 +882,7 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
     const delta = prev ? rec.voto - prev.voto : null;
     return `<div class="hw-tutor"><div class="am-buddy" aria-hidden="true"></div><div class="bub">${esc(r.commento)}</div></div>
       <div class="hw-score">${k ? '' : `<div class="hw-ring" style="--p:${rec.voto * 10}"><b>${String(rec.voto).replace('.', ',')}</b></div>`}<div><div class="hw-stars" aria-label="${rec.stelle} stelle su 5">${stars(rec.stelle)}</div><div class="av-note">${rec.kind === 'summary' ? 'Riassunto' : 'Mappa concettuale'} · ${esc(rec.topic)}${delta != null ? ` · rispetto all’ultima volta: <b>${delta > 0 ? '+' : ''}${String(delta).replace('.', ',')}</b>` : ''}${rec.closed ? ' · <b>sfida senza libro</b> 🏅' : ''}</div></div></div>
+      ${rec.kind === 'map' ? handMapHtml(rec) : ''}
       ${r.criteri.length ? `<div class="hw-bars">${r.criteri.map(c => `<div class="hw-bar"><span>${esc(c.nome)}</span><span class="t"><i style="width:${c.punti == null ? 0 : c.punti * 10}%"></i></span><b>${c.punti == null ? '—' : String(c.punti).replace('.', ',')}</b>${c.nota ? `<small>${esc(c.nota)}</small>` : ''}</div>`).join('')}</div>` : ''}
       ${r.presi.length ? `<div><div class="av-label" style="margin-bottom:6px">✅ Hai preso</div><div class="hw-chips">${r.presi.map(x => `<span class="hw-chip ok">${esc(x)}</span>`).join('')}</div></div>` : ''}
       ${r.mancanti.length ? `<div><div class="av-label" style="margin-bottom:6px">🟡 Da aggiungere</div><div class="hw-chips">${r.mancanti.map(x => `<span class="hw-chip miss">${esc(x)}</span>`).join('')}</div></div>` : ''}
@@ -870,12 +900,9 @@ In "errori" metti SOLO collegamenti o riquadri sbagliati rispetto alla lezione (
 
   function structureToNodes(st, topic) {
     const pal = (window.VSApp && VSApp.palette) ? VSApp.palette.length - 1 : 6, id0 = 'hwm_' + Date.now().toString(36), nodes = [];
-    nodes.push({ id: id0, parentId: null, text: String(st.centro || topic || 'Mappa'), relation: '', colorIdx: 0, x: 0, y: 0 });
-    (st.rami || []).slice(0, 8).forEach((r, i) => {
-      const bid = id0 + '_b' + i, c = (i % Math.max(1, pal)) + 1;
-      nodes.push({ id: bid, parentId: id0, text: String(r.titolo || '').slice(0, 90) || 'Idea', relation: String(r.collegamento || ''), colorIdx: c, x: 0, y: 0 });
-      (r.figli || []).slice(0, 6).forEach((f, j) => nodes.push({ id: bid + '_' + j, parentId: bid, text: String(f).slice(0, 90), relation: 'dettaglio', colorIdx: c, x: 0, y: 0 }));
-    });
+    let k = 0;
+    const walk = (n, pid, c) => { const id = id0 + '_' + (k++); nodes.push({ id, parentId: pid, text: n.t, relation: n.rel, colorIdx: c, x: 0, y: 0 }); n.kids.forEach((x, i) => walk(x, id, pid ? c : (i % Math.max(1, pal)) + 1)); };
+    walk(handTree(st, '', topic), null, 0);
     return nodes;
   }
   // 41.5: dopo aver corretto il proprio testo (riassunto o mappa) si può far rivalutare: il voto precedente resta nello storico

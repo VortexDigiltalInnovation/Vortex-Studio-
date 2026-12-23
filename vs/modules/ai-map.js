@@ -177,6 +177,11 @@
   /* ===================== la «nostra» mappa ===================== */
   function handNodes(rec) {
     var nodes = [], root = 'h', st = rec.structure;
+    if (window.VSHandTree) {
+      var k = 0;
+      (function walk(n, pid) { var id = pid ? 'h' + (k++) : root; nodes.push({ id: id, parentId: pid, text: n.t, relation: n.rel }); n.kids.forEach(function (c) { walk(c, id); }); })(window.VSHandTree(st, rec.text, rec.topic), null);
+      return nodes;
+    }
     if (st && (st.rami || []).length) {
       nodes.push({ id: root, parentId: null, text: String(st.centro || rec.topic || 'Mappa'), relation: '' });
       st.rami.slice(0, 10).forEach(function (r, i) {
@@ -201,7 +206,7 @@
       var hw = JSON.parse(localStorage.getItem(HWKEY) || '[]'); if (!Array.isArray(hw)) hw = [];
       hw.forEach(function (r) { if (r && r.kind === 'map' && r.lessonId === L.id) { var n = handNodes(r); if (n.length > 1) out.push({ key: 'hw:' + r.id, kind: 'a mano', label: 'Mappa a mano \u00b7 ' + dateIt(r.at), at: r.at || 0, nodes: n }); } });
     } catch (e) { warn(e); }
-    return out.sort(function (a, b) { return b.at - a.at; });
+    return out.sort(function (a, b) { return (b.kind === 'a mano') - (a.kind === 'a mano') || b.at - a.at; });
   }
 
   /* ===================== confronto ===================== */
@@ -222,19 +227,41 @@
     var cov = inter / Math.min(A.length, B.length), jac = inter / (A.length + B.length - inter);
     return 0.6 * cov + 0.4 * jac;
   }
-  function compare(appNodes, ourNodes) {
+  // 1.0.75: un concetto c'è se le sue parole compaiono OVUNQUE nella nostra mappa, oppure se l'AI lo riconosce
+  function compare(appNodes, ourNodes, ai) {
     var A = flatten(appNodes), O = flatten(ourNodes), cand = [];
     A.items.forEach(function (a) { O.items.forEach(function (o) { var s = simScore(a.toks, o.toks); if (s >= 0.55) cand.push({ a: a, o: o, s: s }); }); });
     cand.sort(function (x, y) { return y.s - x.s; });
     var usedA = {}, usedO = {}, pairs = [];
     cand.forEach(function (c) { if (usedA[c.a.id] || usedO[c.o.id]) return; usedA[c.a.id] = c.o; usedO[c.o.id] = c.a; pairs.push(c); });
+    var bag = {}, byO = {};
+    O.items.forEach(function (o) { byO[o.id] = o; o.toks.forEach(function (t) { bag[t] = o; }); });
+    A.items.forEach(function (a) {
+      if (usedA[a.id]) return;
+      var hit = a.toks.filter(function (t) { return bag[t]; });
+      var o = ai && byO[ai[a.id]] ? byO[ai[a.id]] : (hit.length && hit.length >= Math.ceil(a.toks.length / 2) ? bag[hit[0]] : null);
+      if (o) { usedA[a.id] = o; usedO[o.id] = a; pairs.push({ a: a, o: o }); }
+    });
     var onlyApp = A.items.filter(function (a) { return !usedA[a.id]; }), onlyOurs = O.items.filter(function (o) { return !usedO[o.id]; });
     var branches = A.items.filter(function (a) { return a.depth === 1; }).map(function (b) {
       var kids = b.kids, hit = kids.filter(function (k) { return usedA[k.id]; }).length, self = !!usedA[b.id];
-      var status = self && (!kids.length || hit >= Math.ceil(kids.length / 2)) ? 'ok' : (self || hit) ? 'part' : 'miss';
+      var status = (self && !kids.length) || (kids.length && hit >= Math.ceil(kids.length / 2)) ? 'ok' : (self || hit) ? 'part' : 'miss';
       return { node: b, status: status, hit: hit, total: kids.length };
     });
     return { pairs: pairs, onlyApp: onlyApp, onlyOurs: onlyOurs, usedA: usedA, usedO: usedO, aTotal: A.items.length, oTotal: O.items.length, cov: A.items.length ? Math.round(100 * pairs.length / A.items.length) : 0, branches: branches, A: A, O: O };
+  }
+
+  var aiCache = {}, aiWait = {};
+  function aiMatch(key, appNodes, ourNodes) {
+    if (aiCache[key] || aiWait[key] || !aiReady()) return;
+    aiWait[key] = 1;
+    var list = function (n) { return JSON.stringify(n.map(function (x) { return [x.id, x.text]; })); };
+    var p = 'Confronta due mappe concettuali di un bambino. Per ogni concetto di A indica il riquadro di B che dice la stessa cosa (sinonimi, parole singole, errori di ortografia o di lettura valgono). Un titolo di ramo è presente se B ne contiene gli esempi. Non inventare corrispondenze.\nA=' + list(appNodes) + '\nB=' + list(ourNodes) + '\nRispondi SOLO con JSON: {"match":[["idA","idB"]]}';
+    Promise.resolve(window.AlgorAI.ask(p, { json: true, temperature: 0 })).then(function (raw) {
+      var j = typeof raw === 'string' ? JSON.parse(raw) : raw, m = {};
+      (j.match || []).forEach(function (x) { m[x[0]] = x[1]; });
+      aiCache[key] = m; view();
+    }).catch(warn);
   }
 
   /* ===================== finestra di confronto ===================== */
@@ -281,7 +308,9 @@
     var stale = isStale(L) ? '<div class="amc-warn">La lezione \u00e8 stata modificata dopo la creazione di questa mappa. <button type="button" class="btn" data-amc="regen">Aggiorna la mappa</button></div>' : '';
     var tabs = '<div class="amc-tabs" role="tablist"><button type="button" role="tab" data-amc="tab:cmp" aria-selected="' + (S.tab === 'cmp') + '">Confronto</button><button type="button" role="tab" data-amc="tab:app" aria-selected="' + (S.tab === 'app') + '">Dell\u2019app</button><button type="button" role="tab" data-amc="tab:our" aria-selected="' + (S.tab === 'our') + '">La nostra</button></div>';
     var sel = ours.length > 1 ? '<label class="amc-note" for="amc-our">La nostra mappa:</label><select id="amc-our" class="form-control amc-sel">' + ours.map(function (o) { return '<option value="' + esc(o.key) + '"' + (o.key === S.ourKey ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' : (cur ? '<p class="amc-note">La nostra mappa: ' + esc(cur.label) + '.</p>' : '');
-    var C = cur ? compare(M.nodes, cur.nodes) : null, A = C ? C.A : flatten(M.nodes), main = '';
+    var ck = cur ? L.id + '|' + M.at + '|' + cur.key + '|' + cur.nodes.map(function (n) { return n.text; }).join('|') : '';
+    if (cur) aiMatch(ck, M.nodes, cur.nodes);
+    var C = cur ? compare(M.nodes, cur.nodes, aiCache[ck]) : null, A = C ? C.A : flatten(M.nodes), main = '';
     if (S.tab === 'app') main = '<p class="amc-note">' + (C ? 'Il segno \u2713 indica i concetti che avete anche voi, \u25cb quelli che nella vostra mappa non ci sono.' : 'Ecco la mappa che l\u2019app ha costruito dalla lezione.') + '</p>' + tree(A, C ? C.usedA : {}, 'app');
     else if (S.tab === 'our') main = C ? '<p class="amc-note">Il segno \u2713 indica i concetti presenti anche nella mappa dell\u2019app, + quelli che l\u2019app non ha.</p>' + tree(C.O, C.usedO, 'our') : '<p>Non c\u2019\u00e8 ancora una mappa vostra per questa lezione.</p>';
     else if (!C) main = '<p><b>Non c\u2019\u00e8 ancora una mappa vostra per questa lezione.</b><br>Fate la mappa nello Studio (pulsante \u00abMappa\u00bb della lezione) oppure disegnatela a mano e fotografatela; poi tornate qui per il confronto.</p>';

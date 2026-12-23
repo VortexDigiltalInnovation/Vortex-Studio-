@@ -156,6 +156,18 @@
   function setKidSkin(k) { try { localStorage.setItem('vs_kids_skin', k); } catch (e) {} Object.keys(KID_SKINS).forEach(function (n) { document.body.classList.toggle('ks-' + n, n === k); }); }
   setKidSkin(kidSkin());
 
+  // 1.0.76: modalità giorno per i Bambini
+  var KID_MODES = { auto: 'Automatica', light: 'Giorno', dark: 'Notte' };
+  function kidMode() { var k = ''; try { k = localStorage.getItem('vs_kids_mode') || ''; } catch (e) {} return KID_MODES[k] ? k : 'auto'; }
+  function applyKidMode() {
+    var r = document.documentElement, m = document.body.classList.contains('kids-on') ? kidMode() : 'auto';
+    if (m !== 'auto') { r.setAttribute('data-vs-theme', m); r.dataset.kidMode = '1'; }
+    else if (r.dataset.kidMode) { r.removeAttribute('data-vs-theme'); delete r.dataset.kidMode; }
+  }
+  function nextKidMode() { var k = Object.keys(KID_MODES); try { localStorage.setItem('vs_kids_mode', k[(k.indexOf(kidMode()) + 1) % k.length]); } catch (e) {} applyKidMode(); }
+  applyKidMode();
+  new MutationObserver(applyKidMode).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
   /** Ruota il tema: Adulti = HOME_SKINS, Bambini = KID_SKINS */
   function cycleTheme() {
     var kids = document.body.classList.contains('kids-on');
@@ -589,6 +601,7 @@
   /* 41.97 — Impostazioni (⚙️): 3 voci ordinate */
   function openSettingsSheet() {
     if (level() === 'kid') return openChoiceSheet('Impostazioni', [   // 42.9m: ai Bambini l'ingranaggio apre SOLO le impostazioni; «Altro» resta per laboratori e lezioni
+      { icon: 'spark', label: '☀️ Modalità: ' + KID_MODES[kidMode()], run: function () { nextKidMode(); openSettingsSheet(); } },
       { icon: 'spark', label: '🎨 Cambia tema → ' + KID_SKINS[kidSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + KID_SKINS[kidSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(KID_SKINS).map(function (k) { return { icon: 'spark', label: (k === kidSkin() ? '✓ ' : '') + KID_SKINS[k], run: function () { setKidSkin(k); openSettingsSheet(); } }; }), ''); } },
       { icon: 'lock', label: 'Area genitori', run: function () { try { window.AlgorKids.go('parent'); } catch(x){window.VSLog&&VSLog.warn('shell',x)} } },

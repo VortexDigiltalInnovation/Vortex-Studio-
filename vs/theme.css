@@ -2800,3 +2800,34 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 #vs-guide-dock.open{display:flex}#vs-guide-dock span{flex:1;font-weight:700}
 .vg-d-go{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#a5b4fc;color:#1e1b4b;font:inherit;font-weight:800;cursor:pointer}
 .vg-d-x{min-width:44px;min-height:44px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer}
+
+/* 1.0.75 — correzione più larga, testi leggibili, mappe per bambini */
+#modal-hand .av-card{max-width:min(1200px,98vw);width:98vw}
+#modal-hand .av-body{padding-left:14px;padding-right:14px}
+#modal-hand .av-box.tint,#modal-hand .hw-err,#modal-hand .hw-tutor .bub{background:#fff!important;color:#14163a!important}
+#modal-hand .av-box.tint *,#modal-hand .hw-tutor .bub *{color:#14163a}
+#modal-hand .hw-err{font-size:18px;width:100%;box-sizing:border-box}
+#modal-hand .hw-err .av-note{color:#374151;opacity:1;font-size:16px}
+.hw-map{margin:0;padding:14px;border-radius:18px;background:#fff;color:#111827}
+.hw-map figcaption{font-weight:800;font-size:18px;margin-bottom:10px}
+.hw-map-root{text-align:center;font-size:22px;font-weight:800;padding:14px;border-radius:16px;background:#1d4ed8;color:#fff}
+.hw-map ul{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:3px solid #94a3b8}
+.hw-map .hw-map-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;border:0;padding:0;margin-top:14px;align-items:start}
+.hw-map li{margin-top:8px;font-size:17px;line-height:1.35}
+.hw-map li>span{display:inline-block;padding:8px 12px;border-radius:12px;background:#f1f5f9;border:2px solid #64748b;font-weight:700}
+.hw-map li>em{display:block;font-size:14px;color:#475569}
+.hw-map-branches>li{padding:10px;border-radius:14px;border:3px solid #1d4ed8}
+.hw-map-branches>li:nth-child(4n+2){border-color:#047857}.hw-map-branches>li:nth-child(4n+3){border-color:#7c3aed}.hw-map-branches>li:nth-child(4n){border-color:#b45309}
+.mind-node,.mind-node.level-1,.mind-node.level-2{font-size:17px;font-weight:700;line-height:1.35}
+.mind-node:not(.level-0),.mind-node:not(.level-0) .node-text{background-color:#fff;color:#111827}
+#edges-labels-layer *{font-size:14px;font-weight:700}
+
+/* 1.0.76 — percorso della lezione con i tipi di passo */
+.k-road ol{list-style:none;margin:0;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.k-road li{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;background:#fff;border:2.5px solid #94a3b8;box-sizing:border-box}
+.k-road li.r-quiz{border-color:#dc2626;background:#fee2e2}.k-road li.r-fun{border-color:#b45309;background:#fef3c7}
+.k-road li.r-story{border-color:#7c3aed;background:#ede9fe}.k-road li.r-word{border-color:#1d4ed8;background:#dbeafe}.k-road li.r-move{border-color:#047857;background:#d1fae5}
+.k-road li.done{opacity:.45}
+.k-road li.now{width:46px;height:46px;font-size:24px;border-width:4px;box-shadow:0 0 0 4px #5b47e6}
+.k-road p{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin:8px 0;font-size:15px;color:var(--vs-text)}
+.k-road p b{width:100%;text-align:center;font-size:18px}

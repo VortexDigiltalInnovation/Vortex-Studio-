@@ -325,13 +325,13 @@ function vsEscHtml(s) { return window.VSEsc(s); }
       const scaleY = (rect.height * 0.78) / mapH;
       const small = rect.width < 640;
       const fit = Math.min(scaleX, scaleY);
-      const floorS = small ? 0.55 : 0.45;
+      const floorS = 0.7; // 1.0.75: testo leggibile anche per i bambini
       const targetScale = Math.min(Math.max(fit, floorS), 1.05);
 
       let centerX = (minX + maxX) / 2;
       let centerY = (minY + maxY) / 2;
       // Su telefono, se la mappa non entra a una scala leggibile, parte dal nodo centrale e si scorre col dito
-      if (small && fit < floorS) { const r = state.nodes[0]; if (r) { centerX = r.x; centerY = r.y + 200; } }
+      if (fit < floorS) { const r = state.nodes[0]; if (r) { centerX = r.x; centerY = r.y + 200; } }
 
       state.camera.scale = targetScale;
       state.camera.x = rect.width / 2 - centerX * targetScale;
