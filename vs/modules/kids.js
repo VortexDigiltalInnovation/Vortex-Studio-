@@ -1725,10 +1725,10 @@
       function pathHtml() {
         const kind = c => c.t === 'quiz' ? ['quiz', '❓', 'Quiz'] : c.t === 'fun' ? (c.d && c.d.k === 'Aneddoto' ? ['story', '💬', 'Aneddoto'] : ['fun', '💡', 'Curiosità'])
           : c.t === 'word' ? ['word', '🔤', 'Parola'] : c.t === 'move' ? ['move', '🤸', 'Movimento'] : c.t === 'map' ? ['map', '🗺️', 'Strada'] : c.t === 'end' ? ['end', '🏁', 'Arrivo'] : ['learn', '📖', 'Lettura'];
-        const n = P.chunks.length, all = P.chunks.map(kind), count = {};
-        all.forEach(x => { if (['quiz', 'fun', 'story'].includes(x[0])) (count[x[0]] = count[x[0]] || [x[1], x[2], 0])[2]++; });
-        return `<div class="k-road"><ol>${all.map((x, j) => `<li class="r-${x[0]} ${j < P.i ? 'done' : j === P.i ? 'now' : ''}" aria-label="${j + 1} di ${n}: ${x[2]}">${x[1]}</li>`).join('')}</ol>
-          <p><b>Adesso: ${(all[P.i] || all[0])[2]}</b>${Object.values(count).map(c => `<span>${c[0]} ${c[2]} ${c[1]}</span>`).join('')}</p></div>`;
+        const n = P.chunks.length, all = P.chunks.map(kind);
+        const from = Math.max(0, Math.min(P.i - 2, n - 8));   // solo 8 passi: quelli vicini
+        return `<div class="k-road"><ol>${all.slice(from, from + 8).map((x, k) => { const j = from + k; return `<li class="r-${x[0]} ${j < P.i ? 'done' : j === P.i ? 'now' : ''}" aria-label="${j + 1} di ${n}: ${x[2]}" title="${x[2]}">${x[1]}</li>`; }).join('')}</ol>
+          <div class="r-bar"><i style="width:${Math.round((P.i + 1) / n * 100)}%"></i></div></div>`;
       }
       function restartLesson() {
         // si ricomincia dal primo pezzetto; le stelle del «bravo, hai finito» e il conteggio lezioni si prendono solo la prima volta

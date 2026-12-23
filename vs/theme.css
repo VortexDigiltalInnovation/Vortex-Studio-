@@ -2822,12 +2822,12 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 .mind-node:not(.level-0),.mind-node:not(.level-0) .node-text{background-color:#fff;color:#111827}
 #edges-labels-layer *{font-size:14px;font-weight:700}
 
-/* 1.0.76 — percorso della lezione con i tipi di passo */
-.k-road ol{list-style:none;margin:0;padding:6px 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.k-road li{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;background:#fff;border:2.5px solid #94a3b8;box-sizing:border-box}
+/* 1.0.77 — percorso compatto: una riga e una barra sottile */
+.k-road ol{list-style:none;margin:0;padding:4px 0;display:flex;justify-content:center;align-items:center;gap:6px}
+.k-road li{flex:0 1 30px;aspect-ratio:1;min-width:0;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;background:#fff;border:2px solid #cbd5e1;box-sizing:border-box}
 .k-road li.r-quiz{border-color:#dc2626;background:#fee2e2}.k-road li.r-fun{border-color:#b45309;background:#fef3c7}
 .k-road li.r-story{border-color:#7c3aed;background:#ede9fe}.k-road li.r-word{border-color:#1d4ed8;background:#dbeafe}.k-road li.r-move{border-color:#047857;background:#d1fae5}
-.k-road li.done{opacity:.45}
-.k-road li.now{width:46px;height:46px;font-size:24px;border-width:4px;box-shadow:0 0 0 4px #5b47e6}
-.k-road p{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin:8px 0;font-size:15px;color:var(--vs-text)}
-.k-road p b{width:100%;text-align:center;font-size:18px}
+.k-road li.done{opacity:.4}
+.k-road li.now{flex-basis:36px;font-size:18px;box-shadow:0 0 0 3px #5b47e6}
+.k-road .r-bar{height:5px;border-radius:5px;background:rgba(148,163,184,.35);overflow:hidden;margin:4px 0 8px}
+.k-road .r-bar i{display:block;height:100%;background:#5b47e6}
