@@ -30,7 +30,11 @@
     { e: '🐸', t: 'Fai 5 salti da rana' }, { e: '🌳', t: 'Stai in equilibrio su un piede come un albero' },
     { e: '🤖', t: 'Cammina come un robot fino alla porta e torna' }, { e: '💃', t: 'Balla per 30 secondi' },
     { e: '🐢', t: 'Muoviti al rallentatore come una tartaruga' }, { e: '✊', t: 'Stringi forte i pugni, poi rilassa le mani' },
-    { e: '🧊', t: 'Gioco della statua: resta immobile mentre conti fino a 10' }, { e: '🐻', t: 'Cammina a quattro zampe come un orso' }
+    { e: '🧊', t: 'Gioco della statua: resta immobile mentre conti fino a 10' }, { e: '🐻', t: 'Cammina a quattro zampe come un orso' },
+    { e: '🏃', t: 'Corri sul posto e conta fino a 20' }, { e: '⭐', t: 'Fai 8 salti a stella, aprendo braccia e gambe' },
+    { e: '🦩', t: 'Resta su una gamba come un fenicottero, poi cambia gamba' }, { e: '🦵', t: 'Piega le ginocchia e rialzati 8 volte' },
+    { e: '✈️', t: 'Apri le braccia come un aereo e inclinati da un lato e dall\'altro' }, { e: '👣', t: 'Cammina in punta di piedi, poi sui talloni' },
+    { e: '🙌', t: 'Tocca le punte dei piedi e poi il cielo, 6 volte' }, { e: '🐧', t: 'Cammina come un pinguino' }
   ];
   const STRATS = [
     { e: '🧸', t: 'Stringi forte un cuscino' }, { e: '💧', t: 'Bevi un bicchiere d\'acqua' }, { e: '🔢', t: 'Conta piano fino a 10' },
