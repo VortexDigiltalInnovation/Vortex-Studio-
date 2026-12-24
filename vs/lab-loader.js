@@ -6,8 +6,8 @@
 */
 (function (root) {
   'use strict';
-  var loaded = { math: false, grammar: false, kitchen: false };
-  var pending = { math: null, grammar: null, kitchen: null };
+  var loaded = { math: false, grammar: false, kitchen: false, sport: false };
+  var pending = { math: null, grammar: null, kitchen: null, sport: null };
 
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -133,6 +133,38 @@
     });
   }
 
+  
+  function ensureSport() {
+    if (loaded.sport && root.VSSportLab) return Promise.resolve();
+    if (pending.sport) return pending.sport;
+    pending.sport = loadScript('vs/modules/sport-lab.js')
+      .then(function () {
+        loaded.sport = true;
+        pending.sport = null;
+        if (!root.VSSportLab) throw new Error('VSSportLab non disponibile');
+      })
+      .catch(function (e) {
+        pending.sport = null;
+        throw e;
+      });
+    return pending.sport;
+  }
+
+  function openSport() {
+    busy(true, 'Carico Laboratorio Scienze Motorie…');
+    return ensureSport().then(function () {
+      busy(false);
+      if (root.VSSportLab && typeof root.VSSportLab.open === 'function') {
+        root.VSSportLab.open();
+        return;
+      }
+      toast('Laboratorio Scienze Motorie caricato: apri di nuovo il menu Studio.');
+    }).catch(function (e) {
+      busy(false);
+      toast('Laboratorio Scienze Motorie non disponibile: ' + (e && e.message || e));
+    });
+  }
+
   function openGrammar(seed, opts) {
     busy(true, 'Carico Analisi grammaticale…');
     return ensureGrammar().then(function () {
@@ -162,6 +194,7 @@
         if (id === 'btn-open-hand' && root.AlgorHand) return;
         if (id === 'btn-open-grammarlab' && loaded.grammar) return;
         if (id === 'btn-open-kitchenlab' && loaded.kitchen) return;
+        if (id === 'btn-open-sportlab' && loaded.sport) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         handler();
@@ -171,6 +204,7 @@
     bind('btn-open-hand', function () { openHand({}); });
     bind('btn-open-grammarlab', function () { openGrammar(); });
     bind('btn-open-kitchenlab', function () { openKitchen(); });
+    bind('btn-open-sportlab', function () { openSport(); });
   }
 
   if (document.readyState === 'loading') {
@@ -187,6 +221,8 @@
     openGrammar: openGrammar,
     openKitchen: openKitchen,
     ensureKitchen: ensureKitchen,
+    openSport: openSport,
+    ensureSport: ensureSport,
     isMathReady: function () { return !!(loaded.math && root.AlgorMath); },
     isGrammarReady: function () { return !!loaded.grammar; }
   };
