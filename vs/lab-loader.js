@@ -6,8 +6,8 @@
 */
 (function (root) {
   'use strict';
-  var loaded = { math: false, grammar: false };
-  var pending = { math: null, grammar: null };
+  var loaded = { math: false, grammar: false, kitchen: false };
+  var pending = { math: null, grammar: null, kitchen: null };
 
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -102,6 +102,37 @@
     });
   }
 
+  function ensureKitchen() {
+    if (loaded.kitchen && root.VSKitchenLab) return Promise.resolve();
+    if (pending.kitchen) return pending.kitchen;
+    pending.kitchen = loadScript('vs/modules/kitchen-lab.js')
+      .then(function () {
+        loaded.kitchen = true;
+        pending.kitchen = null;
+        if (!root.VSKitchenLab) throw new Error('VSKitchenLab non disponibile');
+      })
+      .catch(function (e) {
+        pending.kitchen = null;
+        throw e;
+      });
+    return pending.kitchen;
+  }
+
+  function openKitchen() {
+    busy(true, 'Carico Laboratorio Cucina…');
+    return ensureKitchen().then(function () {
+      busy(false);
+      if (root.VSKitchenLab && typeof root.VSKitchenLab.open === 'function') {
+        root.VSKitchenLab.open();
+        return;
+      }
+      toast('Laboratorio cucina caricato: apri di nuovo il menu Studio.');
+    }).catch(function (e) {
+      busy(false);
+      toast('Laboratorio cucina non disponibile: ' + (e && e.message || e));
+    });
+  }
+
   function openGrammar(seed, opts) {
     busy(true, 'Carico Analisi grammaticale…');
     return ensureGrammar().then(function () {
@@ -130,6 +161,7 @@
         if (id === 'btn-open-mathlab' && root.AlgorMath) return;
         if (id === 'btn-open-hand' && root.AlgorHand) return;
         if (id === 'btn-open-grammarlab' && loaded.grammar) return;
+        if (id === 'btn-open-kitchenlab' && loaded.kitchen) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         handler();
@@ -138,6 +170,7 @@
     bind('btn-open-mathlab', function () { openMath(); });
     bind('btn-open-hand', function () { openHand({}); });
     bind('btn-open-grammarlab', function () { openGrammar(); });
+    bind('btn-open-kitchenlab', function () { openKitchen(); });
   }
 
   if (document.readyState === 'loading') {
@@ -152,6 +185,8 @@
     openMath: openMath,
     openHand: openHand,
     openGrammar: openGrammar,
+    openKitchen: openKitchen,
+    ensureKitchen: ensureKitchen,
     isMathReady: function () { return !!(loaded.math && root.AlgorMath); },
     isGrammarReady: function () { return !!loaded.grammar; }
   };
