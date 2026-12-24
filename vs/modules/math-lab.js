@@ -63,7 +63,7 @@
      LABORATORIO MATEMATICA E GEOMETRIA
      ===================================================================== */
   const ML = { el: null, parts: [], last: '' };
-  const EXAMPLES = ['125 + 38 × 4', '(12 + 8) ÷ 4 × 3', 'area di un rettangolo 8 cm per 5 cm', 'perimetro di un quadrato con lato 12 cm', 'area del cerchio con raggio 3 cm', 'area di un triangolo con base 10 cm e altezza 6 cm', '2x + 5 = 17', '3(x − 2) = 2x + 4', 'x² − 5x + 6 = 0', 'x² − 4 ≥ 0', '2x − 3 < 5', 'x + y = 5\n2x − y = 4'];
+  const EXAMPLES = ['125 + 38 × 4', '2x + 5 = 17', 'x² − 5x + 6 = 0', 'x² − 4 ≥ 0', '2x − 3 < 5', '(x+2)/(x-8)<0', '(x-1)/(x+3)≥0', 'x + y = 5\n2x − y = 4', 'x − 2 ≥ 0\n6 + x > 0\nx² − 5x + 6 ≥ 0'];
   const ERR = {
     empty: 'Scrivi un’operazione, un’equazione, una disequazione o un problema di geometria.',
     div0: 'Non si può dividere per zero: controlla i numeri.',
@@ -171,7 +171,16 @@
       }
       steps.push({ h: 'Scrivi l’insieme delle soluzioni', why: 'Usa intervalli: parentesi tonde se l’estremo è escluso, quadre se è incluso.' });
       parts.push({ kind: 'ineq', title: deg >= 2 ? 'Disequazione di ' + deg + '° grado' : 'Disequazione', steps, lines: r.chain, final: r.answer, interval: r.interval, roots: r.roots || [], v: r.v, tol: 0.0051, degree: deg });
+    } else if (r.type === 'ineqsys') {
+      const steps = [
+        { h: 'Leggi il sistema', body: `Ci sono <b>${(r.parts && r.parts.length) || 'più'} disequazioni</b> nella stessa incognita <b>${esc(r.v)}</b>.` },
+        { h: 'Risolvi ogni disequazione', why: 'Trova l’intervallo di soluzioni di ciascuna, come se fosse da sola.' },
+        { h: 'Fai l’intersezione', why: 'Restano solo i valori di x che soddisfano TUTTE le disequazioni insieme.' },
+        { h: 'Scrivi l’insieme finale', why: 'Usa intervalli o il simbolo ∅ se non c’è nessun valore comune.' }
+      ];
+      parts.push({ kind: 'ineqsys', title: 'Sistema di disequazioni', steps, lines: r.chain, final: r.answer, interval: r.interval, v: r.v, tol: 0.0051 });
     } else if (r.type === 'sys') {
+
       const vars = r.vars || [];
       const steps = [
         { h: 'Riconosci le incognite', body: `Le incognite sono <b>${vars.map(esc).join('</b> e <b>')}</b>. Hai due equazioni e due incognite.` },
@@ -350,7 +359,9 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     if (box.dataset.nudge) { delete box.dataset.nudge; box.innerHTML = ''; }
     if (box.innerHTML) { box.innerHTML = ''; document.querySelector(`[data-sol="${i}"]`).textContent = '👁 Mostra la soluzione'; return; }
     let extra = '';
-    if (p.kind === 'sys' && p.vmap) {
+    if (p.kind === 'ineqsys' && p.interval) {
+      extra = `<div class="ml-interval">${esc(p.interval)}</div>`;
+    } else if (p.kind === 'sys' && p.vmap) {
       extra = `<div class="ml-roots">${Object.keys(p.vmap).map(k => `<span class="ml-root">${esc(k)} = ${fmt(p.vmap[k])}</span>`).join('')}</div>`;
     } else if (p.values && p.values.length > 1) {
       extra = `<div class="ml-roots">${p.values.map((v, j) => `<span class="ml-root">${esc(p.v || 'x')}<sub>${j + 1}</sub> = ${fmt(v)}</span>`).join('')}</div>`;
@@ -420,7 +431,7 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
         <label class="ml-shot"><span aria-hidden="true">🖼️</span>Scegli una foto<input type="file" accept="image/*" id="ml-file"></label></div>
       <div id="ml-found" aria-live="polite"></div>
       <label class="av-label" for="ml-in">Oppure scrivi il problema</label>
-      <textarea class="av-input" id="ml-in" rows="3" placeholder="Es: x²−5x+6=0  ·  2x−3<5  ·  x+y=5 e 2x−y=4" autocomplete="off" spellcheck="false"></textarea>
+      <textarea class="av-input" id="ml-in" rows="3" placeholder="Sistema: una disequazione per riga (es. x-2≥0)" autocomplete="off" spellcheck="false"></textarea>
       <div class="av-row"><button type="button" class="av-btn ghost" data-del>⌫ Cancella un carattere</button></div>
       <div id="ml-keys">${mlPad()}</div>
       <div class="av-row"><button class="av-btn" id="ml-go">▶ Guidami</button><button class="av-btn ghost" id="ml-clear">Pulisci</button></div>

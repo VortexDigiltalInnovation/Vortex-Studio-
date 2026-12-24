@@ -712,8 +712,181 @@ function makeDetail(kind, a, b) {
     '≤': { sym: '≤', inv: '≥', closed: true }
   };
 
-  function solveInequality(src) {
-    // trova l'operatore di confronto
+
+  /* Intervalli: {lo, hi, loInc, hiInc}; lo/hi = ±Infinity */
+  const NEG_INF = -Infinity, POS_INF = Infinity;
+  function rng(lo, hi, loInc, hiInc) { return { lo, hi, loInc: !!loInc, hiInc: !!hiInc }; }
+  function rngAll() { return [rng(NEG_INF, POS_INF, false, false)]; }
+  function rngEmpty() { return []; }
+  function rngFmt(ranges, v) {
+    if (!ranges.length) return '∅';
+    if (ranges.length === 1 && ranges[0].lo === NEG_INF && ranges[0].hi === POS_INF) return 'ℝ';
+    return ranges.map(r => {
+      if (r.lo === NEG_INF && r.hi === POS_INF) return 'ℝ';
+      if (r.lo === r.hi) return '{' + fmt(r.lo) + '}';
+      const L = r.lo === NEG_INF ? '(−∞' : ((r.loInc ? '[' : '(') + fmt(r.lo));
+      const R = r.hi === POS_INF ? '+∞)' : (fmt(r.hi) + (r.hiInc ? ']' : ')'));
+      return L + '; ' + R;
+    }).join(' ∪ ');
+  }
+  function rngFmtBook(ranges, v) {
+    const base = rngFmt(ranges, v);
+    if (base === '∅') return '[impossibile]';
+    if (base === 'ℝ') return '[∀' + (v || 'x') + ' ∈ ℝ]';
+    // stile libro: x=2 ∨ x≥3
+    if (!ranges.length) return base;
+    const parts = ranges.map(r => {
+      if (r.lo === r.hi) return (v || 'x') + ' = ' + fmt(r.lo);
+      if (r.lo === NEG_INF && r.hi !== POS_INF)
+        return (v || 'x') + (r.hiInc ? ' ≤ ' : ' < ') + fmt(r.hi);
+      if (r.hi === POS_INF && r.lo !== NEG_INF)
+        return (v || 'x') + (r.loInc ? ' ≥ ' : ' > ') + fmt(r.lo);
+      if (r.lo !== NEG_INF && r.hi !== POS_INF) {
+        if (r.loInc && r.hiInc) return fmt(r.lo) + ' ≤ ' + (v || 'x') + ' ≤ ' + fmt(r.hi);
+        if (!r.loInc && !r.hiInc) return fmt(r.lo) + ' < ' + (v || 'x') + ' < ' + fmt(r.hi);
+        if (r.loInc && !r.hiInc) return fmt(r.lo) + ' ≤ ' + (v || 'x') + ' < ' + fmt(r.hi);
+        return fmt(r.lo) + ' < ' + (v || 'x') + ' ≤ ' + fmt(r.hi);
+      }
+      return rngFmt([r], v);
+    });
+    return parts.join('  ∨  ') + '   →  ' + base;
+  }
+  function rngIntersect(A, B) {
+    const out = [];
+    for (const a of A) for (const b of B) {
+      const lo = Math.max(a.lo, b.lo);
+      const hi = Math.min(a.hi, b.hi);
+      if (lo > hi + 1e-12) continue;
+      if (Math.abs(lo - hi) < 1e-12) {
+        const ok = (lo > a.lo - 1e-15 || a.loInc) && (lo > b.lo - 1e-15 || b.loInc)
+          && (lo < a.hi + 1e-15 || a.hiInc) && (lo < b.hi + 1e-15 || b.hiInc);
+        // point intersection only if both closed at that point
+        const aOk = (Math.abs(lo - a.lo) < 1e-12 ? a.loInc : Math.abs(lo - a.hi) < 1e-12 ? a.hiInc : true);
+        const bOk = (Math.abs(lo - b.lo) < 1e-12 ? b.loInc : Math.abs(lo - b.hi) < 1e-12 ? b.hiInc : true);
+        if (aOk && bOk) out.push(rng(lo, hi, true, true));
+        continue;
+      }
+      const loInc = (lo > a.lo + 1e-12 ? true : a.loInc) && (lo > b.lo + 1e-12 ? true : b.loInc);
+      // more carefully:
+      let li = true, ri = true;
+      if (Math.abs(lo - a.lo) < 1e-12) li = li && a.loInc;
+      if (Math.abs(lo - b.lo) < 1e-12) li = li && b.loInc;
+      if (Math.abs(hi - a.hi) < 1e-12) ri = ri && a.hiInc;
+      if (Math.abs(hi - b.hi) < 1e-12) ri = ri && b.hiInc;
+      // if lo strictly inside both, included
+      if (lo > a.lo + 1e-12 && lo > b.lo + 1e-12) li = true;
+      if (hi < a.hi - 1e-12 && hi < b.hi - 1e-12) ri = true;
+      out.push(rng(lo, hi, li, ri));
+    }
+    return rngNormalize(out);
+  }
+  function rngNormalize(arr) {
+    if (!arr.length) return [];
+    const a = arr.slice().sort((p, q) => p.lo - q.lo || p.hi - q.hi);
+    const out = [Object.assign({}, a[0])];
+    for (let i = 1; i < a.length; i++) {
+      const prev = out[out.length - 1], cur = a[i];
+      // merge if overlap or touch with closed ends
+      const gap = cur.lo - prev.hi;
+      if (gap < -1e-12 || (Math.abs(gap) < 1e-12 && (prev.hiInc || cur.loInc))) {
+        prev.hi = Math.max(prev.hi, cur.hi);
+        if (Math.abs(prev.hi - cur.hi) < 1e-12) prev.hiInc = prev.hiInc || cur.hiInc;
+        else if (cur.hi > prev.hi) prev.hiInc = cur.hiInc;
+      } else out.push(Object.assign({}, cur));
+    }
+    return out;
+  }
+  function rngFromLinear(sense, k) {
+    if (sense === '>' || sense === '≥') return [rng(k, POS_INF, sense === '≥', false)];
+    return [rng(NEG_INF, k, false, sense === '≤')];
+  }
+  function rngFromQuadratic(A, roots, sense, closed) {
+    // sense is > ≥ < ≤ relative to 0 for the trinomial with leading A
+    const opensUp = A > 0;
+    const wantPos = sense === '>' || sense === '≥';
+    const wantNeg = sense === '<' || sense === '≤';
+    if (!roots.length) {
+      // no roots: sign = sign of A
+      const alwaysPos = opensUp;
+      if ((wantPos && alwaysPos) || (wantNeg && !alwaysPos)) return rngAll();
+      return rngEmpty();
+    }
+    if (roots.length === 1) {
+      const x0 = roots[0];
+      if (opensUp) {
+        if (wantPos) return sense === '>' ? [rng(NEG_INF, x0, false, false), rng(x0, POS_INF, false, false)]
+          : rngAll();
+        return closed ? [rng(x0, x0, true, true)] : rngEmpty();
+      } else {
+        if (wantNeg) return sense === '<' ? [rng(NEG_INF, x0, false, false), rng(x0, POS_INF, false, false)]
+          : rngAll();
+        return closed ? [rng(x0, x0, true, true)] : rngEmpty();
+      }
+    }
+    const x1 = roots[0], x2 = roots[1];
+    if (opensUp) {
+      if (wantPos) {
+        if (sense === '>') return [rng(NEG_INF, x1, false, false), rng(x2, POS_INF, false, false)];
+        return [rng(NEG_INF, x1, false, true), rng(x2, POS_INF, true, false)];
+      }
+      if (sense === '<') return [rng(x1, x2, false, false)];
+      return [rng(x1, x2, true, true)];
+    }
+    // opens down
+    if (wantPos) {
+      if (sense === '>') return [rng(x1, x2, false, false)];
+      return [rng(x1, x2, true, true)];
+    }
+    if (sense === '<') return [rng(NEG_INF, x1, false, false), rng(x2, POS_INF, false, false)];
+    return [rng(NEG_INF, x1, false, true), rng(x2, POS_INF, true, false)];
+  }
+
+
+  /** Estrae numeratore e denominatore se l'AST è (o contiene in cima) una frazione polinomiale. */
+  function asRational(ast, name) {
+    // porta a N/D
+    if (ast.t === 'par') return asRational(ast.e, name);
+    if (ast.t === 'bin' && ast.op === '/') {
+      return { num: poly(ast.l, name), den: poly(ast.r, name) };
+    }
+    // intero = N/1
+    return { num: poly(ast, name), den: [1] };
+  }
+
+  function polyRoots1or2(c) {
+    c = trimPoly(c);
+    const deg = c.length - 1;
+    if (deg <= 0) return [];
+    if (deg === 1) {
+      if (Math.abs(c[1]) < 1e-12) return [];
+      return [-c[0] / c[1]];
+    }
+    if (deg === 2) {
+      const A = c[2], B = c[1] || 0, C = c[0] || 0;
+      const d = B * B - 4 * A * C;
+      if (d < -1e-12) return [];
+      if (Math.abs(d) < 1e-12) return [-B / (2 * A)];
+      const sq = Math.sqrt(d);
+      let x1 = (-B - sq) / (2 * A), x2 = (-B + sq) / (2 * A);
+      if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
+      return [x1, x2];
+    }
+    throw new Error('highdegree');
+  }
+
+  function polyEval(c, x) {
+    let s = 0;
+    for (let i = c.length - 1; i >= 0; i--) s = s * x + (c[i] || 0);
+    return s;
+  }
+
+  function signOf(c, x) {
+    const v = polyEval(c, x);
+    if (Math.abs(v) < 1e-9) return 0;
+    return v > 0 ? 1 : -1;
+  }
+
+  function solveFracInequality(src) {
     let op = null, idx = -1;
     const candidates = ['>=', '<=', '≥', '≤', '>', '<'];
     for (const cand of candidates) {
@@ -727,34 +900,185 @@ function makeDetail(kind, a, b) {
     const meta = INEQ_OPS[op];
     const L = parse(tokenize(leftSrc, true)), R = parse(tokenize(rightSrc, true));
     const name = { v: null };
-    const cl = poly(L, name), cr = poly(R, name);
+
+    // Forma: left - right ? 0  con left o right frazione
+    // Costruisco N/D - rhs = 0 → (N - rhs*D)/D ? 0
+    let num, den;
+    const leftIsFrac = L.t === 'bin' && L.op === '/' || (L.t === 'par' && L.e && L.e.t === 'bin' && L.e.op === '/');
+    const rightIsFrac = R.t === 'bin' && R.op === '/' || (R.t === 'par' && R.e && R.e.t === 'bin' && R.e.op === '/');
+    const rightIsZero = R.t === 'num' && Math.abs(R.v) < 1e-12;
+
+    if (leftIsFrac && rightIsZero) {
+      const rat = asRational(L, name);
+      num = rat.num; den = rat.den;
+    } else if (leftIsFrac) {
+      // N/D ? R → N/D - R ? 0 → (N - R*D)/D ? 0
+      const rat = asRational(L, name);
+      const rp = poly(R, name);
+      // num = rat.num - rp * rat.den
+      const prod = [];
+      for (let i = 0; i < rp.length; i++) for (let j = 0; j < rat.den.length; j++)
+        prod[i + j] = (prod[i + j] || 0) + rp[i] * rat.den[j];
+      const m = Math.max(rat.num.length, prod.length);
+      num = [];
+      for (let i = 0; i < m; i++) num[i] = (rat.num[i] || 0) - (prod[i] || 0);
+      den = rat.den;
+    } else if (rightIsFrac) {
+      // L ? N/D → L - N/D ? 0 → (L*D - N)/D ? 0
+      const rat = asRational(R, name);
+      const lp = poly(L, name);
+      const prod = [];
+      for (let i = 0; i < lp.length; i++) for (let j = 0; j < rat.den.length; j++)
+        prod[i + j] = (prod[i + j] || 0) + lp[i] * rat.den[j];
+      const m = Math.max(prod.length, rat.num.length);
+      num = [];
+      for (let i = 0; i < m; i++) num[i] = (prod[i] || 0) - (rat.num[i] || 0);
+      den = rat.den;
+    } else {
+      // prova comunque poly - se fallisce non è fratta gestibile qui
+      throw new Error('notfrac');
+    }
+
+    num = trimPoly(num); den = trimPoly(den);
     const v = name.v;
     if (!v) throw new Error('novar');
-    const m = Math.max(cl.length, cr.length);
+    if (den.length === 1 && Math.abs(den[0]) > 1e-12) {
+      // denominatore costante → riduce a polinomiale
+      const scaled = num.map(c => c / den[0]);
+      // riusa percorso polinomiale costruendo stringa
+      const fake = polyStr(scaled, v) + ' ' + meta.sym + ' 0';
+      return solveInequality(fake);
+    }
+
+    const chain = [];
+    chain.push('Disequazione fratta: ' + leftSrc + ' ' + meta.sym + ' ' + rightSrc);
+    chain.push('Porto a sinistra in forma N/D ' + meta.sym + ' 0');
+    chain.push('Numeratore N = ' + polyStr(num, v));
+    chain.push('Denominatore D = ' + polyStr(den, v) + '  (D ≠ 0)');
+
+    const nRoots = polyRoots1or2(num);
+    const dRoots = polyRoots1or2(den);
+    chain.push('Zeri del numeratore: ' + (nRoots.length ? nRoots.map(fmt).join(', ') : 'nessuno'));
+    chain.push('Zeri del denominatore (esclusi): ' + (dRoots.length ? dRoots.map(fmt).join(', ') : 'nessuno'));
+
+    // punti critici ordinati
+    const crit = [];
+    nRoots.forEach(r => crit.push({ x: r, kind: 'n' }));
+    dRoots.forEach(r => crit.push({ x: r, kind: 'd' }));
+    crit.sort((a, b) => a.x - b.x);
+    // unici
+    const pts = [];
+    crit.forEach(c => {
+      if (!pts.length || Math.abs(pts[pts.length - 1].x - c.x) > 1e-9) pts.push({ x: c.x, kinds: [c.kind] });
+      else if (!pts[pts.length - 1].kinds.includes(c.kind)) pts[pts.length - 1].kinds.push(c.kind);
+    });
+
+    // intervalli: (-∞,p1), (p1,p2), ..., (pn,+∞)
+    const tests = [];
+    if (!pts.length) {
+      tests.push({ lo: NEG_INF, hi: POS_INF, mid: 0 });
+    } else {
+      tests.push({ lo: NEG_INF, hi: pts[0].x, mid: pts[0].x - 1 });
+      for (let i = 0; i < pts.length - 1; i++) {
+        tests.push({ lo: pts[i].x, hi: pts[i + 1].x, mid: (pts[i].x + pts[i + 1].x) / 2 });
+      }
+      tests.push({ lo: pts[pts.length - 1].x, hi: POS_INF, mid: pts[pts.length - 1].x + 1 });
+    }
+
+    const wantPos = meta.sym === '>' || meta.sym === '≥';
+    const wantNeg = meta.sym === '<' || meta.sym === '≤';
+    const includeZero = meta.closed; // ≥ o ≤ include zeri del numeratore (se D≠0)
+
+    const ranges = [];
+    chain.push('Studio del segno sugli intervalli:');
+    tests.forEach(t => {
+      const sn = signOf(num, t.mid);
+      const sd = signOf(den, t.mid);
+      const sf = sn * sd; // segno di N/D
+      const ok = wantPos ? sf > 0 : sf < 0;
+      const L = t.lo === NEG_INF ? '−∞' : fmt(t.lo);
+      const R = t.hi === POS_INF ? '+∞' : fmt(t.hi);
+      chain.push('  (' + L + '; ' + R + '): N ' + (sn > 0 ? '>' : sn < 0 ? '<' : '=') + ' 0, D ' + (sd > 0 ? '>' : sd < 0 ? '<' : '=') + ' 0 → N/D ' + (sf > 0 ? '>' : sf < 0 ? '<' : '=') + ' 0' + (ok ? ' ✔' : ''));
+      if (ok) ranges.push(rng(t.lo, t.hi, false, false));
+    });
+
+    // includi zeri del numeratore se closed e non sono zeri del den
+    if (includeZero) {
+      nRoots.forEach(r => {
+        if (dRoots.some(d => Math.abs(d - r) < 1e-9)) return;
+        ranges.push(rng(r, r, true, true));
+        chain.push('  x = ' + fmt(r) + ' annulla N e D≠0: incluso perché ' + meta.sym + ' 0');
+      });
+    }
+
+    // escludi sempre zeri del denominatore (già aperti)
+    dRoots.forEach(r => chain.push('  x = ' + fmt(r) + ' annulla D: escluso (frazione non definita)'));
+
+    const normalized = rngNormalize(ranges);
+    const interval = rngFmt(normalized, v);
+    const answer = interval === '∅' ? 'Nessuna soluzione.' : (interval === 'ℝ' ? 'Vera per ogni x con D≠0 (controlla i punti esclusi).' : interval);
+    chain.push('Soluzione: ' + answer);
+
+    return {
+      kind: 'ineq', v, answer, chain, interval, roots: nRoots, degree: Math.max(num.length, den.length) - 1,
+      ranges: normalized, op: meta.sym, frac: true,
+      num, den, dRoots
+    };
+  }
+
+  function solveInequality(src) {
+    let op = null, idx = -1;
+    const candidates = ['>=', '<=', '≥', '≤', '>', '<'];
+    for (const cand of candidates) {
+      const i = src.indexOf(cand);
+      if (i >= 0 && (idx < 0 || i < idx)) { op = cand; idx = i; }
+    }
+    if (!op || idx < 0) throw new Error('ineq');
+    const leftSrc = src.slice(0, idx).trim();
+    const rightSrc = src.slice(idx + op.length).trim();
+    if (!leftSrc || !rightSrc) throw new Error('ineq');
+    // Disequazione fratta: presenza di / con lettere
+    if (/[\/÷]/.test(src) && /[a-z]/i.test(src.replace(/sqrt|pi/gi, ''))) {
+      try { return solveFracInequality(src); } catch (e) {
+        if (e.message !== 'notfrac') throw e;
+      }
+    }
+    const meta = INEQ_OPS[op];
+    const L = parse(tokenize(leftSrc, true)), R = parse(tokenize(rightSrc, true));
+    const name = { v: null };
+    let cl, cr;
+    try {
+      cl = poly(L, name); cr = poly(R, name);
+    } catch (e) {
+      if (e.message === 'nonlinear' && /[\/÷]/.test(src)) return solveFracInequality(src);
+      throw e;
+    }
+    const v = name.v;
+    if (!v) throw new Error('novar');
+    const mlen = Math.max(cl.length, cr.length);
     const coeffs = [];
-    for (let i = 0; i < m; i++) coeffs[i] = (cl[i] || 0) - (cr[i] || 0);
+    for (let i = 0; i < mlen; i++) coeffs[i] = (cl[i] || 0) - (cr[i] || 0);
     const c = trimPoly(coeffs);
     const degree = c.length - 1;
     const chain = [];
     chain.push('Disequazione: ' + polyStr(cl, v) + ' ' + meta.sym + ' ' + polyStr(cr, v));
     chain.push('Porto tutto a sinistra: ' + polyStr(c, v) + ' ' + meta.sym + ' 0');
 
-    let answer = '', interval = '', roots = [];
+    let answer = '', interval = '', roots = [], ranges = rngEmpty();
 
     if (degree <= 0) {
       const val = c[0] || 0;
       const ok = meta.sym === '>' ? val > 0 : meta.sym === '<' ? val < 0 : meta.sym === '≥' ? val >= 0 : val <= 0;
       answer = ok ? 'Vera per ogni numero reale.' : 'Mai vera: nessuna soluzione.';
       chain.push(ok ? 'Il membro sinistro è una costante del segno giusto.' : 'Il membro sinistro è una costante del segno sbagliato.');
-      interval = ok ? 'ℝ' : '∅';
+      ranges = ok ? rngAll() : rngEmpty();
+      interval = rngFmt(ranges, v);
     } else if (degree === 1) {
-      // a x + b  ?  0  →  a x  ?  -b
       const A = c[1], B = c[0] || 0;
       const rhs = -B;
       chain.push((A === 1 ? '' : A === -1 ? '−' : fmt(A)) + v + ' ' + meta.sym + ' ' + fmt(rhs));
       let sense = meta.sym;
       if (A < 0) {
-        // dividendo per negativo si inverte
         sense = INEQ_OPS[op].inv;
         chain.push('Divido per ' + fmt(A) + ' (negativo → inverto il senso): ' + v + ' ' + sense + ' ' + fmt(rhs / A));
       } else if (A !== 1) {
@@ -762,104 +1086,79 @@ function makeDetail(kind, a, b) {
       }
       const k = rhs / A;
       roots = [k];
-      if (sense === '>' || sense === '≥') {
-        interval = sense === '>' ? '(' + fmt(k) + '; +∞)' : '[' + fmt(k) + '; +∞)';
-        answer = v + ' ' + sense + ' ' + fmt(k) + '  →  ' + interval;
-      } else {
-        interval = sense === '<' ? '(−∞; ' + fmt(k) + ')' : '(−∞; ' + fmt(k) + ']';
-        answer = v + ' ' + sense + ' ' + fmt(k) + '  →  ' + interval;
-      }
+      ranges = rngFromLinear(sense, k);
+      interval = rngFmt(ranges, v);
+      answer = v + ' ' + sense + ' ' + fmt(k) + '  →  ' + interval;
     } else if (degree === 2) {
       const A = c[2], B = c[1] || 0, C0 = c[0] || 0;
       const delta = B * B - 4 * A * C0;
       chain.push('Coefficienti del trinomio: a = ' + fmt(A) + ', b = ' + fmt(B) + ', c = ' + fmt(C0));
       chain.push('Discriminante Δ = ' + fmt(delta));
-      const opensUp = A > 0;
-      chain.push(opensUp ? 'La parabola è rivolta verso l’alto (a > 0).' : 'La parabola è rivolta verso il basso (a < 0).');
-
+      chain.push(A > 0 ? 'La parabola è rivolta verso l’alto (a > 0).' : 'La parabola è rivolta verso il basso (a < 0).');
       if (delta < -1e-12) {
-        // nessun zero: segno costante = segno di a
-        const alwaysPos = opensUp;
-        const wantPos = meta.sym === '>' || meta.sym === '≥';
-        const wantNeg = meta.sym === '<' || meta.sym === '≤';
-        if ((wantPos && alwaysPos) || (wantNeg && !alwaysPos)) {
-          // se closed e =0 non c'è zero, resta tutto
-          answer = 'Vera per ogni numero reale.';
-          interval = 'ℝ';
-          chain.push('Il trinomio non cambia mai segno e ha il segno richiesto.');
-        } else {
-          answer = 'Nessuna soluzione.';
-          interval = '∅';
-          chain.push('Il trinomio ha sempre il segno opposto a quello richiesto.');
-        }
+        roots = [];
       } else if (Math.abs(delta) < 1e-12) {
-        const x0 = -B / (2 * A);
-        roots = [x0];
-        chain.push('Δ = 0: radice doppia ' + v + ' = ' + fmt(x0));
-        const wantPos = meta.sym === '>' || meta.sym === '≥';
-        const wantNeg = meta.sym === '<' || meta.sym === '≤';
-        const include = meta.closed;
-        if (opensUp) {
-          // ≥ 0 ovunque tranne eventualmente = solo nel punto; > 0 ovunque tranne il punto
-          if (wantPos) {
-            if (meta.sym === '>') { interval = '(−∞; ' + fmt(x0) + ') ∪ (' + fmt(x0) + '; +∞)'; answer = v + ' ≠ ' + fmt(x0); }
-            else { interval = 'ℝ'; answer = 'Vera per ogni ' + v; }
-          } else {
-            if (include) { interval = '{' + fmt(x0) + '}'; answer = v + ' = ' + fmt(x0); }
-            else { interval = '∅'; answer = 'Nessuna soluzione.'; }
-          }
-        } else {
-          if (wantNeg) {
-            if (meta.sym === '<') { interval = '(−∞; ' + fmt(x0) + ') ∪ (' + fmt(x0) + '; +∞)'; answer = v + ' ≠ ' + fmt(x0); }
-            else { interval = 'ℝ'; answer = 'Vera per ogni ' + v; }
-          } else {
-            if (include) { interval = '{' + fmt(x0) + '}'; answer = v + ' = ' + fmt(x0); }
-            else { interval = '∅'; answer = 'Nessuna soluzione.'; }
-          }
-        }
-        chain.push('Soluzione: ' + answer);
+        roots = [-B / (2 * A)];
+        chain.push('Δ = 0: radice doppia ' + v + ' = ' + fmt(roots[0]));
       } else {
         const sq = Math.sqrt(delta);
-        let x1 = (-B - sq) / (2 * A);
-        let x2 = (-B + sq) / (2 * A);
+        let x1 = (-B - sq) / (2 * A), x2 = (-B + sq) / (2 * A);
         if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
         roots = [x1, x2];
         chain.push('Radici: ' + v + '₁ = ' + fmt(x1) + ' , ' + v + '₂ = ' + fmt(x2));
-        // segno: se a>0  positivo fuori, negativo tra le radici
-        const wantPos = meta.sym === '>' || meta.sym === '≥';
-        const leftB = meta.closed ? '[' : '(';
-        const rightB = meta.closed ? ']' : ')';
-        if (opensUp) {
-          if (wantPos) {
-            interval = '(−∞; ' + fmt(x1) + rightB + ' ∪ ' + leftB + fmt(x2) + '; +∞)';
-            // fix brackets: for > use ( ) ; for ≥ use [ ]
-            if (meta.sym === '>') interval = '(−∞; ' + fmt(x1) + ') ∪ (' + fmt(x2) + '; +∞)';
-            else interval = '(−∞; ' + fmt(x1) + '] ∪ [' + fmt(x2) + '; +∞)';
-          } else {
-            if (meta.sym === '<') interval = '(' + fmt(x1) + '; ' + fmt(x2) + ')';
-            else interval = '[' + fmt(x1) + '; ' + fmt(x2) + ']';
-          }
-        } else {
-          // a<0: positivo tra le radici, negativo fuori
-          if (wantPos) {
-            if (meta.sym === '>') interval = '(' + fmt(x1) + '; ' + fmt(x2) + ')';
-            else interval = '[' + fmt(x1) + '; ' + fmt(x2) + ']';
-          } else {
-            if (meta.sym === '<') interval = '(−∞; ' + fmt(x1) + ') ∪ (' + fmt(x2) + '; +∞)';
-            else interval = '(−∞; ' + fmt(x1) + '] ∪ [' + fmt(x2) + '; +∞)';
-          }
-        }
-        answer = interval;
-        chain.push('Studio del segno → soluzione: ' + interval);
       }
+      ranges = rngFromQuadratic(A, roots, meta.sym, meta.closed);
+      interval = rngFmt(ranges, v);
+      answer = interval === '∅' ? 'Nessuna soluzione.' : (interval === 'ℝ' ? 'Vera per ogni numero reale.' : interval);
+      chain.push('Studio del segno → soluzione: ' + interval);
     } else {
       throw new Error('highdegree');
     }
 
     return {
-      kind: 'ineq', v, answer, chain, interval, roots, degree,
+      kind: 'ineq', v, answer, chain, interval, roots, degree, ranges,
       op: meta.sym, coeffs: c,
       simpleL: polyStr(cl, v), simpleR: polyStr(cr, v)
+    };
+  }
+
+  function splitIneqSystem(src) {
+    let parts = src.split(/\n+/).map(t => t.trim()).filter(Boolean);
+    if (parts.length < 2) parts = src.split(/;+/).map(t => t.trim()).filter(Boolean);
+    if (parts.length < 2) {
+      const m = src.match(/^(.+?[<>≤≥].+?)\s+(?:e|and|&)\s+(.+?[<>≤≥].+)$/i);
+      if (m) parts = [m[1].trim(), m[2].trim()];
+    }
+    parts = parts.filter(p => /[<>≤≥]|>=|<=/.test(p));
+    return parts.length >= 2 ? parts : null;
+  }
+
+  function solveIneqSystem(src) {
+    const parts = splitIneqSystem(src);
+    if (!parts) throw new Error('ineqsys');
+    const chain = [];
+    chain.push('Sistema di ' + parts.length + ' disequazioni:');
+    parts.forEach((p, i) => chain.push('(' + (i + 1) + ')  ' + p));
+    let ranges = rngAll();
+    let v = null;
+    const subs = [];
+    for (let i = 0; i < parts.length; i++) {
+      const r = solveInequality(parts[i]);
+      if (v && r.v !== v) throw new Error('twovars');
+      v = r.v;
+      chain.push('— Disequazione (' + (i + 1) + ') → ' + r.interval);
+      r.chain.forEach((line, j) => { if (j > 0) chain.push('   ' + line); });
+      ranges = rngIntersect(ranges, r.ranges || rngEmpty());
+      subs.push(r);
+    }
+    const interval = rngFmt(ranges, v);
+    let answer;
+    if (!ranges.length) answer = '[impossibile]';
+    else if (interval === 'ℝ') answer = '[∀' + v + ' ∈ ℝ]';
+    else answer = rngFmtBook(ranges, v);
+    chain.push('Intersezione di tutte le condizioni → ' + answer);
+    return {
+      kind: 'ineqsys', v, answer, chain, interval, ranges, parts: subs, degree: Math.max(...subs.map(x => x.degree || 1))
     };
   }
 
@@ -1177,14 +1476,21 @@ function makeDetail(kind, a, b) {
     if (!text) return { error: 'empty' };
     try {
       const norm = text.replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/');
-      // 0) sistema lineare 2x2 (due equazioni)
+      // 0) sistema di disequazioni
+      if ((norm.match(/[<>≤≥]|>=|<=/g) || []).length >= 2 && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
+        const isrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
+        if (typeof splitIneqSystem === 'function' && splitIneqSystem(isrc)) {
+          return Object.assign({ type: 'ineqsys', text }, solveIneqSystem(isrc));
+        }
+      }
+      // 1) sistema lineare 2x2 (due equazioni)
       if ((norm.match(/=/g) || []).length >= 2 && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
         const sysSrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
         if (splitSystem(sysSrc)) {
           return Object.assign({ type: 'sys', text }, solveSystem(sysSrc));
         }
       }
-      // 1) disequazione (prima dell'equazione, perché può contenere = in ≥ ≤)
+      // 2) disequazione singola
       const ineqMatch = /[<>≤≥]|>=|<=/.test(norm);
       if (ineqMatch && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
         const ineqSrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
@@ -1241,7 +1547,7 @@ function makeDetail(kind, a, b) {
     return { line, why };
   }
 
-  const api = { analyze, solveExpression, solveEquation, solveInequality, solveSystem, fmt, toFrac, fmtSet, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
+  const api = { analyze, solveExpression, solveEquation, solveInequality, solveIneqSystem, solveSystem, fmt, toFrac, fmtSet, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
   root.AMEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
