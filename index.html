@@ -438,13 +438,13 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
         <div id="scan-pane-1" style="display:flex;flex-direction:column;gap:14px;">
           <div class="scan-drop" id="scan-drop">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <p>Fotografa la pagina del libro con il compito (anche più pagine). Tieni il telefono dritto e con buona luce.</p>
+            <p>Fotografa la pagina del libro, carica immagini o un PDF del programma/testo (anche più pagine). Tieni il telefono dritto e con buona luce.</p>
             <div class="scan-actions">
               <button class="btn btn-scan" id="scan-cam-btn" type="button"><span>Scatta foto</span></button>
               <input type="file" id="scan-input-camera" accept="image/*" capture="environment" style="display:none;" />
               <label class="btn" style="cursor:pointer;">
-                <span>Carica immagini</span>
-                <input type="file" id="scan-input-files" accept="image/*" multiple style="display:none;" />
+                <span>Carica immagini o PDF</span>
+                <input type="file" id="scan-input-files" accept="image/*,application/pdf,.pdf" multiple style="display:none;" />
               </label>
               <button class="btn" id="scan-skip-ocr" type="button">Incolla testo</button>
             </div>
@@ -757,7 +757,13 @@ body.sh .sh-sheet{border:1px solid rgba(124,92,255,.2);box-shadow:0 24px 70px rg
   <script src="vs/modules/ar-concepts.js"></script>
   <script src="vs/modules/scanner-data.js"></script>
   <script src="vs/modules/scanner-logic.js"></script>
-  <script src="vs/modules/scanner.js"></script>
+  <script src="vs/vendor/pdfjs/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'vs/vendor/pdfjs/pdf.worker.min.js';
+  }
+</script>
+<script src="vs/modules/scanner.js"></script>
   <script src="vs/modules/topic-lessons.js"></script>
   <script src="vs/modules/ai-map.js"></script>
 

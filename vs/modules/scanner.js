@@ -65,12 +65,41 @@
       // ------------------------------------------------------------------
       // Gestione immagini
       // ------------------------------------------------------------------
-      function addFiles(files) {
-        [...files].filter(f => f.type.startsWith('image/')).forEach(f => {
-          const it = { file: f, url: URL.createObjectURL(f) };
-          scan.images.push(it);
-          loadImage(it.url).then(img => { it.warn = window.VSEnhance ? VSEnhance.check(img) : ''; if (it.warn && scan.images.includes(it)) { renderThumbs(); VSApp.toast(it.warn); } }).catch(() => {});
-        });
+      async function addFiles(files) {
+        const list = [...files];
+        for (const f of list) {
+          if (f.type.startsWith('image/')) {
+            const it = { file: f, url: URL.createObjectURL(f) };
+            scan.images.push(it);
+            loadImage(it.url).then(img => { it.warn = window.VSEnhance ? VSEnhance.check(img) : ''; if (it.warn && scan.images.includes(it)) { renderThumbs(); VSApp.toast(it.warn); } }).catch(() => {});
+          } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')) {
+            try {
+              if (!window.pdfjsLib) { VSApp.toast('Supporto PDF non disponibile'); continue; }
+              VSApp.toast('Carico PDF: ' + (f.name || 'documento') + '…');
+              const buf = await f.arrayBuffer();
+              const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+              const n = Math.min(pdf.numPages, 40); // limite pratico
+              for (let p = 1; p <= n; p++) {
+                const page = await pdf.getPage(p);
+                const scale = 2; // buona risoluzione per OCR
+                const vp = page.getViewport({ scale });
+                const canvas = document.createElement('canvas');
+                canvas.width = vp.width; canvas.height = vp.height;
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+                if (!blob) continue;
+                const pageFile = new File([blob], (f.name || 'pdf').replace(/\.pdf$/i, '') + '-p' + p + '.jpg', { type: 'image/jpeg' });
+                const it = { file: pageFile, url: URL.createObjectURL(pageFile), fromPdf: true, pdfPage: p };
+                scan.images.push(it);
+                loadImage(it.url).then(img => { it.warn = window.VSEnhance ? VSEnhance.check(img) : ''; if (it.warn && scan.images.includes(it)) { renderThumbs(); } }).catch(() => {});
+              }
+              VSApp.toast(n + (n === 1 ? ' pagina' : ' pagine') + ' dal PDF pronte');
+            } catch (err) {
+              console.warn(err);
+              VSApp.toast('Impossibile leggere il PDF: ' + (err && err.message ? err.message : 'errore'));
+            }
+          }
+        }
         renderThumbs();
       }
 

@@ -307,7 +307,7 @@
       ${PERCORSO.map(p => `<div class="sm-item"><b>${esc(p.livello)}</b><span><b>Profilo:</b> ${esc(p.profilo)}<br><b>Sbocchi:</b> ${esc(p.sbocchi)}</span></div>`).join('')}
       <h3 style="margin:16px 0 8px;color:#065f46">Aree L-22</h3>
       ${AREE_L22.map(a => `<div class="sm-item"><b>${esc(a.area)}</b><span>${esc(a.items)}</span></div>`).join('')}
-      <div class="sm-tip">In Home/curriculum troverai le unità dettagliate: anatomia, fisiologia, biomeccanica, metodologia, LM-67 (adattata) e LM-68 (performance).</div>`;
+      <div class="sm-tip">Curriculum L-22 UNIFG (corso 1690) integrato: anatomia, biochimica, pedagogia, malattie apparato locomotore, atletica, metodologia, psicologia, fisiologia+nutrizione, pedagogia speciale, teoria allenamento, attività preventiva, farmacologia, riabilitazione, statistica/diritto, sport di squadra + LM-67/LM-68.</div>`;
   }
 
   function parseNum(id) {
