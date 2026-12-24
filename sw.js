@@ -26,7 +26,7 @@ const SHELL = [
   './vs/modules/legacy-shell.js',
   './vs/intro.js', './vs/modules/pagefigs.js', './vs/modules/enhance.js', './vs/modules/wow.js', './vs/modules/ar-pop.js', './vs/modules/ar-concepts.js', './vs/migrate.js',
   './vs/core.js', './vs/caps.js', './vs/level.js', './vs/tutor.js', './vs/shell.js',
-  './vs/version.js', './vs/log.js', './vs/esc.js', './vs/sync-config.js', './vs/gestures.js', './vs/studio.js', './vs/navhide.js',
+  './vs/version.js', './vs/log.js', './vs/esc.js', './vs/sync-config.js', './vs/worker-config.js', './vs/gestures.js', './vs/studio.js', './vs/navhide.js',
   './vs/sync.js', './vs/syncui.js',
   './vs/stability.css', './vs/modules/lesson-exercises.js', './vs/modules/guide.js', './vs/modules/algor-math-engine.js', './vs/modules/math-lab.js', './vs/modules/grammar-lab.js',   // laboratori: ora disponibili offline anche al primo uso
   './vs/vendor/jsonrepair-3.15.0.min.js',

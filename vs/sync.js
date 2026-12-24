@@ -160,7 +160,8 @@
 
   function endpoint(cfg, id) { return String(cfg.url || '').replace(/\/+$/, '') + '/v1/sync/' + id; }
   function http(cfg, id, method, body) {
-    var init = { method: method, headers: { 'Authorization': 'Bearer ' + cfg.token } };
+    var w = root.HubWorker, same = w && w.sharedToken() && String(cfg.url || '').replace(/\/+$/, '') === w.url(((root.VS_SYNC_DEFAULT || {}).url));
+    var init = { method: method, headers: { 'Authorization': 'Bearer ' + (same ? w.sharedToken() : cfg.token) } };
     if (body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); init.keepalive = body.data.length < 60000; }
     return fetch(endpoint(cfg, id), init).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
   }

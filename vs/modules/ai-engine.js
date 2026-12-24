@@ -24,6 +24,8 @@
       // 41.68: il Worker personale (lo stesso della sincronizzazione, vs/sync-config.js) è l'indirizzo predefinito del backend AI: resta da inserire solo il token.
       const DEFAULT_PROXY = String((window.VS_SYNC_DEFAULT && window.VS_SYNC_DEFAULT.url) || '').trim().replace(/\/+$/, '');
       if (!String(cfg.proxyUrl || '').trim() && DEFAULT_PROXY) cfg.proxyUrl = DEFAULT_PROXY;
+      // Il Worker salvato nel pannello comune vale per tutte le app e ha la precedenza.
+      if (window.HubWorker) { if (HubWorker.sharedUrl()) cfg.proxyUrl = HubWorker.sharedUrl(); if (HubWorker.sharedToken()) cfg.proxyToken = HubWorker.sharedToken(); }
       const save = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch(_e){window.VSLog&&VSLog.warn('motore AI',_e)} };
       // 41.83: il token del server AI è lo stesso della sincronizzazione (VORTEX_ACCESS_TOKEN). Se qui è vuoto ma il profilo di sincronizzazione punta allo stesso Worker, si usa quello.
       const proxyTok = () => {
@@ -659,10 +661,7 @@
           h += `<div class="aieng-box"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;"><input type="checkbox" id="aieng-cloud" ${cfg.cloudOk !== false ? 'checked' : ''} style="margin-top:3px;"/><span><b>Usa l'AI gratuita online</b><br><span class="hint-text">Pollinations, senza account. Riceve solo il testo della pagina. Se la disattivi, in automatico userò i motori sul dispositivo.</span></span></label></div>`;
         }
         if (p === 'proxy' || p === 'auto') {
-          h += `<div class="aieng-box" id="aieng-proxybox"><b>Server personale (Worker)</b>
-            <p class="hint-text">Indirizzo del tuo Worker e token di accesso (VORTEX_ACCESS_TOKEN). Se hai già collegato lo stesso Worker per la sincronizzazione, il token viene usato da lì.</p>
-            <input class="form-control" id="aieng-proxy-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…workers.dev" value="${esc(cfg.proxyUrl || '')}" style="margin-top:8px;"/>
-            <input class="form-control" id="aieng-proxy-token" type="password" autocomplete="off" spellcheck="false" placeholder="${proxyTok() && !cfg.proxyToken ? 'Uso il token della sincronizzazione' : 'Token di accesso'}" value="${esc(cfg.proxyToken || '')}" style="margin-top:8px;"/></div>`;
+          h += `<div class="aieng-box" id="aieng-proxybox"></div>`;
         }
         if (p === 'gemini' || p === 'auto') h += `<div class="aieng-box" id="aieng-keybox"><b>Chiave Google Gemini</b>
           <p class="hint-text">Incolla qui la tua chiave (inizia con <code>AIza</code>). Si salva subito, solo in questo browser. Poi tocca "Prova il motore".</p>
@@ -684,11 +683,7 @@
             msg.textContent = !v ? 'Nessuna chiave salvata: finché manca, l’app usa l’AI gratuita.' : /^AIza[\w-]{20,}$/.test(v) ? 'Chiave salvata.' : 'Salvata, ma non sembra una chiave Gemini (di solito inizia con AIza).';
           };
         }
-        if ($('aieng-proxy-url')) {
-          const pu = $('aieng-proxy-url'), pt = $('aieng-proxy-token');
-          const persistProxy = () => { cfg.proxyUrl = pu.value.trim().replace(/\/+$/, ''); cfg.proxyToken = pt.value.trim(); save(); };
-          pu.onchange = () => { persistProxy(); render(); }; pt.onchange = () => { persistProxy(); render(); };
-        }
+        if ($('aieng-proxybox') && window.HubWorker) HubWorker.panel($('aieng-proxybox'), { defUrl: DEFAULT_PROXY, ownToken: () => proxyTok(), onSave: v => { cfg.proxyUrl = v.url; cfg.proxyToken = v.tok; save(); } });
         if ($('aieng-model')) $('aieng-model').onchange = e => { cfg.webllmModel = e.target.value; cfg.webllmReady = false; save(); render(); };
         if ($('aieng-ourl')) { $('aieng-ourl').onchange = e => { cfg.ollamaUrl = e.target.value.trim(); cfg.ollamaOk = false; save(); }; $('aieng-omodel').onchange = e => { cfg.ollamaModel = e.target.value.trim(); cfg.ollamaOk = false; save(); }; }
         if ($('aieng-chrome-dl')) $('aieng-chrome-dl').onclick = async () => {
