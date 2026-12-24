@@ -1020,6 +1020,115 @@ function makeDetail(kind, a, b) {
     return out;
   }
 
+
+  /* ---------- Sistemi lineari 2x2 ---------- */
+  function lin2(n, names) {
+    switch (n.t) {
+      case 'num': return { a: 0, b: 0, c: n.v };
+      case 'var': {
+        const v = n.n;
+        if (!names.includes(v)) {
+          if (names.length >= 2) throw new Error('twovars');
+          names.push(v);
+        }
+        if (v === names[0]) return { a: 1, b: 0, c: 0 };
+        return { a: 0, b: 1, c: 0 };
+      }
+      case 'par': return lin2(n.e, names);
+      case 'neg': { const x = lin2(n.e, names); return { a: -x.a, b: -x.b, c: -x.c }; }
+      case 'fn': throw new Error('nonlinear');
+      case 'bin': {
+        const L = lin2(n.l, names), R = lin2(n.r, names);
+        if (n.op === '+') return { a: L.a + R.a, b: L.b + R.b, c: L.c + R.c };
+        if (n.op === '-') return { a: L.a - R.a, b: L.b - R.b, c: L.c - R.c };
+        if (n.op === '*') {
+          if (L.a === 0 && L.b === 0) return { a: L.c * R.a, b: L.c * R.b, c: L.c * R.c };
+          if (R.a === 0 && R.b === 0) return { a: R.c * L.a, b: R.c * L.b, c: R.c * L.c };
+          throw new Error('nonlinear');
+        }
+        if (n.op === '/') {
+          if (R.a || R.b || R.c === 0) throw new Error('nonlinear');
+          return { a: L.a / R.c, b: L.b / R.c, c: L.c / R.c };
+        }
+        if (n.op === '^') throw new Error('nonlinear');
+      }
+    }
+    throw new Error('syntax');
+  }
+  function eqLine(a, b, c, x, y) {
+    let s = '';
+    if (a) s += (a === 1 ? '' : a === -1 ? '−' : fmt(a)) + x;
+    if (b) {
+      const abs = Math.abs(b);
+      s += (s ? (b < 0 ? ' − ' : ' + ') : (b < 0 ? '−' : '')) + (abs === 1 ? '' : fmt(abs)) + y;
+    }
+    if (!s) s = '0';
+    return s + ' = ' + fmt(c);
+  }
+  function splitSystem(src) {
+    let parts = src.split(/\n+/).map(t => t.trim()).filter(Boolean);
+    if (parts.length < 2) parts = src.split(/;+/).map(t => t.trim()).filter(Boolean);
+    if (parts.length < 2) {
+      const m = src.match(/^(.+?=.+?)\s+(?:e|and|&)\s+(.+?=.+)$/i);
+      if (m) parts = [m[1].trim(), m[2].trim()];
+    }
+    if (parts.length < 2) return null;
+    // ogni parte deve contenere =
+    parts = parts.filter(p => p.includes('='));
+    if (parts.length < 2) return null;
+    return parts.slice(0, 2);
+  }
+  function solveSystem(src) {
+    const parts = splitSystem(src);
+    if (!parts) throw new Error('system');
+    const names = [];
+    const rows = [];
+    for (const eq of parts) {
+      const sides = eq.split('=');
+      if (sides.length !== 2) throw new Error('eq');
+      const L = parse(tokenize(sides[0].trim(), true));
+      const R = parse(tokenize(sides[1].trim(), true));
+      const left = lin2(L, names);
+      const right = lin2(R, names);
+      const a = left.a - right.a, b = left.b - right.b, c = right.c - left.c;
+      rows.push({ a, b, c });
+    }
+    if (names.length < 2) throw new Error('system');
+    const [x, y] = names;
+    const [r1, r2] = rows;
+    const chain = [];
+    chain.push('Sistema:');
+    chain.push('(1)  ' + eqLine(r1.a, r1.b, r1.c, x, y));
+    chain.push('(2)  ' + eqLine(r2.a, r2.b, r2.c, x, y));
+    const D = r1.a * r2.b - r2.a * r1.b;
+    const Dx = r1.c * r2.b - r2.c * r1.b;
+    const Dy = r1.a * r2.c - r2.a * r1.c;
+    chain.push('Metodo di Cramer (riduzione):');
+    chain.push('D = a₁b₂ − a₂b₁ = (' + fmt(r1.a) + ')·(' + fmt(r2.b) + ') − (' + fmt(r2.a) + ')·(' + fmt(r1.b) + ') = ' + fmt(D));
+    let answer = '', values = {};
+    if (Math.abs(D) < 1e-12) {
+      if (Math.abs(Dx) < 1e-12 && Math.abs(Dy) < 1e-12) {
+        answer = 'Infinite soluzioni: sistema indeterminato.';
+        chain.push('D = 0 e Dx = Dy = 0 → le equazioni rappresentano la stessa retta.');
+      } else {
+        answer = 'Nessuna soluzione: sistema impossibile.';
+        chain.push('D = 0 ma Dx o Dy ≠ 0 → rette parallele distinte.');
+      }
+    } else {
+      const xv = Dx / D, yv = Dy / D;
+      values = { [x]: xv, [y]: yv };
+      chain.push('Dx = c₁b₂ − c₂b₁ = ' + fmt(Dx));
+      chain.push('Dy = a₁c₂ − a₂c₁ = ' + fmt(Dy));
+      chain.push(x + ' = Dx ÷ D = ' + fmt(xv));
+      chain.push(y + ' = Dy ÷ D = ' + fmt(yv));
+      const v1 = r1.a * xv + r1.b * yv, v2 = r2.a * xv + r2.b * yv;
+      chain.push('Verifica (1): ' + fmt(v1) + ' ≈ ' + fmt(r1.c));
+      chain.push('Verifica (2): ' + fmt(v2) + ' ≈ ' + fmt(r2.c));
+      answer = x + ' = ' + fmt(xv) + '  ;  ' + y + ' = ' + fmt(yv);
+    }
+    return { kind: 'sys', vars: names, values, answer, chain, rows, D };
+  }
+
   /* ---------- Entrata unica ---------- */
   function cleanText(raw) {
     return String(raw || '').replace(/ /g, ' ').trim();
@@ -1031,22 +1140,29 @@ function makeDetail(kind, a, b) {
     if (!text) return { error: 'empty' };
     try {
       const norm = text.replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/');
-      // 0) disequazione (prima dell'equazione, perché può contenere = in ≥ ≤)
+      // 0) sistema lineare 2x2 (due equazioni)
+      if ((norm.match(/=/g) || []).length >= 2 && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
+        const sysSrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
+        if (splitSystem(sysSrc)) {
+          return Object.assign({ type: 'sys', text }, solveSystem(sysSrc));
+        }
+      }
+      // 1) disequazione (prima dell'equazione, perché può contenere = in ≥ ≤)
       const ineqMatch = /[<>≤≥]|>=|<=/.test(norm);
       if (ineqMatch && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
         const ineqSrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
         return Object.assign({ type: 'ineq', text }, solveInequality(ineqSrc));
       }
-      // 1) equazione
+      // 2) equazione
       if (text.includes('=') && /[a-wyz]|[x](?![\d\s]*[×*])/i.test(text.replace(/\bx\b(?=\s*\d)/gi, '*'))) {
         const eq = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
         const hasVar = /[a-z]/i.test(eq.replace(/sqrt|pi/gi, ''));
         if (hasVar) return Object.assign({ type: 'eq', text }, solveEquation(eq));
       }
-      // 2) geometria
+      // 3) geometria
       const g = analyzeGeometry(text);
       if (g) { const b = buildGeometry(g); if (b.error) return { type: 'geo', ...b, text }; return Object.assign({ type: 'geo', text }, b); }
-      // 3) espressione
+      // 4) espressione
       let e = text.toLowerCase().replace(/(quanto\s+fa|calcola|risultato|risolvi|svolgi|espressione|operazione)[:\s]*/g, '').replace(/=\s*\??\s*$/, '').trim();
       e = e.replace(/\?/g, ' ').trim();
       e = e.replace(/(?<=[\d)\]}²³π])\s*[x×✕·∙*]\s*(?=[\d(\[{π√])/g, ' * ').replace(/[×✕·∙]/g, '*').replace(/÷/g, '/').replace(/(?<=[\d)\]}\s]):(?=[\s\d(\[{])/g, '/').replace(/[−–]/g, '-');
@@ -1063,6 +1179,7 @@ function makeDetail(kind, a, b) {
       if (m === 'twovars') return { error: 'twovars', text };
       if (m === 'sqrtneg') return { error: 'sqrtneg', text };
       if (m === 'highdegree') return { error: 'highdegree', text };
+      if (m === 'system') return { error: 'syntax', text, detail: m };
       if (m === 'ineq') return { error: 'syntax', text, detail: m };
       return { error: 'syntax', text, detail: m };
     }
@@ -1087,7 +1204,7 @@ function makeDetail(kind, a, b) {
     return { line, why };
   }
 
-  const api = { analyze, solveExpression, solveEquation, solveInequality, fmt, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
+  const api = { analyze, solveExpression, solveEquation, solveInequality, solveSystem, fmt, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
   root.AMEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

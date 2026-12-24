@@ -63,7 +63,7 @@
      LABORATORIO MATEMATICA E GEOMETRIA
      ===================================================================== */
   const ML = { el: null, parts: [], last: '' };
-  const EXAMPLES = ['125 + 38 × 4', '(12 + 8) ÷ 4 × 3', 'area di un rettangolo 8 cm per 5 cm', 'perimetro di un quadrato con lato 12 cm', 'area del cerchio con raggio 3 cm', 'area di un triangolo con base 10 cm e altezza 6 cm', '2x + 5 = 17', '3(x − 2) = 2x + 4', 'x² − 5x + 6 = 0', 'x² − 4 ≥ 0', '2x − 3 < 5'];
+  const EXAMPLES = ['125 + 38 × 4', '(12 + 8) ÷ 4 × 3', 'area di un rettangolo 8 cm per 5 cm', 'perimetro di un quadrato con lato 12 cm', 'area del cerchio con raggio 3 cm', 'area di un triangolo con base 10 cm e altezza 6 cm', '2x + 5 = 17', '3(x − 2) = 2x + 4', 'x² − 5x + 6 = 0', 'x² − 4 ≥ 0', '2x − 3 < 5', 'x + y = 5\n2x − y = 4'];
   const ERR = {
     empty: 'Scrivi un’operazione, un’equazione, una disequazione o un problema di geometria.',
     div0: 'Non si può dividere per zero: controlla i numeri.',
@@ -158,7 +158,7 @@
         steps.push({ h: 'Verifica', why: 'Sostituisci ogni soluzione nell’equazione di partenza.' });
       }
       const vals = r.values && r.values.length ? r.values : (r.value != null ? [r.value] : []);
-      parts.push({ kind: 'eq', title: deg >= 2 ? 'Equazione di ' + deg + '° grado' : 'Equazione', steps, lines: r.chain, final: r.answer, value: r.value, values: vals, tol: 0.0051, degree: deg });
+      parts.push({ kind: 'eq', title: deg >= 2 ? 'Equazione di ' + deg + '° grado' : 'Equazione', steps, lines: r.chain, final: r.answer, value: r.value, values: vals, v: r.v, tol: 0.0051, degree: deg });
     } else if (r.type === 'ineq') {
       const deg = r.degree != null ? r.degree : 1;
       const steps = [{ h: 'Riconosci l’incognita e il senso', body: `L’incognita è <b>${esc(r.v)}</b>. Il segno è <b>${esc(r.op)}</b>.` + (deg >= 2 ? ` Disequazione di <b>${deg}° grado</b>.` : '') }];
@@ -170,8 +170,22 @@
         steps.push({ h: 'Studio del segno', why: 'La parabola è rivolta in alto se a > 0, in basso se a < 0. Il trinomio ha il segno di a fuori dalle radici e il segno opposto tra le radici.' });
       }
       steps.push({ h: 'Scrivi l’insieme delle soluzioni', why: 'Usa intervalli: parentesi tonde se l’estremo è escluso, quadre se è incluso.' });
-      parts.push({ kind: 'ineq', title: deg >= 2 ? 'Disequazione di ' + deg + '° grado' : 'Disequazione', steps, lines: r.chain, final: r.answer, interval: r.interval, roots: r.roots || [], tol: 0.0051, degree: deg });
+      parts.push({ kind: 'ineq', title: deg >= 2 ? 'Disequazione di ' + deg + '° grado' : 'Disequazione', steps, lines: r.chain, final: r.answer, interval: r.interval, roots: r.roots || [], v: r.v, tol: 0.0051, degree: deg });
+    } else if (r.type === 'sys') {
+      const vars = r.vars || [];
+      const steps = [
+        { h: 'Riconosci le incognite', body: `Le incognite sono <b>${vars.map(esc).join('</b> e <b>')}</b>. Hai due equazioni e due incognite.` },
+        { h: 'Scrivi il sistema in forma normale', why: 'Porta ogni equazione nella forma ax + by = c.' },
+        { h: 'Calcola il determinante D', why: 'D = a₁b₂ − a₂b₁. Se D ≠ 0 c’è una sola soluzione.' },
+        { h: 'Calcola Dx e Dy', why: 'Dx e Dy si ottengono sostituendo la colonna dei termini noti.' },
+        { h: 'Trova le soluzioni', why: 'x = Dx ÷ D  e  y = Dy ÷ D (con i nomi delle tue lettere).' },
+        { h: 'Verifica', why: 'Sostituisci i valori in entrambe le equazioni di partenza.' }
+      ];
+      const vals = r.values || {};
+      const valList = vars.map(v => vals[v]).filter(v => v != null);
+      parts.push({ kind: 'sys', title: 'Sistema lineare', steps, lines: r.chain, final: r.answer, values: valList, vars, vmap: vals, tol: 0.0051 });
     } else if (r.type === 'geo') {
+
       r.parts.forEach(p => {
         const steps = [
           { h: 'Leggi il problema', body: `<b>Figura:</b> ${esc(r.shape)}<br><b>Dati:</b> ${p.data.map(esc).join(' · ') || '—'}<br><b>Cerco:</b> ${esc(p.ask)}` + (r.dNote ? `<br><span class="av-note">Il diametro è ${fmt(r.dNote.d)}: il raggio è la metà.</span>` : '') },
@@ -254,7 +268,7 @@
       ${mqHTML(p, i)}
       <ol class="ml-steps" id="ml-steps-${i}"></ol>
       <div class="av-row"><button class="av-btn ghost" data-next="${i}">Prossimo passo ▸</button><button class="av-btn ghost" data-all="${i}">Mostra tutti i passi</button></div>
-      ${p.value != null ? `<div class="av-box tint"><div class="av-h">Prova tu</div><div class="ml-try"><input class="av-input" inputmode="decimal" autocomplete="off" placeholder="Scrivi il tuo risultato" aria-label="Il tuo risultato" data-ans="${i}"><button class="av-btn soft" data-chk="${i}">Controlla</button></div><div class="ml-fb" data-fb="${i}" aria-live="polite"></div></div>` : ''}
+      ${(p.value != null || (p.values && p.values.length === 1)) ? `<div class="av-box tint"><div class="av-h">Prova tu</div><div class="ml-try"><input class="av-input" inputmode="decimal" autocomplete="off" placeholder="Scrivi il tuo risultato" aria-label="Il tuo risultato" data-ans="${i}"><button class="av-btn soft" data-chk="${i}">Controlla</button></div><div class="ml-fb" data-fb="${i}" aria-live="polite"></div></div>` : (p.values && p.values.length > 1 ? `<div class="av-box tint"><div class="av-h">Due soluzioni</div><p class="av-note" style="margin:0">Controlla i passi e poi apri la soluzione: ci sono due valori.</p></div>` : '')}
       ${stepHTML(p, i)}
       <div class="av-row"><button class="av-btn warm" data-sol="${i}">👁 Mostra la soluzione</button></div>
       <div id="ml-sol-${i}"></div></section>`;
@@ -269,7 +283,7 @@
   }
   function paintSteps(i) {
     const p = ML.parts[i], ol = $('ml-steps-' + i); if (!ol) return;
-    ol.innerHTML = p.steps.slice(0, p.shown).map((s, k) => `<li class="ml-step${s.detail ? ' has-det' : ''}"><span class="n">${k + 1}</span><div style="min-width:0;flex:1"><b class="h">${esc(s.h)}</b>${s.body ? `<div>${s.body}</div>` : ''}${s.why ? `<div class="why">${esc(s.why)}</div>` : ''}${s.detail ? detHTML(i, k, s) : ''}</div></li>`).join('');
+    ol.innerHTML = p.steps.slice(0, p.shown).map((s, k) => `<li class="ml-step${s.detail ? ' has-det' : ''}"><span class="n">${k + 1}</span><div class="ml-step-main"><b class="h">${esc(s.h)}</b>${s.body ? `<div class="bd">${s.body}</div>` : ''}${s.why ? `<div class="why">${esc(s.why)}</div>` : ''}${s.detail ? detHTML(i, k, s) : ''}</div></li>`).join('');
     const nx = document.querySelector(`[data-next="${i}"]`), al = document.querySelector(`[data-all="${i}"]`);
     if (nx) nx.disabled = p.shown >= p.steps.length;
     if (al) al.disabled = p.shown >= p.steps.length;
@@ -316,12 +330,15 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     const raw = String(inp.value || '').replace(/[−–]/g, '-').replace(',', '.');
     const m = raw.match(/-?\d+(?:\.\d+)?/);
     if (!m) { fb.className = 'ml-fb'; fb.textContent = 'Scrivi un numero.'; return; }
-    p.tried = true; const v = parseFloat(m[0]), diff = Math.abs(v - p.value);
+    p.tried = true;
+    const target = p.value != null ? p.value : (p.values && p.values.length === 1 ? p.values[0] : null);
+    if (target == null) { fb.className = 'ml-fb'; fb.textContent = 'Apri la soluzione: ci sono più valori da controllare.'; return; }
+    const v = parseFloat(m[0]), diff = Math.abs(v - target);
     if (diff <= p.tol) {
-      fb.className = 'ml-fb ok'; fb.textContent = '✔ Esatto! Il risultato è ' + fmt(p.value) + '.' + (kids() ? ' ⭐' : '');
+      fb.className = 'ml-fb ok'; fb.textContent = '✔ Esatto! Il risultato è ' + fmt(target) + '.' + (kids() ? ' ⭐' : '');
       fb.scrollIntoView({ block: 'nearest' });
       if (!p.rewarded) { p.rewarded = true; reward(1, 4, 'laboratorio matematica'); }
-    } else if (diff <= Math.abs(p.value) * 0.12 + 0.2) {
+    } else if (diff <= Math.abs(target) * 0.12 + 0.2) {
       fb.className = 'ml-fb no'; fb.textContent = 'Ci sei quasi: controlla l’ultimo calcolo e riprova.';
     } else {
       fb.className = 'ml-fb no'; fb.textContent = 'Non ancora. Rileggi i passi (anche uno alla volta) e riprova: la soluzione è qui se serve.';
@@ -332,7 +349,15 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
     if (!p.tried && !p.nudged && !box.innerHTML) { p.nudged = true; box.dataset.nudge = '1'; box.innerHTML = '<div class="av-box warn">Prima prova tu: rispondi alle domande qui sopra o scrivi un tuo passaggio. Se vuoi comunque vedere la soluzione, tocca di nuovo il pulsante.</div>'; return; }
     if (box.dataset.nudge) { delete box.dataset.nudge; box.innerHTML = ''; }
     if (box.innerHTML) { box.innerHTML = ''; document.querySelector(`[data-sol="${i}"]`).textContent = '👁 Mostra la soluzione'; return; }
-    box.innerHTML = `<div class="ml-sol" role="status">${p.lines.map(l => `<div>${esc(l)}</div>`).join('')}<span class="fin">${esc(p.final)}</span></div>`;
+    let extra = '';
+    if (p.kind === 'sys' && p.vmap) {
+      extra = `<div class="ml-roots">${Object.keys(p.vmap).map(k => `<span class="ml-root">${esc(k)} = ${fmt(p.vmap[k])}</span>`).join('')}</div>`;
+    } else if (p.values && p.values.length > 1) {
+      extra = `<div class="ml-roots">${p.values.map((v, j) => `<span class="ml-root">${esc(p.v || 'x')}<sub>${j + 1}</sub> = ${fmt(v)}</span>`).join('')}</div>`;
+    } else if (p.interval) {
+      extra = `<div class="ml-interval">${esc(p.interval)}</div>`;
+    }
+    box.innerHTML = `<div class="ml-sol" role="status">${p.lines.map(l => `<div class="ml-line">${esc(l)}</div>`).join('')}${extra}<span class="fin">${esc(p.final)}</span></div>`;
     document.querySelector(`[data-sol="${i}"]`).textContent = '🙈 Nascondi la soluzione';
   }
 
@@ -395,7 +420,7 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
         <label class="ml-shot"><span aria-hidden="true">🖼️</span>Scegli una foto<input type="file" accept="image/*" id="ml-file"></label></div>
       <div id="ml-found" aria-live="polite"></div>
       <label class="av-label" for="ml-in">Oppure scrivi il problema</label>
-      <textarea class="av-input" id="ml-in" rows="3" placeholder="Es: x² − 5x + 6 = 0  oppure  2x − 3 < 5" autocomplete="off" spellcheck="false"></textarea>
+      <textarea class="av-input" id="ml-in" rows="3" placeholder="Es: x²−5x+6=0  ·  2x−3<5  ·  x+y=5 e 2x−y=4" autocomplete="off" spellcheck="false"></textarea>
       <div class="av-row"><button type="button" class="av-btn ghost" data-del>⌫ Cancella un carattere</button></div>
       <div id="ml-keys">${mlPad()}</div>
       <div class="av-row"><button class="av-btn" id="ml-go">▶ Guidami</button><button class="av-btn ghost" id="ml-clear">Pulisci</button></div>

@@ -2834,3 +2834,120 @@ body.kids-on .k-home2 .kh-mood b{font-size:clamp(.5rem,2.6vw,.62rem);letter-spac
 
 /* 1.0.78 — titolo dei pannelli sempre leggibile, anche col tema Carta */
 html body #vs-update-panel .vs-upd-sheet header b{color:var(--vs-text)!important;-webkit-text-fill-color:var(--vs-text)!important;background:none!important;text-shadow:none!important}
+
+/* 1.0.83 — Laboratorio matematica: testo passi leggibile (no testo chiaro su sfondo chiaro) */
+#modal-mathlab .ml-step,
+#modal-mathlab .ml-part,
+#modal-mathlab .av-box,
+#modal-mathlab .av-box.tint {
+  background: #ffffff !important;
+  color: #14163a !important;
+  border-color: #e2e8f0 !important;
+}
+#modal-mathlab .ml-step *,
+#modal-mathlab .ml-part *,
+#modal-mathlab .av-box *:not(.av-btn):not(.n) {
+  color: #14163a !important;
+}
+#modal-mathlab .ml-step .h,
+#modal-mathlab .ml-part > h3,
+#modal-mathlab .av-h {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+#modal-mathlab .ml-step .why,
+#modal-mathlab .av-note {
+  color: #475569 !important;
+}
+#modal-mathlab .ml-step .n {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #7c5cff, #22d3ee) !important;
+}
+#modal-mathlab .ml-step code,
+#modal-mathlab .ml-formula {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+#modal-mathlab .av-box.warn {
+  background: #fffbeb !important;
+  color: #78350f !important;
+  border-color: #fde68a !important;
+}
+#modal-mathlab .av-box.warn * {
+  color: #78350f !important;
+}
+#modal-mathlab .av-box.ok {
+  background: #ecfdf5 !important;
+  color: #064e3b !important;
+}
+#modal-mathlab .av-btn.ghost {
+  background: #1e1b4b !important;
+  color: #ffffff !important;
+  border-color: #1e1b4b !important;
+}
+#modal-mathlab .av-btn.warm {
+  color: #ffffff !important;
+}
+#modal-mathlab .av-btn {
+  /* keep gradient buttons readable */
+}
+#modal-mathlab .ml-sol,
+#modal-mathlab .ml-sol * {
+  color: #0f172a !important;
+}
+
+/* 1.0.83c — corpo passi e soluzione ben leggibili */
+#modal-mathlab .ml-step-main { min-width: 0; flex: 1; }
+#modal-mathlab .ml-step .bd {
+  margin-top: 4px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #1e293b !important;
+}
+#modal-mathlab .ml-sol {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f8fafc !important;
+  border: 1.5px solid #cbd5e1;
+  color: #0f172a !important;
+}
+#modal-mathlab .ml-sol .ml-line {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #1e293b !important;
+  margin: 2px 0;
+}
+#modal-mathlab .ml-sol .fin {
+  display: block;
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #4c1d95 !important;
+}
+#modal-mathlab .ml-roots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+#modal-mathlab .ml-root {
+  display: inline-block;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #ede9fe !important;
+  border: 1.5px solid #c4b5fd;
+  font-weight: 800;
+  color: #4c1d95 !important;
+  font-size: 15px;
+}
+#modal-mathlab .ml-interval {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ecfeff !important;
+  border: 1.5px solid #a5f3fc;
+  font-weight: 800;
+  color: #0e7490 !important;
+  font-size: 15px;
+}
