@@ -1,3 +1,10 @@
+# Vortex Study PWA — v1.0.95-profile
+
+## Novità 1.0.95
+- Home Adulti: il riquadro della scuola è sotto lo Scanner, con le scorciatoie del percorso e «Cambia scuola» (anche in Impostazioni → «Scuola»). Sostituisce la barra flottante, che restava nascosta dietro la Home.
+- Corretto il blocco dell'app al cambio di classe di `body` (profilo scuola).
+- Test: `node tests/unit-profilo.js .`
+
 # Vortex Study PWA — v1.0.56-hub
 
 ## Novità 1.0.56-hub

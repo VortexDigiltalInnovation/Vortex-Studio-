@@ -78,7 +78,7 @@
       if (has && c !== want) document.body.classList.remove(c);
       else if (!has && c === want) document.body.classList.add(c);
     });
-    renderHomeDock(p);
+    renderHomeBlock(p);
     renderProfileChip(p);
   }
 
@@ -103,72 +103,77 @@
       chip.textContent = 'Scegli scuola';
       return;
     }
-    var t = trackInfo(p.track);
-    var label = t.label;
-    if (p.art) {
-      for (var i = 0; i < ARTS.length; i++) if (ARTS[i].id === p.art) { label += ' · ' + ARTS[i].label.split('/')[0].trim(); break; }
-    }
-    chip.textContent = label;
+    chip.textContent = profileLabel(p);
   }
 
-  function renderHomeDock(p) {
-    var dock = document.getElementById('vs-profile-dock');
-    var host = document.querySelector('.map-wrap') || document.querySelector('#map-canvas') || document.querySelector('main') || document.body;
-    if (!dock) {
-      dock = document.createElement('div');
-      dock.id = 'vs-profile-dock';
-      dock.setAttribute('role', 'navigation');
-      dock.setAttribute('aria-label', 'Strumenti consigliati');
-      if (!document.getElementById('vs-profile-css')) {
-        var st = document.createElement('style');
-        st.id = 'vs-profile-css';
-        st.textContent = [
-          '#vs-profile-dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:min(560px,94vw);padding:8px;border-radius:16px;background:rgba(15,23,42,.88);backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.25)}',
-          'body.kids-on #vs-profile-dock,.modal-backdrop.open ~ #vs-profile-dock{display:none!important}',
-          '#vs-profile-dock button{border:0;border-radius:12px;padding:10px 12px;font:700 12px system-ui,sans-serif;color:#fff;background:#334155;cursor:pointer;min-height:40px}',
-          '#vs-profile-dock button.primary{background:linear-gradient(135deg,#2563eb,#1d4ed8)}',
-          '#vs-profile-dock button.kitchen{background:linear-gradient(135deg,#ea580c,#c2410c)}',
-          '#vs-profile-dock button.sport{background:linear-gradient(135deg,#059669,#047857)}',
-          '#vs-profile-chip{margin-left:6px}'
-        ].join('\n');
-        document.head.appendChild(st);
-      }
-      document.body.appendChild(dock);
-    }
-    if (!p || !p.track) {
-      dock.innerHTML = '<button type="button" class="primary" data-act="pick">Imposta percorso scuola</button>';
-      dock.querySelector('[data-act="pick"]').onclick = function () { openPicker(true); };
-      return;
-    }
-    var t = trackInfo(p.track);
-    var home = t.home || [];
-    var labels = {
-      math: ['📐 Math Lab', 'primary', function () { if (root.VSLabLoader) root.VSLabLoader.openMath(); else { var b = document.getElementById('btn-open-mathlab'); if (b) b.click(); } }],
-      grammar: ['📝 Grammatica', '', function () { if (root.VSLabLoader) root.VSLabLoader.openGrammar(); else { var b = document.getElementById('btn-open-grammarlab'); if (b) b.click(); } }],
-      kitchen: ['👨‍🍳 Cucina', 'kitchen', function () { if (root.VSLabLoader && root.VSLabLoader.openKitchen) root.VSLabLoader.openKitchen(); else { var b = document.getElementById('btn-open-kitchenlab'); if (b) b.click(); } }],
-      sport: ['🏃 Motorie', 'sport', function () { if (root.VSLabLoader && root.VSLabLoader.openSport) root.VSLabLoader.openSport(); else { var b = document.getElementById('btn-open-sportlab'); if (b) b.click(); } }],
-      scan: ['📷 Scanner', '', function () { var b = document.getElementById('btn-open-scan'); if (b) b.click(); }]
-    };
-    var html = '';
-    home.forEach(function (k) {
-      if (!labels[k]) return;
-      if (k !== 'scan' && allowedLabs(p).indexOf(k) < 0 && k !== 'scan') return;
-      html += '<button type="button" class="' + (labels[k][1] || '') + '" data-k="' + k + '">' + labels[k][0] + '</button>';
-    });
-    html += '<button type="button" data-act="more">' + (showAll() ? 'Nascondi extra' : 'Mostra tutti i lab') + '</button>';
-    dock.innerHTML = html;
-    dock.querySelectorAll('[data-k]').forEach(function (btn) {
-      btn.onclick = function () {
-        var fn = labels[btn.getAttribute('data-k')];
-        if (fn) fn[2]();
-      };
-    });
-    var more = dock.querySelector('[data-act="more"]');
-    if (more) more.onclick = function () {
-      setShowAll(!showAll());
-      applyFilters();
-    };
+  /* Riquadro nella Home Adulti: scorciatoie del percorso + cambio scuola.
+     La Home la disegna shell.js, che chiama VSProfile.homeHtml(); qui si aggiorna il riquadro quando il profilo cambia. */
+  var SHORTCUTS = {
+    math: ['Matematica', function () { if (root.VSLabLoader) root.VSLabLoader.openMath(); else clickId('btn-open-mathlab'); }],
+    grammar: ['Grammatica', function () { if (root.VSLabLoader) root.VSLabLoader.openGrammar(); else clickId('btn-open-grammarlab'); }],
+    kitchen: ['Cucina', function () { if (root.VSLabLoader) root.VSLabLoader.openKitchen(); else clickId('btn-open-kitchenlab'); }],
+    sport: ['Scienze Motorie', function () { if (root.VSLabLoader) root.VSLabLoader.openSport(); else clickId('btn-open-sportlab'); }],
+    hand: ['Compito a mano', function () { if (root.VSLabLoader) root.VSLabLoader.openHand({}); else clickId('btn-open-hand'); }]
+  };
+  function clickId(id) { var b = document.getElementById(id); if (b) b.click(); }
+
+  function profileLabel(p) {
+    if (!p || !p.track) return '';
+    var label = trackInfo(p.track).label;
+    for (var i = 0; i < ARTS.length; i++) if (ARTS[i].id === p.art) label += ' · ' + ARTS[i].label.split('/')[0].trim();
+    return label;
   }
+
+  function homeInner(p) {
+    if (!p || !p.track) {
+      return '<h3>La tua scuola</h3><p>Scegli il percorso per avere gli strumenti adatti a te.</p>' +
+        '<div class="vsp-row"><button type="button" class="vsp-btn vsp-main" data-prof="pick">Scegli la scuola</button></div>';
+    }
+    var labs = allowedLabs(p);
+    var keys = showAll() ? labs : (trackInfo(p.track).home || []).filter(function (k) { return labs.indexOf(k) >= 0; });
+    var html = '<h3>' + profileLabel(p) + '</h3><p>Strumenti per il tuo percorso</p><div class="vsp-row">';
+    keys.forEach(function (k) {
+      if (SHORTCUTS[k]) html += '<button type="button" class="vsp-btn" data-prof="lab" data-k="' + k + '">' + SHORTCUTS[k][0] + '</button>';
+    });
+    html += '</div><div class="vsp-row vsp-links">' +
+      '<button type="button" class="vsp-link" data-prof="pick">Cambia scuola</button>' +
+      '<button type="button" class="vsp-link" data-prof="all">' + (showAll() ? 'Solo i miei laboratori' : 'Mostra tutti i laboratori') + '</button></div>';
+    return html;
+  }
+
+  function injectHomeCss() {
+    if (document.getElementById('vs-profile-css')) return;
+    var st = document.createElement('style');
+    st.id = 'vs-profile-css';
+    st.textContent = [
+      '#vs-profile-home h3{margin:0;font-size:13px}',
+      '#vs-profile-home .vsp-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
+      '.va #vs-profile-home .vsp-btn{flex:1 1 30%;border:1px solid var(--va-line);border-radius:10px;background:transparent;font-weight:700;font-size:12px;padding:0 10px}',
+      '.va #vs-profile-home .vsp-main{background:var(--va-cy);color:var(--va-on);border-color:var(--va-cy)}',
+      '#vs-profile-home .vsp-links{justify-content:space-between}',
+      '.va #vs-profile-home .vsp-link{border:0;background:transparent;color:var(--va-cy);font-weight:700;font-size:12px;padding:0 2px}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function homeHtml() {
+    injectHomeCss();
+    return '<section class="va-card" id="vs-profile-home" aria-label="La tua scuola">' + homeInner(rd()) + '</section>';
+  }
+
+  function renderHomeBlock(p) {
+    var el = document.getElementById('vs-profile-home');
+    if (el) el.innerHTML = homeInner(p);
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-prof]') : null;
+    if (!b) return;
+    var act = b.getAttribute('data-prof');
+    if (act === 'pick') openPicker(true);
+    else if (act === 'all') { setShowAll(!showAll()); applyFilters(); }
+    else if (act === 'lab') { var s = SHORTCUTS[b.getAttribute('data-k')]; if (s) s[1](); }
+  });
 
   function openPicker(force) {
     var existing = document.getElementById('modal-school-profile');
@@ -190,7 +195,7 @@
           body += '<button type="button" class="vsp-card' + (chosen === t.id ? ' on' : '') + '" data-track="' + t.id + '"><b>' + t.label + '</b><span>' + t.desc + '</span></button>';
         });
         body += '</div>';
-        if (force) body += '<button type="button" class="vsp-skip" data-skip>Non ora</button>';
+        if (force) body += '<button type="button" class="vsp-skip" data-skip>' + (p.track ? 'Annulla' : 'Non ora') + '</button>';
       } else {
         body = '<p class="vsp-sub">Articolazione (alberghiero)</p><div class="vsp-grid">';
         ARTS.forEach(function (a) {
@@ -281,6 +286,8 @@
     get: rd,
     set: function (p) { wr(p); applyFilters(); },
     openPicker: openPicker,
+    homeHtml: homeHtml,
+    label: function () { return profileLabel(rd()); },
     apply: applyFilters,
     tracks: TRACKS
   };

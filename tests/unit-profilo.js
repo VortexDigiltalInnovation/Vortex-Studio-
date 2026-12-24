@@ -10,10 +10,11 @@ let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chr
   for (const track of [null, 'media']) {
     console.log(track ? 'Con percorso scelto' : 'Senza percorso');
     const page = await browser.newPage();
-    await page.route('http://t/**', r => r.fulfill({ contentType: 'text/html', body: '<body class="sh"><div class="header-actions"></div></body>' }));
+    await page.route('http://t/**', r => r.fulfill({ contentType: 'text/html', body: '<body class="sh"><div class="header-actions"></div><div id="home"></div></body>' }));
     await page.goto('http://t/');
     await page.evaluate(t => { localStorage.clear(); if (t) localStorage.setItem('vs_school_profile_v1', JSON.stringify({ track: t })); }, track);
     await page.addScriptTag({ content: src });
+    await page.evaluate(() => { document.getElementById('home').innerHTML = VSProfile.homeHtml(); });
     const writes = await page.evaluate(async () => {
       let n = 0; const rem = DOMTokenList.prototype.remove;
       // il limite ferma un eventuale ciclo, che altrimenti bloccherebbe la pagina
@@ -23,7 +24,12 @@ let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chr
       return n;
     });
     ok(writes < 20, 'le classi di body non innescano un ciclo (scritture: ' + writes + ')');
-    ok(await page.evaluate(() => getComputedStyle(document.getElementById('vs-profile-dock')).display !== 'none'), 'uscendo da Bambini la barra degli strumenti torna visibile');
+    // la scuola si sceglie e si cambia in qualsiasi momento dal riquadro
+    const scegli = async id => { await page.click('#vs-profile-home [data-prof="pick"]'); await page.click('#modal-school-profile [data-track="' + id + '"]'); };
+    await scegli('motorie');
+    ok(await page.textContent('#vs-profile-home h3') === 'Università Scienze Motorie', 'il riquadro mostra la scuola scelta');
+    await scegli('primaria');
+    ok(await page.textContent('#vs-profile-home h3') === 'Scuola primaria' && await page.evaluate(() => VSProfile.get().track === 'primaria'), 'la scuola si può cambiare in un secondo momento');
     await page.close();
   }
   await browser.close(); process.exit(fails ? 1 : 0);

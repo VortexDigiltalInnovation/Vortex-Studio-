@@ -128,6 +128,7 @@
         b('math', 'va-half', '<img class="va-pic " src="' + art('math') + '" alt=""><h3>LABORATORIO MATEMATICA</h3><p>Figure e formule</p>') +
         b('map', 'va-half', '<img class="va-pic " src="' + art('maps') + '" alt=""><h3>MAPPE MENTALI</h3><p>' + (cur ? esc(cur.topic) : 'Crea la prima lezione') + '</p>') +
       '</div>' +
+      (window.VSProfile && window.VSProfile.homeHtml ? window.VSProfile.homeHtml() : '') +
       (cur ? '<section class="va-card va-mission"><em>MISSIONE DI OGGI</em><h3>' + esc(subjectName(cur)) + ': ' + esc(cur.topic) + '</h3><small>' + mp + '% completato</small>' + bar(mp) +
         '<ol class="va-path">' + st.map(function (x) { return '<li class="' + x.state + '"><i>' + (x.done ? '✓' : '') + '</i>' + x.label + '</li>'; }).join('') + '</ol>' +
         '<div class="va-row"><button type="button" class="va-go" data-act="continue"' + id + '>Continua studio</button></div></section>' : '') +
@@ -616,6 +617,7 @@
     return openChoiceSheet('Impostazioni', [
       { label: '🎨 Cambia tema → ' + HOME_SKINS[homeSkin()], run: function () { cycleTheme(); openSettingsSheet(); } },
       { icon: 'spark', label: 'Grafica Home: ' + HOME_SKINS[homeSkin()], run: function () { openChoiceSheet('Grafica della Home', Object.keys(HOME_SKINS).map(function (k) { return { icon: 'spark', label: (k === homeSkin() ? '✓ ' : '') + HOME_SKINS[k], run: function () { setHomeSkin(k); renderHome(); openSettingsSheet(); } }; }), ''); } },
+      { icon: 'book', label: 'Scuola: ' + ((window.VSProfile && window.VSProfile.label()) || 'da scegliere'), run: function () { if (window.VSProfile) window.VSProfile.openPicker(true); } },
       { icon: 'cloud', label: 'Sincronizzazione e backup', run: function () { openDataSheet(); } },
       { icon: 'chip', label: 'Motore AI', run: function () { openCapability('aiengine'); } },
       { icon: 'cog', label: 'App e sistema', run: function () { openAppSheet(); } },
