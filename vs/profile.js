@@ -71,8 +71,13 @@
       el.setAttribute('data-profile-lab', k);
     });
     // body class for optional CSS
-    document.body.classList.remove('profile-primaria', 'profile-media', 'profile-superiori', 'profile-alberghiero', 'profile-motorie', 'profile-misto');
-    if (p && p.track) document.body.classList.add('profile-' + p.track);
+    // Si tocca la classe solo se cambia davvero: anche un remove() a vuoto conta come modifica per i MutationObserver.
+    var want = p && p.track ? 'profile-' + p.track : '';
+    TRACKS.forEach(function (t) {
+      var c = 'profile-' + t.id, has = document.body.classList.contains(c);
+      if (has && c !== want) document.body.classList.remove(c);
+      else if (!has && c === want) document.body.classList.add(c);
+    });
     renderHomeDock(p);
     renderProfileChip(p);
   }
@@ -260,13 +265,14 @@
   function init() {
     applyFilters();
     maybeFirstRun();
-    // re-apply when kids mode toggles
+    // re-apply when kids mode toggles (solo quando cambia kids-on, non per ogni classe di body)
     try {
+      var wasKids = document.body.classList.contains('kids-on');
       new MutationObserver(function () {
-        if (document.body.classList.contains('kids-on')) {
-          var d = document.getElementById('vs-profile-dock');
-          if (d) d.style.display = 'none';
-        } else applyFilters();
+        var kids = document.body.classList.contains('kids-on');
+        if (kids === wasKids) return;
+        wasKids = kids;
+        if (!kids) applyFilters();   // la barra in Bambini è nascosta dal CSS (body.kids-on)
       }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     } catch (e) { /* */ }
   }
