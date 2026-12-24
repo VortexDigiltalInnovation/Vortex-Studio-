@@ -63,16 +63,17 @@
      LABORATORIO MATEMATICA E GEOMETRIA
      ===================================================================== */
   const ML = { el: null, parts: [], last: '' };
-  const EXAMPLES = ['125 + 38 × 4', '(12 + 8) ÷ 4 × 3', 'area di un rettangolo 8 cm per 5 cm', 'perimetro di un quadrato con lato 12 cm', 'area del cerchio con raggio 3 cm', 'area di un triangolo con base 10 cm e altezza 6 cm', '2x + 5 = 17', '3(x − 2) = 2x + 4'];
+  const EXAMPLES = ['125 + 38 × 4', '(12 + 8) ÷ 4 × 3', 'area di un rettangolo 8 cm per 5 cm', 'perimetro di un quadrato con lato 12 cm', 'area del cerchio con raggio 3 cm', 'area di un triangolo con base 10 cm e altezza 6 cm', '2x + 5 = 17', '3(x − 2) = 2x + 4', 'x² − 5x + 6 = 0', 'x² − 4 ≥ 0', '2x − 3 < 5'];
   const ERR = {
-    empty: 'Scrivi un’operazione, un’equazione o un problema di geometria.',
+    empty: 'Scrivi un’operazione, un’equazione, una disequazione o un problema di geometria.',
     div0: 'Non si può dividere per zero: controlla i numeri.',
     long: 'L’espressione è troppo lunga: dividila in parti più piccole.',
-    nonlinear: 'Per ora risolvo equazioni di primo grado (con la x senza potenze). Per le altre puoi provare con il Tutor AI.',
-    twovars: 'Ho trovato più di una lettera: per ora risolvo equazioni con una sola incognita.',
+    nonlinear: 'Questa espressione non è un polinomio elementare (radicali, potenze non intere o prodotti tra incognite). Prova a riscriverla o usa il Tutor AI.',
+    highdegree: 'Per ora risolvo equazioni e disequazioni fino al 2° grado. Per gradi superiori puoi usare il Tutor AI.',
+    twovars: 'Ho trovato più di una lettera: per ora risolvo equazioni e disequazioni con una sola incognita.',
     sqrtneg: 'Non esiste la radice quadrata di un numero negativo.',
-    syntax: 'Non riesco a leggerla bene. Controlla parentesi e segni, ad esempio: 125 + 38 × 4.',
-    unknown: 'Non l’ho riconosciuta come operazione, equazione o figura geometrica. I problemi “a parole” li può affrontare il Tutor AI.'
+    syntax: 'Non riesco a leggerla bene. Controlla parentesi e segni, ad esempio: x² − 5x + 6 = 0 oppure 2x − 3 < 5.',
+    unknown: 'Non l’ho riconosciuta come operazione, equazione, disequazione o figura geometrica. I problemi “a parole” li può affrontare il Tutor AI.'
   };
 
   function lbl(t, x, y, anchor, red) { return `<text x="${x}" y="${y}" text-anchor="${anchor || 'middle'}" font-size="15" font-weight="800" font-family="Inter,system-ui,sans-serif" fill="${red ? '#dc2626' : '#312e81'}">${esc(t)}</text>`; }
@@ -140,14 +141,36 @@
       const lines = r.chain.map((c, i) => i ? '= ' + c : c);
       parts.push({ kind: 'expr', title: 'Espressione', steps, lines, final: 'Risultato: ' + fmt(r.value), value: r.value, tol: 0.0051 });
     } else if (r.type === 'eq') {
-      const steps = [{ h: 'Riconosci l’incognita', body: `L’incognita è <b>${esc(r.v)}</b>. L’uguale divide l’equazione in due membri.` }];
+      const deg = r.degree != null ? r.degree : (r.a !== 0 ? 1 : 0);
+      const steps = [{ h: 'Riconosci l’incognita', body: `L’incognita è <b>${esc(r.v)}</b>. L’uguale divide l’equazione in due membri.` + (deg >= 2 ? ` È un’equazione di <b>${deg}° grado</b>.` : '') }];
       if (r.needSimplify) steps.push({ h: 'Semplifica ogni membro', why: 'Svolgi le parentesi e fai i calcoli dove puoi, senza spostare ancora nulla.' });
-      if (r.a !== 0) {
+      if (deg === 0) {
+        steps.push({ h: 'Osserva cosa resta', why: 'Se le x si annullano restano solo numeri: puoi dire se l’uguaglianza è sempre vera o mai vera.' });
+      } else if (deg === 1) {
         steps.push({ h: 'Porta le ' + r.v + ' da una parte e i numeri dall’altra', why: 'Quando un termine attraversa l’uguale cambia segno (si usa l’operazione inversa).' });
-        if (r.a !== 1) steps.push({ h: 'Isola ' + r.v, why: r.a === -1 ? 'Cambia segno a entrambi i membri.' : 'Dividi entrambi i membri per il numero che moltiplica ' + r.v + '.' });
+        if (r.a !== 1 && r.a !== -1) steps.push({ h: 'Isola ' + r.v, why: 'Dividi entrambi i membri per il numero che moltiplica ' + r.v + '.' });
+        else if (r.a === -1) steps.push({ h: 'Isola ' + r.v, why: 'Cambia segno a entrambi i membri.' });
         steps.push({ h: 'Verifica', why: 'Sostituisci il valore trovato nell’equazione di partenza: i due membri devono dare lo stesso numero.' });
-      } else steps.push({ h: 'Osserva cosa resta', why: 'Se le x si annullano restano solo numeri: puoi dire se l’uguaglianza è sempre vera o mai vera.' });
-      parts.push({ kind: 'eq', title: 'Equazione', steps, lines: r.chain, final: r.answer, value: r.value, tol: 0.0051 });
+      } else if (deg === 2) {
+        steps.push({ h: 'Porta tutto a sinistra (= 0)', why: 'Si ottiene la forma standard ax² + bx + c = 0.' });
+        steps.push({ h: 'Calcola il discriminante Δ = b² − 4ac', why: 'Il segno di Δ dice quanti soluzioni reali ci sono: Δ > 0 due, Δ = 0 una (doppia), Δ < 0 nessuna.' });
+        steps.push({ h: 'Applica la formula risolutiva', why: r.v + ' = (−b ± √Δ) ÷ (2a)' });
+        steps.push({ h: 'Verifica', why: 'Sostituisci ogni soluzione nell’equazione di partenza.' });
+      }
+      const vals = r.values && r.values.length ? r.values : (r.value != null ? [r.value] : []);
+      parts.push({ kind: 'eq', title: deg >= 2 ? 'Equazione di ' + deg + '° grado' : 'Equazione', steps, lines: r.chain, final: r.answer, value: r.value, values: vals, tol: 0.0051, degree: deg });
+    } else if (r.type === 'ineq') {
+      const deg = r.degree != null ? r.degree : 1;
+      const steps = [{ h: 'Riconosci l’incognita e il senso', body: `L’incognita è <b>${esc(r.v)}</b>. Il segno è <b>${esc(r.op)}</b>.` + (deg >= 2 ? ` Disequazione di <b>${deg}° grado</b>.` : '') }];
+      steps.push({ h: 'Porta tutto a sinistra', why: 'Si ottiene un polinomio confrontato con zero: più facile studiare il segno.' });
+      if (deg === 1) {
+        steps.push({ h: 'Isola l’incognita', why: 'Ricorda: se dividi o moltiplichi per un numero negativo, il senso della disequazione si inverte.' });
+      } else if (deg === 2) {
+        steps.push({ h: 'Trova le radici del trinomio (se esistono)', why: 'Calcola Δ e, se Δ ≥ 0, le radici con la formula risolutiva.' });
+        steps.push({ h: 'Studio del segno', why: 'La parabola è rivolta in alto se a > 0, in basso se a < 0. Il trinomio ha il segno di a fuori dalle radici e il segno opposto tra le radici.' });
+      }
+      steps.push({ h: 'Scrivi l’insieme delle soluzioni', why: 'Usa intervalli: parentesi tonde se l’estremo è escluso, quadre se è incluso.' });
+      parts.push({ kind: 'ineq', title: deg >= 2 ? 'Disequazione di ' + deg + '° grado' : 'Disequazione', steps, lines: r.chain, final: r.answer, interval: r.interval, roots: r.roots || [], tol: 0.0051, degree: deg });
     } else if (r.type === 'geo') {
       r.parts.forEach(p => {
         const steps = [
@@ -257,7 +280,7 @@
     const r = E.analyze(text);
     if (r.error) {
       const msg = r.msg || ERR[r.error] || ERR.syntax;
-      const aiOk = ['unknown', 'syntax', 'nonlinear', 'twovars'].includes(r.error);
+      const aiOk = ['unknown', 'syntax', 'nonlinear', 'twovars', 'highdegree'].includes(r.error);
       out.innerHTML = `<div class="av-box warn">${esc(msg)}</div>` + (aiOk ? `<div class="av-row" style="margin-top:10px"><button class="av-btn" id="ml-ai">🤖 Chiedi al Tutor AI</button><span class="av-note">${hasAI() ? 'Userà il motore AI scelto in “Motore AI”.' : 'Serve un motore AI: apri Esporta → “Scegli il motore AI”.'}</span></div>` : '');
       const b = $('ml-ai'); if (b) b.onclick = () => mlAI(text);
       return;
@@ -365,14 +388,14 @@ PROBLEMA: """${text.slice(0, 8000)}"""`;
 
   function mlEnsure() {
     if (ML.el) return ML.el;
-    const m = makeModal('modal-mathlab', '', '🧮 Laboratorio Matematica e Geometria', 'Scrivi un’operazione, un’equazione o un problema di geometria. Ti guido un passo alla volta: la soluzione compare solo quando la chiedi.');
+    const m = makeModal('modal-mathlab', '', '🧮 Laboratorio Matematica e Geometria', 'Scrivi un’operazione, un’equazione, una disequazione (anche di 2° grado) o un problema di geometria. Ti guido un passo alla volta: la soluzione compare solo quando la chiedi.');
     const body = m.querySelector('.av-body');
     body.innerHTML = `<div class="ml-photo">
         <label class="ml-shot main"><span aria-hidden="true">📷</span>Fotografa<input type="file" accept="image/*" capture="environment" id="ml-cam"></label>
         <label class="ml-shot"><span aria-hidden="true">🖼️</span>Scegli una foto<input type="file" accept="image/*" id="ml-file"></label></div>
       <div id="ml-found" aria-live="polite"></div>
       <label class="av-label" for="ml-in">Oppure scrivi il problema</label>
-      <textarea class="av-input" id="ml-in" rows="3" placeholder="Per esempio: 125 + 38 × 4" autocomplete="off" spellcheck="false"></textarea>
+      <textarea class="av-input" id="ml-in" rows="3" placeholder="Es: x² − 5x + 6 = 0  oppure  2x − 3 < 5" autocomplete="off" spellcheck="false"></textarea>
       <div class="av-row"><button type="button" class="av-btn ghost" data-del>⌫ Cancella un carattere</button></div>
       <div id="ml-keys">${mlPad()}</div>
       <div class="av-row"><button class="av-btn" id="ml-go">▶ Guidami</button><button class="av-btn ghost" id="ml-clear">Pulisci</button></div>

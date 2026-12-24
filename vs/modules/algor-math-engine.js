@@ -1,5 +1,5 @@
-/* Vortex Study — AlgorMath engine (parser, passi, equazioni lineari, geometria). Estratto da math-lab.js. Espone window.AMEngine */
-/* ============ AlgorMath engine: parser sicuro, passi, equazioni lineari, geometria ============ */
+/* Vortex Study — AlgorMath engine (parser, passi, equazioni 1°/2° grado, disequazioni, geometria). Estratto da math-lab.js. Espone window.AMEngine */
+/* ============ AlgorMath engine: parser sicuro, passi, equazioni e disequazioni fino al 2° grado, geometria ============ */
 (function (root) {
   'use strict';
   const PI = 3.14; // approssimazione scolastica
@@ -485,56 +485,345 @@ function makeDetail(kind, a, b) {
     return { kind: 'expr', value: ast.v, steps, chain, start: chain[0], usesPi, usesSqrt };
   }
 
-  /* ---------- Equazioni lineari in una incognita ---------- */
-  function lin(n, name) {
+  /* ---------- Polinomio in una incognita (fino al 2° grado, base per 3°) ---------- */
+  // coeff[i] = coefficiente di x^i ; name.v = nome variabile
+  function poly(n, name) {
     switch (n.t) {
-      case 'num': return { a: 0, b: n.v };
-      case 'var': if (name.v && name.v !== n.n) throw new Error('twovars'); name.v = n.n; return { a: 1, b: 0 };
-      case 'par': return lin(n.e, name);
-      case 'neg': { const x = lin(n.e, name); return { a: -x.a, b: -x.b }; }
+      case 'num': return [n.v];
+      case 'var':
+        if (name.v && name.v !== n.n) throw new Error('twovars');
+        name.v = n.n;
+        return [0, 1];
+      case 'par': return poly(n.e, name);
+      case 'neg': return poly(n.e, name).map(c => -c);
       case 'fn': throw new Error('nonlinear');
       case 'bin': {
-        const l = lin(n.l, name), r = lin(n.r, name);
-        if (n.op === '+') return { a: l.a + r.a, b: l.b + r.b };
-        if (n.op === '-') return { a: l.a - r.a, b: l.b - r.b };
-        if (n.op === '*') { if (l.a && r.a) throw new Error('nonlinear'); return l.a ? { a: l.a * r.b, b: l.b * r.b } : { a: l.b * r.a, b: l.b * r.b }; }
-        if (n.op === '/') { if (r.a) throw new Error('nonlinear'); if (r.b === 0) throw new Error('div0'); return { a: l.a / r.b, b: l.b / r.b }; }
-        if (n.op === '^') throw new Error('nonlinear');
+        const L = poly(n.l, name), R = poly(n.r, name);
+        if (n.op === '+') {
+          const m = Math.max(L.length, R.length), o = [];
+          for (let i = 0; i < m; i++) o[i] = (L[i] || 0) + (R[i] || 0);
+          return o;
+        }
+        if (n.op === '-') {
+          const m = Math.max(L.length, R.length), o = [];
+          for (let i = 0; i < m; i++) o[i] = (L[i] || 0) - (R[i] || 0);
+          return o;
+        }
+        if (n.op === '*') {
+          const o = [];
+          for (let i = 0; i < L.length; i++) for (let j = 0; j < R.length; j++) o[i + j] = (o[i + j] || 0) + L[i] * R[j];
+          return o;
+        }
+        if (n.op === '/') {
+          // solo divisione per costante non nulla
+          if (R.length > 1 || (R[0] === 0)) throw new Error('nonlinear');
+          if (R[0] === 0) throw new Error('div0');
+          return L.map(c => c / R[0]);
+        }
+        if (n.op === '^') {
+          // base polinomio, esponente intero non negativo ≤ 4
+          if (R.length > 1 || R[0] == null || !Number.isInteger(R[0]) || R[0] < 0 || R[0] > 4) throw new Error('nonlinear');
+          const exp = R[0] | 0;
+          if (exp === 0) return [1];
+          let res = [1];
+          for (let k = 0; k < exp; k++) {
+            const nxt = [];
+            for (let i = 0; i < res.length; i++) for (let j = 0; j < L.length; j++) nxt[i + j] = (nxt[i + j] || 0) + res[i] * L[j];
+            res = nxt;
+          }
+          return res;
+        }
       }
     }
     throw new Error('syntax');
   }
-  const linStr = (a, b, v) => {
+  function trimPoly(c) {
+    let i = c.length - 1;
+    while (i > 0 && Math.abs(c[i]) < 1e-12) i--;
+    return c.slice(0, i + 1);
+  }
+  function polyStr(c, v) {
+    c = trimPoly(c);
+    if (!c.length) return '0';
     let s = '';
-    if (a) s += (a === 1 ? '' : a === -1 ? '−' : fmt(a)) + v;
-    if (b || !a) s += (s ? (b < 0 ? ' − ' : ' + ') + fmt(Math.abs(b)) : fmt(b));
-    return s;
-  };
-  function solveEquation(src) {
-    const parts = src.split('=');
-    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) throw new Error('eq');
-    const L = parse(tokenize(parts[0], true)), R = parse(tokenize(parts[1], true));
-    const name = { v: null };
-    const l = lin(L, name), r = lin(R, name);
-    const v = name.v;
-    if (!v) throw new Error('novar');
-    const a = l.a - r.a, c = r.b - l.b;
-    const chain = [];
-    const simpleL = linStr(l.a, l.b, v), simpleR = linStr(r.a, r.b, v);
-    chain.push('Equazione semplificata: ' + simpleL + ' = ' + simpleR);
+    for (let i = c.length - 1; i >= 0; i--) {
+      const a = c[i];
+      if (Math.abs(a) < 1e-12) continue;
+      const abs = Math.abs(a), neg = a < 0;
+      let term = '';
+      if (i === 0) term = fmt(abs);
+      else if (i === 1) term = (abs === 1 ? '' : fmt(abs)) + v;
+      else term = (abs === 1 ? '' : fmt(abs)) + v + '²'.repeat(i === 2 ? 1 : 0) + (i > 2 ? '^' + i : '');
+      if (i === 2 && abs !== 1) term = fmt(abs) + v + '²';
+      if (i === 2 && abs === 1) term = v + '²';
+      if (i > 2) term = (abs === 1 ? '' : fmt(abs)) + v + '^' + i;
+      if (!s) s = (neg ? '−' : '') + term;
+      else s += (neg ? ' − ' : ' + ') + term;
+    }
+    return s || '0';
+  }
+  // compatibilità con il codice lineare esistente
+  function lin(n, name) {
+    const c = poly(n, name);
+    if (c.length > 2) throw new Error('nonlinear');
+    return { a: c[1] || 0, b: c[0] || 0 };
+  }
+  const linStr = (a, b, v) => polyStr([b, a], v);
+
+  function solveLinearFromCoeffs(a, c, v, chain) {
+    // a*x = c  →  x = c/a
     let value = null, answer = '';
-    if (a === 0) {
-      if (c === 0) { answer = 'Vale per qualsiasi numero: l’equazione è un’identità.'; chain.push('I termini con ' + v + ' si annullano e restano numeri uguali.'); }
+    if (Math.abs(a) < 1e-12) {
+      if (Math.abs(c) < 1e-12) { answer = 'Vale per qualsiasi numero: l’equazione è un’identità.'; chain.push('I termini con ' + v + ' si annullano e restano numeri uguali.'); }
       else { answer = 'Nessuna soluzione: l’equazione è impossibile.'; chain.push('I termini con ' + v + ' si annullano e restano numeri diversi: ' + fmt(0) + ' = ' + fmt(c) + '.'); }
     } else {
       chain.push('Termini con ' + v + ' a sinistra, numeri a destra: ' + (a === 1 ? '' : a === -1 ? '−' : fmt(a)) + v + ' = ' + fmt(c));
       value = c / a;
       if (a !== 1) chain.push(v + ' = ' + fmt(c) + ' ÷ ' + (a < 0 ? '(' + fmt(a) + ')' : fmt(a)) + ' = ' + fmt(value));
-      const lv = l.a * value + l.b, rv = r.a * value + r.b;
-      chain.push('Verifica: a sinistra ' + fmt(lv) + ', a destra ' + fmt(rv) + ' → ' + (Math.abs(lv - rv) < 1e-9 ? 'coincidono ✔' : 'quasi uguali (arrotondamento)'));
       answer = v + ' = ' + fmt(value);
     }
-    return { kind: 'eq', v, value, answer, chain, simpleL, simpleR, a, c, l, r, needSimplify: /[()]/.test(src) || l.a !== 0 && /[+\-]/.test(parts[0].replace(/^\s*-/, '')) || /[+\-]/.test(parts[1].replace(/^\s*-/, '')) };
+    return { value, answer, values: value == null ? [] : [value] };
+  }
+
+  function solveQuadratic(A, B, C, v, chain) {
+    // A x² + B x + C = 0
+    chain.push('Porto tutto a sinistra: ' + polyStr([C, B, A], v) + ' = 0');
+    chain.push('Identifico i coefficienti: a = ' + fmt(A) + ', b = ' + fmt(B) + ', c = ' + fmt(C));
+    const delta = B * B - 4 * A * C;
+    chain.push('Calcolo il discriminante Δ = b² − 4ac = (' + fmt(B) + ')² − 4·(' + fmt(A) + ')·(' + fmt(C) + ') = ' + fmt(delta));
+    let values = [], answer = '';
+    if (delta < -1e-12) {
+      answer = 'Nessuna soluzione reale (Δ < 0).';
+      chain.push('Δ è negativo: l’equazione non ha soluzioni reali.');
+    } else if (Math.abs(delta) < 1e-12) {
+      const x = -B / (2 * A);
+      values = [x];
+      chain.push('Δ = 0: una sola soluzione (doppia) ' + v + ' = −b ÷ (2a) = ' + fmt(x));
+      answer = v + ' = ' + fmt(x) + ' (soluzione doppia)';
+    } else {
+      const sq = Math.sqrt(delta);
+      const xp = (-B + sq) / (2 * A);
+      const xm = (-B - sq) / (2 * A);
+      values = xp <= xm ? [xp, xm] : [xm, xp];
+      chain.push('Δ > 0: due soluzioni reali');
+      chain.push(v + ' = (−b ± √Δ) ÷ (2a)');
+      chain.push(v + '₁ = ' + fmt(values[0]) + '  ,  ' + v + '₂ = ' + fmt(values[1]));
+      answer = v + '₁ = ' + fmt(values[0]) + '  ;  ' + v + '₂ = ' + fmt(values[1]);
+    }
+    return { value: values.length === 1 ? values[0] : null, values, answer, delta };
+  }
+
+  function solveEquation(src) {
+    const parts = src.split('=');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) throw new Error('eq');
+    const L = parse(tokenize(parts[0], true)), R = parse(tokenize(parts[1], true));
+    const name = { v: null };
+    const cl = poly(L, name), cr = poly(R, name);
+    const v = name.v;
+    if (!v) throw new Error('novar');
+    // tutto a sinistra: cl - cr = 0
+    const m = Math.max(cl.length, cr.length);
+    const coeffs = [];
+    for (let i = 0; i < m; i++) coeffs[i] = (cl[i] || 0) - (cr[i] || 0);
+    const c = trimPoly(coeffs);
+    const degree = c.length - 1;
+    const chain = [];
+    const simpleL = polyStr(cl, v), simpleR = polyStr(cr, v);
+    chain.push('Equazione: ' + simpleL + ' = ' + simpleR);
+    let value = null, answer = '', values = [], delta = null, a = 0, cc = 0;
+    if (degree <= 0) {
+      // costante
+      if (Math.abs(c[0] || 0) < 1e-12) { answer = 'Vale per qualsiasi numero: l’equazione è un’identità.'; chain.push('I due membri sono identici.'); }
+      else { answer = 'Nessuna soluzione: l’equazione è impossibile.'; chain.push('Restano numeri diversi dopo la semplificazione.'); }
+    } else if (degree === 1) {
+      // a x + b = 0  →  a x = -b
+      a = c[1]; cc = -(c[0] || 0);
+      const r = solveLinearFromCoeffs(a, cc, v, chain);
+      value = r.value; answer = r.answer; values = r.values;
+    } else if (degree === 2) {
+      const res = solveQuadratic(c[2], c[1] || 0, c[0] || 0, v, chain);
+      value = res.value; values = res.values; answer = res.answer; delta = res.delta;
+      a = c[2]; cc = c[0] || 0;
+      // verifica
+      if (values.length) {
+        values.forEach((xv, i) => {
+          const left = cl.reduce((s, coef, p) => s + coef * Math.pow(xv, p), 0);
+          const right = cr.reduce((s, coef, p) => s + coef * Math.pow(xv, p), 0);
+          const tag = values.length > 1 ? (i === 0 ? '₁' : '₂') : '';
+          chain.push('Verifica ' + v + tag + ': sinistra ≈ ' + fmt(left) + ', destra ≈ ' + fmt(right));
+        });
+      }
+    } else {
+      throw new Error('highdegree');
+    }
+    return {
+      kind: 'eq', v, value, values, answer, chain, simpleL, simpleR,
+      a: degree === 1 ? a : (c[degree] || 0), c: degree === 1 ? cc : (c[0] || 0),
+      coeffs: c, degree, delta,
+      needSimplify: /[()]/.test(src) || /[+\-]/.test(parts[0].replace(/^\s*-/, '')) || /[+\-]/.test(parts[1].replace(/^\s*-/, '')),
+      l: { a: cl[1] || 0, b: cl[0] || 0 }, r: { a: cr[1] || 0, b: cr[0] || 0 }
+    };
+  }
+
+  /* ---------- Disequazioni (1° e 2° grado) ---------- */
+  const INEQ_OPS = {
+    '>': { sym: '>', inv: '<', closed: false },
+    '<': { sym: '<', inv: '>', closed: false },
+    '>=': { sym: '≥', inv: '≤', closed: true },
+    '<=': { sym: '≤', inv: '≥', closed: true },
+    '≥': { sym: '≥', inv: '≤', closed: true },
+    '≤': { sym: '≤', inv: '≥', closed: true }
+  };
+
+  function solveInequality(src) {
+    // trova l'operatore di confronto
+    let op = null, idx = -1;
+    const candidates = ['>=', '<=', '≥', '≤', '>', '<'];
+    for (const cand of candidates) {
+      const i = src.indexOf(cand);
+      if (i >= 0 && (idx < 0 || i < idx)) { op = cand; idx = i; }
+    }
+    if (!op || idx < 0) throw new Error('ineq');
+    const leftSrc = src.slice(0, idx).trim();
+    const rightSrc = src.slice(idx + op.length).trim();
+    if (!leftSrc || !rightSrc) throw new Error('ineq');
+    const meta = INEQ_OPS[op];
+    const L = parse(tokenize(leftSrc, true)), R = parse(tokenize(rightSrc, true));
+    const name = { v: null };
+    const cl = poly(L, name), cr = poly(R, name);
+    const v = name.v;
+    if (!v) throw new Error('novar');
+    const m = Math.max(cl.length, cr.length);
+    const coeffs = [];
+    for (let i = 0; i < m; i++) coeffs[i] = (cl[i] || 0) - (cr[i] || 0);
+    const c = trimPoly(coeffs);
+    const degree = c.length - 1;
+    const chain = [];
+    chain.push('Disequazione: ' + polyStr(cl, v) + ' ' + meta.sym + ' ' + polyStr(cr, v));
+    chain.push('Porto tutto a sinistra: ' + polyStr(c, v) + ' ' + meta.sym + ' 0');
+
+    let answer = '', interval = '', roots = [];
+
+    if (degree <= 0) {
+      const val = c[0] || 0;
+      const ok = meta.sym === '>' ? val > 0 : meta.sym === '<' ? val < 0 : meta.sym === '≥' ? val >= 0 : val <= 0;
+      answer = ok ? 'Vera per ogni numero reale.' : 'Mai vera: nessuna soluzione.';
+      chain.push(ok ? 'Il membro sinistro è una costante del segno giusto.' : 'Il membro sinistro è una costante del segno sbagliato.');
+      interval = ok ? 'ℝ' : '∅';
+    } else if (degree === 1) {
+      // a x + b  ?  0  →  a x  ?  -b
+      const A = c[1], B = c[0] || 0;
+      const rhs = -B;
+      chain.push((A === 1 ? '' : A === -1 ? '−' : fmt(A)) + v + ' ' + meta.sym + ' ' + fmt(rhs));
+      let sense = meta.sym;
+      if (A < 0) {
+        // dividendo per negativo si inverte
+        sense = INEQ_OPS[op].inv;
+        chain.push('Divido per ' + fmt(A) + ' (negativo → inverto il senso): ' + v + ' ' + sense + ' ' + fmt(rhs / A));
+      } else if (A !== 1) {
+        chain.push('Divido per ' + fmt(A) + ': ' + v + ' ' + sense + ' ' + fmt(rhs / A));
+      }
+      const k = rhs / A;
+      roots = [k];
+      if (sense === '>' || sense === '≥') {
+        interval = sense === '>' ? '(' + fmt(k) + '; +∞)' : '[' + fmt(k) + '; +∞)';
+        answer = v + ' ' + sense + ' ' + fmt(k) + '  →  ' + interval;
+      } else {
+        interval = sense === '<' ? '(−∞; ' + fmt(k) + ')' : '(−∞; ' + fmt(k) + ']';
+        answer = v + ' ' + sense + ' ' + fmt(k) + '  →  ' + interval;
+      }
+    } else if (degree === 2) {
+      const A = c[2], B = c[1] || 0, C0 = c[0] || 0;
+      const delta = B * B - 4 * A * C0;
+      chain.push('Coefficienti del trinomio: a = ' + fmt(A) + ', b = ' + fmt(B) + ', c = ' + fmt(C0));
+      chain.push('Discriminante Δ = ' + fmt(delta));
+      const opensUp = A > 0;
+      chain.push(opensUp ? 'La parabola è rivolta verso l’alto (a > 0).' : 'La parabola è rivolta verso il basso (a < 0).');
+
+      if (delta < -1e-12) {
+        // nessun zero: segno costante = segno di a
+        const alwaysPos = opensUp;
+        const wantPos = meta.sym === '>' || meta.sym === '≥';
+        const wantNeg = meta.sym === '<' || meta.sym === '≤';
+        if ((wantPos && alwaysPos) || (wantNeg && !alwaysPos)) {
+          // se closed e =0 non c'è zero, resta tutto
+          answer = 'Vera per ogni numero reale.';
+          interval = 'ℝ';
+          chain.push('Il trinomio non cambia mai segno e ha il segno richiesto.');
+        } else {
+          answer = 'Nessuna soluzione.';
+          interval = '∅';
+          chain.push('Il trinomio ha sempre il segno opposto a quello richiesto.');
+        }
+      } else if (Math.abs(delta) < 1e-12) {
+        const x0 = -B / (2 * A);
+        roots = [x0];
+        chain.push('Δ = 0: radice doppia ' + v + ' = ' + fmt(x0));
+        const wantPos = meta.sym === '>' || meta.sym === '≥';
+        const wantNeg = meta.sym === '<' || meta.sym === '≤';
+        const include = meta.closed;
+        if (opensUp) {
+          // ≥ 0 ovunque tranne eventualmente = solo nel punto; > 0 ovunque tranne il punto
+          if (wantPos) {
+            if (meta.sym === '>') { interval = '(−∞; ' + fmt(x0) + ') ∪ (' + fmt(x0) + '; +∞)'; answer = v + ' ≠ ' + fmt(x0); }
+            else { interval = 'ℝ'; answer = 'Vera per ogni ' + v; }
+          } else {
+            if (include) { interval = '{' + fmt(x0) + '}'; answer = v + ' = ' + fmt(x0); }
+            else { interval = '∅'; answer = 'Nessuna soluzione.'; }
+          }
+        } else {
+          if (wantNeg) {
+            if (meta.sym === '<') { interval = '(−∞; ' + fmt(x0) + ') ∪ (' + fmt(x0) + '; +∞)'; answer = v + ' ≠ ' + fmt(x0); }
+            else { interval = 'ℝ'; answer = 'Vera per ogni ' + v; }
+          } else {
+            if (include) { interval = '{' + fmt(x0) + '}'; answer = v + ' = ' + fmt(x0); }
+            else { interval = '∅'; answer = 'Nessuna soluzione.'; }
+          }
+        }
+        chain.push('Soluzione: ' + answer);
+      } else {
+        const sq = Math.sqrt(delta);
+        let x1 = (-B - sq) / (2 * A);
+        let x2 = (-B + sq) / (2 * A);
+        if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
+        roots = [x1, x2];
+        chain.push('Radici: ' + v + '₁ = ' + fmt(x1) + ' , ' + v + '₂ = ' + fmt(x2));
+        // segno: se a>0  positivo fuori, negativo tra le radici
+        const wantPos = meta.sym === '>' || meta.sym === '≥';
+        const leftB = meta.closed ? '[' : '(';
+        const rightB = meta.closed ? ']' : ')';
+        if (opensUp) {
+          if (wantPos) {
+            interval = '(−∞; ' + fmt(x1) + rightB + ' ∪ ' + leftB + fmt(x2) + '; +∞)';
+            // fix brackets: for > use ( ) ; for ≥ use [ ]
+            if (meta.sym === '>') interval = '(−∞; ' + fmt(x1) + ') ∪ (' + fmt(x2) + '; +∞)';
+            else interval = '(−∞; ' + fmt(x1) + '] ∪ [' + fmt(x2) + '; +∞)';
+          } else {
+            if (meta.sym === '<') interval = '(' + fmt(x1) + '; ' + fmt(x2) + ')';
+            else interval = '[' + fmt(x1) + '; ' + fmt(x2) + ']';
+          }
+        } else {
+          // a<0: positivo tra le radici, negativo fuori
+          if (wantPos) {
+            if (meta.sym === '>') interval = '(' + fmt(x1) + '; ' + fmt(x2) + ')';
+            else interval = '[' + fmt(x1) + '; ' + fmt(x2) + ']';
+          } else {
+            if (meta.sym === '<') interval = '(−∞; ' + fmt(x1) + ') ∪ (' + fmt(x2) + '; +∞)';
+            else interval = '(−∞; ' + fmt(x1) + '] ∪ [' + fmt(x2) + '; +∞)';
+          }
+        }
+        answer = interval;
+        chain.push('Studio del segno → soluzione: ' + interval);
+      }
+    } else {
+      throw new Error('highdegree');
+    }
+
+    return {
+      kind: 'ineq', v, answer, chain, interval, roots, degree,
+      op: meta.sym, coeffs: c,
+      simpleL: polyStr(cl, v), simpleR: polyStr(cr, v)
+    };
   }
 
   /* ---------- Geometria ---------- */
@@ -741,9 +1030,16 @@ function makeDetail(kind, a, b) {
     const text = cleanText(raw).replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d,])/g, m => m.replace(/\./g, ''));
     if (!text) return { error: 'empty' };
     try {
+      const norm = text.replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/');
+      // 0) disequazione (prima dell'equazione, perché può contenere = in ≥ ≤)
+      const ineqMatch = /[<>≤≥]|>=|<=/.test(norm);
+      if (ineqMatch && /[a-z]/i.test(norm.replace(/sqrt|pi/gi, ''))) {
+        const ineqSrc = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
+        return Object.assign({ type: 'ineq', text }, solveInequality(ineqSrc));
+      }
       // 1) equazione
       if (text.includes('=') && /[a-wyz]|[x](?![\d\s]*[×*])/i.test(text.replace(/\bx\b(?=\s*\d)/gi, '*'))) {
-        const eq = text.replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
+        const eq = norm.replace(/^[^\dA-Za-z(+\-−]*/, '').replace(/[?]+$/, '');
         const hasVar = /[a-z]/i.test(eq.replace(/sqrt|pi/gi, ''));
         if (hasVar) return Object.assign({ type: 'eq', text }, solveEquation(eq));
       }
@@ -766,6 +1062,8 @@ function makeDetail(kind, a, b) {
       if (m === 'nonlinear') return { error: 'nonlinear', text };
       if (m === 'twovars') return { error: 'twovars', text };
       if (m === 'sqrtneg') return { error: 'sqrtneg', text };
+      if (m === 'highdegree') return { error: 'highdegree', text };
+      if (m === 'ineq') return { error: 'syntax', text, detail: m };
       return { error: 'syntax', text, detail: m };
     }
   }
@@ -789,7 +1087,7 @@ function makeDetail(kind, a, b) {
     return { line, why };
   }
 
-  const api = { analyze, solveExpression, solveEquation, fmt, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
+  const api = { analyze, solveExpression, solveEquation, solveInequality, fmt, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
   root.AMEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

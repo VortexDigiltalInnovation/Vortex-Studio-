@@ -792,6 +792,9 @@ button,.btn,[role=button],.k-btn,.k-speak,.lesson-tab,.hub-tab,.quiz-opt{touch-a
 @media (max-width:640px){
  .lesson-footer{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
  .lesson-footer .btn,.hub-tab,.lesson-tab{min-height:44px}
+ body:not(.kids-on) .lesson-footer .btn{min-height:36px}
+ body:not(.kids-on) .lesson-tab{min-height:34px}
+ body:not(.kids-on) .lesson-footer{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
  .hub-tabs{scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}.hub-tabs::-webkit-scrollbar{display:none}.hub-tab{scroll-snap-align:start;padding:8px 10px}
  #modal-export .modal-body .btn{max-width:100%;white-space:normal}#modal-export .modal-body div[style*="display:flex"],#modal-export .modal-body div[style*="display: flex"]{flex-wrap:wrap}
  .btn{min-height:40px}
@@ -936,6 +939,28 @@ let lastL=null,lastAt=0;addEventListener('am:lesson-open',e=>{lastL=e.detail;las
 /* 41.40: niente arricchimento AUTOMATICO. Partiva 4 s dopo la creazione, aggiungeva aneddoti presi da fuori (non c'entravano con la pagina) e poi RIAPRIVA la lezione mentre la si stava leggendo: era il blocco dopo «Lezione arricchita». La lezione nasce già completa dalla fusione delle due AI; «Curiosità extra» resta, solo a richiesta. */
 const ft=document.querySelector('.lesson-footer');
 if(ft){const b=document.createElement('button');b.className='btn';b.id='lesson-enrich';b.type='button';b.textContent='Curiosità extra';b.onclick=()=>{const L=lastL;if(L)enrich(L,true)};ft.insertBefore(b,ft.firstChild)}
+/* Studio adulti: toggle lettura a tutto spazio (nasconde tab+footer) */
+(function(){
+  const hero=document.querySelector('#modal-lesson .lesson-hero');
+  if(!hero||hero.querySelector('#lesson-focus-btn'))return;
+  const btn=document.createElement('button');
+  btn.type='button';btn.id='lesson-focus-btn';btn.className='lh-close';btn.title='Più spazio per leggere';
+  btn.setAttribute('aria-label','Modalità lettura: più spazio al testo');
+  btn.textContent='⤢';
+  btn.style.marginLeft='6px';
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    const on=document.body.classList.toggle('vs-read-focus');
+    btn.textContent=on?'⤓':'⤢';
+    btn.title=on?'Mostra barre':'Più spazio per leggere';
+  });
+  const close=hero.querySelector('.lh-close');
+  if(close)hero.insertBefore(btn,close);else hero.appendChild(btn);
+  // esci dalla modalità lettura chiudendo la lezione
+  document.querySelectorAll('[data-close="modal-lesson"]').forEach(function(c){
+    c.addEventListener('click',function(){document.body.classList.remove('vs-read-focus');btn.textContent='⤢';});
+  });
+})();
 /* ---- Passaggio libero tra le due versioni (nessun codice) ---- */
 const AN=window.AlgorNext;
 // Tieni premuto il personaggio: ora passa direttamente, senza codice
