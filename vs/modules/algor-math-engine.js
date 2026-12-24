@@ -4,11 +4,48 @@
   'use strict';
   const PI = 3.14; // approssimazione scolastica
   const r4 = n => Math.round(n * 10000) / 10000;
+  const gcdAbs = (a, b) => { a = Math.abs(a|0); b = Math.abs(b|0); while (b) { const t = a % b; a = b; b = t; } return a || 1; };
+  /** Converte un numero in frazione semplificata se è razionale "semplice", altrimenti decimale scolastico. */
+  const toFrac = n => {
+    if (!Number.isFinite(n)) return String(n);
+    if (Math.abs(n) < 1e-12) return '0';
+    const sign = n < 0 ? '−' : '';
+    const x = Math.abs(n);
+    // intero
+    if (Math.abs(x - Math.round(x)) < 1e-9) return sign + String(Math.round(x));
+    // cerca p/q con q ≤ 1000
+    let bestP = 0, bestQ = 1, bestErr = Infinity;
+    for (let q = 1; q <= 1000; q++) {
+      const p = Math.round(x * q);
+      const err = Math.abs(x * q - p);
+      if (err < bestErr - 1e-12 || (Math.abs(err - bestErr) < 1e-12 && q < bestQ)) {
+        bestErr = err; bestP = p; bestQ = q;
+      }
+      if (err < 1e-9) break;
+    }
+    if (bestErr / bestQ < 1e-8) {
+      const g = gcdAbs(bestP, bestQ);
+      const p = bestP / g, q = bestQ / g;
+      if (q === 1) return sign + String(p);
+      return sign + p + '/' + q;
+    }
+    // decimale scolastico
+    let s = String(r4(x));
+    if (/e/i.test(s)) s = x.toExponential(3);
+    return sign + s.replace('.', ',');
+  };
   const fmt = n => {
     if (!Number.isFinite(n)) return String(n);
-    let s = String(r4(n));
-    if (/e/i.test(s)) s = n.toExponential(3);
-    return s.replace('.', ',').replace(/^-/, '−');
+    return toFrac(n);
+  };
+  /** Insieme delle soluzioni stile libro: [a; b], [a doppia], [impossibile] */
+  const fmtSet = (values, opts) => {
+    opts = opts || {};
+    if (!values || !values.length) return opts.empty || '[impossibile]';
+    if (values.length === 1 && opts.double) return '[' + toFrac(values[0]) + ' doppia]';
+    if (values.length === 1) return '[' + toFrac(values[0]) + ']';
+    const sorted = values.slice().sort((a, b) => a - b);
+    return '[' + sorted.map(toFrac).join('; ') + ']';
   };
   const MAXTOK = 90;
 
@@ -593,13 +630,13 @@ function makeDetail(kind, a, b) {
     chain.push('Calcolo il discriminante Δ = b² − 4ac = (' + fmt(B) + ')² − 4·(' + fmt(A) + ')·(' + fmt(C) + ') = ' + fmt(delta));
     let values = [], answer = '';
     if (delta < -1e-12) {
-      answer = 'Nessuna soluzione reale (Δ < 0).';
+      answer = 'Nessuna soluzione reale (Δ < 0)  →  [impossibile]';
       chain.push('Δ è negativo: l’equazione non ha soluzioni reali.');
     } else if (Math.abs(delta) < 1e-12) {
       const x = -B / (2 * A);
       values = [x];
       chain.push('Δ = 0: una sola soluzione (doppia) ' + v + ' = −b ÷ (2a) = ' + fmt(x));
-      answer = v + ' = ' + fmt(x) + ' (soluzione doppia)';
+      answer = v + ' = ' + fmt(x) + ' (soluzione doppia)  →  ' + fmtSet(values, { double: true });
     } else {
       const sq = Math.sqrt(delta);
       const xp = (-B + sq) / (2 * A);
@@ -608,7 +645,7 @@ function makeDetail(kind, a, b) {
       chain.push('Δ > 0: due soluzioni reali');
       chain.push(v + ' = (−b ± √Δ) ÷ (2a)');
       chain.push(v + '₁ = ' + fmt(values[0]) + '  ,  ' + v + '₂ = ' + fmt(values[1]));
-      answer = v + '₁ = ' + fmt(values[0]) + '  ;  ' + v + '₂ = ' + fmt(values[1]);
+      answer = v + '₁ = ' + fmt(values[0]) + '  ;  ' + v + '₂ = ' + fmt(values[1]) + '  →  ' + fmtSet(values);
     }
     return { value: values.length === 1 ? values[0] : null, values, answer, delta };
   }
@@ -1204,7 +1241,7 @@ function makeDetail(kind, a, b) {
     return { line, why };
   }
 
-  const api = { analyze, solveExpression, solveEquation, solveInequality, solveSystem, fmt, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
+  const api = { analyze, solveExpression, solveEquation, solveInequality, solveSystem, fmt, toFrac, fmtSet, parse, tokenize, SHAPES, stepGuide, PI, unitOf };
   root.AMEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
