@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.96-profile
+
+## Novità 1.0.96
+- Home Adulti: tolto il riquadro «Il tuo compagno». La scelta del Tutor è in Impostazioni → «Cambia Tutor».
+
 # Vortex Study PWA — v1.0.95-profile
 
 ## Novità 1.0.95
