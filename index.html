@@ -1367,7 +1367,23 @@ window.AlgorBuddy3D={refresh,build,egg,stageIdx,gallery};refresh();setInterval(r
           el.value=String(m);el.dispatchEvent(new Event("change",{bubbles:true}));
         }
       },
-      open_diary:function(){hubOpen("diary");}
+      open_diary:function(){hubOpen("diary");},
+      open_section:function(p){
+        var s=p&&p.section;
+        if(["home","studio","labs","tutor"].indexOf(s)<0)throw new Error("sezione non valida");
+        if(!window.VSShell)return false;
+        window.VSShell.go(s);
+      },
+      add_card:function(p){
+        var f=String((p&&p.front)||"").trim(),b=String((p&&p.back)||"").trim();
+        if(!f||!b)throw new Error("carta incompleta");
+        var H=window.AlgorHub;
+        if(!H)return false;
+        // il link può arrivare da chiunque: si chiede sempre conferma
+        if(!window.confirm("Aggiungere questa flashcard?\n\nDomanda: "+f+"\nRisposta: "+b))return;
+        if(H.addCard(f,b,"altro")){H.saveCards();H.openHub("srs");}
+        else window.alert("Questa carta esiste già.");
+      }
     }
   });
 })();
