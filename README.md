@@ -1,3 +1,9 @@
+# Vortex Study PWA — v1.0.98-profile
+
+## Novità 1.0.98
+- Curriculum: aggiunta Filosofia (Laurea Triennale e Magistrale).
+- Riconoscimento argomenti: i termini brevi valgono solo come parole intere.
+
 # Vortex Study PWA — v1.0.96-profile
 
 ## Novità 1.0.96

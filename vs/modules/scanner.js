@@ -699,7 +699,7 @@
               <span style="opacity:.7;"> · affidabilità ${levelDet.confidence > 0.55 ? 'alta' : levelDet.confidence > 0.35 ? 'media' : 'bassa'}</span>
             </div>`
           : '';
-        const levelLabel = (lv) => lv === 'primaria' ? 'Primaria' : lv === 'media' ? 'Media' : lv === 'superiori' ? 'Superiori' : lv;
+        const levelLabel = (lv) => lv === 'primaria' ? 'Primaria' : lv === 'media' ? 'Media' : lv === 'superiori' ? 'Superiori' : lv === 'triennale' ? 'Università · Triennale' : lv === 'magistrale' ? 'Università · Magistrale' : lv;
         list.innerHTML = levelBadge + matches.map((m, i) => {
           const nuclei = (m.nuclei || []).slice(0, 3).join(' · ');
           const sameLevel = levelDet && m.level === levelDet.level;
