@@ -19,7 +19,7 @@ const SHELL = [
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo-symbol.png',
   './vs/ui/logo.webp', './vs/ui/scan.webp', './vs/ui/tutor.webp', './vs/ui/math.webp', './vs/ui/maps.webp', './vs/ui/drago.webp', './vs/ui/m-scan.webp', './vs/ui/m-tutor.webp', './vs/ui/m-math.webp', './vs/ui/m-maps.webp', './vs/ui/m-drago.webp', './vs/ui/m-fur.webp', './vs/ui/p-scan.webp', './vs/ui/p-drago.webp', './vs/ui/p-math.webp', './vs/ui/p-heart.webp', './vs/ui/k-damask.webp', './vs/base.css',  './vs/theme.css', 
   './vs/reorg.js', './vs/icons.js', './vs/voice.js', './vs/lab-loader.js', './vs/profile.js', './vs/android-adapt.js',
-  './vs/modules/map-core.js', './vs/modules/curriculum.js',
+  './vs/modules/map-core.js', './vs/modules/curriculum.js', './vs/modules/filosofia-lessons.js',
   './vs/modules/scanner-data.js', './vs/modules/scanner-logic.js', './vs/modules/scanner.js', './vs/modules/topic-lessons.js', './vs/modules/ai-map.js', './vs/modules/hub.js', './vs/modules/kids-data.js', './vs/modules/kids.js',
   './vs/modules/ai-engine.js', './vs/modules/lesson-library.js', './vs/modules/summary-lab.js',
   './vs/modules/images.js', './vs/modules/next-ai-voice.js',

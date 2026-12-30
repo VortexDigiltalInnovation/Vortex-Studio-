@@ -149,7 +149,8 @@
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       var b = e.target.closest('[data-tp]'); if (!b) return; var a = b.getAttribute('data-tp');
-      if (a === 'close') close(); else if (a === 'search') doSearch(); else if (a === 'plan') doPlan(); else if (a === 'back') viewForm();
+      if (a === 'close') close(); else if (a === 'search') doSearch(); else if (a === 'filo') { var n = window.VSFilosofia ? window.VSFilosofia.load() : 0; toast(n ? n + ' lezioni aggiunte' : 'Lezioni già in Libreria'); close(); try { window.AlgorLib.open(); } catch (x) { /* ok */ } }
+      else if (a === 'plan') doPlan(); else if (a === 'back') viewForm();
       else if (a === 'create') createAll(); else if (a === 'cancel') { S.cancel = true; b.disabled = true; b.textContent = 'Mi fermo alla fine di questa lezione…'; }
       else if (a === 'open') { var L = S.made[+b.getAttribute('data-i')]; if (L && window.AlgorScanner) { close(); window.AlgorScanner.openLesson(L); } }
       else if (a === 'library') { close(); try { window.AlgorLib && window.AlgorLib.open && window.AlgorLib.open(); } catch (x) { /* ok */ } }
@@ -170,7 +171,7 @@
       '<label for="tp-level" style="margin-top:10px;display:block">Livello scolastico</label><select id="tp-level" class="form-control">' +
       LEVELS.map(function (l) { return '<option value="' + l.id + '"' + (l.id === cur.id ? ' selected' : '') + '>' + esc(l.label) + '</option>'; }).join('') + '</select>' +
       (err ? '<p class="tp-err" role="alert">' + esc(err) + '</p>' : '') +
-      '<div class="tp-actions"><button type="button" class="btn btn-primary" data-tp="search">Cerca le fonti</button></div>' +
+      '<div class="tp-actions"><button type="button" class="btn btn-primary" data-tp="search">Cerca le fonti</button><button type="button" class="btn" data-tp="filo">Filosofia: 6 lezioni pronte</button></div>' +
       '<p class="tp-note" style="margin-top:14px">Vuoi usare anche Skuola.net? I suoi documenti hanno diritti riservati, quindi non li prelevo io: <a id="tp-skuola" href="#" target="_blank" rel="noopener noreferrer">cerca l\'argomento su Skuola.net</a> (si apre in una scheda), poi incolla il testo nello Scanner e creo la lezione da lì.</p>';
     var q = $('tp-q'), a = $('tp-skuola');
     var upd = function () { a.href = 'https://www.google.com/search?q=' + encodeURIComponent('site:skuola.net ' + (q.value || '')); };

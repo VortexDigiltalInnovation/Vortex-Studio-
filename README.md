@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.101-profile
+
+## Novità 1.0.101
+- Sei lezioni pronte di filosofia medievale e rinascimentale («Lezione da un argomento» → «Filosofia: 6 lezioni pronte»).
+
 # Vortex Study PWA — v1.0.100-profile
 
 ## Novità 1.0.100
