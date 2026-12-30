@@ -1,4 +1,8 @@
-# Vortex Study PWA — v1.0.108-profile
+# Vortex Study PWA — v1.0.109-profile
+
+## Novità 1.0.109
+
+- Filosofia: quattro lezioni di approfondimento su Aristotele.
 
 ## Novità 1.0.108
 
