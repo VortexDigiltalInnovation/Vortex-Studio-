@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.99-profile
+
+## Novità 1.0.99
+- Filosofia: nuova unità di storia medievale e rinascimentale (triennale, secondo anno).
+
 # Vortex Study PWA — v1.0.98-profile
 
 ## Novità 1.0.98
