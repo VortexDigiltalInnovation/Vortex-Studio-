@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.100-profile
+
+## Novità 1.0.100
+- Filosofia triennale allineata al manifesto Statale di Milano 2026/27: Storia moderna al primo anno; Rinascimento in un'unità propria.
+
 # Vortex Study PWA — v1.0.99-profile
 
 ## Novità 1.0.99
