@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.103-profile
+
+## Novità 1.0.103
+- Filosofia: lezioni di logica, etica e metafisica; primo anno di triennale coperto (20 lezioni).
+
 # Vortex Study PWA — v1.0.102-profile
 
 ## Novità 1.0.102
