@@ -1,3 +1,17 @@
+# Vortex Study PWA — v1.0.108-profile
+
+## Novità 1.0.108
+
+- Filosofia: quattro lezioni di approfondimento su Platone (parafrasi di un passo, domande aperte, quiz).
+
+## Novità 1.0.107
+- Corretto «L'hard problem» nella lezione su coscienza e qualia.
+
+# Vortex Study PWA — v1.0.106-profile
+
+## Novità 1.0.106
+- Percorso di Filosofia numerato (storia in ordine cronologico, poi temi) e triennale completa: 38 lezioni.
+
 # Vortex Study PWA — v1.0.105-profile
 
 ## Novità 1.0.105

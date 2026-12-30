@@ -114,12 +114,7 @@
     grammar: ['Grammatica', function () { if (root.VSLabLoader) root.VSLabLoader.openGrammar(); else clickId('btn-open-grammarlab'); }],
     kitchen: ['Cucina', function () { if (root.VSLabLoader) root.VSLabLoader.openKitchen(); else clickId('btn-open-kitchenlab'); }],
     sport: ['Scienze Motorie', function () { if (root.VSLabLoader) root.VSLabLoader.openSport(); else clickId('btn-open-sportlab'); }],
-    filo: ['Lezioni di Filosofia', function () {
-      if (!root.VSFilosofia) return;
-      root.VSFilosofia.load();
-      if (root.VSShell) root.VSShell.openCapability('open-lib');   // chiude la Home, altrimenti la Libreria resta coperta
-      else if (root.AlgorLib) root.AlgorLib.open();
-    }],
+    filo: ['Percorso di Filosofia', function () { if (root.VSFilosofia) root.VSFilosofia.open(); }],
     hand: ['Compito a mano', function () { if (root.VSLabLoader) root.VSLabLoader.openHand({}); else clickId('btn-open-hand'); }]
   };
   function clickId(id) { var b = document.getElementById(id); if (b) b.click(); }
