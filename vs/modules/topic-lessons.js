@@ -149,7 +149,7 @@
     document.body.appendChild(m);
     m.addEventListener('click', function (e) {
       var b = e.target.closest('[data-tp]'); if (!b) return; var a = b.getAttribute('data-tp');
-      if (a === 'close') close(); else if (a === 'search') doSearch(); else if (a === 'filo') { var n = window.VSFilosofia ? window.VSFilosofia.load() : 0; toast(n ? n + ' lezioni aggiunte' : 'Lezioni già in Libreria'); close(); try { window.AlgorLib.open(); } catch (x) { /* ok */ } }
+      if (a === 'close') close(); else if (a === 'search') doSearch(); else if (a === 'filo') { var n = window.VSFilosofia ? window.VSFilosofia.load() : 0; toast(n ? n + ' lezioni aggiunte' : 'Lezioni già in Libreria'); close(); try { window.VSShell ? window.VSShell.openCapability('open-lib') : window.AlgorLib.open(); } catch (x) { /* ok */ } }
       else if (a === 'plan') doPlan(); else if (a === 'back') viewForm();
       else if (a === 'create') createAll(); else if (a === 'cancel') { S.cancel = true; b.disabled = true; b.textContent = 'Mi fermo alla fine di questa lezione…'; }
       else if (a === 'open') { var L = S.made[+b.getAttribute('data-i')]; if (L && window.AlgorScanner) { close(); window.AlgorScanner.openLesson(L); } }

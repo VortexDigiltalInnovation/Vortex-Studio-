@@ -13,6 +13,7 @@
     { id: 'superiori', label: 'Superiori (generico)', desc: 'Licei e istituti non alberghieri', labs: ['math', 'grammar', 'hand'], home: ['math', 'grammar', 'scan'] },
     { id: 'alberghiero', label: 'Istituto alberghiero', desc: 'Enogastronomia, sala, accoglienza', labs: ['math', 'grammar', 'kitchen', 'hand'], home: ['kitchen', 'math', 'scan'], needArt: true },
     { id: 'motorie', label: 'Università Scienze Motorie', desc: 'L-22 · LM-67 · LM-68', labs: ['sport', 'math', 'grammar'], home: ['sport', 'math', 'scan'] },
+    { id: 'filosofia', label: 'Università Filosofia', desc: 'L-5 · lezioni pronte', labs: ['grammar'], home: ['filo', 'grammar'] },
     { id: 'misto', label: 'Docente / uso misto', desc: 'Tutti gli strumenti', labs: ['math', 'grammar', 'kitchen', 'sport', 'hand'], home: ['math', 'grammar', 'kitchen', 'sport'] }
   ];
 
@@ -113,6 +114,12 @@
     grammar: ['Grammatica', function () { if (root.VSLabLoader) root.VSLabLoader.openGrammar(); else clickId('btn-open-grammarlab'); }],
     kitchen: ['Cucina', function () { if (root.VSLabLoader) root.VSLabLoader.openKitchen(); else clickId('btn-open-kitchenlab'); }],
     sport: ['Scienze Motorie', function () { if (root.VSLabLoader) root.VSLabLoader.openSport(); else clickId('btn-open-sportlab'); }],
+    filo: ['Lezioni di Filosofia', function () {
+      if (!root.VSFilosofia) return;
+      root.VSFilosofia.load();
+      if (root.VSShell) root.VSShell.openCapability('open-lib');   // chiude la Home, altrimenti la Libreria resta coperta
+      else if (root.AlgorLib) root.AlgorLib.open();
+    }],
     hand: ['Compito a mano', function () { if (root.VSLabLoader) root.VSLabLoader.openHand({}); else clickId('btn-open-hand'); }]
   };
   function clickId(id) { var b = document.getElementById(id); if (b) b.click(); }
@@ -131,6 +138,8 @@
     }
     var labs = allowedLabs(p);
     var keys = showAll() ? labs : (trackInfo(p.track).home || []).filter(function (k) { return labs.indexOf(k) >= 0; });
+    // le lezioni non sono un laboratorio: il pulsante resta anche se si filtrano o si mostrano tutti
+    if (p.track === 'filosofia') keys = ['filo'].concat(keys.filter(function (k) { return k !== 'filo'; }));
     var html = '<h3>' + profileLabel(p) + '</h3><p>Strumenti per il tuo percorso</p><div class="vsp-row">';
     keys.forEach(function (k) {
       if (SHORTCUTS[k]) html += '<button type="button" class="vsp-btn" data-prof="lab" data-k="' + k + '">' + SHORTCUTS[k][0] + '</button>';

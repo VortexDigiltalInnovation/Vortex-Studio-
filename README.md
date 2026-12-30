@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.104-profile
+
+## Novità 1.0.104
+- Nuova scuola «Università Filosofia» con il pulsante «Lezioni di Filosofia» in Home.
+
 # Vortex Study PWA — v1.0.103-profile
 
 ## Novità 1.0.103
