@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.105-profile
+
+## Novità 1.0.105
+- Filosofia: secondo anno completo e storia contemporanea (30 lezioni).
+
 # Vortex Study PWA — v1.0.104-profile
 
 ## Novità 1.0.104

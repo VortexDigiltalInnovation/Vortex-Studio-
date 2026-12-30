@@ -171,7 +171,7 @@
       '<label for="tp-level" style="margin-top:10px;display:block">Livello scolastico</label><select id="tp-level" class="form-control">' +
       LEVELS.map(function (l) { return '<option value="' + l.id + '"' + (l.id === cur.id ? ' selected' : '') + '>' + esc(l.label) + '</option>'; }).join('') + '</select>' +
       (err ? '<p class="tp-err" role="alert">' + esc(err) + '</p>' : '') +
-      '<div class="tp-actions"><button type="button" class="btn btn-primary" data-tp="search">Cerca le fonti</button><button type="button" class="btn" data-tp="filo">Filosofia: 20 lezioni pronte</button></div>' +
+      '<div class="tp-actions"><button type="button" class="btn btn-primary" data-tp="search">Cerca le fonti</button><button type="button" class="btn" data-tp="filo">Filosofia: 30 lezioni pronte</button></div>' +
       '<p class="tp-note" style="margin-top:14px">Vuoi usare anche Skuola.net? I suoi documenti hanno diritti riservati, quindi non li prelevo io: <a id="tp-skuola" href="#" target="_blank" rel="noopener noreferrer">cerca l\'argomento su Skuola.net</a> (si apre in una scheda), poi incolla il testo nello Scanner e creo la lezione da lì.</p>';
     var q = $('tp-q'), a = $('tp-skuola');
     var upd = function () { a.href = 'https://www.google.com/search?q=' + encodeURIComponent('site:skuola.net ' + (q.value || '')); };
