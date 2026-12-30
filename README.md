@@ -1,3 +1,8 @@
+# Vortex Study PWA — v1.0.102-profile
+
+## Novità 1.0.102
+- Filosofia: altre sette lezioni pronte (antica e moderna), in totale 13.
+
 # Vortex Study PWA — v1.0.101-profile
 
 ## Novità 1.0.101
