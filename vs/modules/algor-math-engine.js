@@ -5,34 +5,15 @@
   const PI = 3.14; // approssimazione scolastica
   const r4 = n => Math.round(n * 10000) / 10000;
   const gcdAbs = (a, b) => { a = Math.abs(a|0); b = Math.abs(b|0); while (b) { const t = a % b; a = b; b = t; } return a || 1; };
-  /** Converte un numero in frazione semplificata se è razionale "semplice", altrimenti decimale scolastico. */
+  /** Mostra i risultati in forma decimale scolastica, mai come frazioni. */
   const toFrac = n => {
     if (!Number.isFinite(n)) return String(n);
-    if (Math.abs(n) < 1e-12) return '0';
-    const sign = n < 0 ? '−' : '';
-    const x = Math.abs(n);
-    // intero
-    if (Math.abs(x - Math.round(x)) < 1e-9) return sign + String(Math.round(x));
-    // cerca p/q con q ≤ 1000
-    let bestP = 0, bestQ = 1, bestErr = Infinity;
-    for (let q = 1; q <= 1000; q++) {
-      const p = Math.round(x * q);
-      const err = Math.abs(x * q - p);
-      if (err < bestErr - 1e-12 || (Math.abs(err - bestErr) < 1e-12 && q < bestQ)) {
-        bestErr = err; bestP = p; bestQ = q;
-      }
-      if (err < 1e-9) break;
-    }
-    if (bestErr / bestQ < 1e-8) {
-      const g = gcdAbs(bestP, bestQ);
-      const p = bestP / g, q = bestQ / g;
-      if (q === 1) return sign + String(p);
-      return sign + p + '/' + q;
-    }
-    // decimale scolastico
-    let s = String(r4(x));
-    if (/e/i.test(s)) s = x.toExponential(3);
-    return sign + s.replace('.', ',');
+    if (Math.abs(n) < 1e-10) return '0';
+    // Arrotonda a 4 cifre decimali e rimuove gli zeri finali.
+    let s = String(r4(n));
+    if (/e/i.test(s)) s = Number(n).toFixed(4);
+    s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s.replace('.', ',').replace(/^-/, '−');
   };
   const fmt = n => {
     if (!Number.isFinite(n)) return String(n);
